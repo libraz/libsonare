@@ -325,40 +325,49 @@ def _emit(report: list[tuple[str, str]]) -> int:
 
 
 def _run(surface: str, executable: str, argv: list[str], timeout: float) -> dict[str, Any]:
+    """Run one CLI invocation in an empty scratch cwd and report what it left there.
+
+    The cwd is never the source tree: a regressed or stale binary that writes a
+    relative path (``-o -`` creating ``./-``) writes into the scratch directory, and
+    ``stray`` names every entry it left, so a case can report it rather than litter.
+    Executable and fixture paths are absolute before this point.
+    """
     environment = os.environ.copy()
     if surface == "native":
         command = [executable, *argv]
-        cwd = REPO_ROOT
     else:
         executable_name = Path(executable).name
         if executable_name.startswith("sonare"):
             command = [executable, *argv]
         else:
             command = [executable, "-m", "libsonare.cli", *argv]
-        cwd = REPO_ROOT / "bindings" / "python"
-        python_src = str(cwd / "src")
+        python_src = str(REPO_ROOT / "bindings" / "python" / "src")
         environment["PYTHONPATH"] = python_src + os.pathsep + environment.get("PYTHONPATH", "")
-    try:
-        completed = subprocess.run(
-            command,
-            cwd=str(cwd),
-            env=environment,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return {
-            "returncode": None,
-            "stdout": "",
-            "stderr": "",
-            "error": str(exc),
-            "command": command,
-        }
+    with tempfile.TemporaryDirectory(prefix="libsonare-cli-case-") as scratch:
+        try:
+            completed = subprocess.run(
+                command,
+                cwd=scratch,
+                env=environment,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return {
+                "returncode": None,
+                "stdout": "",
+                "stderr": "",
+                "error": str(exc),
+                "command": command,
+                "stray": sorted(os.listdir(scratch)),
+            }
+        stray = sorted(os.listdir(scratch))
     return {
+        "stray": stray,
         "returncode": completed.returncode,
         "stdout": completed.stdout,
         "stderr": completed.stderr,
@@ -591,6 +600,8 @@ def _run_active_cases(
                     _resolve_argv(case["argv"], dict(paths)),
                     timeout,
                 )
+                if case["artifact"] == "none":
+                    _check_no_stray_files(result, label, report)
                 accepted = _accepted_gated_exits(case["exit"])
                 if result["returncode"] not in accepted:
                     report.append(
@@ -619,6 +630,8 @@ def _run_active_cases(
                 _resolve_argv(case["argv"], normal_paths),
                 timeout,
             )
+            if case["artifact"] == "none":
+                _check_no_stray_files(result, label, report)
             if result["returncode"] != case["exit"]:
                 detail = result.get("error") or f"got exit {result['returncode']}"
                 report.append(("fail", f"{label}: expected exit {case['exit']}, {detail}"))
@@ -665,6 +678,17 @@ def _run_active_cases(
     if any(contract["path"] == "voice-change" for contract in manifest["active_paths"]):
         _validate_voice_case_relationships(payloads, manifest, surface, report)
     return payloads
+
+
+def _check_no_stray_files(
+    result: dict[str, Any], label: str, report: list[tuple[str, str]]
+) -> None:
+    """A case that writes no artifact must leave its scratch cwd empty."""
+    stray = result.get("stray") or []
+    if stray:
+        names = ", ".join(repr(name) for name in stray)
+        message = f"{label}: wrote {names} into its working directory, but writes no artifact"
+        report.append(("fail", message))
 
 
 def _check_text_expectations(
@@ -734,6 +758,7 @@ def _run_parser_cases(
             _command_for_argv(manifest, case["argv"]).get("requires") or ()
         )
         result = _run(surface, executable, argv, timeout)
+        _check_no_stray_files(result, label, report)
         if gating:
             if result["returncode"] not in _accepted_gated_exits(expected_exit):
                 detail = f"got exit {result['returncode']}"

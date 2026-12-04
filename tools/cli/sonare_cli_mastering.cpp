@@ -118,14 +118,6 @@ std::string suggestion_json_for_cli(const std::string& core_json) {
 
 }  // namespace
 
-std::string read_text_file(const std::string& path) {
-  std::vector<uint8_t> bytes;
-  if (!read_binary_file(path, &bytes)) {
-    throw std::invalid_argument("cannot open config file: " + path);
-  }
-  return std::string(bytes.begin(), bytes.end());
-}
-
 void append_mastering_loudness_summary_json(
     JsonBuilder& json, const mastering::api::MasteringLoudnessSummary& summary) {
   json.begin_object()
@@ -339,7 +331,7 @@ int cmd_mastering(const CliArgs& args, const Audio& audio) {
     explanation = std::move(suggestion.explanation);
     mode = "assistant";
   } else if (has_config) {
-    const std::string document = read_text_file(args.get_string("chain-config"));
+    const std::string document = read_plain_text_file(args.get_string("chain-config"));
     // Parsed only to apply the document's own refusals; the chain is built from the list.
     mastering::api::chain_config_from_json(document);
     const auto root = sonare::util::json::parse(document);
@@ -759,7 +751,7 @@ int cmd_mastering_streaming(const CliArgs& args, const Audio& audio) {
   const auto specs =
       platforms_file.empty()
           ? parse_streaming_platforms(args.get_string("platforms", ""), "argument --platforms")
-          : parse_streaming_platforms(read_text_file(platforms_file), "--platforms-file");
+          : parse_streaming_platforms(read_plain_text_file(platforms_file), "--platforms-file");
   std::vector<SonareStreamingPlatform> platforms;
   platforms.reserve(specs.size());
   for (const auto& spec : specs) {
@@ -837,7 +829,7 @@ int cmd_mastering_pair_analyze(const CliArgs& args, const Audio& audio) {
   const std::string reference_path = args.get_string("reference");
   if (reference_path.empty()) throw std::invalid_argument("--reference is required");
   auto [reference_interleaved, reference_sample_rate, reference_channels] =
-      load_audio_interleaved(reference_path);
+      load_cli_audio_interleaved(reference_path);
   const float* reference_data = reference_interleaved.data();
   const size_t reference_length = reference_interleaved.size();
   const int reference_rate = reference_sample_rate;

@@ -58,7 +58,7 @@ struct StripPair {
 /// channels, a mono one is carried on both sides, and a wider one is downmixed
 /// with the warning every downmixing command gives.
 StripPair load_strip_pair(const std::string& path, int sample_rate) {
-  auto decoded = load_audio_input_once(path, RetainChannels::StereoIfExact);
+  auto decoded = load_cli_audio_input_once(path, RetainChannels::StereoIfExact);
   if (decoded.metadata_error != nullptr) std::rethrow_exception(decoded.metadata_error);
   StripPair pair;
   if (decoded.source_channels == 2) {
@@ -200,11 +200,7 @@ int cmd_mix(const CliArgs& args, const Audio&) {
   std::string scene_json;
   if (args.has("scene")) {
     const std::string path = args.get_string("scene");
-    std::vector<uint8_t> bytes;
-    if (!read_binary_file(path, &bytes)) {
-      throw SonareException(ErrorCode::FileNotFound, "cannot open scene file: " + path);
-    }
-    scene_json.assign(bytes.begin(), bytes.end());
+    scene_json = read_plain_text_file(path);
   } else {
     const std::string preset =
         catalog_token(args.get_string("preset"), mixing::api::scene_preset_names());
@@ -407,7 +403,7 @@ AssistantTrack decode_assistant_track(const std::string& entry, bool keep_mono_f
   std::string path;
   split_track_entry(entry, &track.id, &path);
 
-  auto decoded = load_audio_input_once(path, RetainChannels::StereoIfExact);
+  auto decoded = load_cli_audio_input_once(path, RetainChannels::StereoIfExact);
   if (decoded.metadata_error != nullptr) std::rethrow_exception(decoded.metadata_error);
   if (decoded.source_channels == 2) {
     if (decoded.retained_error != nullptr) std::rethrow_exception(decoded.retained_error);

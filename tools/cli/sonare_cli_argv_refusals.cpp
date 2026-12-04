@@ -153,6 +153,10 @@ std::string mix_input_refusal(const CliArgs& args) {
     const bool no_path =
         separator == std::string::npos ? entry.empty() : separator + 1 == entry.size();
     if (no_path) return "--input requires a file path: " + entry;
+    const std::string path = separator == std::string::npos ? entry : entry.substr(separator + 1);
+    if (path == kCliStandardStreamPath) {
+      return "argument --input: " + std::string(kCliStandardStreamPredicate);
+    }
   }
   return {};
 }
@@ -238,6 +242,9 @@ std::string suggest_mix_argument_refusal(const CliArgs& args) {
     split_track_entry(entry, &id, &path);
     if (id.empty()) return "--input track id must not be empty: " + entry;
     if (path.empty()) return "--input requires a file path: " + entry;
+    if (path == kCliStandardStreamPath) {
+      return "argument --input: " + std::string(kCliStandardStreamPredicate);
+    }
   }
   const std::string params = args.get_string("params");
   std::stringstream stream(params);

@@ -21,13 +21,6 @@ using sonare::util::json::Value;
 const std::vector<std::string> kRoomPresets = {"none", "livingRoom", "homeTheater",
                                                "screeningRoom"};
 
-std::vector<uint8_t> read_hrtf_file(const std::string& path) {
-  std::vector<uint8_t> bytes;
-  if (!read_binary_file(path, &bytes))
-    throw std::invalid_argument("cannot open --hrtf file: " + path);
-  return bytes;
-}
-
 [[noreturn]] void throw_playback_error(const std::string& what, SonareError err) {
   std::string message = what + ": " + sonare_error_message(err);
   // The core's own wording names the refused key, so it travels with the code.
@@ -174,7 +167,7 @@ int cmd_playback(const CliArgs& args, const Audio&) {
   std::vector<uint8_t> hrtf_bytes;
   SonareHrtfSet* hrtf = nullptr;
   if (args.has("hrtf")) {
-    hrtf_bytes = read_hrtf_file(args.get_string("hrtf"));
+    hrtf_bytes = read_cli_input_file(args.get_string("hrtf"));
     const SonareError hrtf_err =
         sonare_hrtf_set_create_from_memory(hrtf_bytes.data(), hrtf_bytes.size(), &hrtf);
     if (hrtf_err != SONARE_OK) throw_playback_error("load --hrtf", hrtf_err);

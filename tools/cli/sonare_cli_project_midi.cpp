@@ -17,7 +17,6 @@ constexpr float kDefaultReattackRatio = 2.0f;
 using ProjectMidiImportFn = SonareError (*)(SonareProject*, const uint8_t*, size_t, uint32_t*);
 
 struct ProjectMidiImportSpec {
-  const char* input_kind;
   const char* import_error_context;
   const char* success_format;
   ProjectMidiImportFn import;
@@ -27,8 +26,8 @@ int cmd_project_import_midi(const CliArgs& args, const ProjectMidiImportSpec& sp
   const std::string input_path = project_input_path(args);
   std::vector<uint8_t> bytes;
   if (!read_binary_file(input_path, &bytes)) {
-    std::cerr << color::red << "Error: cannot open " << spec.input_kind << " file: " << input_path
-              << color::reset << "\n";
+    std::cerr << color::red << "Error: " << cli_input_open_failure(input_path) << color::reset
+              << "\n";
     // A user-named input file that cannot be opened keeps the file-not-found
     // class here for the same reason load_project_from_args does: a caller that
     // branches on "fetch the input again" versus "the arguments are wrong" must
@@ -295,13 +294,13 @@ int cmd_project_export_midi2(const CliArgs& args) {
 // `project import-smf in.mid -o out.json` — import an SMF into a new
 // project and serialize it to JSON.
 int cmd_project_import_smf(const CliArgs& args) {
-  return cmd_project_import_midi(args, {"SMF", "import SMF", "SMF", sonare_project_import_smf});
+  return cmd_project_import_midi(args, {"import SMF", "SMF", sonare_project_import_smf});
 }
 
 // `project import-midi2 in.midi2 -o out.json` — import a MIDI 2.0 Clip
 // File into a new project and serialize it to JSON.
 int cmd_project_import_midi2(const CliArgs& args) {
-  return cmd_project_import_midi(args, {"MIDI2", "import MIDI2 Clip File", "MIDI2 Clip File",
-                                        sonare_project_import_clip_file});
+  return cmd_project_import_midi(
+      args, {"import MIDI2 Clip File", "MIDI2 Clip File", sonare_project_import_clip_file});
 }
 #endif  // SONARE_WITH_ARRANGEMENT

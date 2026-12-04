@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -79,6 +80,41 @@ std::vector<int> parse_int_list(const std::string& text) {
   return values;
 }
 
+std::string cli_input_file_refusal(const std::string& path) {
+  std::error_code error;
+  const auto status = std::filesystem::status(path, error);
+  if (error || !std::filesystem::exists(status)) return "Cannot open file: " + path;
+  if (std::filesystem::is_directory(status))
+    return "Cannot open file: " + path + " (is a directory)";
+  return {};
+}
+
+std::string cli_input_open_failure(const std::string& path) {
+  std::string refusal = cli_input_file_refusal(path);
+  return refusal.empty() ? "Cannot open file: " + path : refusal;
+}
+
+void require_cli_input_file(const std::string& path) {
+  if (const std::string refusal = cli_input_file_refusal(path); !refusal.empty()) {
+    throw SonareException(ErrorCode::FileNotFound, refusal);
+  }
+}
+
+AudioLoadResult load_cli_audio(const std::string& path) {
+  require_cli_input_file(path);
+  return load_audio(path);
+}
+
+InterleavedAudioLoadResult load_cli_audio_interleaved(const std::string& path) {
+  require_cli_input_file(path);
+  return load_audio_interleaved(path);
+}
+
+DecodedInputData load_cli_audio_input_once(const std::string& path, RetainChannels retention) {
+  require_cli_input_file(path);
+  return load_audio_input_once(path, retention);
+}
+
 namespace {
 
 // The seek/tell probe only sizes the allocation: it is a snapshot the read
@@ -92,6 +128,7 @@ bool read_binary_file_bounded(const std::string& path, std::vector<uint8_t>* out
     throw std::invalid_argument("input file exceeds " + std::to_string(max_bytes) +
                                 " byte limit: " + path);
   };
+  if (!cli_input_file_refusal(path).empty()) return false;
   std::ifstream file(path, std::ios::binary);
   if (!file.is_open()) return false;
   file.seekg(0, std::ios::end);
@@ -127,11 +164,17 @@ bool read_binary_file(const std::string& path, std::vector<uint8_t>* out) {
   return read_binary_file_bounded(path, out, kMaxCliInputBytes);
 }
 
-std::string read_plain_text_file(const std::string& path) {
+std::vector<uint8_t> read_cli_input_file(const std::string& path) {
+  require_cli_input_file(path);
   std::vector<uint8_t> bytes;
   if (!read_binary_file(path, &bytes)) {
-    throw std::invalid_argument("cannot open text file: " + path);
+    throw SonareException(ErrorCode::FileNotFound, cli_input_open_failure(path));
   }
+  return bytes;
+}
+
+std::string read_plain_text_file(const std::string& path) {
+  const std::vector<uint8_t> bytes = read_cli_input_file(path);
   return std::string(bytes.begin(), bytes.end());
 }
 
@@ -212,10 +255,7 @@ namespace {
 Audio load_reference_audio_impl(const CliArgs& args, std::optional<int> expected_sample_rate,
                                 std::optional<size_t> expected_size) {
   const std::string path = args.get_string("reference");
-  if (path.empty()) {
-    throw std::invalid_argument("--reference is required");
-  }
-  auto [samples, sample_rate] = load_audio(path);
+  auto [samples, sample_rate] = load_cli_audio(path);
   if (expected_sample_rate && sample_rate != *expected_sample_rate) {
     throw std::invalid_argument("reference sample rate must match input sample rate");
   }
@@ -254,7 +294,7 @@ StereoPlanes load_stereo_planes(const CliArgs& args, const Audio& audio) {
     std::vector<float>().swap(args.decoded_input->interleaved);
     return planes;
   }
-  auto [interleaved, sample_rate, channels] = load_audio_interleaved(args.input_file);
+  auto [interleaved, sample_rate, channels] = load_cli_audio_interleaved(args.input_file);
   SONARE_CHECK(sample_rate == audio.sample_rate() && channels == 2, ErrorCode::DecodeFailed);
   StereoPlanes planes;
   planes.left.resize(interleaved.size() / 2);
@@ -900,14 +940,18 @@ int cmd_info(const CliArgs& args, const Audio& audio) {
     const double sample = static_cast<double>(audio.data()[i]);
     rms_sum += sample * sample;
   }
-  const double rms = std::sqrt(rms_sum / static_cast<double>(audio.size()));
-  const float peak_db = 20.0f * std::log10(std::max(peak, 1e-10f));
-  const double rms_db = 20.0 * std::log10(std::max(rms, 1e-10));
+  // A silent or empty input is the infinite low end of both levels, written as null.
+  const double rms =
+      audio.size() == 0 ? 0.0 : std::sqrt(rms_sum / static_cast<double>(audio.size()));
+  const float peak_db =
+      peak > 0.0f ? 20.0f * std::log10(peak) : -std::numeric_limits<float>::infinity();
+  const double rms_db =
+      rms > 0.0 ? 20.0 * std::log10(rms) : -std::numeric_limits<double>::infinity();
 
   if (args.json_output) {
     std::vector<uint8_t> bytes;
     if (!read_binary_file_bounded(args.input_file, &bytes, sonare::resource::kMaxAudioFileBytes)) {
-      throw SonareException(ErrorCode::FileNotFound, "cannot open audio file: " + args.input_file);
+      throw SonareException(ErrorCode::FileNotFound, cli_input_open_failure(args.input_file));
     }
     AudioTags tags;
     try {

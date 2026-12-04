@@ -222,6 +222,29 @@ bool command_group_exists(const std::string& command) {
     return spec.path.rfind(prefix, 0) == 0;
   });
 }
+
+// Neither front-end streams standard input or output, so `-` is refused rather than read or
+// written as a file of that name.
+std::string standard_stream_refusal(const CliArgs& args, const CliCommandSpec* command) {
+  const std::string predicate = ": " + std::string(kCliStandardStreamPredicate);
+  if (args.output_file == kCliStandardStreamPath) return "argument --output" + predicate;
+  const std::string positional_name =
+      command != nullptr && !command->positional_name.empty() ? command->positional_name : "file";
+  for (const auto& positional : args.positionals) {
+    if (positional == kCliStandardStreamPath) return "argument " + positional_name + predicate;
+  }
+  if (command == nullptr) return {};
+  for (const auto& option : command->options) {
+    if (option.scalar_type != CliOptionScalarType::Path || option.name == "output") continue;
+    const std::vector<std::string> values =
+        option.repeatable ? args.get_string_list(option.name)
+                          : std::vector<std::string>{args.get_string(option.name)};
+    if (std::find(values.begin(), values.end(), kCliStandardStreamPath) != values.end()) {
+      return "argument --" + option.name + predicate;
+    }
+  }
+  return {};
+}
 }  // namespace
 
 CliValidationError validate_cli_arguments(const CliArgs& args, bool requires_audio) {
@@ -293,6 +316,9 @@ CliValidationError validate_cli_arguments(const CliArgs& args, bool requires_aud
       args.positionals.size() < command->positional_count) {
     return {"Missing required positional argument <" + command->positional_name +
             "> for command '" + args.command + "'"};
+  }
+  if (std::string refusal = standard_stream_refusal(args, command); !refusal.empty()) {
+    return {std::move(refusal)};
   }
   return {};
 }

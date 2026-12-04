@@ -1712,8 +1712,8 @@ const std::vector<CliCommandSpec>& build_cli_registry() {
          library_default(with_domain(number_value("low-percentile"), between(0.0, 1.0)), "0.1"),
          library_default(with_domain(number_value("high-percentile"), between(0.0, 1.0)), "0.95")},
         {}, validate_dynamic_range_percentiles);
-    add_command(commands, "stereo", true, {path_value("reference")});
-    add_command(commands, "phase", true, {path_value("reference")});
+    add_command(commands, "stereo", true, {path_value("reference", true)});
+    add_command(commands, "phase", true, {path_value("reference", true)});
     // Without --n-fft the conversion applies no centring offset, as the library does.
     add_command(commands, "frames-to-samples", false,
                 {int_value("frames", true),

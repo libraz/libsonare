@@ -73,8 +73,7 @@ bool load_project_from_args(const CliArgs& args, ProjectHandle* handle, std::str
   std::vector<uint8_t> bytes;
   if (!read_binary_file(in_path, &bytes)) {
     if (load_error != nullptr) *load_error = SONARE_ERROR_FILE_NOT_FOUND;
-    std::cerr << color::red << "Error: cannot open project file: " << in_path << color::reset
-              << "\n";
+    std::cerr << color::red << "Error: " << cli_input_open_failure(in_path) << color::reset << "\n";
     return false;
   }
   char* diag = nullptr;

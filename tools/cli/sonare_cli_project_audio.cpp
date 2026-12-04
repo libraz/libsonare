@@ -164,7 +164,7 @@ std::vector<uint32_t> project_unresolved_audio_source_ids(const SonareProject* p
 
 // Decodes an audio file and registers its PCM against one audio source.
 SonareError bind_source_audio(SonareProject* project, uint32_t source_id, const std::string& path) {
-  auto [interleaved, sample_rate, channels] = load_audio_interleaved(path);
+  auto [interleaved, sample_rate, channels] = load_cli_audio_interleaved(path);
   if (channels <= 0 || interleaved.empty()) {
     throw std::invalid_argument("--audio " + std::to_string(source_id) + "=" + path +
                                 " decoded no samples");
@@ -203,8 +203,7 @@ int resolve_bounce_audio_sources(const CliArgs& args, SonareProject* project) {
   const std::string in_path = project_input_path(args);
   std::vector<uint8_t> document;
   if (!read_binary_file(in_path, &document)) {
-    std::cerr << color::red << "Error: cannot open project file: " << in_path << color::reset
-              << "\n";
+    std::cerr << color::red << "Error: " << cli_input_open_failure(in_path) << color::reset << "\n";
     return project_exit_code(SONARE_ERROR_FILE_NOT_FOUND);
   }
   const std::map<uint32_t, std::string> uris =
@@ -508,8 +507,7 @@ int cmd_project_align_takes(const CliArgs& args) {
   const std::string in_path = project_input_path(args);
   std::vector<uint8_t> document_bytes;
   if (!read_binary_file(in_path, &document_bytes)) {
-    std::cerr << color::red << "Error: cannot open project file: " << in_path << color::reset
-              << "\n";
+    std::cerr << color::red << "Error: " << cli_input_open_failure(in_path) << color::reset << "\n";
     return project_exit_code(SONARE_ERROR_FILE_NOT_FOUND);
   }
   const std::string document(document_bytes.begin(), document_bytes.end());
@@ -566,14 +564,14 @@ int cmd_project_align_takes(const CliArgs& args) {
     return project_exit_code(sr_err);
   }
 
-  const auto [reference_samples, reference_rate] = load_audio(paths.at(reference_source));
+  const auto [reference_samples, reference_rate] = load_cli_audio(paths.at(reference_source));
   // The alignment returns both anchor axes in reference-rate samples; the warp
   // map reads both at the project rate.
   const double anchor_scale = project_sample_rate / static_cast<double>(reference_rate);
   uint32_t next_warp_id = facts.max_warp_map_id + 1;
   std::vector<AlignedTake> aligned;
   for (const uint32_t source_id : take_ids) {
-    const auto [take_samples, take_rate] = load_audio(paths.at(source_id));
+    const auto [take_samples, take_rate] = load_cli_audio(paths.at(source_id));
     SonareProjectWarpAnchor* anchors = nullptr;
     size_t anchor_count = 0;
     SonareTakeAlignment alignment{};

@@ -52,6 +52,17 @@ int cli_exit_code_for_c_error(SonareError error) noexcept {
   return cli_exit_code_for_error(sonare_c_detail::error_code_from_c_error(error));
 }
 
+int cli_exit_code_for_exception(const std::exception& error) noexcept {
+  if (const auto* coded = dynamic_cast<const sonare::SonareException*>(&error)) {
+    return cli_exit_code_for_error(coded->code());
+  }
+  if (dynamic_cast<const CliUsageError*>(&error) != nullptr) return kCliExitUsage;
+  if (dynamic_cast<const std::invalid_argument*>(&error) != nullptr) {
+    return cli_exit_code_for_error(sonare::ErrorCode::InvalidParameter);
+  }
+  return cli_exit_code_for_error(sonare::ErrorCode::Unknown);
+}
+
 namespace {
 
 bool is_ascii_space(char c) {

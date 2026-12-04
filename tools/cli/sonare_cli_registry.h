@@ -178,6 +178,12 @@ CliOptionValue null_default();
 const CliOptionSpec* option_for_spec(const CliCommandSpec* command, const std::string& option);
 std::string command_path_for_args(const CliArgs& args);
 
+/// The path spelling a CLI would read as standard input or output; both front-ends refuse it.
+inline constexpr const char* kCliStandardStreamPath = "-";
+/// The predicate of that refusal, after `argument <positional | --option>: `.
+inline constexpr const char* kCliStandardStreamPredicate =
+    "must name a file, not standard input or output";
+
 /// The mixer rate `mix` and `suggest-mix` run at when `--sample-rate` is left out.
 inline constexpr int kCliMixerSampleRate =
     static_cast<int>(sonare::constants::kDefaultDawSampleRate);

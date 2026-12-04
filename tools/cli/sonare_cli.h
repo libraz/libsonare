@@ -139,6 +139,22 @@ std::string library_token(std::string_view flag, std::string_view value,
 /// that @p value names in any letter case, or @p value unchanged when it names none, so the
 /// library's own refusal still reports it.
 std::string catalog_token(const std::string& value, const std::vector<std::string>& tokens);
+/// The refusal for an input path the CLI cannot read as a file -- missing, unreachable, or a
+/// directory -- naming the path, or empty when the path may be opened. A FIFO or device passes.
+std::string cli_input_file_refusal(const std::string& path);
+/// The message for an input path that could not be read: its refusal, else "Cannot open file".
+std::string cli_input_open_failure(const std::string& path);
+/// The one gate every CLI input path passes before it is read or decoded.
+/// @throws SonareException(FileNotFound) carrying cli_input_file_refusal(path) -- CLI exit 4.
+void require_cli_input_file(const std::string& path);
+/// The core path loaders behind require_cli_input_file, so a directory never reaches a decoder.
+AudioLoadResult load_cli_audio(const std::string& path);
+InterleavedAudioLoadResult load_cli_audio_interleaved(const std::string& path);
+DecodedInputData load_cli_audio_input_once(const std::string& path, RetainChannels retention);
+/// Reads a whole input file within kMaxCliInputBytes.
+/// @throws SonareException(FileNotFound) when the path cannot be opened -- CLI exit 4.
+std::vector<uint8_t> read_cli_input_file(const std::string& path);
+/// read_cli_input_file as text.
 std::string read_plain_text_file(const std::string& path);
 /// A duplicate key in a loaded CLI document, retaining the loader's InvalidFormat cause so
 /// command-specific verdicts can choose their published exit status without parsing the text.

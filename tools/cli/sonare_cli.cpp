@@ -367,10 +367,6 @@ void print_command_usage(const char* prog, const CommandInfo& command,
 
 namespace {
 
-constexpr int kExitUsage = 2;
-constexpr int kExitInvalidParameter = 3;
-constexpr int kExitError = 10;
-
 int normalize_handler_exit(const CommandInfo& command, int status) noexcept {
   if (status == 0) return 0;
   (void)command;
@@ -383,11 +379,7 @@ int normalize_handler_exit(const CommandInfo& command, int status) noexcept {
   // project handler that knows its error class now returns that code itself,
   // and anything still returning a plain 1 lands on the same invalid-parameter
   // code as every other command.
-  return status == 1 ? kExitInvalidParameter : status;
-}
-
-int exit_code_for(const sonare::SonareException& error) noexcept {
-  return cli_exit_code_for_error(error.code());
+  return status == 1 ? cli_exit_code_for_error(sonare::ErrorCode::InvalidParameter) : status;
 }
 
 }  // namespace
@@ -397,7 +389,7 @@ int main(int argc, char* argv[]) {
   if (argc < 2) {
     std::cerr << color::red << "Error: No command specified" << color::reset << "\n";
     print_usage_hint();
-    return kExitUsage;
+    return kCliExitUsage;
   }
 
   if (argc == 2 && std::string(argv[1]) == "--version") return cmd_version(CliArgs{});
@@ -421,7 +413,7 @@ int main(int argc, char* argv[]) {
     if (args.command.empty()) {
       std::cerr << color::red << "Error: No command specified" << color::reset << "\n";
       print_usage_hint();
-      return kExitUsage;
+      return kCliExitUsage;
     }
 
     // Find command
@@ -432,7 +424,7 @@ int main(int argc, char* argv[]) {
       std::cerr << color::red << "Error: Unknown command '" << args.command << "'" << color::reset
                 << "\n";
       print_usage_hint();
-      return kExitUsage;
+      return kCliExitUsage;
     }
 
     if (args.help) {
@@ -463,7 +455,7 @@ int main(int argc, char* argv[]) {
     if (!argument_error.empty()) {
       std::cerr << color::red << "Error: " << argument_error.message << color::reset << "\n";
       print_usage_hint();
-      return kExitUsage;
+      return kCliExitUsage;
     }
 
     // Version/doctor/system-info have no audio and are dispatched only after their
@@ -476,7 +468,7 @@ int main(int argc, char* argv[]) {
     if (cmd->requires_audio && args.input_file.empty()) {
       std::cerr << color::red << "Error: Missing audio file" << color::reset << "\n";
       print_usage_hint();
-      return kExitUsage;
+      return kCliExitUsage;
     }
 
     if (!cmd->requires_audio) {
@@ -496,7 +488,7 @@ int main(int argc, char* argv[]) {
     } else if (command_spec != nullptr && command_spec->preserves_stereo_input) {
       retention = RetainChannels::StereoIfExact;
     }
-    auto decoded = load_audio_input_once(args.input_file, retention);
+    auto decoded = load_cli_audio_input_once(args.input_file, retention);
     Audio audio = audio_from_decoded_mono(std::move(decoded.mono), decoded.sample_rate);
     if (decoded.metadata_error != nullptr && args.command == "info") {
       std::rethrow_exception(decoded.metadata_error);
@@ -528,17 +520,8 @@ int main(int argc, char* argv[]) {
 
     return normalize_handler_exit(*cmd, cmd->handler(args, audio));
 
-  } catch (const sonare::SonareException& e) {
-    std::cerr << "\n" << color::red << "Error: " << e.what() << color::reset << "\n";
-    return exit_code_for(e);
-  } catch (const CliUsageError& e) {
-    std::cerr << "\n" << color::red << "Error: " << e.what() << color::reset << "\n";
-    return kExitUsage;
-  } catch (const std::invalid_argument& e) {
-    std::cerr << "\n" << color::red << "Error: " << e.what() << color::reset << "\n";
-    return kExitInvalidParameter;
   } catch (const std::exception& e) {
     std::cerr << "\n" << color::red << "Error: " << e.what() << color::reset << "\n";
-    return kExitError;
+    return cli_exit_code_for_exception(e);
   }
 }

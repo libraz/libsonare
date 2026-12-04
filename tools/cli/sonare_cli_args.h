@@ -138,11 +138,19 @@ struct CliValidationError {
   bool empty() const noexcept { return message.empty(); }
 };
 
+/// The usage exit: a refusal decided from the command line alone, before any input is read.
+inline constexpr int kCliExitUsage = 2;
+
 /// Maps a core error to the stable native CLI exit-code contract.
 int cli_exit_code_for_error(sonare::ErrorCode error) noexcept;
 
 /// Maps a C ABI failure code to the same contract, through the core code it names.
 int cli_exit_code_for_c_error(SonareError error) noexcept;
+
+/// Maps any failure a command lets escape to the contract: a coded error by its code, a
+/// CliUsageError to the usage exit, any other std::invalid_argument to InvalidParameter, and
+/// everything else to Unknown.
+int cli_exit_code_for_exception(const std::exception& error) noexcept;
 
 class ArgParser {
  public:

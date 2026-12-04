@@ -701,11 +701,7 @@ editing::note_model::UnmatchedTargetPolicy parse_unmatched_policy(const std::str
 
 int cmd_tune_to_midi(const CliArgs& args, const Audio& audio) {
   const std::string reference_path = args.get_string("reference-smf");
-  std::vector<uint8_t> smf;
-  if (!read_binary_file(reference_path, &smf)) {
-    throw sonare::SonareException(sonare::ErrorCode::FileNotFound,
-                                  "cannot open reference SMF: " + reference_path);
-  }
+  const std::vector<uint8_t> smf = read_cli_input_file(reference_path);
 
   // Only what the caller spelled is written: 0 is a legal value for both bounds,
   // so neither can double as the sentinel that asks for the core default.
@@ -935,17 +931,6 @@ int cmd_voice_preset_validate(const CliArgs& args, const Audio&) {
   if (path.empty()) {
     throw sonare::SonareException(sonare::ErrorCode::FileNotFound,
                                   "voice-preset-validate requires a JSON file");
-  }
-  // read_plain_text_file historically reports open failures as
-  // std::invalid_argument. Classify the pre-validation missing-file case as
-  // FileNotFound so it maps to exit 4 and never emits a JSON validation
-  // envelope.
-  {
-    std::ifstream input(path);
-    if (!input.is_open()) {
-      throw sonare::SonareException(sonare::ErrorCode::FileNotFound,
-                                    "cannot open text file: " + path);
-    }
   }
   std::string config_text = read_plain_text_file(path);
   VoiceSetOverlay set_overlay;
@@ -1334,6 +1319,7 @@ std::vector<std::vector<float>> load_split_silence_takes(const CliArgs& args, co
     const std::string& path = args.positionals[index];
     // Through Audio::from_file, as main() loads the positional, so every take
     // meets the same offline-input policy.
+    require_cli_input_file(path);
     Audio take = Audio::from_file(path);
     // Frame indices from two rates are not comparable, so a mismatch would
     // report intervals in units the caller cannot map back onto either take.

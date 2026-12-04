@@ -835,6 +835,21 @@ def _validate_audio_case_relationships(
             if info.get("tags") != expected:
                 report.append(("fail", f"{surface}.info.{case_id}.tags: expected {expected!r}"))
 
+    # Digital silence is the infinite low end of both levels: the keys are present and null.
+    silent = payloads.get(("info", "silent"))
+    if isinstance(silent, dict):
+        for field in ("peak_db", "rms_db"):
+            if field not in silent or silent[field] is not None:
+                report.append(
+                    (
+                        "fail",
+                        (
+                            f"{surface}.info.silent.{field}: expected null, got "
+                            f"{silent.get(field, '<absent>')!r}"
+                        ),
+                    )
+                )
+
     mono = payloads.get(("mastering-pair-analyze", "reference_at_another_rate"))
     stereo = payloads.get(("mastering-pair-analyze", "stereo_reference_loudness"))
     if not isinstance(stereo, dict) or not isinstance(mono, dict):

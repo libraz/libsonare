@@ -693,12 +693,12 @@ TEST_CASE("CLI project command group", "[cli]") {
     auto [smf_code, smf_output] =
         exec_command(CLI + " project import-smf " + missing + " -o " + out);
     REQUIRE(smf_code == 4);
-    REQUIRE_THAT(smf_output, ContainsSubstring("cannot open SMF file"));
+    REQUIRE_THAT(smf_output, ContainsSubstring("Cannot open file: " + missing));
 
     auto [midi2_code, midi2_output] =
         exec_command(CLI + " project import-midi2 " + missing + " -o " + out);
     REQUIRE(midi2_code == 4);
-    REQUIRE_THAT(midi2_output, ContainsSubstring("cannot open MIDI2 file"));
+    REQUIRE_THAT(midi2_output, ContainsSubstring("Cannot open file: " + missing));
   }
 
   SECTION("oversized import is rejected before allocation") {
