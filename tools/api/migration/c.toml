@@ -1854,7 +1854,7 @@ test = "tests/api/sonare_c_create_contract_test.cpp::sonare_streaming_retune_cre
 [[entry]]
 kind = "function"
 old = "sonare_analyze_sections"
-changed = "takes a const SonareSectionOptions* (non-NULL) in place of n_fft, hop_length and min_section_sec; start from sonare_section_options_init, which also carries the boundary threshold; boundaries use the beat grid and labels use repeated material, so boundaries, labels and confidence can differ on the same audio; the omitted boundary threshold changes from 0.3 to 0.22 as section detection uses beat-grid novelty"
+changed = "takes a const SonareSectionOptions* (NULL for the defaults) in place of n_fft, hop_length and min_section_sec; start from sonare_section_options_init, which also carries the boundary threshold; boundaries use the beat grid and labels use repeated material, so boundaries, labels and confidence can differ on the same audio; the omitted boundary threshold changes from 0.3 to 0.22 as section detection uses beat-grid novelty"
 domain = "analysis"
 rule = "options-struct"
 test = "tests/api/sonare_c_music_test.cpp::sonare_analyze_sections reports each section's material group"
@@ -7412,11 +7412,18 @@ test = "tests/api/sonare_c_mastering_repair_test.cpp::dynamics output stays clea
 
 [[entry]]
 kind = "function"
+old = "sonare_mastering_process"
+new = "sonare_mastering_normalize_loudness"
+domain = "mastering"
+rule = "one-entry-per-operation"
+
+[[entry]]
+kind = "function"
 old = "sonare_eq_set_phase_mode"
 changed = "An unknown phase mode is refused as mode must be an integer in [1, 3]."
 domain = "mastering"
 rule = "entry-named-refusals"
-test = "tests/api/sonare_c_mastering_test.cpp::sonare_mastering_process"
+test = "tests/api/sonare_c_mastering_test.cpp::sonare_mastering_normalize_loudness"
 
 [[entry]]
 kind = "function"
@@ -7424,7 +7431,7 @@ old = "sonare_eq_set_gain_scale"
 changed = "A refused gain multiplier is named scale."
 domain = "mastering"
 rule = "entry-named-refusals"
-test = "tests/api/sonare_c_mastering_test.cpp::sonare_mastering_process"
+test = "tests/api/sonare_c_mastering_test.cpp::sonare_mastering_normalize_loudness"
 
 [[entry]]
 kind = "function"
@@ -7432,7 +7439,7 @@ old = "sonare_eq_set_output_gain_db"
 changed = "A refused output gain is named gain_db."
 domain = "mastering"
 rule = "entry-named-refusals"
-test = "tests/api/sonare_c_mastering_test.cpp::sonare_mastering_process"
+test = "tests/api/sonare_c_mastering_test.cpp::sonare_mastering_normalize_loudness"
 
 [[entry]]
 kind = "function"
@@ -7440,7 +7447,7 @@ old = "sonare_eq_set_output_pan"
 changed = "A refused output pan is named pan."
 domain = "mastering"
 rule = "entry-named-refusals"
-test = "tests/api/sonare_c_mastering_test.cpp::sonare_mastering_process"
+test = "tests/api/sonare_c_mastering_test.cpp::sonare_mastering_normalize_loudness"
 
 [[entry]]
 kind = "function"

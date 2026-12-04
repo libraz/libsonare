@@ -176,7 +176,7 @@ test = "tests/cli/cli_mastering_test.cpp::CLI mastering-streaming takes one plat
 [[entry]]
 kind = "flag"
 old = "mastering-streaming --platforms-file"
-changed = "duplicate object keys are refused as InvalidFormat (exit 5), with the duplicate JSON path"
+changed = "duplicate object keys are refused as InvalidFormat (exit 5), with the duplicate JSON path; a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3"
 domain = "mastering"
 rule = "cli-front-end-parity"
 test = "tests/conformance/cli_contract_v2.json::platforms_file_duplicate_key_refused"
@@ -860,7 +860,7 @@ test = "tests/cli/cli_effects_test.cpp::CLI mix-strip --pan-mode takes the kebab
 [[entry]]
 kind = "flag"
 old = "voice-change --preset-json"
-changed = "a preset document the library refuses (an unknown field, an earlier schemaVersion) exits 5 as an invalid format on the native CLI too, rather than 3; a duplicate key also exits 5 at its document path, including when --set would otherwise overwrite it"
+changed = "a preset document the library refuses (an unknown field, an earlier schemaVersion) exits 5 as an invalid format on the native CLI too, rather than 3; a duplicate key also exits 5 at its document path, including when --set would otherwise overwrite it; a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3"
 domain = "effects"
 rule = "error-class-by-cause"
 test = "tests/cli/cli_effects_test.cpp::CLI voice-change rejects a realtime preset document with an unknown field"
@@ -908,7 +908,7 @@ test = "bindings/python/tests/test_cli_synth_preset_spelling.py::test_the_preset
 [[entry]]
 kind = "flag"
 old = "mastering --chain-config"
-changed = "the Python CLI reads the document through the library's chain-config reader, as the native CLI does: a document it refuses (an unknown or earlier key, a value outside its domain, a version 2 document without a complete multiband block) exits 5 as an invalid format rather than 3, and the chain runs with every parameter the document leaves out at its default"
+changed = "the Python CLI reads the document through the library's chain-config reader, as the native CLI does: a document it refuses (an unknown or earlier key, a value outside its domain, a version 2 document without a complete multiband block) exits 5 as an invalid format rather than 3, and the chain runs with every parameter the document leaves out at its default; a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3"
 domain = "mastering"
 rule = "error-class-by-cause"
 test = "bindings/python/tests/test_cli_mastering_chain_config.py::test_a_document_the_library_refuses_exits_as_an_invalid_format"
@@ -2411,7 +2411,7 @@ test = "tests/conformance/cli_contract_v2.json::builtin_set_domain_refused_befor
 [[entry]]
 kind = "flag"
 old = "playback --config"
-changed = "a duplicate key is refused as an invalid document (exit 5) at its document path before flags are overlaid"
+changed = "a duplicate key is refused as an invalid document (exit 5) at its document path before flags are overlaid; a path that names no file, or names a directory, exits 4 naming the path on both front-ends rather than 3"
 domain = "engine"
 rule = "cli-front-end-parity"
 test = "tests/conformance/cli_contract_v2.json::config_duplicate_key_refused"
@@ -2722,3 +2722,54 @@ changed = "the tempo search defaults to 60–200 BPM instead of 30–300; these 
 domain = "analysis"
 rule = "library-owned-defaults"
 test = "tests/analysis/bpm_analyzer_test.cpp::Every tempo search defaults to the 60 to 200 BPM band"
+
+[[entry]]
+kind = "flag"
+old = "mastering --chain-config"
+frontend = "python"
+changed = "takes the path of a chain-config document only, as the native CLI does; inline JSON text is read as a path (exit 4 when no such file exists), so write the document to a file and pass its path"
+domain = "mastering"
+rule = "cli-front-end-parity"
+test = "bindings/python/tests/test_cli_validate_order.py::test_an_input_path_that_is_not_a_readable_file_exits_4_naming_it"
+
+[[entry]]
+kind = "flag"
+old = "voice-change --preset-pack"
+changed = "a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3"
+domain = "effects"
+rule = "error-class-by-cause"
+test = "bindings/python/tests/test_cli_validate_order.py::test_an_input_path_that_is_not_a_readable_file_exits_4_naming_it"
+
+[[entry]]
+kind = "flag"
+old = "playback --hrtf"
+changed = "a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3 and the Python CLI exited 10 for a directory"
+domain = "engine"
+rule = "error-class-by-cause"
+test = "bindings/python/tests/test_cli_validate_order.py::test_an_input_path_that_is_not_a_readable_file_exits_4_naming_it"
+
+[[entry]]
+kind = "flag"
+old = "stereo --reference"
+frontend = "native"
+changed = "leaving it out is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) after decoding it"
+domain = "mastering"
+rule = "cli-front-end-parity"
+test = "tests/conformance/cli_contract_v2.json::reference_missing_before_input_read"
+
+[[entry]]
+kind = "flag"
+old = "phase --reference"
+frontend = "native"
+changed = "leaving it out is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) after decoding it"
+domain = "mastering"
+rule = "cli-front-end-parity"
+test = "tests/conformance/cli_contract_v2.json::reference_missing_before_input_read"
+
+[[entry]]
+kind = "command"
+old = "info"
+changed = "on a silent or empty input the JSON peak_db and rms_db are null (the infinite low end), as every other level field reports silence, rather than a finite floor"
+domain = "core"
+rule = "silence-is-infinite"
+test = "bindings/python/tests/test_cli_info_contract.py::test_info_reports_silence_as_the_infinite_low_end"

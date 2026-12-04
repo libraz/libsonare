@@ -64,76 +64,76 @@ AssistSidecar.target_track_id field required : int (member 3)
 Audio.__enter__ method (self) -> Audio
 Audio.__exit__ method (self, *args: object) -> None
 Audio.analyze method (self, **kwargs: Any) -> AnalysisResult
-Audio.analyze_bpm method (self, bpm_min: float | None=None, bpm_max: float | None=None, n_fft: int=2048, hop_length: int=512, max_candidates: int=5) -> BpmAnalysisResult
-Audio.analyze_dynamics method (self, window_sec: float=0.4, hop_length: int=512, compression_threshold_db: float=6.0) -> DynamicsResult
-Audio.analyze_impulse_response method (self, n_octave_bands: int=6) -> AcousticResult
-Audio.analyze_rhythm method (self, bpm_min: float | None=None, bpm_max: float | None=None, start_bpm: float=120.0, n_fft: int=2048, hop_length: int=512) -> RhythmResult
-Audio.analyze_timbre method (self, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_mfcc: int=13, window_sec: float=0.5) -> TimbreResult
-Audio.chroma method (self, n_fft: int=2048, hop_length: int=512) -> ChromaResult
+Audio.analyze_bpm method (self, *, bpm_min: float | None=None, bpm_max: float | None=None, n_fft: int=2048, hop_length: int=512, max_candidates: int=5) -> BpmAnalysisResult
+Audio.analyze_dynamics method (self, *, window_sec: float=0.4, hop_length: int=512, compression_threshold_db: float=6.0) -> DynamicsResult
+Audio.analyze_impulse_response method (self, *, n_octave_bands: int=6) -> AcousticResult
+Audio.analyze_rhythm method (self, *, bpm_min: float | None=None, bpm_max: float | None=None, start_bpm: float=120.0, n_fft: int=2048, hop_length: int=512) -> RhythmResult
+Audio.analyze_timbre method (self, *, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_mfcc: int=13, window_sec: float=0.5) -> TimbreResult
+Audio.chroma method (self, *, n_fft: int=2048, hop_length: int=512) -> ChromaResult
 Audio.close method (self) -> None
 Audio.crest_factor_db method (self) -> float
 Audio.data method (self) -> np.ndarray
 Audio.dc_offset method (self) -> float
-Audio.detect_acoustic method (self, n_octave_bands: int=6, n_third_octave_subbands: int=24, min_decay_db: float=30.0, noise_floor_margin_db: float=10.0) -> AcousticResult
+Audio.detect_acoustic method (self, *, n_octave_bands: int=6, n_third_octave_subbands: int=24, min_decay_db: float=30.0, noise_floor_margin_db: float=10.0) -> AcousticResult
 Audio.detect_beats method (self, *, bpm_min: float | None=None, bpm_max: float | None=None) -> np.ndarray
 Audio.detect_bpm method (self, *, bpm_min: float | None=None, bpm_max: float | None=None) -> float | None
-Audio.detect_chords method signature 01 (self, min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, key_root: PitchClass=PitchClass.C, key_mode: KeyMode='major', detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> ChordAnalysisResult
-Audio.detect_chords method signature 02 (self, min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, key_root: PitchClass=PitchClass.C, key_mode: KeyMode='major', detect_inversions: bool=False, chroma_method: str='cqt', tuning_cents: float | str='auto') -> ChordAnalysisResult
-Audio.detect_clipping method (self, threshold_db: float | None=None, min_region_samples: int | None=None) -> ClippingReport
+Audio.detect_chords method signature 01 (self, *, min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, key_root: PitchClass=PitchClass.C, key_mode: KeyMode='major', detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> ChordAnalysisResult
+Audio.detect_chords method signature 02 (self, *, min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, key_root: PitchClass=PitchClass.C, key_mode: KeyMode='major', detect_inversions: bool=False, chroma_method: str='cqt', tuning_cents: float | str='auto') -> ChordAnalysisResult
+Audio.detect_clipping method (self, *, threshold_db: float | None=None, min_region_samples: int | None=None) -> ClippingReport
 Audio.detect_downbeats method (self) -> np.ndarray
-Audio.detect_key method (self, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> KeyDetection
-Audio.detect_key_candidates method (self, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> list[KeyCandidate]
+Audio.detect_key method (self, *, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> KeyDetection
+Audio.detect_key_candidates method (self, *, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> list[KeyCandidate]
 Audio.detect_onsets method (self) -> np.ndarray
 Audio.duration_sec method (self) -> float
-Audio.dynamic_range method (self, window_sec: float | None=None, hop_sec: float | None=None, low_percentile: float | None=None, high_percentile: float | None=None) -> DynamicRangeReport
+Audio.dynamic_range method (self, *, window_sec: float | None=None, hop_sec: float | None=None, low_percentile: float | None=None, high_percentile: float | None=None) -> DynamicRangeReport
 Audio.ebur128_loudness_range_lu method (self) -> float
 Audio.file_num_channels method (cls, path: str) -> int
 Audio.from_buffer method signature 01 (cls, samples: Sequence[float] | np.ndarray, sample_rate: int) -> Audio
 Audio.from_buffer method signature 02 (cls, samples: Sequence[float] | list[float], sample_rate: int) -> Audio
-Audio.from_file method (cls, path: str, channel_index: int | None=None) -> Audio
+Audio.from_file method (cls, path: str, *, channel_index: int | None=None) -> Audio
 Audio.from_memory method (cls, data: bytes) -> Audio
 Audio.harmonic method (self) -> np.ndarray
-Audio.hpss method (self, kernel_harmonic: int=31, kernel_percussive: int=31, with_residual: bool=False) -> HpssResult
+Audio.hpss method (self, *, kernel_harmonic: int=31, kernel_percussive: int=31, with_residual: bool=False) -> HpssResult
 Audio.length method (self) -> int
 Audio.lufs method (self) -> LufsResult
 Audio.master_audio method signature 01 (self, *, preset: MasteringPreset | None=None, overrides: MasteringChainConfigInput | None=None, on_progress: Callable[[float, str], None] | None=None, cancel: Callable[[], bool] | None=None) -> MasteringChainResult
 Audio.master_audio method signature 02 (self, *, preset: str | None=None, overrides: MasteringChainConfigInput | None=None, on_progress: Callable[[float, str], None] | None=None, cancel: Callable[[], bool] | None=None) -> MasteringChainResult
-Audio.mastering method (self, target_lufs: float=-14.0, ceiling_dbtp: float=-1.0, true_peak_oversample: int | None=None, release_ms: float | None=None, apply_gain_at_input_rate: bool=False) -> MasteringResult
-Audio.mastering_apply_processor method signature 01 (self, processor: SoloProcessor, params: Mapping[str, float | int | bool | str] | None=None) -> MasteringResult
-Audio.mastering_apply_processor method signature 02 (self, processor: str, params: dict[str, float | int | bool | str] | None=None) -> MasteringResult
-Audio.mel_spectrogram method (self, n_fft: int=2048, hop_length: int=512, n_mels: int=128) -> MelSpectrogramResult
+Audio.mastering_apply_processor method signature 01 (self, processor: SoloProcessor, *, params: Mapping[str, float | int | bool | str] | None=None) -> MasteringResult
+Audio.mastering_apply_processor method signature 02 (self, processor: str, *, params: dict[str, float | int | bool | str] | None=None) -> MasteringResult
+Audio.mastering_normalize_loudness method (self, *, target_lufs: float=-14.0, ceiling_dbtp: float=-1.0, true_peak_oversample: int | None=None, release_ms: float | None=None, apply_gain_at_input_rate: bool=False) -> MasteringResult
+Audio.mel_spectrogram method (self, *, n_fft: int=2048, hop_length: int=512, n_mels: int=128) -> MelSpectrogramResult
 Audio.mfcc method (self, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_mfcc: int=20) -> MfccResult
 Audio.momentary_lufs method (self) -> np.ndarray
 Audio.nnls_chroma method (self) -> np.ndarray
 Audio.normalize method (self, *, mode: NormalizeMode='peak', target_db: float | None=None) -> np.ndarray
-Audio.note_move method (self, onset_sample: int | None=None, offset_sample: int | None=None, target_onset_sample: int | None=None, *, onset_sec: float | None=None, offset_sec: float | None=None, target_onset_sec: float | None=None) -> np.ndarray
-Audio.note_stretch method (self, onset_sample: int | None=None, offset_sample: int | None=None, stretch_ratio: float=1.0, *, onset_sec: float | None=None, offset_sec: float | None=None) -> np.ndarray
+Audio.note_move method (self, *, onset_sample: int | None=None, offset_sample: int | None=None, target_onset_sample: int | None=None, onset_sec: float | None=None, offset_sec: float | None=None, target_onset_sec: float | None=None) -> np.ndarray
+Audio.note_stretch method (self, *, stretch_ratio: float, onset_sample: int | None=None, offset_sample: int | None=None, onset_sec: float | None=None, offset_sec: float | None=None) -> np.ndarray
 Audio.onset_strength method (self, n_fft: int=2048, hop_length: int=512, n_mels: int=128) -> np.ndarray
 Audio.peak_db method (self) -> float
 Audio.percussive method (self) -> np.ndarray
 Audio.pitch_correct_to_midi method (self, current_midi: float, target_midi: float) -> np.ndarray
-Audio.pitch_pyin method (self, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1, fill_na: bool=False) -> PitchResult
+Audio.pitch_pyin method (self, *, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1, fill_na: bool=False) -> PitchResult
 Audio.pitch_shift method (self, pitch_semitones: float) -> np.ndarray
-Audio.pitch_yin method (self, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1) -> PitchResult
+Audio.pitch_yin method (self, *, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1) -> PitchResult
 Audio.realtime_voice_changer_render method (self, *, config: VoicePresetId | RealtimeVoiceChangerPreset | RealtimeVoiceChangerConfig | None='neutralMonitor') -> np.ndarray
 Audio.resample method (self, target_sample_rate: int) -> np.ndarray
 Audio.rms_db method (self) -> float
-Audio.rms_energy method (self, frame_length: int=2048, hop_length: int=512) -> np.ndarray
+Audio.rms_energy method (self, *, frame_length: int=2048, hop_length: int=512) -> np.ndarray
 Audio.sample_rate method (self) -> int
 Audio.short_term_lufs method (self) -> np.ndarray
-Audio.silence_ratio method (self, threshold_db: float=-45.0, frame_length: int=1024, hop_length: int=256) -> float
+Audio.silence_ratio method (self, *, threshold_db: float=-45.0, frame_length: int=1024, hop_length: int=256) -> float
 Audio.spectral_bandwidth method (self, n_fft: int=2048, hop_length: int=512, p: float=2.0) -> np.ndarray
 Audio.spectral_centroid method (self, n_fft: int=2048, hop_length: int=512) -> np.ndarray
 Audio.spectral_flatness method (self, n_fft: int=2048, hop_length: int=512) -> np.ndarray
 Audio.spectral_rolloff method (self, n_fft: int=2048, hop_length: int=512, roll_percent: float=0.85) -> np.ndarray
-Audio.spectrum method (self, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
-Audio.spectrum_frame method (self, frame_offset: int=0, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
+Audio.spectrum method (self, *, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
+Audio.spectrum_frame method (self, *, frame_offset: int=0, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
 Audio.stft method (self, n_fft: int=2048, hop_length: int=512, *, db: bool=False, phase: bool=False) -> StftResult
 Audio.time_stretch method (self, speed_ratio: float) -> np.ndarray
-Audio.trim method (self, threshold_db: float=-60.0) -> np.ndarray
-Audio.true_peak_dbtp method (self, oversample_factor: int | None=None) -> float
-Audio.voice_change method signature 01 (self, pitch_semitones: float=0.0, formant_factor: float=1.0, formant_mode: Literal['relative', 'absolute']='relative') -> np.ndarray
-Audio.voice_change method signature 02 (self, pitch_semitones: float=0.0, formant_factor: float=1.0, formant_mode: str='relative') -> np.ndarray
+Audio.trim method (self, *, threshold_db: float=-60.0) -> np.ndarray
+Audio.true_peak_dbtp method (self, *, oversample_factor: int | None=None) -> float
+Audio.voice_change method signature 01 (self, *, pitch_semitones: float=0.0, formant_factor: float=1.0, formant_mode: Literal['relative', 'absolute']='relative') -> np.ndarray
+Audio.voice_change method signature 02 (self, *, pitch_semitones: float=0.0, formant_factor: float=1.0, formant_mode: str='relative') -> np.ndarray
 Audio.zero_crossing_rate method (self, frame_length: int=2048, hop_length: int=512) -> np.ndarray
 AudioDefects.click field required : ClickDetection (member 1)
 AudioDefects.clip field required : ClipDetection (member 2)
@@ -275,6 +275,10 @@ ChordFunctionName='dominant' value
 ChordFunctionName='none' value
 ChordFunctionName='subdominant' value
 ChordFunctionName='tonic' value
+ChordSymbolFields.extensions field required : tuple[int, ...] (member 3)
+ChordSymbolFields.quality field required : ProjectChordQuality (member 2)
+ChordSymbolFields.root_pc field required : int (member 1)
+ChordSymbolFields.slash_bass_pc field required : int | None (member 4)
 ChromaResult.features field required : NDArray[np.float32] (member 3)
 ChromaResult.hop_length field required : int (member 2)
 ChromaResult.mean_energy field required : NDArray[np.float32] (member 4)
@@ -751,13 +755,11 @@ HumDetection.harmonic_dbfs field required : npt.NDArray[np.float32] (member 4)
 HumDetection.harmonics field required : int (member 3)
 Key.confidence field required : float (member 3)
 Key.mode field required : KeyMode (member 2)
-Key.name method (self) -> str
+Key.name field optional : str = field(init=False) (member 4)
 Key.root field required : PitchClass (member 1)
-Key.short_name method (self) -> str
+Key.short_name field optional : str = field(init=False) (member 5)
 KeyCandidate.correlation field required : float (member 2)
 KeyCandidate.key field required : Key (member 1)
-KeyDetection.name method (self) -> str
-KeyDetection.short_name method (self) -> str
 KeyDetection.tuning_cents field optional : float = 0.0 (member 1)
 KeyMode='dorian' value
 KeyMode='locrian' value
@@ -1266,7 +1268,7 @@ Mixer.bus_meter method (self, bus_id: str) -> MixMeterSnapshot
 Mixer.bus_non_finite_discard_count method (self, bus_id: str) -> int
 Mixer.close method (self) -> None
 Mixer.compile method (self) -> None
-Mixer.configure_meter method (self, enabled: bool=True, *, true_peak_oversample: int=4, measure_lufs: bool=True, measure_true_peak: bool=True) -> None
+Mixer.configure_meter method (self, *, enabled: bool=True, true_peak_oversample: int=4, measure_lufs: bool=True, measure_true_peak: bool=True) -> None
 Mixer.drain_tail_stereo method (self, num_samples: int) -> MixerStereoResult
 Mixer.flush_meters method (self) -> None
 Mixer.from_json method (cls, document: str, *, sample_rate: int, max_block_size: int | None=None) -> Mixer
@@ -1463,6 +1465,22 @@ PitchResult.voiced_flag field required : NDArray[np.bool_] (member 3)
 PitchResult.voiced_prob field required : NDArray[np.float32] (member 2)
 PitchTargetMode='midi' value
 PitchTargetMode='scale' value
+PlaybackDiagnostics.active_input_layout field required : PlaybackInputLayout (member 1)
+PlaybackDiagnostics.hrtf_ignored field required : bool (member 8)
+PlaybackDiagnostics.inactive_stages field required : tuple[PlaybackStageName, ...] (member 4)
+PlaybackDiagnostics.latency field required : PlaybackLatency (member 5)
+PlaybackDiagnostics.layout_switches field required : int (member 2)
+PlaybackDiagnostics.limiter_gain_reduction_db field required : float (member 9)
+PlaybackDiagnostics.loudness_gain_clamped field required : bool (member 7)
+PlaybackDiagnostics.loudness_gain_db field required : float (member 6)
+PlaybackDiagnostics.non_finite_discards field required : int (member 10)
+PlaybackDiagnostics.truncated_drains field required : int (member 3)
+PlaybackInputLayout='5.1' value
+PlaybackInputLayout='7.1' value
+PlaybackInputLayout='mono' value
+PlaybackInputLayout='stereo' value
+PlaybackLatency.samples field required : int (member 1)
+PlaybackLatency.stages field required : dict[PlaybackStageName, PlaybackStageLatency] (member 2)
 PlaybackLoudnessMeter.__enter__ method (self) -> PlaybackLoudnessMeter
 PlaybackLoudnessMeter.__exit__ method (self, exc_type: object, exc: object, tb: object) -> None
 PlaybackLoudnessMeter.close method (self) -> None
@@ -1472,7 +1490,7 @@ PlaybackRenderer.__enter__ method (self) -> PlaybackRenderer
 PlaybackRenderer.__exit__ method (self, exc_type: object, exc: object, tb: object) -> None
 PlaybackRenderer.close method (self) -> None
 PlaybackRenderer.config method (self) -> PlaybackRendererConfig
-PlaybackRenderer.diagnostics method (self) -> dict[str, Any]
+PlaybackRenderer.diagnostics method (self) -> PlaybackDiagnostics
 PlaybackRenderer.latency_samples method (self) -> int
 PlaybackRenderer.max_block_size method (self) -> int
 PlaybackRenderer.non_finite_discard_count method (self) -> int
@@ -1485,6 +1503,19 @@ PlaybackRenderer.render_offline method (self, samples: Sequence[float] | list[fl
 PlaybackRenderer.reset method (self) -> None
 PlaybackRenderer.set_config method (self, config: PlaybackRendererConfig) -> None
 PlaybackRenderer.set_head_orientation method (self, yaw_deg: float, pitch_deg: float=0.0, roll_deg: float=0.0) -> None
+PlaybackStageLatency.samples field required : float (member 1)
+PlaybackStageName='bassManagement' value
+PlaybackStageName='binaural' value
+PlaybackStageName='dialogueLevel' value
+PlaybackStageName='layoutConvert' value
+PlaybackStageName='loudness' value
+PlaybackStageName='nightMode' value
+PlaybackStageName='outputLimiter' value
+PlaybackStageName='reorder' value
+PlaybackStageName='roomEarly' value
+PlaybackStageName='roomLate' value
+PlaybackStageName='speakerCalibration' value
+PlaybackStageName='upmix' value
 PolyphonicAnalysis.__enter__ method (self) -> PolyphonicAnalysis
 PolyphonicAnalysis.__exit__ method (self, *_exc: object) -> None
 PolyphonicAnalysis.analyze method (cls, samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, **config: object) -> Self
@@ -1508,7 +1539,7 @@ Project.add_clip method (self, track_id: int, start_ppq: float, length_ppq: floa
 Project.add_loop_recording_takes method (self, track_id: int, start_ppq: float, loop_length_ppq: float, audio: Sequence[float] | Sequence[Sequence[float]] | np.ndarray, *, audio_channels: int | None=None, audio_sample_rate: int, partial_tail: str='keep') -> ProjectLoopRecordingResult
 Project.add_midi_clip method (self, start_ppq: float, length_ppq: float) -> ProjectMidiClipResult
 Project.add_track method (self, kind: ProjectTrackKind='audio', name: str | None=None) -> int
-Project.analyze_tempo method (self, audio: Sequence[float] | np.ndarray, sample_rate: int, *, adaptive_tempo: bool | None=None, tempo_update_interval_beats: int | None=None, ramp_threshold: float | None=None, include_octave_candidates: bool | None=None) -> list[dict[str, object]]
+Project.analyze_tempo method (self, audio: Sequence[float] | np.ndarray, sample_rate: int, *, adaptive_tempo: bool | None=None, tempo_update_interval_beats: int | None=None, ramp_threshold: float | None=None, include_octave_candidates: bool | None=None) -> list[ProjectTempoCandidate]
 Project.annotate_chords method (self, chords: Sequence[Mapping[str, object]]) -> None
 Project.annotate_keys method (self, keys: Sequence[Mapping[str, object]]) -> None
 Project.annotate_sections method (self, sections: Sequence[ProjectSection]) -> None
@@ -1583,8 +1614,8 @@ Project.set_part_rig method (self, destination_id: int, part: int, *, mode: Part
 Project.set_program method (self, clip_id: int, program: int, *, bank_msb: int | None=None, bank_lsb: int | None=None, group: int=0, channel: int=0) -> None
 Project.set_sample_rate method (self, sample_rate: int) -> None
 Project.set_source_audio method (self, source_id: int, channels: Sequence[Sequence[float] | np.ndarray] | np.ndarray, sample_rate: int) -> None
-Project.set_tempo_segments method (self, segments: Sequence[Mapping[str, float]]) -> None
-Project.set_time_signatures method (self, segments: Sequence[Mapping[str, float]]) -> None
+Project.set_tempo_segments method (self, segments: Sequence[Mapping[str, float] | ProjectTempoSegment]) -> None
+Project.set_time_signatures method (self, segments: Sequence[Mapping[str, float] | ProjectTimeSignatureSegment]) -> None
 Project.set_track_gain method (self, track_id: int, gain: float) -> None
 Project.set_track_kind method (self, track_id: int, kind: ProjectTrackKind) -> None
 Project.set_track_midi_destination method (self, track_id: int, destination_id: int) -> None
@@ -1598,8 +1629,8 @@ Project.sound_font_manifest method (self, *, uri: str | None=None) -> list[Sf2Pr
 Project.sound_font_preset_count method (self, *, uri: str | None=None) -> int
 Project.sources method (self) -> list[ProjectSource]
 Project.split_clip method (self, clip_id: int, split_ppq: float) -> int
-Project.tempo_segments method (self) -> list[dict[str, float]]
-Project.time_signatures method (self) -> list[dict[str, float | int]]
+Project.tempo_segments method (self) -> list[ProjectTempoSegment]
+Project.time_signatures method (self) -> list[ProjectTimeSignatureSegment]
 Project.to_json method (self) -> str
 Project.to_json_bytes method (self) -> bytes
 Project.tracks method (self) -> list[ProjectTrack]
@@ -1770,6 +1801,17 @@ ProjectSourceKind='audio' value
 ProjectSourceKind='midi' value
 ProjectStemLayout='mono' value
 ProjectStemLayout='stereo' value
+ProjectTempoCandidate.bpm field required : float (member 1)
+ProjectTempoCandidate.confidence field required : float (member 2)
+ProjectTempoCandidate.first_time_signature field required : ProjectTimeSignatureSegment (member 5)
+ProjectTempoCandidate.label field required : ProjectTempoLabel (member 3)
+ProjectTempoCandidate.time_signature_count field required : int (member 4)
+ProjectTempoLabel='double' value
+ProjectTempoLabel='half' value
+ProjectTempoLabel='primary' value
+ProjectTempoSegment.bpm field required : float (member 2)
+ProjectTempoSegment.end_bpm field required : float (member 3)
+ProjectTempoSegment.start_ppq field required : float (member 1)
 ProjectTimeSignatureSegment.denominator field required : int (member 3)
 ProjectTimeSignatureSegment.numerator field required : int (member 2)
 ProjectTimeSignatureSegment.start_ppq field required : float (member 1)
@@ -1890,7 +1932,7 @@ RealtimeEngine.parameter_info method (self, id: int) -> ParameterInfo
 RealtimeEngine.parameters method (self) -> list[ParameterInfo]
 RealtimeEngine.play method (self, render_frame: int | None=None) -> None
 RealtimeEngine.pop_clip_page_request method (self) -> ClipPageRequest | None
-RealtimeEngine.prepare method (self, sample_rate: int, max_block_size: int | None=None, command_capacity: int | None=None, telemetry_capacity: int | None=None, max_channels: int | None=None) -> None
+RealtimeEngine.prepare method (self, sample_rate: int, max_block_size: int | None=None, *, command_capacity: int | None=None, telemetry_capacity: int | None=None, max_channels: int | None=None) -> None
 RealtimeEngine.prime_offline_parameters method (self, num_channels: int, block_size: int | None=None) -> None
 RealtimeEngine.process method signature 01 (self, channels: PlanarChannels, *, with_monitor: Literal[False]=False) -> list[np.ndarray]
 RealtimeEngine.process method signature 02 (self, channels: PlanarChannels, *, with_monitor: Literal[True]) -> EngineProcessWithMonitorResult
@@ -1951,7 +1993,7 @@ RealtimeEngine.set_external_midi_clock_enabled method (self, enabled: bool) -> N
 RealtimeEngine.set_graph method (self, spec: EngineGraphSpec) -> None
 RealtimeEngine.set_input_monitor method (self, monitor: EngineInputMonitor | EngineInputMonitorInput) -> None
 RealtimeEngine.set_input_track method (self, track_id: int) -> None
-RealtimeEngine.set_loop method (self, start_ppq: float, end_ppq: float, enabled: bool=True) -> None
+RealtimeEngine.set_loop method (self, start_ppq: float, end_ppq: float, *, enabled: bool=True) -> None
 RealtimeEngine.set_loop_from_markers method (self, start_marker_id: int, end_marker_id: int) -> None
 RealtimeEngine.set_markers method (self, markers: Sequence[EngineMarker | EngineMarkerInput]) -> list[EngineMarker]
 RealtimeEngine.set_metronome method (self, config: EngineMetronomeConfig) -> None
@@ -1977,9 +2019,9 @@ RealtimeEngine.set_strip_sidechain method (self, ref: StripRef, insert_index: in
 RealtimeEngine.set_strip_surround_pan method (self, ref: StripRef, *, azimuth: float=..., divergence: float=..., lfe: float=...) -> None
 RealtimeEngine.set_synth_instrument method (self, patch: SynthPatch | str | None=None, destination_id: int=0, *, sample_bank: SampleBank | None=None) -> None
 RealtimeEngine.set_tempo method (self, bpm: float) -> None
-RealtimeEngine.set_tempo_segments method (self, segments: Sequence[Mapping[str, float]]) -> None
+RealtimeEngine.set_tempo_segments method (self, segments: Sequence[Mapping[str, float] | ProjectTempoSegment]) -> None
 RealtimeEngine.set_time_signature method (self, numerator: int, denominator: int) -> None
-RealtimeEngine.set_time_signature_segments method (self, segments: Sequence[Mapping[str, float]]) -> None
+RealtimeEngine.set_time_signature_segments method (self, segments: Sequence[Mapping[str, float] | ProjectTimeSignatureSegment]) -> None
 RealtimeEngine.set_track_buses method (self, buses: Sequence[Mapping[str, object]]) -> None
 RealtimeEngine.set_track_lanes method (self, lanes: Sequence[Mapping[str, object]]) -> None
 RealtimeEngine.set_track_monitor_mode method (self, track_id: int, mode: EngineTrackMonitorMode, render_frame: int | None=None) -> None
@@ -2080,6 +2122,9 @@ RealtimeVoiceChangerConfig.vocoder_sibilance field optional : float = dataclasse
 RealtimeVoiceChangerConfig.voice_engine field optional : VoiceEngine = dataclasses.field(default_factory=_neutral_default('voice_engine')) (member 38)
 RealtimeVoiceChangerConfig.voice_engine_f0_min_hz field optional : float = dataclasses.field(default_factory=_neutral_default('voice_engine_f0_min_hz')) (member 39)
 RealtimeVoiceChangerConfig.wet_mix field optional : float = dataclasses.field(default_factory=_neutral_default('wet_mix')) (member 3)
+RealtimeVoiceChangerValidatePresetJsonResult.error field optional : str | None = None (member 3)
+RealtimeVoiceChangerValidatePresetJsonResult.normalized_json field optional : str | None = None (member 2)
+RealtimeVoiceChangerValidatePresetJsonResult.ok field required : bool (member 1)
 ReassignedSpectrogramResult.frequencies field required : NDArray[np.float32] (member 3)
 ReassignedSpectrogramResult.magnitude field required : NDArray[np.float32] (member 1)
 ReassignedSpectrogramResult.times field required : NDArray[np.float32] (member 2)
@@ -2488,13 +2533,16 @@ StreamingPlatform.target_lufs field required : float
 StreamingRetune.__enter__ method (self) -> StreamingRetune
 StreamingRetune.__exit__ method (self, exc_type: object, exc: object, tb: object) -> None
 StreamingRetune.close method (self) -> None
-StreamingRetune.config method (self) -> dict[str, float | int | None]
+StreamingRetune.config method (self) -> StreamingRetuneAppliedConfig
 StreamingRetune.grain_size_samples method (self) -> int
 StreamingRetune.latency_samples method (self) -> int
 StreamingRetune.prepare method (self, sample_rate: int, max_block_size: int) -> None
 StreamingRetune.process_mono method (self, samples: Sequence[float] | list[float] | np.ndarray) -> np.ndarray
 StreamingRetune.reset method (self) -> None
 StreamingRetune.set_config method (self, *, pitch_semitones: float | None=None, mix: float | None=None, grain_size_samples: int | None=None) -> None
+StreamingRetuneAppliedConfig.grain_size_samples field required : int | None (member 3)
+StreamingRetuneAppliedConfig.mix field required : float (member 2)
+StreamingRetuneAppliedConfig.pitch_semitones field required : float (member 1)
 SynthBodyType='brassBell' value
 SynthBodyType='default' value
 SynthBodyType='guitar' value
@@ -2647,6 +2695,16 @@ SynthWaveform='sawtooth' value
 SynthWaveform='sine' value
 SynthWaveform='square' value
 SynthWaveform='triangle' value
+SystemInfo.cpu field required : SystemInfoCpu (member 1)
+SystemInfo.memory field required : SystemInfoMemory (member 2)
+SystemInfo.parallel field required : SystemInfoParallel (member 3)
+SystemInfoCpu.logical_cores field required : int | None (member 1)
+SystemInfoCpu.physical_cores field required : int | None (member 2)
+SystemInfoMemory.available_gb field required : float | None (member 2)
+SystemInfoMemory.total_gb field required : float | None (member 1)
+SystemInfoParallel.enabled field required : bool (member 1)
+SystemInfoParallel.strategy field required : str (member 3)
+SystemInfoParallel.workers field required : int (member 2)
 TakeAlignment.mean_residual_frames field required : float (member 1)
 TakeAlignment.reference_frames field required : int (member 2)
 TakeAlignment.take_frames field required : int (member 3)
@@ -2709,19 +2767,34 @@ VectorscopeReport.mid field required : NDArray[np.float32] (member 1)
 VectorscopeReport.side field required : NDArray[np.float32] (member 2)
 VocalAnalysis.algorithm_id field required : str (member 6)
 VocalAnalysis.algorithm_version field required : int (member 7)
-VocalAnalysis.centered field optional : bool = True (member 12)
+VocalAnalysis.centered field required : bool (member 12)
 VocalAnalysis.f0_hz field required : NDArray[np.float32] (member 4)
-VocalAnalysis.fmax_hz field optional : float = 2093.0 (member 9)
-VocalAnalysis.fmin_hz field optional : float = 65.0 (member 8)
+VocalAnalysis.fmax_hz field required : float (member 9)
+VocalAnalysis.fmin_hz field required : float (member 8)
 VocalAnalysis.frame_length_samples field required : int (member 3)
 VocalAnalysis.frame_origin_sample field required : float (member 1)
-VocalAnalysis.min_note_ms field optional : float = 30.0 (member 14)
-VocalAnalysis.reference_hz field optional : float = 440.0 (member 15)
+VocalAnalysis.min_note_ms field required : float (member 14)
+VocalAnalysis.reference_hz field required : float (member 15)
 VocalAnalysis.samples_per_frame field required : float (member 2)
-VocalAnalysis.segmentation_threshold_cents field optional : float = 50.0 (member 13)
+VocalAnalysis.segmentation_threshold_cents field required : float (member 13)
 VocalAnalysis.voiced field required : NDArray[np.uint8] (member 5)
-VocalAnalysis.voiced_threshold field optional : float = 0.5 (member 11)
-VocalAnalysis.yin_threshold field optional : float = 0.1 (member 10)
+VocalAnalysis.voiced_threshold field required : float (member 11)
+VocalAnalysis.yin_threshold field required : float (member 10)
+VocalAnalysisInput.algorithm_id field optional : str | None = None (member 6)
+VocalAnalysisInput.algorithm_version field optional : int | None = None (member 7)
+VocalAnalysisInput.centered field optional : bool | None = None (member 12)
+VocalAnalysisInput.f0_hz field required : NDArray[np.float32] (member 4)
+VocalAnalysisInput.fmax_hz field optional : float | None = None (member 9)
+VocalAnalysisInput.fmin_hz field optional : float | None = None (member 8)
+VocalAnalysisInput.frame_length_samples field required : int (member 3)
+VocalAnalysisInput.frame_origin_sample field required : float (member 1)
+VocalAnalysisInput.min_note_ms field optional : float | None = None (member 14)
+VocalAnalysisInput.reference_hz field optional : float | None = None (member 15)
+VocalAnalysisInput.samples_per_frame field required : float (member 2)
+VocalAnalysisInput.segmentation_threshold_cents field optional : float | None = None (member 13)
+VocalAnalysisInput.voiced field required : NDArray[np.uint8] (member 5)
+VocalAnalysisInput.voiced_threshold field optional : float | None = None (member 11)
+VocalAnalysisInput.yin_threshold field optional : float | None = None (member 10)
 VocalAnalysisResult.analysis field required : VocalAnalysis (member 1)
 VocalAnalysisResult.analysis_sha256 field required : str (member 3)
 VocalAnalysisResult.sample_rate field required : int (member 5)
@@ -2736,7 +2809,8 @@ VocalCapabilities.profile_id field required : int (member 2)
 VocalEditDraft.__enter__ method (self) -> Self
 VocalEditDraft.__exit__ method signature 01 (self, exc_type: object, exc: object, tb: object) -> None
 VocalEditDraft.__exit__ method signature 02 (self, exc_type: Any, exc: Any, tb: Any) -> None
-VocalEditDraft.apply method (self, operations: Iterable[VocalOperation], expected_generation: int) -> VocalEditResult
+VocalEditDraft.apply method signature 01 (self, operations: Iterable[VocalOperation], expected_generation: int | None=...) -> VocalEditResult
+VocalEditDraft.apply method signature 02 (self, operations: Iterable[VocalOperation], expected_generation: int | None=None) -> VocalEditResult
 VocalEditDraft.cancel method (self) -> None
 VocalEditDraft.capture_render_snapshot method (self) -> VocalRenderSnapshot
 VocalEditDraft.close method (self) -> None
@@ -2937,6 +3011,7 @@ __init__ Articulation type : Articulation = Literal['poly', 'monoRetrigger', 'mo
 __init__ AssistSidecar type dataclass(frozen=True)
 __init__ BuiltinSynthConfig type dataclass(frozen=True)
 __init__ CancelCallback type : CancelCallback: TypeAlias = Callable[[], bool]
+__init__ ChordSymbolFields type dataclass(frozen=True, slots=True)
 __init__ ControllerAxis type : ControllerAxis = Literal['none', 'excitation', 'position', 'brightness', 'morph', 'loudness', 'pitchCents', 'vibratoDepth']
 __init__ ControllerInput type : ControllerInput = Literal['controlChange', 'channelPressure', 'polyPressure', 'pitchBend', 'velocity']
 __init__ ErrorCodeName type : ErrorCodeName = Literal['Ok', 'FileNotFound', 'InvalidFormat', 'DecodeFailed', 'InvalidParameter', 'OutOfMemory', 'NotSupported', 'InvalidState', 'Cancelled', 'EncodeFailed', 'AbiMismatch', 'StaleResult', 'Unknown']
@@ -2964,9 +3039,14 @@ __init__ PART_RIG_MODES export : PART_RIG_MODES: tuple[str, ...] = get_args(Part
 __init__ PartRigEntry type dataclass(frozen=True, slots=True)
 __init__ PartRigMode type : PartRigMode = Literal['bank', 'none', 'chain']
 __init__ PlanarChannels type : PlanarChannels: TypeAlias = Sequence[Sequence[float] | np.ndarray] | np.ndarray
+__init__ PlaybackDiagnostics type dataclass(frozen=True, slots=True)
+__init__ PlaybackInputLayout type : PlaybackInputLayout = Literal['mono', 'stereo', '5.1', '7.1']
+__init__ PlaybackLatency type dataclass(frozen=True, slots=True)
 __init__ PlaybackLoudnessMeter class (self, *, num_channels: int, sample_rate: int) -> None
 __init__ PlaybackRenderer class (self, config: PlaybackRendererConfig, *, sample_rate: int, hrtf: HrtfSet | None=None, max_block_size: int | None=None) -> None
 __init__ PlaybackRendererConfig type : PlaybackRendererConfig = dict[str, Any]
+__init__ PlaybackStageLatency type dataclass(frozen=True, slots=True)
+__init__ PlaybackStageName type : PlaybackStageName = Literal['reorder', 'dialogueLevel', 'upmix', 'loudness', 'nightMode', 'layoutConvert', 'speakerCalibration', 'bassManagement', 'binaural', 'roomEarly', 'roomLate', 'outputLimiter']
 __init__ PolyphonicAnalysis class (self, samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, n_fft: int | None=None, hop_length: int | None=None, win_length: int | None=None, cent_ref_hz: float | None=None, cents_per_bin: float | None=None, cent_max_hz: float | None=None, tonality: bool=True, salience_harmonics: int | None=None, f0_min_hz: float | None=None, f0_max_hz: float | None=None, salience_alpha_hz: float | None=None, salience_beta_hz: float | None=None, salience_inharmonicity: float | None=None, max_polyphony: int | None=None, min_frame_peak_ratio: float | None=None, min_separation_cents: float | None=None, subtraction_factor: float | None=None, max_jump_cents: float | None=None, min_ridge_peak_ratio: float | None=None, min_ridge_duration_ms: float | None=None, mask_harmonics: int | None=None, claim_lobes: float | None=None, inharmonicity: float | None=None, estimate_inharmonicity: bool=False, inharmonicity_min_partials: int | None=None, inharmonicity_max_residual_bins: float | None=None, inharmonicity_max_stretch: float | None=None, window_frames: int | None=None, min_partial_separation: float | None=None, max_fit_residual: float | None=None, max_weight_modulus: float | None=None, max_refine_hz: float | None=None, f0_tolerance_cents: float | None=None, segmentation_threshold_cents: float | None=None, min_note_ms: float | None=None, reference_hz: float | None=None, reattack_ratio: float | None=None) -> None
 __init__ ProgressCallback type : ProgressCallback: TypeAlias = Callable[[float, str], object]
 __init__ Project class bases (_ProjectEditMixin, _ProjectMidiMixin, _ProjectInspectionMixin, _ProjectRenderMixin) (self) -> None
@@ -2993,7 +3073,8 @@ __init__ ProjectPosition type dataclass(frozen=True, slots=True)
 __init__ ProjectSection type bases (TypedDict)
 __init__ ProjectSourceKind type : ProjectSourceKind: TypeAlias = Literal['audio', 'midi']
 __init__ ProjectStemLayout type : ProjectStemLayout: TypeAlias = Literal['mono', 'stereo']
-__init__ ProjectTimeSignatureSegment type dataclass(frozen=True, slots=True)
+__init__ ProjectTempoCandidate type dataclass(frozen=True, slots=True)
+__init__ ProjectTempoLabel type : ProjectTempoLabel: TypeAlias = Literal['primary', 'half', 'double']
 __init__ ProjectTrackKind type : ProjectTrackKind: TypeAlias = Literal['audio', 'midi', 'aux']
 __init__ SampleBank class (self) -> None
 __init__ SampleDescLoopMode type : SampleDescLoopMode = Literal['none', 'continuous', 'keyDown']
@@ -3042,6 +3123,7 @@ __init__ analyzer PercussiveEventInput type dataclasses.dataclass(frozen=True, k
 __init__ analyzer PitchCorrectionMode type : PitchCorrectionMode: TypeAlias = Literal['off', 'auto', 'robot']
 __init__ analyzer PitchDecompositionResult type dataclasses.dataclass(frozen=True)
 __init__ analyzer RealtimeVoiceChanger class (self, sample_rate: int, *, num_channels: int, config: VoicePresetId | RealtimeVoiceChangerPreset | RealtimeVoiceChangerConfig='neutralMonitor', max_block_size: int | None=None) -> None
+__init__ analyzer RealtimeVoiceChangerValidatePresetJsonResult type dataclasses.dataclass(frozen=True, slots=True)
 __init__ analyzer ReverbVariation type : ReverbVariation: TypeAlias = Literal['reverb', 'echo', 'tempoDelay', 'dubEcho']
 __init__ analyzer ScaleKind type : ScaleKind: TypeAlias = Literal['major', 'naturalMinor', 'chromatic']
 __init__ analyzer SilenceCommonReport type dataclass(frozen=True, slots=True)
@@ -3050,6 +3132,7 @@ __init__ analyzer SplitSilenceCommonWithReportResult type dataclass(frozen=True,
 __init__ analyzer StreamingEqualizer class (self, *, sample_rate: int, max_block_size: int | None=None) -> None
 __init__ analyzer StreamingMasteringChain class (self, config: MasteringChainConfigInput | None=None, *, sample_rate: int, num_channels: int, max_block_size: int | None=None, loudness_static_gain_db: float | None=None, loudness_static_gain_peak_dbtp: float | None=None) -> None
 __init__ analyzer StreamingRetune class (self, *, pitch_semitones: float=0.0, mix: float=1.0, grain_size_samples: int | None=None) -> None
+__init__ analyzer StreamingRetuneAppliedConfig type dataclasses.dataclass(frozen=True, slots=True)
 __init__ analyzer TranscribeResult type dataclasses.dataclass(frozen=True)
 __init__ analyzer TrimResult type dataclass(frozen=True, slots=True, eq=False)
 __init__ analyzer VocoderCarrierSource type : VocoderCarrierSource: TypeAlias = Literal['internal', 'external']
@@ -3060,39 +3143,39 @@ __init__ analyzer amplitude_to_db function signature 01 (values: _FloatSamples, 
 __init__ analyzer amplitude_to_db function signature 02 (values: Sequence[float] | list[float], ref: float=1.0, amin: float=1e-05, top_db: float=80.0) -> np.ndarray
 __init__ analyzer analyze function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, bpm_min: float | None=None, bpm_max: float | None=None, start_bpm: float=120.0, use_triads_only: bool=True, use_hpss: bool=False, chroma_high_pass_hz: float=80.0, use_bass_weighted: bool=True, chroma_hop_multiplier: int=4, use_chord_hmm: bool=True, use_chord_key_context: bool=False, chord_hmm_beam_width: int=24, detect_chord_inversions: bool=False, adaptive_tempo: bool=False, tempo_update_interval_beats: int=8, compute_tempo_curve: bool=False, meter_candidate_numerators: Sequence[int] | None=None, meter_denominator: int=4, tuning_cents: float | str='auto', on_progress: _ProgressCallback | None=None, cancel: _CancelCallback | None=None) -> AnalysisResult
 __init__ analyzer analyze function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, bpm_min: float | None=None, bpm_max: float | None=None, start_bpm: float=120.0, use_triads_only: bool=True, use_hpss: bool=False, chroma_high_pass_hz: float=80.0, use_bass_weighted: bool=True, chroma_hop_multiplier: int=4, use_chord_hmm: bool=True, use_chord_key_context: bool=False, chord_hmm_beam_width: int=24, detect_chord_inversions: bool=False, adaptive_tempo: bool=False, tempo_update_interval_beats: int=8, compute_tempo_curve: bool=False, meter_candidate_numerators: Sequence[int] | None=None, meter_denominator: int=4, tuning_cents: float | str='auto', on_progress: ProgressCallback | None=None, cancel: CancelCallback | None=None) -> AnalysisResult
-__init__ analyzer analyze_bpm function signature 01 (samples: _FloatSamples, sample_rate: int, bpm_min: float | None=None, bpm_max: float | None=None, n_fft: int=2048, hop_length: int=512, max_candidates: int=5) -> BpmAnalysisResult
-__init__ analyzer analyze_bpm function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, bpm_min: float | None=None, bpm_max: float | None=None, n_fft: int=2048, hop_length: int=512, max_candidates: int=5) -> BpmAnalysisResult
-__init__ analyzer analyze_dynamics function signature 01 (samples: _FloatSamples, sample_rate: int, window_sec: float=0.4, hop_length: int=512, compression_threshold_db: float=6.0) -> DynamicsResult
-__init__ analyzer analyze_dynamics function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, window_sec: float=0.4, hop_length: int=512, compression_threshold_db: float=6.0) -> DynamicsResult
-__init__ analyzer analyze_impulse_response function signature 01 (samples: _FloatSamples, sample_rate: int, n_octave_bands: int=6, min_decay_db: float=30.0) -> AcousticResult
-__init__ analyzer analyze_impulse_response function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_octave_bands: int=6, min_decay_db: float=30.0) -> AcousticResult
-__init__ analyzer analyze_melody function signature 01 (samples: _FloatSamples, sample_rate: int, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, frame_length: int=2048, hop_length: int=256, threshold: float=0.1, use_pyin: bool=False, center: bool=True) -> MelodyResult
-__init__ analyzer analyze_melody function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, frame_length: int=2048, hop_length: int=256, threshold: float=0.1, use_pyin: bool=False, center: bool=True) -> MelodyResult
-__init__ analyzer analyze_rhythm function signature 01 (samples: _FloatSamples, sample_rate: int, bpm_min: float | None=None, bpm_max: float | None=None, start_bpm: float=120.0, n_fft: int=2048, hop_length: int=512) -> RhythmResult
-__init__ analyzer analyze_rhythm function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, bpm_min: float | None=None, bpm_max: float | None=None, start_bpm: float=120.0, n_fft: int=2048, hop_length: int=512) -> RhythmResult
-__init__ analyzer analyze_sections function signature 01 (samples: _FloatSamples, sample_rate: int, n_fft: int=2048, hop_length: int=512, min_section_sec: float=4.0, threshold: float | None=None) -> SectionAnalysis
-__init__ analyzer analyze_sections function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_fft: int=2048, hop_length: int=512, min_section_sec: float=4.0, threshold: float | None=None) -> SectionAnalysis
-__init__ analyzer analyze_timbre function signature 01 (samples: _FloatSamples, sample_rate: int, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_mfcc: int=13, window_sec: float=0.5) -> TimbreResult
-__init__ analyzer analyze_timbre function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_mfcc: int=13, window_sec: float=0.5) -> TimbreResult
+__init__ analyzer analyze_bpm function signature 01 (samples: _FloatSamples, sample_rate: int, *, bpm_min: float | None=None, bpm_max: float | None=None, n_fft: int=2048, hop_length: int=512, max_candidates: int=5) -> BpmAnalysisResult
+__init__ analyzer analyze_bpm function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, bpm_min: float | None=None, bpm_max: float | None=None, n_fft: int=2048, hop_length: int=512, max_candidates: int=5) -> BpmAnalysisResult
+__init__ analyzer analyze_dynamics function signature 01 (samples: _FloatSamples, sample_rate: int, *, window_sec: float=0.4, hop_length: int=512, compression_threshold_db: float=6.0) -> DynamicsResult
+__init__ analyzer analyze_dynamics function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, window_sec: float=0.4, hop_length: int=512, compression_threshold_db: float=6.0) -> DynamicsResult
+__init__ analyzer analyze_impulse_response function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_octave_bands: int=6, min_decay_db: float=30.0) -> AcousticResult
+__init__ analyzer analyze_impulse_response function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_octave_bands: int=6, min_decay_db: float=30.0) -> AcousticResult
+__init__ analyzer analyze_melody function signature 01 (samples: _FloatSamples, sample_rate: int, *, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, frame_length: int=2048, hop_length: int=256, threshold: float=0.1, use_pyin: bool=False, center: bool=True) -> MelodyResult
+__init__ analyzer analyze_melody function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, frame_length: int=2048, hop_length: int=256, threshold: float=0.1, use_pyin: bool=False, center: bool=True) -> MelodyResult
+__init__ analyzer analyze_rhythm function signature 01 (samples: _FloatSamples, sample_rate: int, *, bpm_min: float | None=None, bpm_max: float | None=None, start_bpm: float=120.0, n_fft: int=2048, hop_length: int=512) -> RhythmResult
+__init__ analyzer analyze_rhythm function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, bpm_min: float | None=None, bpm_max: float | None=None, start_bpm: float=120.0, n_fft: int=2048, hop_length: int=512) -> RhythmResult
+__init__ analyzer analyze_sections function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, min_section_sec: float=4.0, threshold: float | None=None) -> SectionAnalysis
+__init__ analyzer analyze_sections function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, min_section_sec: float=4.0, threshold: float | None=None) -> SectionAnalysis
+__init__ analyzer analyze_timbre function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_mfcc: int=13, window_sec: float=0.5) -> TimbreResult
+__init__ analyzer analyze_timbre function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_mfcc: int=13, window_sec: float=0.5) -> TimbreResult
 __init__ analyzer assign_note_targets function (notes: Sequence[NoteObject], sample_rate: int, targets: Sequence[NoteTarget], *, unmatched_policy: str='leave', min_overlap_ratio: float | None=None, max_correction_semitones: float | None=None) -> AssignNoteTargetsResult
 __init__ analyzer audio NormalizeMode type : NormalizeMode: TypeAlias = Literal['peak', 'rms']
 __init__ analyzer audio RealtimeVoiceChangerConfig type dataclasses.dataclass(frozen=True)
 __init__ analyzer audio RealtimeVoiceChangerPreset type : RealtimeVoiceChangerPreset = dict[str, Any]
-__init__ analyzer auto_tune function signature 01 (samples: _FloatSamples, sample_rate: int, key: str | Key | Mapping[str, object] | tuple[PitchClass, KeyMode]='detect', *, retune_amount: float | None=None, retune_speed_ms: float | None=None, vibrato_threshold_cents: float | None=None, max_correction_semitones: float | None=None, scale_reference_midi: float | None=None) -> AutoTuneResult
-__init__ analyzer auto_tune function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, key: str | Key | Mapping[str, object] | tuple[PitchClass, KeyMode]='detect', *, retune_amount: float | None=None, retune_speed_ms: float | None=None, vibrato_threshold_cents: float | None=None, max_correction_semitones: float | None=None, scale_reference_midi: float | None=None) -> AutoTuneResult
-__init__ analyzer bass_chroma function signature 01 (samples: _FloatSamples, sample_rate: int, hop_length: int=512, n_chroma: int=12) -> ChromaResult
-__init__ analyzer bass_chroma function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, hop_length: int=512, n_chroma: int=12) -> ChromaResult
+__init__ analyzer auto_tune function signature 01 (samples: _FloatSamples, sample_rate: int, *, key: str | Key | Mapping[str, object] | tuple[PitchClass, KeyMode]='detect', retune_amount: float | None=None, retune_speed_ms: float | None=None, vibrato_threshold_cents: float | None=None, max_correction_semitones: float | None=None, scale_reference_midi: float | None=None) -> AutoTuneResult
+__init__ analyzer auto_tune function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, key: str | Key | Mapping[str, object] | tuple[PitchClass, KeyMode]='detect', retune_amount: float | None=None, retune_speed_ms: float | None=None, vibrato_threshold_cents: float | None=None, max_correction_semitones: float | None=None, scale_reference_midi: float | None=None) -> AutoTuneResult
+__init__ analyzer bass_chroma function signature 01 (samples: _FloatSamples, sample_rate: int, *, hop_length: int=512, n_chroma: int=12) -> ChromaResult
+__init__ analyzer bass_chroma function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, hop_length: int=512, n_chroma: int=12) -> ChromaResult
 __init__ analyzer biquad_filter function signature 01 (samples: _FloatSamples, sample_rate: int, *, type: BiquadFilterType, order: int=2, zero_phase: bool=False, cutoff_hz: float | None=None, center_hz: float | None=None, bandwidth_hz: float | None=None) -> np.ndarray[Any, Any]
 __init__ analyzer biquad_filter function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, type: BiquadFilterType, order: int=2, zero_phase: bool=False, cutoff_hz: float | None=None, center_hz: float | None=None, bandwidth_hz: float | None=None) -> np.ndarray
 __init__ analyzer capabilities function () -> Capabilities
 __init__ analyzer capability_catalog function () -> CapabilityCatalog
 __init__ analyzer chirp function signature 01 (fmin: float=440.0, fmax: float=880.0, sr: int=22050, duration: float=1.0, linear: bool=False) -> np.ndarray[Any, Any]
 __init__ analyzer chirp function signature 02 (fmin: float=440.0, fmax: float=880.0, sr: int=22050, duration: float=1.0, linear: bool=False) -> np.ndarray
-__init__ analyzer chord_functional_analysis function signature 01 (samples: _FloatSamples, sample_rate: int, key_root: PitchClass, key_mode: KeyMode='major', min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> list[FunctionalChord]
-__init__ analyzer chord_functional_analysis function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, key_root: PitchClass, key_mode: KeyMode='major', min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> list[FunctionalChord]
+__init__ analyzer chord_functional_analysis function signature 01 (samples: _FloatSamples, sample_rate: int, key_root: PitchClass, *, key_mode: KeyMode='major', min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> list[FunctionalChord]
+__init__ analyzer chord_functional_analysis function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, key_root: PitchClass, *, key_mode: KeyMode='major', min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> list[FunctionalChord]
 __init__ analyzer chord_functions function (chords: ChordAnalysisResult | Sequence[Chord], key: Key | Mapping[str, object] | tuple[PitchClass, KeyMode]) -> list[FunctionalChord]
-__init__ analyzer chroma function signature 01 (samples: _FloatSamples, sample_rate: int, n_fft: int=2048, hop_length: int=512) -> ChromaResult
-__init__ analyzer chroma function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_fft: int=2048, hop_length: int=512) -> ChromaResult
+__init__ analyzer chroma function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512) -> ChromaResult
+__init__ analyzer chroma function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512) -> ChromaResult
 __init__ analyzer chroma_cens function signature 01 (samples: _FloatSamples, sr: int=22050, hop_length: int=512, n_chroma: int=12, bins_per_octave: int=36) -> ChromaResult
 __init__ analyzer chroma_cens function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, hop_length: int=512, n_chroma: int=12, bins_per_octave: int=36) -> ChromaResult
 __init__ analyzer chroma_cqt function signature 01 (samples: _FloatSamples, sr: int=22050, hop_length: int=512, n_chroma: int=12, bins_per_octave: int=36) -> ChromaResult
@@ -3101,10 +3184,10 @@ __init__ analyzer clicks function signature 01 (times: _FloatSamples, sr: int=22
 __init__ analyzer clicks function signature 02 (times: Sequence[float] | list[float], sr: int=22050, length: int | None=None, click_freq: float=1000.0, click_duration: float=0.1) -> np.ndarray
 __init__ analyzer cqt function signature 01 (samples: _FloatSamples, sr: int=22050, hop_length: int=512, fmin: float=32.70319566257483, n_bins: int=84, bins_per_octave: int=12, filter_scale: float=1.0) -> CqtResult
 __init__ analyzer cqt function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, hop_length: int=512, fmin: float=32.70319566257483, n_bins: int=84, bins_per_octave: int=12, filter_scale: float=1.0) -> CqtResult
-__init__ analyzer cqt_to_audio function signature 01 (magnitude: npt.ArrayLike, sample_rate: int, hop_length: int=512, fmin_hz: float=32.70319566257483, bins_per_octave: int=12, n_iter: int=32) -> np.ndarray[Any, Any]
-__init__ analyzer cqt_to_audio function signature 02 (magnitude: npt.ArrayLike, sample_rate: int, hop_length: int=512, fmin_hz: float=32.70319566257483, bins_per_octave: int=12, n_iter: int=32) -> np.ndarray
-__init__ analyzer cyclic_tempogram function signature 01 (onset_envelope: _FloatSamples, sample_rate: int, hop_length: int=512, win_length: int=384, bpm_min: float=60.0, n_bins: int=60) -> np.ndarray[Any, Any]
-__init__ analyzer cyclic_tempogram function signature 02 (onset_envelope: Sequence[float] | list[float], sample_rate: int, hop_length: int=512, win_length: int=384, bpm_min: float=60.0, n_bins: int=60) -> np.ndarray
+__init__ analyzer cqt_to_audio function signature 01 (magnitude: npt.ArrayLike, sample_rate: int, *, hop_length: int=512, fmin_hz: float=32.70319566257483, bins_per_octave: int=12, n_iter: int=32) -> np.ndarray[Any, Any]
+__init__ analyzer cqt_to_audio function signature 02 (magnitude: npt.ArrayLike, sample_rate: int, *, hop_length: int=512, fmin_hz: float=32.70319566257483, bins_per_octave: int=12, n_iter: int=32) -> np.ndarray
+__init__ analyzer cyclic_tempogram function signature 01 (onset_envelope: _FloatSamples, sample_rate: int, *, hop_length: int=512, win_length: int=384, bpm_min: float=60.0, n_bins: int=60) -> np.ndarray[Any, Any]
+__init__ analyzer cyclic_tempogram function signature 02 (onset_envelope: Sequence[float] | list[float], sample_rate: int, *, hop_length: int=512, win_length: int=384, bpm_min: float=60.0, n_bins: int=60) -> np.ndarray
 __init__ analyzer db_to_amplitude function signature 01 (values: _FloatSamples, ref: float=1.0) -> np.ndarray[Any, Any]
 __init__ analyzer db_to_amplitude function signature 02 (values: Sequence[float] | list[float], ref: float=1.0) -> np.ndarray
 __init__ analyzer db_to_power function signature 01 (values: _FloatSamples, ref: float=1.0) -> np.ndarray[Any, Any]
@@ -3113,28 +3196,28 @@ __init__ analyzer decompose function signature 01 (s: _FloatSamples, n_features:
 __init__ analyzer decompose function signature 02 (s: Sequence[float] | list[float], n_features: int, n_frames: int, n_components: int, n_iter: int | None=None, beta: float=2.0, init: NmfInit | None=None) -> DecomposeResult
 __init__ analyzer decompose_note_pitch function signature 01 (f0_hz: _FloatSamples, frame_rate: float, median_hz: float | None, *, voiced: IntSamples | None=None, vibrato_cutoff_hz: float | None=None) -> PitchDecompositionResult
 __init__ analyzer decompose_note_pitch function signature 02 (f0_hz: Sequence[float] | list[float] | np.ndarray, frame_rate: float, median_hz: float | None, *, voiced: Sequence[int] | list[int] | np.ndarray | None=None, vibrato_cutoff_hz: float | None=None) -> PitchDecompositionResult
-__init__ analyzer decompose_stems function signature 01 (samples: _FloatSamples, sample_rate: int, n_components: int | None=None, n_fft: int | None=None, hop_length: int | None=None, n_iter: int | None=None, beta: float | None=None, init: NmfInit | None=None, mask_power: float | None=None) -> DecomposeStemsResult
-__init__ analyzer decompose_stems function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_components: int | None=None, n_fft: int | None=None, hop_length: int | None=None, n_iter: int | None=None, beta: float | None=None, init: NmfInit | None=None, mask_power: float | None=None) -> DecomposeStemsResult
-__init__ analyzer decompose_stems_linked function signature 01 (channels: PlanarChannels, sample_rate: int, n_components: int | None=None, n_fft: int | None=None, hop_length: int | None=None, n_iter: int | None=None, beta: float | None=None, init: NmfInit | None=None, mask_power: float | None=None) -> DecomposeStemsLinkedResult
-__init__ analyzer decompose_stems_linked function signature 02 (channels: Sequence[Sequence[float] | np.ndarray] | np.ndarray, sample_rate: int, n_components: int | None=None, n_fft: int | None=None, hop_length: int | None=None, n_iter: int | None=None, beta: float | None=None, init: NmfInit | None=None, mask_power: float | None=None) -> DecomposeStemsLinkedResult
+__init__ analyzer decompose_stems function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_components: int | None=None, n_fft: int | None=None, hop_length: int | None=None, n_iter: int | None=None, beta: float | None=None, init: NmfInit | None=None, mask_power: float | None=None) -> DecomposeStemsResult
+__init__ analyzer decompose_stems function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_components: int | None=None, n_fft: int | None=None, hop_length: int | None=None, n_iter: int | None=None, beta: float | None=None, init: NmfInit | None=None, mask_power: float | None=None) -> DecomposeStemsResult
+__init__ analyzer decompose_stems_linked function signature 01 (channels: PlanarChannels, sample_rate: int, *, n_components: int | None=None, n_fft: int | None=None, hop_length: int | None=None, n_iter: int | None=None, beta: float | None=None, init: NmfInit | None=None, mask_power: float | None=None) -> DecomposeStemsLinkedResult
+__init__ analyzer decompose_stems_linked function signature 02 (channels: Sequence[Sequence[float] | np.ndarray] | np.ndarray, sample_rate: int, *, n_components: int | None=None, n_fft: int | None=None, hop_length: int | None=None, n_iter: int | None=None, beta: float | None=None, init: NmfInit | None=None, mask_power: float | None=None) -> DecomposeStemsLinkedResult
 __init__ analyzer deemphasis function signature 01 (samples: _FloatSamples, coef: float=0.97, zi: float | None=None) -> np.ndarray[Any, Any]
 __init__ analyzer deemphasis function signature 02 (samples: Sequence[float] | list[float], coef: float=0.97, zi: float | None=None) -> np.ndarray
-__init__ analyzer detect_acoustic function signature 01 (samples: _FloatSamples, sample_rate: int, n_octave_bands: int=6, n_third_octave_subbands: int=24, min_decay_db: float=30.0, noise_floor_margin_db: float=10.0) -> AcousticResult
-__init__ analyzer detect_acoustic function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_octave_bands: int=6, n_third_octave_subbands: int=24, min_decay_db: float=30.0, noise_floor_margin_db: float=10.0) -> AcousticResult
+__init__ analyzer detect_acoustic function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_octave_bands: int=6, n_third_octave_subbands: int=24, min_decay_db: float=30.0, noise_floor_margin_db: float=10.0) -> AcousticResult
+__init__ analyzer detect_acoustic function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_octave_bands: int=6, n_third_octave_subbands: int=24, min_decay_db: float=30.0, noise_floor_margin_db: float=10.0) -> AcousticResult
 __init__ analyzer detect_beats function signature 01 (samples: _FloatSamples, sample_rate: int, *, bpm_min: float | None=None, bpm_max: float | None=None) -> np.ndarray[Any, Any]
 __init__ analyzer detect_beats function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, bpm_min: float | None=None, bpm_max: float | None=None) -> np.ndarray
 __init__ analyzer detect_boundaries function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, kernel_size: int=64, threshold: float=0.3, absolute_threshold: float=0.005, n_mfcc: int=13, n_chroma: int=12, peak_distance_sec: float=2.0, reference_window_sec: float=60.0, use_mfcc: bool=True, use_chroma: bool=True) -> BoundaryResult
 __init__ analyzer detect_boundaries function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, kernel_size: int=64, threshold: float=0.3, absolute_threshold: float=0.005, n_mfcc: int=13, n_chroma: int=12, peak_distance_sec: float=2.0, reference_window_sec: float=60.0, use_mfcc: bool=True, use_chroma: bool=True) -> BoundaryResult
 __init__ analyzer detect_bpm function signature 01 (samples: _FloatSamples, sample_rate: int, *, bpm_min: float | None=None, bpm_max: float | None=None) -> float | None
 __init__ analyzer detect_bpm function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, bpm_min: float | None=None, bpm_max: float | None=None) -> float | None
-__init__ analyzer detect_chords function signature 01 (samples: _FloatSamples, sample_rate: int, min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, key_root: PitchClass=PitchClass.C, key_mode: KeyMode='major', detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> ChordAnalysisResult
-__init__ analyzer detect_chords function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, key_root: PitchClass=PitchClass.C, key_mode: KeyMode='major', detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> ChordAnalysisResult
+__init__ analyzer detect_chords function signature 01 (samples: _FloatSamples, sample_rate: int, *, min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, key_root: PitchClass=PitchClass.C, key_mode: KeyMode='major', detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> ChordAnalysisResult
+__init__ analyzer detect_chords function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, min_duration_sec: float=0.3, smoothing_window_sec: float=2.0, threshold: float=0.5, use_triads_only: bool=True, n_fft: int=2048, hop_length: int=512, use_beat_sync: bool=True, use_hmm: bool=True, hmm_beam_width: int=24, use_key_context: bool=False, key_root: PitchClass=PitchClass.C, key_mode: KeyMode='major', detect_inversions: bool=False, chroma_method: ChordChromaMethod='cqt', tuning_cents: float | str='auto') -> ChordAnalysisResult
 __init__ analyzer detect_downbeats function signature 01 (samples: _FloatSamples, sample_rate: int) -> np.ndarray[Any, Any]
 __init__ analyzer detect_downbeats function signature 02 (samples: Sequence[float] | list[float], sample_rate: int) -> np.ndarray
-__init__ analyzer detect_key function signature 01 (samples: _FloatSamples, sample_rate: int, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> KeyDetection
-__init__ analyzer detect_key function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> KeyDetection
-__init__ analyzer detect_key_candidates function signature 01 (samples: _FloatSamples, sample_rate: int, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> list[KeyCandidate]
-__init__ analyzer detect_key_candidates function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> list[KeyCandidate]
+__init__ analyzer detect_key function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> KeyDetection
+__init__ analyzer detect_key function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> KeyDetection
+__init__ analyzer detect_key_candidates function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> list[KeyCandidate]
+__init__ analyzer detect_key_candidates function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, use_hpss: bool=False, loudness_weighted: bool=False, chroma_high_pass_hz: float=80.0, modes: Sequence[KeyMode] | str | None=None, profile: KeyProfile | None=None, genre_hint: GenreHint | None=None, tuning_cents: float | str='auto') -> list[KeyCandidate]
 __init__ analyzer detect_onsets function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, threshold: float | None=None, pre_max: int=1, post_max: int=1, pre_avg: int=3, post_avg: int=4, delta: float=0.06, wait: int=1, backtrack: bool=False, backtrack_range: int=10) -> np.ndarray[Any, Any]
 __init__ analyzer detect_onsets function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, threshold: float | None=None, pre_max: int=1, post_max: int=1, pre_avg: int=3, post_avg: int=4, delta: float=0.06, wait: int=1, backtrack: bool=False, backtrack_range: int=10) -> np.ndarray
 __init__ analyzer ebur128_loudness_range_lu function signature 01 (samples: _FloatSamples, sample_rate: int) -> float | None
@@ -3151,8 +3234,8 @@ __init__ analyzer extract_percussive_events function signature 01 (samples: _Flo
 __init__ analyzer extract_percussive_events function signature 02 (samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, n_fft: int | None=None, hop_length: int | None=None, hpss_kernel_harmonic: int | None=None, hpss_kernel_percussive: int | None=None, onset_wait: int | None=None, onset_delta: float | None=None, max_event_ms: float | None=None, min_percussive_ratio: float | None=None) -> list[PercussiveEvent]
 __init__ analyzer fade function signature 01 (samples: _FloatSamples, sample_rate: int, *, fade_in_sec: float=0.0, fade_out_sec: float=0.0) -> np.ndarray[Any, Any]
 __init__ analyzer fade function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, fade_in_sec: float=0.0, fade_out_sec: float=0.0) -> np.ndarray
-__init__ analyzer fix_frames function signature 01 (frames: IntSamples, x_min: int=0, x_max: int | None=None, pad: bool=True) -> np.ndarray[Any, Any]
-__init__ analyzer fix_frames function signature 02 (frames: Sequence[int] | list[int], x_min: int=0, x_max: int | None=None, pad: bool=True) -> np.ndarray
+__init__ analyzer fix_frames function signature 01 (frames: IntSamples, *, x_min: int=0, x_max: int | None=None, pad: bool=True) -> np.ndarray[Any, Any]
+__init__ analyzer fix_frames function signature 02 (frames: Sequence[int] | list[int], *, x_min: int=0, x_max: int | None=None, pad: bool=True) -> np.ndarray
 __init__ analyzer fix_length function signature 01 (values: _FloatSamples, target_size: int, pad_value: float=0.0) -> np.ndarray[Any, Any]
 __init__ analyzer fix_length function signature 02 (values: Sequence[float] | list[float], target_size: int, pad_value: float=0.0) -> np.ndarray
 __init__ analyzer fourier_tempogram function signature 01 (onset_envelope: _FloatSamples, sr: int=22050, hop_length: int=512, win_length: int=384, center: bool=True) -> np.ndarray[Any, Any]
@@ -3161,12 +3244,12 @@ __init__ analyzer frame_signal function signature 01 (samples: _FloatSamples, fr
 __init__ analyzer frame_signal function signature 02 (samples: Sequence[float] | list[float], frame_length: int, hop_length: int) -> np.ndarray
 __init__ analyzer frames_to_samples function (frames: int, hop_length: int=512, n_fft: int | None=None) -> int
 __init__ analyzer frames_to_time function (frames: int, sr: int=22050, hop_length: int=512) -> float
-__init__ analyzer griffin_lim function signature 01 (magnitude: npt.ArrayLike, sample_rate: int, n_fft: int | None=None, hop_length: int | None=None, n_iter: int=32, momentum: float=0.99) -> np.ndarray[Any, Any]
-__init__ analyzer griffin_lim function signature 02 (magnitude: npt.ArrayLike, sample_rate: int, n_fft: int | None=None, hop_length: int | None=None, n_iter: int=32, momentum: float=0.99) -> np.ndarray
+__init__ analyzer griffin_lim function signature 01 (magnitude: npt.ArrayLike, sample_rate: int, *, n_fft: int | None=None, hop_length: int | None=None, n_iter: int=32, momentum: float=0.99) -> np.ndarray[Any, Any]
+__init__ analyzer griffin_lim function signature 02 (magnitude: npt.ArrayLike, sample_rate: int, *, n_fft: int | None=None, hop_length: int | None=None, n_iter: int=32, momentum: float=0.99) -> np.ndarray
 __init__ analyzer harmonic function signature 01 (samples: _FloatSamples, sample_rate: int) -> np.ndarray[Any, Any]
 __init__ analyzer harmonic function signature 02 (samples: Sequence[float] | list[float], sample_rate: int) -> np.ndarray
-__init__ analyzer hpss function signature 01 (samples: _FloatSamples, sample_rate: int, kernel_harmonic: int=31, kernel_percussive: int=31, n_fft: int=2048, hop_length: int | None=None, hard_mask: bool=False, with_residual: bool=False) -> HpssResult
-__init__ analyzer hpss function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, kernel_harmonic: int=31, kernel_percussive: int=31, n_fft: int=_DEFAULT_EFFECT_N_FFT, hop_length: int | None=None, hard_mask: bool=False, with_residual: bool=False) -> HpssResult
+__init__ analyzer hpss function signature 01 (samples: _FloatSamples, sample_rate: int, *, kernel_harmonic: int=31, kernel_percussive: int=31, n_fft: int=2048, hop_length: int | None=None, hard_mask: bool=False, with_residual: bool=False) -> HpssResult
+__init__ analyzer hpss function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, kernel_harmonic: int=31, kernel_percussive: int=31, n_fft: int=_DEFAULT_EFFECT_N_FFT, hop_length: int | None=None, hard_mask: bool=False, with_residual: bool=False) -> HpssResult
 __init__ analyzer hybrid_cqt function signature 01 (samples: _FloatSamples, sr: int=22050, hop_length: int=512, fmin: float=32.70319566257483, n_bins: int=84, bins_per_octave: int=12, filter_scale: float=1.0) -> CqtResult
 __init__ analyzer hybrid_cqt function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, hop_length: int=512, fmin: float=32.70319566257483, n_bins: int=84, bins_per_octave: int=12, filter_scale: float=1.0) -> CqtResult
 __init__ analyzer hz_to_mel function (hz: float) -> float
@@ -3184,37 +3267,35 @@ __init__ analyzer master_audio function signature 01 (samples: _FloatSamples, sa
 __init__ analyzer master_audio function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, preset: str | None=None, overrides: MasteringChainConfigInput | None=None, on_progress: Callable[[float, str], None] | None=None, cancel: Callable[[], bool] | None=None) -> MasteringChainResult
 __init__ analyzer master_audio_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, preset: MasteringPreset | None=None, overrides: MasteringChainConfigInput | None=None, on_progress: _ProgressCallback | None=None, cancel: _CancelCallback | None=None) -> MasteringChainStereoResult
 __init__ analyzer master_audio_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, *, preset: str | None=None, overrides: MasteringChainConfigInput | None=None, on_progress: Callable[[float, str], None] | None=None, cancel: Callable[[], bool] | None=None) -> MasteringChainStereoResult
-__init__ analyzer mastering function signature 01 (samples: _FloatSamples, sample_rate: int, target_lufs: float=-14.0, ceiling_dbtp: float=-1.0, true_peak_oversample: int | None=None, release_ms: float | None=None, apply_gain_at_input_rate: bool=False) -> MasteringResult
-__init__ analyzer mastering function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, target_lufs: float=-14.0, ceiling_dbtp: float=-1.0, true_peak_oversample: int | None=None, release_ms: float | None=None, apply_gain_at_input_rate: bool=False) -> MasteringResult
 __init__ analyzer mastering_ab_match_loudness function signature 01 (source: _FloatSamples, reference: _FloatSamples, sample_rate: int, *, reference_sample_rate: int | None=None) -> LoudnessMatchResult
 __init__ analyzer mastering_ab_match_loudness function signature 02 (source: Sequence[float] | list[float] | np.ndarray, reference: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, reference_sample_rate: int | None=None) -> LoudnessMatchResult
 __init__ analyzer mastering_ab_match_loudness_stereo function signature 01 (source_left: _FloatSamples, source_right: _FloatSamples, reference_left: _FloatSamples, reference_right: _FloatSamples, sample_rate: int, *, reference_sample_rate: int | None=None) -> LoudnessMatchStereoResult
 __init__ analyzer mastering_ab_match_loudness_stereo function signature 02 (source_left: Sequence[float] | list[float] | np.ndarray, source_right: Sequence[float] | list[float] | np.ndarray, reference_left: Sequence[float] | list[float] | np.ndarray, reference_right: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, reference_sample_rate: int | None=None) -> LoudnessMatchStereoResult
 __init__ analyzer mastering_amp_preset_catalog function () -> list[MasteringAmpPresetCatalogEntry]
-__init__ analyzer mastering_analyze_pair function signature 01 (analysis: Literal['match.referenceLoudness'], source: _FloatSamples | PlanarChannels, reference: _FloatSamples | PlanarChannels, sample_rate: int, params: MasteringParams | None=None, *, reference_sample_rate: int | None=None) -> MatchReferenceLoudnessResult
-__init__ analyzer mastering_analyze_pair function signature 02 (analysis: Literal['match.tonalBalance', 'match.tonalBalanceLogBands'], source: _FloatSamples | PlanarChannels, reference: _FloatSamples | PlanarChannels, sample_rate: int, params: MasteringParams | None=None, *, reference_sample_rate: int | None=None) -> MatchTonalBalanceResult
-__init__ analyzer mastering_analyze_pair function signature 03 (analysis: Literal['match.matchEqCurve'], source: _FloatSamples | PlanarChannels, reference: _FloatSamples | PlanarChannels, sample_rate: int, params: MasteringParams | None=None, *, reference_sample_rate: int | None=None) -> MatchEqCurveResult
-__init__ analyzer mastering_analyze_pair function signature 04 (analysis: Literal['match.estimateReferenceDelaySamples'], source: _FloatSamples | PlanarChannels, reference: _FloatSamples | PlanarChannels, sample_rate: int, params: MasteringParams | None=None, *, reference_sample_rate: int | None=None) -> MatchEstimateReferenceDelaySamplesResult
-__init__ analyzer mastering_analyze_pair function signature 05 (analysis: str, source: Sequence[float] | PlanarChannels, reference: Sequence[float] | PlanarChannels, sample_rate: int, params: dict[str, float | int | bool] | None=None, *, reference_sample_rate: int | None=None) -> MatchReferenceLoudnessResult | MatchTonalBalanceResult | MatchEqCurveResult | MatchEstimateReferenceDelaySamplesResult
-__init__ analyzer mastering_analyze_stereo function signature 01 (analysis: Literal['stereo.monoCompatCheck'], left: _FloatSamples, right: _FloatSamples, sample_rate: int, params: MasteringParams | None=None) -> StereoMonoCompatCheckResult
-__init__ analyzer mastering_analyze_stereo function signature 02 (analysis: Literal['stereo.monoCompatCheckLogBands'], left: _FloatSamples, right: _FloatSamples, sample_rate: int, params: MasteringParams | None=None) -> StereoMonoCompatCheckLogBandsResult
-__init__ analyzer mastering_analyze_stereo function signature 03 (analysis: str, left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, params: dict[str, float | int | bool] | None=None) -> StereoMonoCompatCheckResult | StereoMonoCompatCheckLogBandsResult
-__init__ analyzer mastering_apply_pair_processor function signature 01 (processor: _PairProcessor, source: _FloatSamples, reference: _FloatSamples, sample_rate: int, params: MasteringParams | None=None, *, reference_sample_rate: int | None=None) -> MasteringResult
-__init__ analyzer mastering_apply_pair_processor function signature 02 (processor: str, source: Sequence[float] | list[float], reference: Sequence[float] | list[float], sample_rate: int, params: dict[str, float | int | bool] | None=None, *, reference_sample_rate: int | None=None) -> MasteringResult
-__init__ analyzer mastering_apply_pair_processor_stereo function signature 01 (processor: _StereoPairProcessor, source_left: _FloatSamples, source_right: _FloatSamples, reference_left: _FloatSamples, reference_right: _FloatSamples, sample_rate: int, params: MasteringParams | None=None, *, reference_sample_rate: int | None=None) -> MasteringStereoResult
-__init__ analyzer mastering_apply_pair_processor_stereo function signature 02 (processor: str, source_left: Sequence[float] | list[float], source_right: Sequence[float] | list[float], reference_left: Sequence[float] | list[float], reference_right: Sequence[float] | list[float], sample_rate: int, params: dict[str, float | int | bool] | None=None, *, reference_sample_rate: int | None=None) -> MasteringStereoResult
-__init__ analyzer mastering_apply_processor function signature 01 (processor: SoloProcessor, samples: _FloatSamples, sample_rate: int, params: Mapping[str, float | int | bool | str] | None=None) -> MasteringResult
-__init__ analyzer mastering_apply_processor function signature 02 (processor: str, samples: Sequence[float] | list[float], sample_rate: int, params: dict[str, float | int | bool | str] | None=None) -> MasteringResult
-__init__ analyzer mastering_apply_processor_stereo function signature 01 (processor: SoloProcessor, left: _FloatSamples, right: _FloatSamples, sample_rate: int, params: Mapping[str, float | int | bool | str] | None=None) -> MasteringStereoResult
-__init__ analyzer mastering_apply_processor_stereo function signature 02 (processor: str, left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, params: dict[str, float | int | bool | str] | None=None) -> MasteringStereoResult
-__init__ analyzer mastering_assistant_suggest function signature 01 (samples: _FloatSamples, sample_rate: int, params: MasteringAssistantParams | None=None) -> MasteringAssistantResult
-__init__ analyzer mastering_assistant_suggest function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, params: dict[str, float | int | bool | str] | None=None) -> MasteringAssistantResult
-__init__ analyzer mastering_assistant_suggest_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, params: MasteringAssistantParams | None=None) -> MasteringAssistantResult
-__init__ analyzer mastering_assistant_suggest_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, params: dict[str, float | int | bool | str] | None=None) -> MasteringAssistantResult
-__init__ analyzer mastering_audio_profile function signature 01 (samples: _FloatSamples, sample_rate: int, params: MasteringParams | None=None) -> MasteringAudioProfile
-__init__ analyzer mastering_audio_profile function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, params: dict[str, float | int | bool] | None=None) -> MasteringAudioProfile
-__init__ analyzer mastering_audio_profile_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, params: MasteringParams | None=None) -> MasteringAudioProfile
-__init__ analyzer mastering_audio_profile_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, params: dict[str, float | int | bool] | None=None) -> MasteringAudioProfile
+__init__ analyzer mastering_analyze_pair function signature 01 (analysis: Literal['match.referenceLoudness'], source: _FloatSamples | PlanarChannels, reference: _FloatSamples | PlanarChannels, sample_rate: int, *, params: MasteringParams | None=None, reference_sample_rate: int | None=None) -> MatchReferenceLoudnessResult
+__init__ analyzer mastering_analyze_pair function signature 02 (analysis: Literal['match.tonalBalance', 'match.tonalBalanceLogBands'], source: _FloatSamples | PlanarChannels, reference: _FloatSamples | PlanarChannels, sample_rate: int, *, params: MasteringParams | None=None, reference_sample_rate: int | None=None) -> MatchTonalBalanceResult
+__init__ analyzer mastering_analyze_pair function signature 03 (analysis: Literal['match.matchEqCurve'], source: _FloatSamples | PlanarChannels, reference: _FloatSamples | PlanarChannels, sample_rate: int, *, params: MasteringParams | None=None, reference_sample_rate: int | None=None) -> MatchEqCurveResult
+__init__ analyzer mastering_analyze_pair function signature 04 (analysis: Literal['match.estimateReferenceDelaySamples'], source: _FloatSamples | PlanarChannels, reference: _FloatSamples | PlanarChannels, sample_rate: int, *, params: MasteringParams | None=None, reference_sample_rate: int | None=None) -> MatchEstimateReferenceDelaySamplesResult
+__init__ analyzer mastering_analyze_pair function signature 05 (analysis: str, source: Sequence[float] | PlanarChannels, reference: Sequence[float] | PlanarChannels, sample_rate: int, *, params: dict[str, float | int | bool] | None=None, reference_sample_rate: int | None=None) -> MatchReferenceLoudnessResult | MatchTonalBalanceResult | MatchEqCurveResult | MatchEstimateReferenceDelaySamplesResult
+__init__ analyzer mastering_analyze_stereo function signature 01 (analysis: Literal['stereo.monoCompatCheck'], left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, params: MasteringParams | None=None) -> StereoMonoCompatCheckResult
+__init__ analyzer mastering_analyze_stereo function signature 02 (analysis: Literal['stereo.monoCompatCheckLogBands'], left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, params: MasteringParams | None=None) -> StereoMonoCompatCheckLogBandsResult
+__init__ analyzer mastering_analyze_stereo function signature 03 (analysis: str, left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, *, params: dict[str, float | int | bool] | None=None) -> StereoMonoCompatCheckResult | StereoMonoCompatCheckLogBandsResult
+__init__ analyzer mastering_apply_pair_processor function signature 01 (processor: _PairProcessor, source: _FloatSamples, reference: _FloatSamples, sample_rate: int, *, params: MasteringParams | None=None, reference_sample_rate: int | None=None) -> MasteringResult
+__init__ analyzer mastering_apply_pair_processor function signature 02 (processor: str, source: Sequence[float] | list[float], reference: Sequence[float] | list[float], sample_rate: int, *, params: dict[str, float | int | bool] | None=None, reference_sample_rate: int | None=None) -> MasteringResult
+__init__ analyzer mastering_apply_pair_processor_stereo function signature 01 (processor: _StereoPairProcessor, source_left: _FloatSamples, source_right: _FloatSamples, reference_left: _FloatSamples, reference_right: _FloatSamples, sample_rate: int, *, params: MasteringParams | None=None, reference_sample_rate: int | None=None) -> MasteringStereoResult
+__init__ analyzer mastering_apply_pair_processor_stereo function signature 02 (processor: str, source_left: Sequence[float] | list[float], source_right: Sequence[float] | list[float], reference_left: Sequence[float] | list[float], reference_right: Sequence[float] | list[float], sample_rate: int, *, params: dict[str, float | int | bool] | None=None, reference_sample_rate: int | None=None) -> MasteringStereoResult
+__init__ analyzer mastering_apply_processor function signature 01 (processor: SoloProcessor, samples: _FloatSamples, sample_rate: int, *, params: Mapping[str, float | int | bool | str] | None=None) -> MasteringResult
+__init__ analyzer mastering_apply_processor function signature 02 (processor: str, samples: Sequence[float] | list[float], sample_rate: int, *, params: dict[str, float | int | bool | str] | None=None) -> MasteringResult
+__init__ analyzer mastering_apply_processor_stereo function signature 01 (processor: SoloProcessor, left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, params: Mapping[str, float | int | bool | str] | None=None) -> MasteringStereoResult
+__init__ analyzer mastering_apply_processor_stereo function signature 02 (processor: str, left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, *, params: dict[str, float | int | bool | str] | None=None) -> MasteringStereoResult
+__init__ analyzer mastering_assistant_suggest function signature 01 (samples: _FloatSamples, sample_rate: int, *, params: MasteringAssistantParams | None=None) -> MasteringAssistantResult
+__init__ analyzer mastering_assistant_suggest function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, params: dict[str, float | int | bool | str] | None=None) -> MasteringAssistantResult
+__init__ analyzer mastering_assistant_suggest_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, params: MasteringAssistantParams | None=None) -> MasteringAssistantResult
+__init__ analyzer mastering_assistant_suggest_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, *, params: dict[str, float | int | bool | str] | None=None) -> MasteringAssistantResult
+__init__ analyzer mastering_audio_profile function signature 01 (samples: _FloatSamples, sample_rate: int, *, params: MasteringParams | None=None) -> MasteringAudioProfile
+__init__ analyzer mastering_audio_profile function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, params: dict[str, float | int | bool] | None=None) -> MasteringAudioProfile
+__init__ analyzer mastering_audio_profile_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, params: MasteringParams | None=None) -> MasteringAudioProfile
+__init__ analyzer mastering_audio_profile_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, *, params: dict[str, float | int | bool] | None=None) -> MasteringAudioProfile
 __init__ analyzer mastering_chain_config_from_json function (document: str) -> MasteringChainConfig
 __init__ analyzer mastering_dynamics_compressor function signature 01 (samples: _FloatSamples, sample_rate: int, *, threshold_db: float=-18.0, ratio: float=2.0, attack_ms: float=10.0, release_ms: float=100.0, knee_db: float=0.0, makeup_gain_db: float=0.0, auto_makeup: bool=False, detector: CompressorDetector='rms', sidechain_high_pass_hz: float | None=None, pdr_time_ms: float=0.0, pdr_release_scale: float=1.0) -> DynamicsProcessorResult
 __init__ analyzer mastering_dynamics_compressor function signature 02 (samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, threshold_db: float=-18.0, ratio: float=2.0, attack_ms: float=10.0, release_ms: float=100.0, knee_db: float=0.0, makeup_gain_db: float=0.0, auto_makeup: bool=False, detector: CompressorDetector='rms', sidechain_high_pass_hz: float | None=None, pdr_time_ms: float=0.0, pdr_release_scale: float=1.0) -> DynamicsProcessorResult
@@ -3225,9 +3306,10 @@ __init__ analyzer mastering_dynamics_transient_shaper function signature 02 (sam
 __init__ analyzer mastering_insert_names function () -> list[str]
 __init__ analyzer mastering_insert_param_info function (insert: str, sample_rate: int | None=None) -> list[MasteringInsertParamInfo]
 __init__ analyzer mastering_insert_param_names function (insert: str) -> list[str]
-__init__ analyzer mastering_insert_timing function signature 01 (insert: str, params: Mapping[str, float | bool | str | Iterable[float]] | None, sample_rate: int) -> MasteringInsertTiming
-__init__ analyzer mastering_insert_timing function signature 02 (insert: str, *, sample_rate: int) -> MasteringInsertTiming
-__init__ analyzer mastering_insert_timing function signature 03 (insert: str, params: Mapping[str, float | bool | str | Sequence[float]] | None=None, sample_rate: int | None=None) -> MasteringInsertTiming
+__init__ analyzer mastering_insert_timing function signature 01 (insert: str, *, params: Mapping[str, float | bool | str | Iterable[float]] | None=None, sample_rate: int) -> MasteringInsertTiming
+__init__ analyzer mastering_insert_timing function signature 02 (insert: str, *, params: Mapping[str, float | bool | str | Sequence[float]] | None=None, sample_rate: int) -> MasteringInsertTiming
+__init__ analyzer mastering_normalize_loudness function signature 01 (samples: _FloatSamples, sample_rate: int, *, target_lufs: float=-14.0, ceiling_dbtp: float=-1.0, true_peak_oversample: int | None=None, release_ms: float | None=None, apply_gain_at_input_rate: bool=False) -> MasteringResult
+__init__ analyzer mastering_normalize_loudness function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, target_lufs: float=-14.0, ceiling_dbtp: float=-1.0, true_peak_oversample: int | None=None, release_ms: float | None=None, apply_gain_at_input_rate: bool=False) -> MasteringResult
 __init__ analyzer mastering_pair_analysis_names function signature 01 () -> list[_PairAnalysis]
 __init__ analyzer mastering_pair_analysis_names function signature 02 () -> list[str]
 __init__ analyzer mastering_pair_processor_names function signature 01 () -> list[_PairProcessor]
@@ -3289,26 +3371,26 @@ __init__ analyzer mastering_repair_detect_trim_range function signature 01 (samp
 __init__ analyzer mastering_repair_detect_trim_range function signature 02 (samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, threshold_db: float=-60.0, padding_samples: int | None=None, padding_sec: float | None=None, mode: TrimSilenceMode='peak', gate_lufs: float=-60.0, window_ms: float=400.0) -> TrimRange
 __init__ analyzer mastering_repair_detect_trim_range_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, threshold_db: float=-60.0, padding_samples: int | None=None, padding_sec: float | None=None, mode: TrimSilenceMode='peak', gate_lufs: float=-60.0, window_ms: float=400.0) -> TrimRange
 __init__ analyzer mastering_repair_detect_trim_range_stereo function signature 02 (left: Sequence[float] | list[float] | np.ndarray, right: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, threshold_db: float=-60.0, padding_samples: int | None=None, padding_sec: float | None=None, mode: TrimSilenceMode='peak', gate_lufs: float=-60.0, window_ms: float=400.0) -> TrimRange
-__init__ analyzer mastering_repair_noise_band_bins function signature 01 (sample_rate: int, n_fft: int=1024) -> np.ndarray[Any, Any]
-__init__ analyzer mastering_repair_noise_band_bins function signature 02 (sample_rate: int, n_fft: int=1024) -> np.ndarray
+__init__ analyzer mastering_repair_noise_band_bins function signature 01 (sample_rate: int, *, n_fft: int=1024) -> np.ndarray[Any, Any]
+__init__ analyzer mastering_repair_noise_band_bins function signature 02 (sample_rate: int, *, n_fft: int=1024) -> np.ndarray
 __init__ analyzer mastering_repair_trim_silence function signature 01 (samples: _FloatSamples, sample_rate: int, *, threshold_db: float=-60.0, padding_samples: int | None=None, padding_sec: float | None=None, mode: TrimSilenceMode='peak', gate_lufs: float=-60.0, window_ms: float=400.0) -> TrimSilenceResult
 __init__ analyzer mastering_repair_trim_silence function signature 02 (samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, threshold_db: float=-60.0, padding_samples: int | None=None, padding_sec: float | None=None, mode: TrimSilenceMode='peak', gate_lufs: float=-60.0, window_ms: float=400.0) -> TrimSilenceResult
 __init__ analyzer mastering_repair_trim_silence_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, threshold_db: float=-60.0, padding_samples: int | None=None, padding_sec: float | None=None, mode: TrimSilenceMode='peak', gate_lufs: float=-60.0, window_ms: float=400.0) -> TrimSilenceStereoResult
 __init__ analyzer mastering_repair_trim_silence_stereo function signature 02 (left: Sequence[float] | list[float] | np.ndarray, right: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, threshold_db: float=-60.0, padding_samples: int | None=None, padding_sec: float | None=None, mode: TrimSilenceMode='peak', gate_lufs: float=-60.0, window_ms: float=400.0) -> TrimSilenceStereoResult
 __init__ analyzer mastering_stereo_analysis_names function signature 01 () -> list[_StereoAnalysis]
 __init__ analyzer mastering_stereo_analysis_names function signature 02 () -> list[str]
-__init__ analyzer mastering_streaming_preview function signature 01 (samples: _FloatSamples, sample_rate: int, platforms: Sequence[StreamingPlatform] | None=None) -> MasteringStreamingPreviewResult
-__init__ analyzer mastering_streaming_preview function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, platforms: Sequence[StreamingPlatform] | None=None) -> MasteringStreamingPreviewResult
-__init__ analyzer mastering_streaming_preview_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, platforms: Sequence[StreamingPlatform] | None=None) -> MasteringStreamingPreviewResult
-__init__ analyzer mastering_streaming_preview_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, platforms: Sequence[StreamingPlatform] | None=None) -> MasteringStreamingPreviewResult
+__init__ analyzer mastering_streaming_preview function signature 01 (samples: _FloatSamples, sample_rate: int, *, platforms: Sequence[StreamingPlatform] | None=None) -> MasteringStreamingPreviewResult
+__init__ analyzer mastering_streaming_preview function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, platforms: Sequence[StreamingPlatform] | None=None) -> MasteringStreamingPreviewResult
+__init__ analyzer mastering_streaming_preview_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, platforms: Sequence[StreamingPlatform] | None=None) -> MasteringStreamingPreviewResult
+__init__ analyzer mastering_streaming_preview_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, *, platforms: Sequence[StreamingPlatform] | None=None) -> MasteringStreamingPreviewResult
 __init__ analyzer mel_delta function signature 01 (features: npt.ArrayLike, width: int=9) -> np.ndarray[Any, Any]
 __init__ analyzer mel_delta function signature 02 (features: npt.ArrayLike, width: int=9) -> np.ndarray
 __init__ analyzer mel_filterbank function signature 01 (sample_rate: int, n_fft: int, *, n_mels: int=128, fmin_hz: float=0.0, fmax_hz: float | None=None, htk: bool=False, norm: MelNorm='slaney') -> np.ndarray[Any, Any]
 __init__ analyzer mel_filterbank function signature 02 (sample_rate: int, n_fft: int, *, n_mels: int=128, fmin_hz: float=0.0, fmax_hz: float | None=None, htk: bool=False, norm: MelNorm='slaney') -> np.ndarray
 __init__ analyzer mel_frequencies function signature 01 (n_mels: int=128, fmin: float=0.0, fmax: float=11025.0, htk: bool=False) -> np.ndarray[Any, Any]
 __init__ analyzer mel_frequencies function signature 02 (n_mels: int=128, fmin: float=0.0, fmax: float=11025.0, htk: bool=False) -> np.ndarray
-__init__ analyzer mel_spectrogram function signature 01 (samples: _FloatSamples, sample_rate: int, n_fft: int=2048, hop_length: int=512, n_mels: int=128, fmin_hz: float=0.0, fmax_hz: float | None=None, htk: bool=False) -> MelSpectrogramResult
-__init__ analyzer mel_spectrogram function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_fft: int=2048, hop_length: int=512, n_mels: int=128, fmin_hz: float=0.0, fmax_hz: float | None=None, htk: bool=False) -> MelSpectrogramResult
+__init__ analyzer mel_spectrogram function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, n_mels: int=128, fmin_hz: float=0.0, fmax_hz: float | None=None, htk: bool=False) -> MelSpectrogramResult
+__init__ analyzer mel_spectrogram function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, n_mels: int=128, fmin_hz: float=0.0, fmax_hz: float | None=None, htk: bool=False) -> MelSpectrogramResult
 __init__ analyzer mel_to_audio function signature 01 (mel: npt.ArrayLike, sr: int=22050, n_fft: int=2048, hop_length: int | None=None, fmin: float=0.0, fmax: float | None=None, n_iter: int=32, htk: bool=False) -> np.ndarray[Any, Any]
 __init__ analyzer mel_to_audio function signature 02 (mel: npt.ArrayLike, sr: int=22050, n_fft: int=2048, hop_length: int | None=None, fmin: float=0.0, fmax: float | None=None, n_iter: int=32, htk: bool=False) -> np.ndarray
 __init__ analyzer mel_to_hz function (mel: float) -> float
@@ -3322,30 +3404,30 @@ __init__ analyzer metering_crest_factor_db_stereo function signature 01 (left: _
 __init__ analyzer metering_crest_factor_db_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int) -> float | None
 __init__ analyzer metering_dc_offset function signature 01 (samples: _FloatSamples, sample_rate: int) -> float
 __init__ analyzer metering_dc_offset function signature 02 (samples: Sequence[float] | list[float], sample_rate: int) -> float
-__init__ analyzer metering_detect_clipping function signature 01 (samples: _FloatSamples, sample_rate: int, threshold_db: float | None=None, min_region_samples: int | None=None) -> ClippingReport
-__init__ analyzer metering_detect_clipping function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, threshold_db: float | None=None, min_region_samples: int | None=None) -> ClippingReport
-__init__ analyzer metering_dynamic_range function signature 01 (samples: _FloatSamples, sample_rate: int, window_sec: float | None=None, hop_sec: float | None=None, low_percentile: float | None=None, high_percentile: float | None=None) -> DynamicRangeReport
-__init__ analyzer metering_dynamic_range function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, window_sec: float | None=None, hop_sec: float | None=None, low_percentile: float | None=None, high_percentile: float | None=None) -> DynamicRangeReport
+__init__ analyzer metering_detect_clipping function signature 01 (samples: _FloatSamples, sample_rate: int, *, threshold_db: float | None=None, min_region_samples: int | None=None) -> ClippingReport
+__init__ analyzer metering_detect_clipping function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, threshold_db: float | None=None, min_region_samples: int | None=None) -> ClippingReport
+__init__ analyzer metering_dynamic_range function signature 01 (samples: _FloatSamples, sample_rate: int, *, window_sec: float | None=None, hop_sec: float | None=None, low_percentile: float | None=None, high_percentile: float | None=None) -> DynamicRangeReport
+__init__ analyzer metering_dynamic_range function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, window_sec: float | None=None, hop_sec: float | None=None, low_percentile: float | None=None, high_percentile: float | None=None) -> DynamicRangeReport
 __init__ analyzer metering_peak_db function signature 01 (samples: _FloatSamples, sample_rate: int) -> float
 __init__ analyzer metering_peak_db function signature 02 (samples: Sequence[float] | list[float], sample_rate: int) -> float
-__init__ analyzer metering_phase_scope function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, max_points: int | None=None) -> PhaseScopeReport
-__init__ analyzer metering_phase_scope function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, max_points: int | None=None) -> PhaseScopeReport
+__init__ analyzer metering_phase_scope function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, max_points: int | None=None) -> PhaseScopeReport
+__init__ analyzer metering_phase_scope function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, *, max_points: int | None=None) -> PhaseScopeReport
 __init__ analyzer metering_rms_db function signature 01 (samples: _FloatSamples, sample_rate: int) -> float
 __init__ analyzer metering_rms_db function signature 02 (samples: Sequence[float] | list[float], sample_rate: int) -> float
-__init__ analyzer metering_silence_ratio function signature 01 (samples: _FloatSamples, sample_rate: int, threshold_db: float=-45.0, frame_length: int=1024, hop_length: int=256) -> float
-__init__ analyzer metering_silence_ratio function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, threshold_db: float=-45.0, frame_length: int=1024, hop_length: int=256) -> float
-__init__ analyzer metering_spectrum function signature 01 (samples: _FloatSamples, sample_rate: int, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
-__init__ analyzer metering_spectrum function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
-__init__ analyzer metering_spectrum_frame function signature 01 (samples: _FloatSamples, sample_rate: int, frame_offset: int=0, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
-__init__ analyzer metering_spectrum_frame function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, frame_offset: int=0, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
+__init__ analyzer metering_silence_ratio function signature 01 (samples: _FloatSamples, sample_rate: int, *, threshold_db: float=-45.0, frame_length: int=1024, hop_length: int=256) -> float
+__init__ analyzer metering_silence_ratio function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, threshold_db: float=-45.0, frame_length: int=1024, hop_length: int=256) -> float
+__init__ analyzer metering_spectrum function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
+__init__ analyzer metering_spectrum function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
+__init__ analyzer metering_spectrum_frame function signature 01 (samples: _FloatSamples, sample_rate: int, *, frame_offset: int=0, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
+__init__ analyzer metering_spectrum_frame function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, frame_offset: int=0, n_fft: int | None=None, apply_octave_smoothing: bool=False, octave_fraction: int | None=None, db_ref: float | None=None, db_amin: float | None=None) -> SpectrumReport
 __init__ analyzer metering_stereo_correlation function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int) -> float | None
 __init__ analyzer metering_stereo_correlation function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int) -> float | None
 __init__ analyzer metering_stereo_width function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int) -> float | None
 __init__ analyzer metering_stereo_width function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int) -> float | None
-__init__ analyzer metering_true_peak_dbtp function signature 01 (samples: _FloatSamples, sample_rate: int, oversample_factor: int | None=None) -> float
-__init__ analyzer metering_true_peak_dbtp function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, oversample_factor: int | None=None) -> float
-__init__ analyzer metering_vectorscope function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, max_points: int | None=None) -> VectorscopeReport
-__init__ analyzer metering_vectorscope function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, max_points: int | None=None) -> VectorscopeReport
+__init__ analyzer metering_true_peak_dbtp function signature 01 (samples: _FloatSamples, sample_rate: int, *, oversample_factor: int | None=None) -> float
+__init__ analyzer metering_true_peak_dbtp function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, oversample_factor: int | None=None) -> float
+__init__ analyzer metering_vectorscope function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, max_points: int | None=None) -> VectorscopeReport
+__init__ analyzer metering_vectorscope function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, *, max_points: int | None=None) -> VectorscopeReport
 __init__ analyzer mfcc function signature 01 (samples: _FloatSamples, sr: int=22050, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_mfcc: int=20, fmin: float=0.0, fmax: float | None=None, htk: bool=False, lifter: float=0.0) -> MfccResult
 __init__ analyzer mfcc function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_mfcc: int=20, fmin: float=0.0, fmax: float | None=None, htk: bool=False, lifter: float=0.0) -> MfccResult
 __init__ analyzer mfcc_to_audio function signature 01 (coefficients: npt.ArrayLike, n_mels: int=128, sr: int=22050, n_fft: int=2048, hop_length: int | None=None, fmin: float=0.0, fmax: float | None=None, n_iter: int=32, htk: bool=False, lifter: float=0.0) -> np.ndarray[Any, Any]
@@ -3353,8 +3435,8 @@ __init__ analyzer mfcc_to_audio function signature 02 (coefficients: npt.ArrayLi
 __init__ analyzer mfcc_to_mel function signature 01 (coefficients: npt.ArrayLike, n_mels: int=128, lifter: float=0.0) -> np.ndarray[Any, Any]
 __init__ analyzer mfcc_to_mel function signature 02 (coefficients: npt.ArrayLike, n_mels: int=128, lifter: float=0.0) -> np.ndarray
 __init__ analyzer midi_to_hz function (midi: float) -> float
-__init__ analyzer mix_stereo function signature 01 (strips: Sequence[tuple[_FloatSamples, _FloatSamples]], sample_rate: int, fader_db: Sequence[float] | None=None, pan: Sequence[float] | None=None, pan_mode: Sequence[PanMode] | PanMode='balance', width: Sequence[float] | None=None, muted: Sequence[bool] | None=None, input_trim_db: Sequence[float] | None=None) -> MixResult
-__init__ analyzer mix_stereo function signature 02 (strips: Sequence[tuple[Sequence[float], Sequence[float]]], sample_rate: int, fader_db: Sequence[float] | None=None, pan: Sequence[float] | None=None, pan_mode: Sequence[PanMode] | PanMode='balance', width: Sequence[float] | None=None, muted: Sequence[bool] | None=None, input_trim_db: Sequence[float] | None=None) -> MixResult
+__init__ analyzer mix_stereo function signature 01 (strips: Sequence[tuple[_FloatSamples, _FloatSamples]], sample_rate: int, *, fader_db: Sequence[float] | None=None, pan: Sequence[float] | None=None, pan_mode: Sequence[PanMode] | PanMode='balance', width: Sequence[float] | None=None, muted: Sequence[bool] | None=None, input_trim_db: Sequence[float] | None=None) -> MixResult
+__init__ analyzer mix_stereo function signature 02 (strips: Sequence[tuple[Sequence[float], Sequence[float]]], sample_rate: int, *, fader_db: Sequence[float] | None=None, pan: Sequence[float] | None=None, pan_mode: Sequence[PanMode] | PanMode='balance', width: Sequence[float] | None=None, muted: Sequence[bool] | None=None, input_trim_db: Sequence[float] | None=None) -> MixResult
 __init__ analyzer mixing_scene_preset function (name: str) -> MixSceneDocument
 __init__ analyzer mixing_scene_preset_names function () -> list[str]
 __init__ analyzer momentary_lufs function signature 01 (samples: _FloatSamples, sample_rate: int) -> np.ndarray[Any, Any]
@@ -3367,20 +3449,20 @@ __init__ analyzer normalize function signature 01 (samples: _FloatSamples, sampl
 __init__ analyzer normalize function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, mode: NormalizeMode='peak', target_db: float | None=None) -> np.ndarray
 __init__ analyzer normalize_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, mode: NormalizeMode='peak', target_db: float | None=None) -> NormalizeStereoResult
 __init__ analyzer normalize_stereo function signature 02 (left: Sequence[float] | list[float] | np.ndarray, right: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, mode: NormalizeMode='peak', target_db: float | None=None) -> NormalizeStereoResult
-__init__ analyzer note_move function signature 01 (samples: _FloatSamples, sample_rate: int, onset_sample: int | None=None, offset_sample: int | None=None, target_onset_sample: int | None=None, *, onset_sec: float | None=None, offset_sec: float | None=None, target_onset_sec: float | None=None) -> np.ndarray[Any, Any]
-__init__ analyzer note_move function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, onset_sample: int | None=None, offset_sample: int | None=None, target_onset_sample: int | None=None, *, onset_sec: float | None=None, offset_sec: float | None=None, target_onset_sec: float | None=None) -> np.ndarray
+__init__ analyzer note_move function signature 01 (samples: _FloatSamples, sample_rate: int, *, onset_sample: int | None=None, offset_sample: int | None=None, target_onset_sample: int | None=None, onset_sec: float | None=None, offset_sec: float | None=None, target_onset_sec: float | None=None) -> np.ndarray[Any, Any]
+__init__ analyzer note_move function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, onset_sample: int | None=None, offset_sample: int | None=None, target_onset_sample: int | None=None, onset_sec: float | None=None, offset_sec: float | None=None, target_onset_sec: float | None=None) -> np.ndarray
 __init__ analyzer note_segments function signature 01 (f0_hz: _FloatSamples, frame_rate: float, *, voiced: IntSamples | None=None, voiced_prob: _FloatSamples | None=None, segmentation_threshold_cents: float | None=None, min_note_ms: float | None=None, reference_hz: float | None=None, voiced_threshold: float | None=None) -> list[NoteSegment]
 __init__ analyzer note_segments function signature 02 (f0_hz: Sequence[float] | list[float], frame_rate: float, *, voiced: Sequence[int] | list[int] | None=None, voiced_prob: Sequence[float] | list[float] | None=None, segmentation_threshold_cents: float | None=None, min_note_ms: float | None=None, reference_hz: float | None=None, voiced_threshold: float | None=None) -> list[NoteSegment]
-__init__ analyzer note_stretch function signature 01 (samples: _FloatSamples, sample_rate: int, onset_sample: int | None=None, offset_sample: int | None=None, stretch_ratio: float=1.0, *, onset_sec: float | None=None, offset_sec: float | None=None) -> np.ndarray[Any, Any]
-__init__ analyzer note_stretch function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, onset_sample: int | None=None, offset_sample: int | None=None, stretch_ratio: float=1.0, *, onset_sec: float | None=None, offset_sec: float | None=None) -> np.ndarray
+__init__ analyzer note_stretch function signature 01 (samples: _FloatSamples, sample_rate: int, *, stretch_ratio: float, onset_sample: int | None=None, offset_sample: int | None=None, onset_sec: float | None=None, offset_sec: float | None=None) -> np.ndarray[Any, Any]
+__init__ analyzer note_stretch function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, stretch_ratio: float, onset_sample: int | None=None, offset_sample: int | None=None, onset_sec: float | None=None, offset_sec: float | None=None) -> np.ndarray
 __init__ analyzer note_targets_from_smf function (data: bytes | bytearray, *, track_index: int=0) -> list[NoteTarget]
 __init__ analyzer note_to_hz function (note: str) -> float
 __init__ analyzer onset_backtrack function signature 01 (events: IntSamples, energy: _FloatSamples) -> np.ndarray[Any, Any]
 __init__ analyzer onset_backtrack function signature 02 (events: Sequence[int] | list[int], energy: Sequence[float] | list[float]) -> np.ndarray
 __init__ analyzer onset_strength function signature 01 (samples: _FloatSamples, sr: int=22050, n_fft: int=2048, hop_length: int=512, n_mels: int=128) -> np.ndarray[Any, Any]
 __init__ analyzer onset_strength function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, n_fft: int=2048, hop_length: int=512, n_mels: int=128) -> np.ndarray
-__init__ analyzer onset_strength_multi function signature 01 (samples: _FloatSamples, sample_rate: int, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_bands: int=3) -> np.ndarray[Any, Any]
-__init__ analyzer onset_strength_multi function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_bands: int=3) -> np.ndarray
+__init__ analyzer onset_strength_multi function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_bands: int=3) -> np.ndarray[Any, Any]
+__init__ analyzer onset_strength_multi function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, n_mels: int=128, n_bands: int=3) -> np.ndarray
 __init__ analyzer pad_center function signature 01 (values: _FloatSamples, target_size: int, pad_value: float=0.0) -> np.ndarray[Any, Any]
 __init__ analyzer pad_center function signature 02 (values: Sequence[float] | list[float], target_size: int, pad_value: float=0.0) -> np.ndarray
 __init__ analyzer pcen function signature 01 (values: npt.ArrayLike, sr: int=22050, hop_length: int=512, time_constant: float=0.4, gain: float=0.98, bias: float=2.0, power: float=0.5, eps: float=1e-06) -> np.ndarray[Any, Any]
@@ -3389,22 +3471,22 @@ __init__ analyzer peak_pick function signature 01 (values: _FloatSamples, pre_ma
 __init__ analyzer peak_pick function signature 02 (values: Sequence[float] | list[float], pre_max: int, post_max: int, pre_avg: int, post_avg: int, delta: float, wait: int) -> np.ndarray
 __init__ analyzer percussive function signature 01 (samples: _FloatSamples, sample_rate: int) -> np.ndarray[Any, Any]
 __init__ analyzer percussive function signature 02 (samples: Sequence[float] | list[float], sample_rate: int) -> np.ndarray
-__init__ analyzer phase_vocoder function signature 01 (samples: _FloatSamples, sample_rate: int, speed_ratio: float, n_fft: int=2048, hop_length: int | None=None) -> np.ndarray[Any, Any]
-__init__ analyzer phase_vocoder function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, speed_ratio: float, n_fft: int=2048, hop_length: int | None=None) -> np.ndarray
+__init__ analyzer phase_vocoder function signature 01 (samples: _FloatSamples, sample_rate: int, speed_ratio: float, *, n_fft: int=2048, hop_length: int | None=None) -> np.ndarray[Any, Any]
+__init__ analyzer phase_vocoder function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, speed_ratio: float, *, n_fft: int=2048, hop_length: int | None=None) -> np.ndarray
 __init__ analyzer piptrack function signature 01 (samples: _FloatSamples, sr: int=22050, n_fft: int=2048, hop_length: int=512, fmin: float=150.0, fmax: float=4000.0, threshold: float=0.1) -> PiptrackResult
 __init__ analyzer piptrack function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, n_fft: int=2048, hop_length: int=512, fmin: float=150.0, fmax: float=4000.0, threshold: float=0.1) -> PiptrackResult
-__init__ analyzer pitch_correct_timevarying function signature 01 (samples: _FloatSamples, sample_rate: int, f0_hz: _FloatSamples, hop_length: int=512, *, target_mode: PitchTargetMode='midi', target_midi: float=69.0, scale_root: int=0, scale_mode_mask: int | KeyMode | None=None, scale_reference_midi: float | None=None, retune_amount: float | None=None, max_correction_semitones: float | None=None, retune_speed_ms: float | None=None, vibrato_threshold_cents: float | None=None, voiced: IntSamples | None=None, voiced_prob: _FloatSamples | None=None) -> np.ndarray[Any, Any]
-__init__ analyzer pitch_correct_timevarying function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, f0_hz: Sequence[float] | list[float], hop_length: int=512, *, target_mode: PitchTargetMode='midi', target_midi: float=69.0, scale_root: int=0, scale_mode_mask: int | KeyMode | None=None, scale_reference_midi: float | None=None, retune_amount: float | None=None, max_correction_semitones: float | None=None, retune_speed_ms: float | None=None, vibrato_threshold_cents: float | None=None, voiced: Sequence[int] | list[int] | None=None, voiced_prob: Sequence[float] | list[float] | None=None) -> np.ndarray
+__init__ analyzer pitch_correct_timevarying function signature 01 (samples: _FloatSamples, sample_rate: int, f0_hz: _FloatSamples, *, hop_length: int=512, target_mode: PitchTargetMode='midi', target_midi: float=69.0, scale_root: int=0, scale_mode_mask: int | KeyMode | None=None, scale_reference_midi: float | None=None, retune_amount: float | None=None, max_correction_semitones: float | None=None, retune_speed_ms: float | None=None, vibrato_threshold_cents: float | None=None, voiced: IntSamples | None=None, voiced_prob: _FloatSamples | None=None) -> np.ndarray[Any, Any]
+__init__ analyzer pitch_correct_timevarying function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, f0_hz: Sequence[float] | list[float], *, hop_length: int=512, target_mode: PitchTargetMode='midi', target_midi: float=69.0, scale_root: int=0, scale_mode_mask: int | KeyMode | None=None, scale_reference_midi: float | None=None, retune_amount: float | None=None, max_correction_semitones: float | None=None, retune_speed_ms: float | None=None, vibrato_threshold_cents: float | None=None, voiced: Sequence[int] | list[int] | None=None, voiced_prob: Sequence[float] | list[float] | None=None) -> np.ndarray
 __init__ analyzer pitch_correct_to_midi function signature 01 (samples: _FloatSamples, sample_rate: int, current_midi: float, target_midi: float) -> np.ndarray[Any, Any]
 __init__ analyzer pitch_correct_to_midi function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, current_midi: float, target_midi: float) -> np.ndarray
-__init__ analyzer pitch_pyin function signature 01 (samples: _FloatSamples, sample_rate: int, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1, fill_na: bool=False) -> PitchResult
-__init__ analyzer pitch_pyin function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1, fill_na: bool=False) -> PitchResult
-__init__ analyzer pitch_shift function signature 01 (samples: _FloatSamples, sample_rate: int, pitch_semitones: float, n_fft: int=2048, hop_length: int | None=None) -> np.ndarray[Any, Any]
-__init__ analyzer pitch_shift function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, pitch_semitones: float, n_fft: int=_DEFAULT_EFFECT_N_FFT, hop_length: int | None=None) -> np.ndarray
+__init__ analyzer pitch_pyin function signature 01 (samples: _FloatSamples, sample_rate: int, *, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1, fill_na: bool=False) -> PitchResult
+__init__ analyzer pitch_pyin function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1, fill_na: bool=False) -> PitchResult
+__init__ analyzer pitch_shift function signature 01 (samples: _FloatSamples, sample_rate: int, pitch_semitones: float, *, n_fft: int=2048, hop_length: int | None=None) -> np.ndarray[Any, Any]
+__init__ analyzer pitch_shift function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, pitch_semitones: float, *, n_fft: int=_DEFAULT_EFFECT_N_FFT, hop_length: int | None=None) -> np.ndarray
 __init__ analyzer pitch_tuning function signature 01 (frequencies: _FloatSamples, resolution: float=0.01, bins_per_octave: int=12) -> float
 __init__ analyzer pitch_tuning function signature 02 (frequencies: Sequence[float] | list[float], resolution: float=0.01, bins_per_octave: int=12) -> float
-__init__ analyzer pitch_yin function signature 01 (samples: _FloatSamples, sample_rate: int, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1) -> PitchResult
-__init__ analyzer pitch_yin function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1) -> PitchResult
+__init__ analyzer pitch_yin function signature 01 (samples: _FloatSamples, sample_rate: int, *, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1) -> PitchResult
+__init__ analyzer pitch_yin function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, frame_length: int=2048, hop_length: int=512, f0_min_hz: float=65.0, f0_max_hz: float=2093.0, threshold: float=0.1) -> PitchResult
 __init__ analyzer plp function signature 01 (onset_envelope: _FloatSamples, sr: int=22050, hop_length: int=512, tempo_min: float | None=None, tempo_max: float | None=None, win_length: int=384) -> np.ndarray[Any, Any]
 __init__ analyzer plp function signature 02 (onset_envelope: Sequence[float] | list[float], sr: int=22050, hop_length: int=512, tempo_min: float | None=None, tempo_max: float | None=None, win_length: int=384) -> np.ndarray
 __init__ analyzer poly_features function signature 01 (samples: _FloatSamples, sr: int=22050, n_fft: int=2048, hop_length: int=512, order: int=1) -> np.ndarray[Any, Any]
@@ -3425,16 +3507,16 @@ __init__ analyzer reassigned_spectrogram function signature 02 (samples: Sequenc
 __init__ analyzer reference_hz_to_tuning function (reference_hz: float, a4_hz: float=440.0) -> float
 __init__ analyzer remix function signature 01 (samples: _FloatSamples, intervals: npt.ArrayLike, sr: int=22050, align_zeros: bool=True) -> np.ndarray[Any, Any]
 __init__ analyzer remix function signature 02 (samples: Sequence[float] | list[float], intervals: npt.ArrayLike, sr: int=22050, align_zeros: bool=True) -> np.ndarray
-__init__ analyzer remix_aligned_intervals function signature 01 (samples: _FloatSamples, sample_rate: int, intervals: npt.ArrayLike, align_zeros: bool=True) -> np.ndarray[Any, Any]
-__init__ analyzer remix_aligned_intervals function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, intervals: npt.ArrayLike, align_zeros: bool=True) -> np.ndarray
+__init__ analyzer remix_aligned_intervals function signature 01 (samples: _FloatSamples, sample_rate: int, intervals: npt.ArrayLike, *, align_zeros: bool=True) -> np.ndarray[Any, Any]
+__init__ analyzer remix_aligned_intervals function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, intervals: npt.ArrayLike, *, align_zeros: bool=True) -> np.ndarray
 __init__ analyzer render_notes function signature 01 (samples: _FloatSamples, sample_rate: int, notes: Sequence[NoteObject | NoteObjectInput], *, f0_hz: _FloatSamples | None=None, voiced: IntSamples | None=None, frame_rate: float | None=None, fade_ms: float | None=None, vibrato_cutoff_hz: float | None=None) -> np.ndarray[Any, Any]
 __init__ analyzer render_notes function signature 02 (samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, notes: Sequence[NoteObject | NoteObjectInput], *, f0_hz: Sequence[float] | list[float] | np.ndarray | None=None, voiced: Sequence[int] | list[int] | np.ndarray | None=None, frame_rate: float | None=None, fade_ms: float | None=None, vibrato_cutoff_hz: float | None=None) -> np.ndarray
 __init__ analyzer render_percussive_events function signature 01 (samples: _FloatSamples, sample_rate: int, events: Sequence[PercussiveEvent | PercussiveEventInput], *, n_fft: int | None=None, hop_length: int | None=None, hpss_kernel_harmonic: int | None=None, hpss_kernel_percussive: int | None=None, fade_ms: float | None=None) -> np.ndarray[Any, Any]
 __init__ analyzer render_percussive_events function signature 02 (samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, events: Sequence[PercussiveEvent | PercussiveEventInput], *, n_fft: int | None=None, hop_length: int | None=None, hpss_kernel_harmonic: int | None=None, hpss_kernel_percussive: int | None=None, fade_ms: float | None=None) -> np.ndarray
 __init__ analyzer resample function signature 01 (samples: _FloatSamples, sample_rate: int, target_sample_rate: int) -> np.ndarray[Any, Any]
 __init__ analyzer resample function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, target_sample_rate: int) -> np.ndarray
-__init__ analyzer rms_energy function signature 01 (samples: _FloatSamples, sample_rate: int, frame_length: int=2048, hop_length: int=512) -> np.ndarray[Any, Any]
-__init__ analyzer rms_energy function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, frame_length: int=2048, hop_length: int=512) -> np.ndarray
+__init__ analyzer rms_energy function signature 01 (samples: _FloatSamples, sample_rate: int, *, frame_length: int=2048, hop_length: int=512) -> np.ndarray[Any, Any]
+__init__ analyzer rms_energy function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, frame_length: int=2048, hop_length: int=512) -> np.ndarray
 __init__ analyzer room_geometry_from_estimate function (estimate: RoomEstimate, *, source: Sequence[float] | None=None, listener: Sequence[float] | None=None) -> RoomGeometry
 __init__ analyzer room_morph function signature 01 (samples: _FloatSamples, sample_rate: int, length_m: float, width_m: float, height_m: float, *, source: tuple[float, float, float] | None=None, listener: tuple[float, float, float] | None=None, absorption: float=0.2, band_absorption: Sequence[float] | None=None, band_scattering: Sequence[float] | None=None, material_preset: MaterialPresetName='none', source_tail_suppression: float=0.5, wet: float=0.5, ism_order: int=3, prefer_eyring: bool=True, seed: int | None=None, max_sec: float | None=None, mixing_time_ms: float | None=None, crossfade_ms: float | None=None, air_absorption_enabled: bool=True, air_temperature_c: float | None=None, air_humidity_percent: float | None=None) -> RoomMorphResult
 __init__ analyzer room_morph function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, length_m: float, width_m: float, height_m: float, *, source: tuple[float, float, float] | None=None, listener: tuple[float, float, float] | None=None, absorption: float=0.2, band_absorption: Sequence[float] | None=None, band_scattering: Sequence[float] | None=None, material_preset: MaterialPresetName='none', source_tail_suppression: float=0.5, wet: float=0.5, ism_order: int=3, prefer_eyring: bool=True, seed: int | None=None, max_sec: float | None=None, mixing_time_ms: float | None=None, crossfade_ms: float | None=None, air_absorption_enabled: bool=True, air_temperature_c: float | None=None, air_humidity_percent: float | None=None) -> RoomMorphResult
@@ -3453,10 +3535,10 @@ __init__ analyzer segment_lag_to_recurrence function signature 01 (lag: npt.Arra
 __init__ analyzer segment_lag_to_recurrence function signature 02 (lag: npt.ArrayLike) -> np.ndarray
 __init__ analyzer segment_path_enhance function signature 01 (recurrence: npt.ArrayLike, win: int, max_ratio: int=2, min_ratio: int | None=None, n_filters: int=7) -> np.ndarray[Any, Any]
 __init__ analyzer segment_path_enhance function signature 02 (recurrence: npt.ArrayLike, win: int, max_ratio: int=2, min_ratio: int | None=None, n_filters: int=7) -> np.ndarray
-__init__ analyzer segment_recurrence_matrix function signature 01 (data: npt.ArrayLike, k: int | None=None, width: int=1, sym: bool=False, metric: Literal['cosine', 'euclidean']='euclidean', mode: Literal['connectivity', 'affinity']='connectivity') -> np.ndarray[Any, Any]
-__init__ analyzer segment_recurrence_matrix function signature 02 (data: npt.ArrayLike, k: int | None=None, width: int=1, sym: bool=False, metric: Literal['cosine', 'euclidean']='euclidean', mode: Literal['connectivity', 'affinity']='connectivity') -> np.ndarray
-__init__ analyzer segment_recurrence_to_lag function signature 01 (recurrence: npt.ArrayLike, pad: bool=True) -> np.ndarray[Any, Any]
-__init__ analyzer segment_recurrence_to_lag function signature 02 (recurrence: npt.ArrayLike, pad: bool=True) -> np.ndarray
+__init__ analyzer segment_recurrence_matrix function signature 01 (data: npt.ArrayLike, *, k: int | None=None, width: int=1, sym: bool=False, metric: Literal['cosine', 'euclidean']='euclidean', mode: Literal['connectivity', 'affinity']='connectivity') -> np.ndarray[Any, Any]
+__init__ analyzer segment_recurrence_matrix function signature 02 (data: npt.ArrayLike, *, k: int | None=None, width: int=1, sym: bool=False, metric: Literal['cosine', 'euclidean']='euclidean', mode: Literal['connectivity', 'affinity']='connectivity') -> np.ndarray
+__init__ analyzer segment_recurrence_to_lag function signature 01 (recurrence: npt.ArrayLike, *, pad: bool=True) -> np.ndarray[Any, Any]
+__init__ analyzer segment_recurrence_to_lag function signature 02 (recurrence: npt.ArrayLike, *, pad: bool=True) -> np.ndarray
 __init__ analyzer segment_subsegment function signature 01 (data: npt.ArrayLike, boundaries: IntSamples, n_segments: int=4) -> np.ndarray[Any, Any]
 __init__ analyzer segment_subsegment function signature 02 (data: npt.ArrayLike, boundaries: Sequence[int] | list[int], n_segments: int=4) -> np.ndarray
 __init__ analyzer short_term_lufs function signature 01 (samples: _FloatSamples, sample_rate: int) -> np.ndarray[Any, Any]
@@ -3471,8 +3553,8 @@ __init__ analyzer spectral_edit function signature 01 (samples: _FloatSamples, s
 __init__ analyzer spectral_edit function signature 02 (samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, ops: Sequence[SpectralRegionOp], *, n_fft: int | None=None, hop_length: int | None=None, window: WindowType='hann', heal_radius_frames: int | None=None) -> NDArray[np.float32]
 __init__ analyzer spectral_flatness function signature 01 (samples: _FloatSamples, sr: int=22050, n_fft: int=2048, hop_length: int=512) -> np.ndarray[Any, Any]
 __init__ analyzer spectral_flatness function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, n_fft: int=2048, hop_length: int=512) -> np.ndarray
-__init__ analyzer spectral_flux function signature 01 (samples: _FloatSamples, sample_rate: int, n_fft: int=2048, hop_length: int=512, lag: int=1) -> np.ndarray[Any, Any]
-__init__ analyzer spectral_flux function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, n_fft: int=2048, hop_length: int=512, lag: int=1) -> np.ndarray
+__init__ analyzer spectral_flux function signature 01 (samples: _FloatSamples, sample_rate: int, *, n_fft: int=2048, hop_length: int=512, lag: int=1) -> np.ndarray[Any, Any]
+__init__ analyzer spectral_flux function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, n_fft: int=2048, hop_length: int=512, lag: int=1) -> np.ndarray
 __init__ analyzer spectral_rolloff function signature 01 (samples: _FloatSamples, sr: int=22050, n_fft: int=2048, hop_length: int=512, roll_percent: float=0.85) -> np.ndarray[Any, Any]
 __init__ analyzer spectral_rolloff function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, n_fft: int=2048, hop_length: int=512, roll_percent: float=0.85) -> np.ndarray
 __init__ analyzer split_note function signature 01 (samples: _FloatSamples, sample_rate: int, f0_hz: _FloatSamples, frame_rate: float, notes: Sequence[NoteObject | NoteSetEntry], index: int, frame: int, *, voiced: IntSamples | None=None, voiced_prob: _FloatSamples | None=None, segmentation_threshold_cents: float | None=None, min_note_ms: float | None=None, reference_hz: float | None=None, voiced_threshold: float | None=None) -> list[NoteObject]
@@ -3485,18 +3567,18 @@ __init__ analyzer split_silence_common_with_report function signature 01 (signal
 __init__ analyzer split_silence_common_with_report function signature 02 (signals: Sequence[Sequence[float]], top_db: float=60.0, frame_length: int=2048, hop_length: int=512) -> SplitSilenceCommonWithReportResult
 __init__ analyzer stft function signature 01 (samples: _FloatSamples, sr: int=22050, n_fft: int=2048, hop_length: int=512, *, db: bool=False, phase: bool=False) -> StftResult
 __init__ analyzer stft function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, n_fft: int=2048, hop_length: int=512, *, db: bool=False, phase: bool=False) -> StftResult
-__init__ analyzer streaming_loudness_gain function signature 01 (samples: _FloatSamples, sample_rate: int, config: MasteringChainConfigInput | None=None) -> StreamingLoudnessGain
-__init__ analyzer streaming_loudness_gain function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, config: MasteringChainConfigInput | None=None) -> StreamingLoudnessGain
-__init__ analyzer streaming_loudness_gain_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, config: MasteringChainConfigInput | None=None) -> StreamingLoudnessGain
-__init__ analyzer streaming_loudness_gain_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, config: MasteringChainConfigInput | None=None) -> StreamingLoudnessGain
-__init__ analyzer synthesize_rir function (length_m: float=7.0, width_m: float=5.0, height_m: float=3.0, *, source: tuple[float, float, float] | None=None, listener: tuple[float, float, float] | None=None, absorption: float=0.2, band_absorption: Sequence[float] | None=None, band_scattering: Sequence[float] | None=None, material_preset: MaterialPresetName='none', sample_rate: int, ism_order: int=3, prefer_eyring: bool=True, seed: int | None=None, max_sec: float | None=None, mixing_time_ms: float | None=None, crossfade_ms: float | None=None, air_absorption_enabled: bool=True, air_temperature_c: float | None=None, air_humidity_percent: float | None=None) -> RirResult
-__init__ analyzer system_info function () -> dict[str, Any]
+__init__ analyzer streaming_loudness_gain function signature 01 (samples: _FloatSamples, sample_rate: int, *, config: MasteringChainConfigInput | None=None) -> StreamingLoudnessGain
+__init__ analyzer streaming_loudness_gain function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, config: MasteringChainConfigInput | None=None) -> StreamingLoudnessGain
+__init__ analyzer streaming_loudness_gain_stereo function signature 01 (left: _FloatSamples, right: _FloatSamples, sample_rate: int, *, config: MasteringChainConfigInput | None=None) -> StreamingLoudnessGain
+__init__ analyzer streaming_loudness_gain_stereo function signature 02 (left: Sequence[float] | list[float], right: Sequence[float] | list[float], sample_rate: int, *, config: MasteringChainConfigInput | None=None) -> StreamingLoudnessGain
+__init__ analyzer synthesize_rir function (*, length_m: float=7.0, width_m: float=5.0, height_m: float=3.0, source: tuple[float, float, float] | None=None, listener: tuple[float, float, float] | None=None, absorption: float=0.2, band_absorption: Sequence[float] | None=None, band_scattering: Sequence[float] | None=None, material_preset: MaterialPresetName='none', sample_rate: int, ism_order: int=3, prefer_eyring: bool=True, seed: int | None=None, max_sec: float | None=None, mixing_time_ms: float | None=None, crossfade_ms: float | None=None, air_absorption_enabled: bool=True, air_temperature_c: float | None=None, air_humidity_percent: float | None=None) -> RirResult
+__init__ analyzer system_info function () -> SystemInfo
 __init__ analyzer tempogram function signature 01 (onset_envelope: _FloatSamples, sr: int=22050, hop_length: int=512, win_length: int=384, center: bool=True, norm: bool=True, mode: TempogramMode='autocorrelation') -> np.ndarray[Any, Any]
 __init__ analyzer tempogram function signature 02 (onset_envelope: Sequence[float] | list[float], sr: int=22050, hop_length: int=512, win_length: int=384, center: bool=True, norm: bool=True, mode: TempogramMode='autocorrelation') -> np.ndarray
 __init__ analyzer tempogram_ratio function signature 01 (tempogram: npt.ArrayLike, sr: int=22050, hop_length: int=512, factors: _FloatSamples | None=None) -> np.ndarray[Any, Any]
 __init__ analyzer tempogram_ratio function signature 02 (tempogram: npt.ArrayLike, sr: int=22050, hop_length: int=512, factors: Sequence[float] | list[float] | None=None) -> np.ndarray
-__init__ analyzer time_stretch function signature 01 (samples: _FloatSamples, sample_rate: int, speed_ratio: float, n_fft: int=2048, hop_length: int | None=None) -> np.ndarray[Any, Any]
-__init__ analyzer time_stretch function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, speed_ratio: float, n_fft: int=_DEFAULT_EFFECT_N_FFT, hop_length: int | None=None) -> np.ndarray
+__init__ analyzer time_stretch function signature 01 (samples: _FloatSamples, sample_rate: int, speed_ratio: float, *, n_fft: int=2048, hop_length: int | None=None) -> np.ndarray[Any, Any]
+__init__ analyzer time_stretch function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, speed_ratio: float, *, n_fft: int=_DEFAULT_EFFECT_N_FFT, hop_length: int | None=None) -> np.ndarray
 __init__ analyzer time_to_frames function (time_sec: float, sr: int=22050, hop_length: int=512) -> int
 __init__ analyzer tone function signature 01 (frequency: float=440.0, sr: int=22050, duration: float=1.0, phi: float=0.0, amplitude: float=1.0) -> np.ndarray[Any, Any]
 __init__ analyzer tone function signature 02 (frequency: float=440.0, sr: int=22050, duration: float=1.0, phi: float=0.0, amplitude: float=1.0) -> np.ndarray
@@ -3504,23 +3586,23 @@ __init__ analyzer tonnetz function signature 01 (chromagram: npt.ArrayLike) -> n
 __init__ analyzer tonnetz function signature 02 (chromagram: npt.ArrayLike) -> np.ndarray
 __init__ analyzer transcribe function signature 01 (samples: _FloatSamples, sample_rate: int, *, tempo_bpm: float | None=None, polyphonic: bool=False, reference_hz: float | str | None=None, f0_min_hz: float | None=None, f0_max_hz: float | None=None, min_note_ms: float | None=None, segmentation_threshold_cents: float | None=None, velocity_floor_db: float | None=None, fixed_velocity: int | None=None, group: int=0, channel: int=0, max_polyphony: int | None=None, min_frame_peak_ratio: float | None=None, min_ridge_peak_ratio: float | None=None, reattack_ratio: float | None=None, min_note_division: int | None=None, monophonic_model: Literal['segments', 'singing'] | None=None) -> TranscribeResult
 __init__ analyzer transcribe function signature 02 (samples: Sequence[float] | list[float] | np.ndarray, sample_rate: int, *, tempo_bpm: float | None=None, polyphonic: bool=False, reference_hz: float | str | None=None, f0_min_hz: float | None=None, f0_max_hz: float | None=None, min_note_ms: float | None=None, segmentation_threshold_cents: float | None=None, velocity_floor_db: float | None=None, fixed_velocity: int | None=None, group: int=0, channel: int=0, max_polyphony: int | None=None, min_frame_peak_ratio: float | None=None, min_ridge_peak_ratio: float | None=None, reattack_ratio: float | None=None, min_note_division: int | None=None, monophonic_model: Literal['segments', 'singing'] | None=None) -> TranscribeResult
-__init__ analyzer trim function signature 01 (samples: _FloatSamples, sample_rate: int, threshold_db: float=-60.0, frame_length: int=2048, hop_length: int=512) -> np.ndarray[Any, Any]
-__init__ analyzer trim function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, threshold_db: float=-60.0, frame_length: int=_DEFAULT_TRIM_FRAME_LENGTH, hop_length: int=_DEFAULT_TRIM_HOP_LENGTH) -> np.ndarray
+__init__ analyzer trim function signature 01 (samples: _FloatSamples, sample_rate: int, *, threshold_db: float=-60.0, frame_length: int=2048, hop_length: int=512) -> np.ndarray[Any, Any]
+__init__ analyzer trim function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, threshold_db: float=-60.0, frame_length: int=_DEFAULT_TRIM_FRAME_LENGTH, hop_length: int=_DEFAULT_TRIM_HOP_LENGTH) -> np.ndarray
 __init__ analyzer trim_silence function signature 01 (samples: _FloatSamples, top_db: float=60.0, frame_length: int=2048, hop_length: int=512) -> TrimResult
 __init__ analyzer trim_silence function signature 02 (samples: Sequence[float] | list[float], top_db: float=60.0, frame_length: int=2048, hop_length: int=512) -> TrimResult
 __init__ analyzer tuning_to_reference_hz function (tuning_cents: float, a4_hz: float=440.0) -> float
-__init__ analyzer validate_realtime_voice_changer_preset_json function (document: str) -> dict[str, object]
+__init__ analyzer validate_realtime_voice_changer_preset_json function (document: str) -> RealtimeVoiceChangerValidatePresetJsonResult
 __init__ analyzer vector_normalize function signature 01 (values: _FloatSamples, norm: NormType='max', threshold: float=0.0) -> np.ndarray[Any, Any]
 __init__ analyzer vector_normalize function signature 02 (values: Sequence[float] | list[float], norm: NormType='max', threshold: float=0.0) -> np.ndarray
 __init__ analyzer version function () -> str
-__init__ analyzer voice_change function signature 01 (samples: _FloatSamples, sample_rate: int, pitch_semitones: float=0.0, formant_factor: float=1.0, formant_mode: FormantMode='relative') -> np.ndarray[Any, Any]
-__init__ analyzer voice_change function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, pitch_semitones: float=0.0, formant_factor: float=1.0, formant_mode: FormantMode='relative') -> np.ndarray
+__init__ analyzer voice_change function signature 01 (samples: _FloatSamples, sample_rate: int, *, pitch_semitones: float=0.0, formant_factor: float=1.0, formant_mode: FormantMode='relative') -> np.ndarray[Any, Any]
+__init__ analyzer voice_change function signature 02 (samples: Sequence[float] | list[float], sample_rate: int, *, pitch_semitones: float=0.0, formant_factor: float=1.0, formant_mode: FormantMode='relative') -> np.ndarray
 __init__ analyzer voice_changer_abi_version function () -> int | None
 __init__ analyzer voice_character_preset_id function (ordinal: int) -> str | None
 __init__ analyzer vqt function signature 01 (samples: _FloatSamples, sr: int=22050, hop_length: int=512, fmin: float=32.70319566257483, n_bins: int=84, bins_per_octave: int=12, gamma: float | None=None, filter_scale: float=1.0) -> CqtResult
 __init__ analyzer vqt function signature 02 (samples: Sequence[float] | list[float], sr: int=22050, hop_length: int=512, fmin: float=32.70319566257483, n_bins: int=84, bins_per_octave: int=12, gamma: float | None=None, filter_scale: float=1.0) -> CqtResult
-__init__ analyzer vqt_to_audio function signature 01 (magnitude: npt.ArrayLike, sample_rate: int, hop_length: int=512, fmin_hz: float=32.70319566257483, bins_per_octave: int=12, gamma: float | None=None, n_iter: int=32) -> np.ndarray[Any, Any]
-__init__ analyzer vqt_to_audio function signature 02 (magnitude: npt.ArrayLike, sample_rate: int, hop_length: int=512, fmin_hz: float=32.70319566257483, bins_per_octave: int=12, gamma: float | None=None, n_iter: int=32) -> np.ndarray
+__init__ analyzer vqt_to_audio function signature 01 (magnitude: npt.ArrayLike, sample_rate: int, *, hop_length: int=512, fmin_hz: float=32.70319566257483, bins_per_octave: int=12, gamma: float | None=None, n_iter: int=32) -> np.ndarray[Any, Any]
+__init__ analyzer vqt_to_audio function signature 02 (magnitude: npt.ArrayLike, sample_rate: int, *, hop_length: int=512, fmin_hz: float=32.70319566257483, bins_per_octave: int=12, gamma: float | None=None, n_iter: int=32) -> np.ndarray
 __init__ analyzer waveform_peak_pyramid function signature 01 (samples: _FloatSamples, num_channels: int, *, samples_per_bucket_levels: Sequence[int]=(512, 1024, 2048, 4096)) -> list[WaveformPeaksReport]
 __init__ analyzer waveform_peak_pyramid function signature 02 (samples: Sequence[float] | list[float], num_channels: int, *, samples_per_bucket_levels: Sequence[int]=(512, 1024, 2048, 4096)) -> list[WaveformPeaksReport]
 __init__ analyzer waveform_peaks function signature 01 (samples: _FloatSamples, num_channels: int, *, samples_per_bucket: int=512) -> WaveformPeaksReport
@@ -3565,12 +3647,14 @@ __init__ audio types StftResult type dataclass(frozen=True, slots=True, eq=False
 __init__ audio types TimbreResult type dataclass(frozen=True, slots=True, eq=False)
 __init__ audio types VoicePresetId type : VoicePresetId = Literal['neutralMonitor', 'brightIdol', 'softWhisper', 'deepNarrator', 'robotMascot', 'darkVillain', 'hardTune', 'robotMonotone', 'choirHarmony', 'vocoderStrings', 'megaphone', 'radioVoice']
 __init__ automation_target_kind_names function () -> list[ProjectAutomationTargetKind]
-__init__ chord_symbol_from_analysis function (chord: Chord) -> dict[str, object]
+__init__ chord_symbol_from_analysis function (chord: Chord) -> ChordSymbolFields
 __init__ controller_profile_names function () -> list[str]
 __init__ engine ClipPageProvider class (self, *, num_channels: int, num_samples: int, page_frames: int) -> None
 __init__ engine ErrorCode type bases (IntEnum)
 __init__ engine FileClipPageProvider class bases (ClipPageProvider) (self, path: str | os.PathLike[str], *, num_channels: int, num_samples: int, page_frames: int, data_offset_bytes: int=0) -> None
 __init__ engine MAX_TRACK_LANES export : MAX_TRACK_LANES = 32
+__init__ engine ProjectTempoSegment type dataclass(frozen=True, slots=True)
+__init__ engine ProjectTimeSignatureSegment type dataclass(frozen=True, slots=True)
 __init__ engine ProjectTimeline class (self, handle: ctypes.c_void_p) -> None
 __init__ engine RealtimeEngine class bases (_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin) (self, sample_rate: int, max_block_size: int | None=None, *, command_capacity: int | None=None, telemetry_capacity: int | None=None, max_channels: int | None=None) -> None
 __init__ engine SonareError class bases (RuntimeError) (self, code: int, message: str) -> None
@@ -3875,6 +3959,10 @@ __init__ types SynthParamCondition type dataclass(frozen=True)
 __init__ types SynthParamInfo type dataclass(frozen=True)
 __init__ types SynthPatchEnumParamInfo type dataclass(frozen=True)
 __init__ types SynthPatchParamInfo type : SynthPatchParamInfo: TypeAlias = SynthParamInfo | SynthPatchEnumParamInfo
+__init__ types SystemInfo type dataclass(frozen=True)
+__init__ types SystemInfoCpu type dataclass(frozen=True)
+__init__ types SystemInfoMemory type dataclass(frozen=True)
+__init__ types SystemInfoParallel type dataclass(frozen=True)
 __init__ types TempogramMode type : TempogramMode = Literal['autocorrelation', 'cosine']
 __init__ types TimbreFrame type dataclass(frozen=True, slots=True)
 __init__ types TrimRange type dataclass(frozen=True, slots=True)
@@ -3886,13 +3974,14 @@ __init__ types VectorscopeReport type dataclass(frozen=True, slots=True)
 __init__ types WaveformPeaksReport type dataclass(frozen=True, slots=True)
 __init__ types vocal_edit VocalErrorDetail type dataclass(frozen=True, slots=True)
 __init__ vocal_edit VocalAnalysis type dataclass(frozen=True, slots=True)
+__init__ vocal_edit VocalAnalysisInput type dataclass(frozen=True, slots=True)
 __init__ vocal_edit VocalAnalysisResult type dataclass(frozen=True, slots=True)
 __init__ vocal_edit VocalCapabilities type dataclass(frozen=True, slots=True)
 __init__ vocal_edit VocalEditDraft class bases (_HandleOwner) (self, session: VocalEditSession, handle: ctypes.c_void_p) -> None
 __init__ vocal_edit VocalEditError class bases (SonareError) (self, code: int, message: str, *, reason: VocalReason='none', field: str='', expected: int=0, actual: int=0, expected_text: str='', actual_text: str='') -> None
 __init__ vocal_edit VocalEditResult type dataclass(frozen=True, slots=True)
-__init__ vocal_edit VocalEditSession class bases (_HandleOwner) signature 01 (self, samples: Sequence[float] | NDArray[Any], sample_rate: int, *, analysis: VocalAnalysis | None=..., output_length_samples: int | None=..., edge_fade_ms: float | None=..., vibrato_cutoff_hz: float | None=..., segmentation_threshold_cents: float | None=..., min_note_ms: float | None=..., frame_length_samples: int | None=..., hop_length_samples: int | None=..., fmin_hz: float | None=..., fmax_hz: float | None=..., yin_threshold: float | None=..., voiced_threshold: float | None=..., centered: bool | None=..., reference_hz: float | None=..., max_history_bytes: int | None=..., max_cache_bytes: int | None=..., max_undo_depth: int | None=..., max_render_jobs: int | None=...) -> None
-__init__ vocal_edit VocalEditSession class bases (_HandleOwner) signature 02 (self, samples: Sequence[float] | np.ndarray[Any, Any], sample_rate: int, *, analysis: VocalAnalysis | None=None, output_length_samples: int | None=None, edge_fade_ms: float | None=None, vibrato_cutoff_hz: float | None=None, segmentation_threshold_cents: float | None=None, min_note_ms: float | None=None, frame_length_samples: int | None=None, hop_length_samples: int | None=None, fmin_hz: float | None=None, fmax_hz: float | None=None, yin_threshold: float | None=None, voiced_threshold: float | None=None, centered: bool | None=None, reference_hz: float | None=None, max_history_bytes: int | None=None, max_cache_bytes: int | None=None, max_undo_depth: int | None=None, max_render_jobs: int | None=None) -> None
+__init__ vocal_edit VocalEditSession class bases (_HandleOwner) signature 01 (self, samples: Sequence[float] | NDArray[Any], sample_rate: int, *, analysis: VocalAnalysis | VocalAnalysisInput | None=..., output_length_samples: int | None=..., edge_fade_ms: float | None=..., vibrato_cutoff_hz: float | None=..., segmentation_threshold_cents: float | None=..., min_note_ms: float | None=..., frame_length_samples: int | None=..., hop_length_samples: int | None=..., fmin_hz: float | None=..., fmax_hz: float | None=..., yin_threshold: float | None=..., voiced_threshold: float | None=..., centered: bool | None=..., reference_hz: float | None=..., max_history_bytes: int | None=..., max_cache_bytes: int | None=..., max_undo_depth: int | None=..., max_render_jobs: int | None=...) -> None
+__init__ vocal_edit VocalEditSession class bases (_HandleOwner) signature 02 (self, samples: Sequence[float] | np.ndarray[Any, Any], sample_rate: int, *, analysis: VocalAnalysis | VocalAnalysisInput | None=None, output_length_samples: int | None=None, edge_fade_ms: float | None=None, vibrato_cutoff_hz: float | None=None, segmentation_threshold_cents: float | None=None, min_note_ms: float | None=None, frame_length_samples: int | None=None, hop_length_samples: int | None=None, fmin_hz: float | None=None, fmax_hz: float | None=None, yin_threshold: float | None=None, voiced_threshold: float | None=None, centered: bool | None=None, reference_hz: float | None=None, max_history_bytes: int | None=None, max_cache_bytes: int | None=None, max_undo_depth: int | None=None, max_render_jobs: int | None=None) -> None
 __init__ vocal_edit VocalFormantMode type : VocalFormantMode: TypeAlias = Literal['preserve', 'shift']
 __init__ vocal_edit VocalHistory type dataclass(frozen=True, slots=True)
 __init__ vocal_edit VocalIdChange type dataclass(frozen=True, slots=True)

@@ -678,7 +678,7 @@ SonareError err = sonare_frames_to_time(10, 0, 512, &t); /* INVALID_PARAMETER */
 [[rule]]
 slug = "error-class-by-cause"
 title = "Errors are coded by cause on every surface"
-summary = "Worker and worklet failures are `SonareError` with a code: a missing Worker is `NotSupported`, an unreadable response `InvalidFormat`, and a response after destroy `InvalidState`. An unknown name or invalid conversion is a `RangeError` / `SonareValueError`, never `-1`, `null` or `false`. A request that is well-formed but names a mode the target cannot run (an upmix, a streaming insert mode that needs the whole signal) is `NotSupported`. On Node and WASM a key that a request object, options bag, config record or parameter bag does not declare is a `TypeError` reading `<entry>: unknown key <path> (expected a, b, c)`, the path running from the request root (`platforms[0].gain`, `params.ratio`), in place of the 1.x `unknown option` and `does not read parameter(s)` texts. On WASM a count or position option is an integer in [0, Number.MAX_SAFE_INTEGER]: a larger value is a `RangeError`, where 1.x let it wrap."
+summary = "Worker and worklet failures are `SonareError` with a code: a missing Worker is `NotSupported`, an unreadable response `InvalidFormat`, and a response after destroy `InvalidState`. An unknown name or invalid conversion is a `RangeError` / `SonareValueError`, never `-1`, `null` or `false`. A request that is well-formed but names a mode the target cannot run (an upmix, a streaming insert mode that needs the whole signal) is `NotSupported`. On Node and WASM a key that a request object, options bag, config record or parameter bag does not declare is a `TypeError` reading `<entry>: unknown key <path> (expected a, b, c)`, the path running from the request root (`platforms[0].gain`, `params.ratio`), in place of the 1.x `unknown option` and `does not read parameter(s)` texts. On WASM a count or position option is an integer in [0, Number.MAX_SAFE_INTEGER]: a larger value is a `RangeError`, where 1.x let it wrap. In Python a key that a request mapping, parameter bag or chain configuration does not declare, a missing required key and a wrong-typed value are a `TypeError` naming the path, where 1.x raised `SonareValueError`; an unknown token or out-of-domain value stays `SonareValueError`."
 [[rule.example]]
 surface = "wasm"
 before = '''
@@ -1175,7 +1175,7 @@ op = VocalSplitNote(note_id=3, source_sample=48000)
 [[rule]]
 slug = "cli-positional-input"
 title = "CLI input is a positional argument"
-summary = "In both CLI front-ends the primary input is positional and `--in`, `--input`, `--smf` and `--midi2` are removed. Commands without a single primary input (`mix`, `suggest-mix`) keep a repeatable `--input [ID=]WAV`, and `-` means standard input or output."
+summary = "In both CLI front-ends the primary input is positional and `--in`, `--input`, `--smf` and `--midi2` are removed. Commands without a single primary input (`mix`, `suggest-mix`) keep a repeatable `--input [ID=]WAV`. A `-` positional, `-o -`, a path option or an `--input` part is refused as a usage error (exit 2) before any input is read, rather than read as standard input or output."
 [[rule.example]]
 surface = "cli"
 before = '''

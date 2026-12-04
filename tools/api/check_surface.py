@@ -2177,16 +2177,60 @@ def _c_snake(type_name: str) -> str:
     return domains.symbol_key(type_name)
 
 
+def _c_init_exempt_structs(ctx, structs: list[dict], fns: set[str]) -> dict[str, str]:
+    """Structs carrying ``struct_size`` that need no ``_init`` of their own, with the reason.
+
+    The rule is structural, not a name suffix. A struct no C function takes as a parameter is
+    either a library-filled array element (only struct fields pointing at it reach it) or a
+    nested member (held by value only inside structs whose own ``_init`` fills it).
+    """
+    names = {r["name"] for r in structs}
+    in_params: set[str] = set()
+    for f in recs(ctx, ("c",), ("function",)):
+        for sig in f.get("sigs") or []:
+            for p in sig["params"]:
+                in_params.update(re.findall(r"[A-Za-z_]\w*", p["type"]))
+    holders: dict[str, set[str]] = collections.defaultdict(set)
+    by_pointer: set[str] = set()
+    for f in recs(ctx, ("c",), ("field",)):
+        t = f.get("type", "")
+        for name in set(re.findall(r"[A-Za-z_]\w*", t)) & names:
+            if "*" in t:
+                by_pointer.add(name)
+            else:
+                holders[name].add(f["name"].split(".")[0])
+    exempt: dict[str, str] = {}
+    for n in sorted(names - in_params):
+        held = holders.get(n, set())
+        if held and all(f"sonare_{_c_snake(h)}_init" in fns for h in held):
+            exempt[n] = "nested member filled by the enclosing _init"
+        elif not held and n in by_pointer:
+            exempt[n] = "library-filled array element"
+    return exempt
+
+
 def chk_options_struct_size(ctx):
+    """Every caller-filled struct leads with ``uint32_t struct_size`` and has ``_init``.
+
+    The population is every ``*Options`` / ``*Config`` struct plus every struct carrying a
+    ``struct_size`` field, whatever its name. A struct ``_c_init_exempt_structs`` names still
+    leads with ``struct_size`` but needs no ``_init`` of its own.
+    """
     cands, bad = 0, []
     fns = {r["name"] for r in recs(ctx, ("c",), ("function",))}
+    population = []
     for r in recs(ctx, ("c",), ("type",)):
-        if r.get("c_kind") != "struct" or not re.search(r"(Options|Config)$", r["name"]):
+        if r.get("c_kind") != "struct":
             continue
-        cands += 1
         fields = sorted(
             (m for m in ctx.members(r) if m["kind"] == "field"), key=lambda m: m.get("index", 0)
         )
+        sized = any(m["member"] == "struct_size" for m in fields)
+        if sized or re.search(r"(Options|Config)$", r["name"]):
+            population.append((r, fields))
+    exempt = _c_init_exempt_structs(ctx, [r for r, _ in population], fns)
+    for r, fields in population:
+        cands += 1
         first = fields[0] if fields else None
         if (
             not first
@@ -2195,11 +2239,16 @@ def chk_options_struct_size(ctx):
         ):
             bad.append((r, "first field must be uint32_t struct_size"))
         init = f"sonare_{_c_snake(r['name'])}_init"
-        if init not in fns:
+        if init not in fns and r["name"] not in exempt:
             bad.append((r, f"no {init}()"))
         for m in fields:
             if m["member"] in ("schema_version", "struct_version"):
                 bad.append((r, f"field {m['member']} duplicates struct_size"))
+    for reason in sorted(set(exempt.values())):
+        members = sorted(n for n, why in exempt.items() if why == reason)
+        ctx.not_compared["options-struct:struct-size"].append(
+            f"{len(members)} struct(s) need no _init of their own ({reason}): " + ", ".join(members)
+        )
     return cands, bad
 
 
@@ -2423,7 +2472,16 @@ def chk_array_results(ctx):
     return cands, bad
 
 
+# A dict whose value is Any/object, or an unparameterized one, is a record without a type; a
+# homogeneous map (dict[str, str], a table keyed by name) is a mapping and stays a dict.
+_UNTYPED_DICT = re.compile(
+    r"\b(?:dict|Dict|Mapping|MutableMapping)\b(?!\[)"
+    r"|\b(?:dict|Dict|Mapping|MutableMapping)\[\s*[^,\[\]]+,\s*(?:Any|object|typing\.Any)\s*\]"
+)
+
+
 def chk_frozen_results(ctx):
+    """Every result dataclass is frozen, and no public result is a record-shaped dict."""
     rets = " ".join(
         s.get("returns", "")
         for r in recs(ctx, ("python",), ("function", "method"))
@@ -2437,6 +2495,13 @@ def chk_frozen_results(ctx):
         cands += 1
         if not r.get("frozen"):
             bad.append((r, "result dataclass is not frozen=True"))
+    for r in recs(ctx, ("python",), ("function", "method")):
+        ret = " ".join(s.get("returns", "") for s in r.get("sigs", []))
+        if not ret or ctx.mirror(r):
+            continue
+        cands += 1
+        if _UNTYPED_DICT.search(ret):
+            bad.append((r, "returns a dict record; return a frozen dataclass"))
     return cands, bad
 
 
@@ -2483,6 +2548,70 @@ def _named_setter_bool(r, sig) -> bool:
         return False
     name, member = bools[0]["name"], bare(r)
     return member.startswith("set") and member.endswith(name[:1].upper() + name[1:])
+
+
+def _py_params(decl: str) -> list[str]:
+    """Top-level parameters of a Python declaration ``(a: int, *, b: int=1) -> T``."""
+    params, depth, start = [], 0, decl.find("(") + 1
+    for i in range(start, len(decl)):
+        ch = decl[i]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            if depth == 0:
+                params.append(decl[start:i])
+                break
+            depth -= 1
+        elif ch == "," and depth == 0:
+            params.append(decl[start:i])
+            start = i + 1
+    return [p.strip() for p in params if p.strip()]
+
+
+def _positional_options(r: dict) -> list[str]:
+    """Defaulted or boolean parameters a caller can pass positionally after ``sample_rate``.
+
+    An ``Audio`` method carries its rate on the instance, so every parameter after ``self``
+    counts. A free function counts after a positional ``sample_rate``, or from its first
+    parameter when the rate is keyword-only. Nothing after a bare ``*`` is ever counted.
+    """
+    audio = r["kind"] == "method" and r["owner"] == "Audio"
+    found: list[str] = []
+    for decl in r.get("declarations", []):
+        params = _py_params(decl)
+        names = [p.split(":")[0].split("=")[0].strip() for p in params]
+        star = next((i for i, p in enumerate(params) if p.startswith("*")), len(params))
+        if "sample_rate" in names[:star]:
+            params, names = (
+                params[names.index("sample_rate") + 1 :],
+                names[names.index("sample_rate") + 1 :],
+            )
+        elif not audio and "sample_rate" not in names[star:]:
+            continue
+        for param, name in zip(params, names):
+            if param.startswith("*"):
+                break
+            if name in ("self", "cls", "/"):
+                continue
+            annotation = param.split(":", 1)[1].split("=")[0].strip() if ":" in param else ""
+            if "=" in param or annotation == "bool":
+                found.append(name)
+    return sorted(set(found))
+
+
+def chk_positional_optional(ctx):
+    """Python analysis calls take every option keyword-only after ``sample_rate``."""
+    cands, bad = 0, []
+    for r in recs(ctx, ("python",), ("function", "method")):
+        if r["kind"] == "method" and r["owner"] != "Audio":
+            continue
+        if ctx.mirror(r) or (r["kind"] == "method" and r["member"] in ctx.mirrors):
+            continue
+        cands += 1
+        names = _positional_options(r)
+        if names:
+            bad.append((r, "positional option " + ", ".join(names) + "; declare it after `*`"))
+    return cands, bad
 
 
 def chk_no_positional_bools(ctx):
@@ -3048,6 +3177,7 @@ CHECKS: tuple[Check, ...] = (
     Check("snake-case-only", ("python",), chk_snake_case_only),
     Check("one-positional-form", JS, chk_one_positional_form),
     Check("no-positional-bools", JS, chk_no_positional_bools),
+    Check("no-positional-bools:positional-optional", ("python",), chk_positional_optional),
     Check("token-case", BINDINGS, chk_token_case),
     Check("token-case:name-table", BINDINGS, chk_name_tables),
     Check("digit-tokens", BINDINGS, chk_digit_tokens),

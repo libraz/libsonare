@@ -66,18 +66,20 @@ def _native_cli() -> Path | None:
 
 
 def _run_cli(argv: list[str]) -> subprocess.CompletedProcess[str]:
-    """Run a CLI from the repo root with the in-tree Python package importable.
+    """Run a CLI in a scratch cwd with the in-tree Python package importable.
 
     Mirrors tools/conformance/check_cli_contract.py, which puts
     ``bindings/python/src`` on PYTHONPATH so the Python front end resolves the
-    source tree rather than whatever an interpreter happens to have installed.
+    source tree rather than whatever an interpreter happens to have installed,
+    and never runs a CLI from the source tree, where a relative write would land.
     """
     environment = os.environ.copy()
     python_src = str(ROOT / "bindings" / "python" / "src")
     environment["PYTHONPATH"] = python_src + os.pathsep + environment.get("PYTHONPATH", "")
-    return subprocess.run(
-        argv, capture_output=True, text=True, cwd=ROOT, env=environment, check=False
-    )
+    with tempfile.TemporaryDirectory(prefix="libsonare-playback-cli-") as scratch:
+        return subprocess.run(
+            argv, capture_output=True, text=True, cwd=scratch, env=environment, check=False
+        )
 
 
 def _python_cli_argv() -> list[str]:
@@ -213,6 +215,7 @@ class PlaybackCliDiagnosticsTest(unittest.TestCase):
 
 
 _EXIT_INVALID_PARAMETER = 3
+_EXIT_FILE_NOT_FOUND = 4
 
 
 class PlaybackCliConfigRefusalTest(unittest.TestCase):
@@ -233,7 +236,9 @@ class PlaybackCliConfigRefusalTest(unittest.TestCase):
     def _run(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         return _run_cli(argv)
 
-    def _assert_refused(self, run_prefix: list[str], config_path: Path, output: Path) -> None:
+    def _assert_refused(
+        self, run_prefix: list[str], config_path: Path, output: Path, exit_code: int
+    ) -> None:
         result = self._run(
             [
                 *run_prefix,
@@ -245,7 +250,9 @@ class PlaybackCliConfigRefusalTest(unittest.TestCase):
                 str(config_path),
             ]
         )
-        self.assertEqual(result.returncode, _EXIT_INVALID_PARAMETER, result.stderr)
+        self.assertEqual(result.returncode, exit_code, result.stderr)
+        if exit_code == _EXIT_FILE_NOT_FOUND:
+            self.assertIn(f"Cannot open file: {config_path}", result.stderr)
         self.assertFalse(output.exists())
 
     def test_native_refuses_missing_config_file(self) -> None:
@@ -253,7 +260,10 @@ class PlaybackCliConfigRefusalTest(unittest.TestCase):
         if native is None:
             not_compared(_NATIVE_CLI_MISSING, _NATIVE_CLI_BUILD)
         self._assert_refused(
-            [str(native)], self.missing_config, Path(self._tmp.name) / "native-missing.wav"
+            [str(native)],
+            self.missing_config,
+            Path(self._tmp.name) / "native-missing.wav",
+            _EXIT_FILE_NOT_FOUND,
         )
 
     def test_native_refuses_non_object_config_root(self) -> None:
@@ -261,7 +271,10 @@ class PlaybackCliConfigRefusalTest(unittest.TestCase):
         if native is None:
             not_compared(_NATIVE_CLI_MISSING, _NATIVE_CLI_BUILD)
         self._assert_refused(
-            [str(native)], self.non_object_config, Path(self._tmp.name) / "native-non-object.wav"
+            [str(native)],
+            self.non_object_config,
+            Path(self._tmp.name) / "native-non-object.wav",
+            _EXIT_INVALID_PARAMETER,
         )
 
     def test_python_refuses_missing_config_file(self) -> None:
@@ -269,6 +282,7 @@ class PlaybackCliConfigRefusalTest(unittest.TestCase):
             _python_cli_or_not_compared(self),
             self.missing_config,
             Path(self._tmp.name) / "python-missing.wav",
+            _EXIT_FILE_NOT_FOUND,
         )
 
     def test_python_refuses_non_object_config_root(self) -> None:
@@ -276,6 +290,7 @@ class PlaybackCliConfigRefusalTest(unittest.TestCase):
             _python_cli_or_not_compared(self),
             self.non_object_config,
             Path(self._tmp.name) / "python-non-object.wav",
+            _EXIT_INVALID_PARAMETER,
         )
 
 

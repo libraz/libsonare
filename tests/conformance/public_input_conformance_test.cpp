@@ -1548,11 +1548,12 @@ std::optional<CorpusCallResult> run_master_corpus(const std::string& entry,
     }
     return corpus_object(std::move(value));
   };
-  if (entry == "sonare_mastering_process") {
+  if (entry == "sonare_mastering_normalize_loudness") {
     SonareMasteringConfig config{};
     sonare_mastering_config_init(&config);
     SonareMasteringResult result{};
-    const SonareError error = sonare_mastering_process(data, length, sample_rate, &config, &result);
+    const SonareError error =
+        sonare_mastering_normalize_loudness(data, length, sample_rate, &config, &result);
     CorpusJson value;
     if (error == SONARE_OK) value = mastering_result_json(result);
     sonare_free_mastering_result(&result);
@@ -2443,6 +2444,36 @@ CorpusJson corpus_key(const SonareKey& key) {
                         {"shortName", CorpusJson(root + (minor ? "m" : ""))}});
 }
 
+CorpusJson corpus_chord(const SonareChord& chord) {
+  sonare::Chord named{};
+  named.root = static_cast<sonare::PitchClass>(chord.root);
+  named.bass = static_cast<sonare::PitchClass>(chord.bass);
+  named.quality = static_cast<sonare::ChordQuality>(chord.quality);
+  return corpus_object({{"root", CorpusJson(static_cast<int>(chord.root))},
+                        {"bass", CorpusJson(static_cast<int>(chord.bass))},
+                        {"quality", CorpusJson(sonare::chord_quality_name(named.quality))},
+                        {"name", CorpusJson(named.to_string())},
+                        {"startSec", CorpusJson(chord.start_sec)},
+                        {"endSec", CorpusJson(chord.end_sec)},
+                        {"confidence", CorpusJson(chord.confidence)}});
+}
+
+// Each chord's fields plus its numeral and function, the facades' functional chord record.
+CorpusJson corpus_functional_chords(const SonareChord* chords, size_t count,
+                                    const SonareStringArray& roman,
+                                    const SonareStringArray& functions) {
+  REQUIRE(roman.count == count);
+  REQUIRE(functions.count == count);
+  CorpusJsonArray values;
+  for (size_t i = 0; i < count; ++i) {
+    auto value = corpus_chord(chords[i]);
+    value.as_object().emplace("romanNumeral", CorpusJson(std::string(roman.items[i])));
+    value.as_object().emplace("function", CorpusJson(std::string(functions.items[i])));
+    values.emplace_back(std::move(value));
+  }
+  return CorpusJson(std::move(values));
+}
+
 std::optional<CorpusCallResult> run_auto_tune_corpus(const std::string& entry,
                                                      const std::vector<float>& samples,
                                                      int sample_rate) {
@@ -2461,25 +2492,52 @@ std::optional<CorpusCallResult> run_auto_tune_corpus(const std::string& entry,
     const auto error =
         sonare_detect_chords(samples.data(), samples.size(), sample_rate, nullptr, &result);
     CorpusJsonArray chords;
-    for (size_t i = 0; i < result.chord_count; ++i) {
-      const auto& chord = result.chords[i];
-      sonare::Chord named{};
-      named.root = static_cast<sonare::PitchClass>(chord.root);
-      named.bass = static_cast<sonare::PitchClass>(chord.bass);
-      named.quality = static_cast<sonare::ChordQuality>(chord.quality);
-      chords.emplace_back(
-          corpus_object({{"root", CorpusJson(static_cast<int>(chord.root))},
-                         {"bass", CorpusJson(static_cast<int>(chord.bass))},
-                         {"quality", CorpusJson(sonare::chord_quality_name(named.quality))},
-                         {"name", CorpusJson(named.to_string())},
-                         {"startSec", CorpusJson(chord.start_sec)},
-                         {"endSec", CorpusJson(chord.end_sec)},
-                         {"confidence", CorpusJson(chord.confidence)}}));
-    }
+    for (size_t i = 0; i < result.chord_count; ++i)
+      chords.emplace_back(corpus_chord(result.chords[i]));
     const float tuning = result.tuning_cents;
     sonare_free_chord_analysis_result(&result);
     return CorpusCallResult{error, corpus_object({{"chords", CorpusJson(std::move(chords))},
                                                   {"tuningCents", CorpusJson(tuning)}})};
+  }
+  if (entry == "sonare_chord_functional_analysis") {
+    SonareChordAnalysisResult detected{};
+    SonareStringArray roman{};
+    SonareStringArray functions{};
+    SonareChordDetectionOptions options{};
+    sonare_chord_detection_options_init(&options);
+    const auto error = sonare_chord_functional_analysis(samples.data(), samples.size(), sample_rate,
+                                                        &options, SONARE_PITCH_C, SONARE_MODE_MAJOR,
+                                                        &detected, &roman, &functions);
+    CorpusJson value;
+    if (error == SONARE_OK) {
+      value = corpus_functional_chords(detected.chords, detected.chord_count, roman, functions);
+    }
+    sonare_free_chord_analysis_result(&detected);
+    sonare_free_string_array(&roman);
+    sonare_free_string_array(&functions);
+    return CorpusCallResult{error, std::move(value)};
+  }
+  if (entry == "sonare_chord_functions") {
+    // One chord per label class in C major: tonic, dominant, subdominant, chromatic and N.C.
+    const std::array<SonareChord, 6> chords{{
+        {SONARE_PITCH_C, SONARE_CHORD_MAJOR, 0.0f, 0.5f, 0.75f, SONARE_PITCH_C},
+        {SONARE_PITCH_G, SONARE_CHORD_DOMINANT7, 0.5f, 1.0f, 0.75f, SONARE_PITCH_G},
+        {SONARE_PITCH_A, SONARE_CHORD_MINOR, 1.0f, 1.5f, 0.75f, SONARE_PITCH_A},
+        {SONARE_PITCH_F, SONARE_CHORD_MAJOR, 1.5f, 2.0f, 0.75f, SONARE_PITCH_F},
+        {SONARE_PITCH_FS, SONARE_CHORD_MAJOR, 2.0f, 2.5f, 0.75f, SONARE_PITCH_FS},
+        {SONARE_PITCH_C, SONARE_CHORD_UNKNOWN, 2.5f, 3.0f, 0.75f, SONARE_PITCH_C},
+    }};
+    SonareStringArray roman{};
+    SonareStringArray functions{};
+    const auto error = sonare_chord_functions(chords.data(), chords.size(), SONARE_PITCH_C,
+                                              SONARE_MODE_MAJOR, &roman, &functions);
+    CorpusJson value;
+    if (error == SONARE_OK) {
+      value = corpus_functional_chords(chords.data(), chords.size(), roman, functions);
+    }
+    sonare_free_string_array(&roman);
+    sonare_free_string_array(&functions);
+    return CorpusCallResult{error, std::move(value)};
   }
   if (entry == "sonare_detect_key_candidates") {
     SonareDetectKeyOptions options{};

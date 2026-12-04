@@ -229,6 +229,22 @@ class CliContractSelfTest(unittest.TestCase):
             "python.mastering-pair-analyze.stereo_reference_loudness.source_lufs", report[1][1]
         )
 
+    def test_info_silent_levels_must_be_null_keys(self) -> None:
+        for silent, failing in (
+            ({"peak_db": None, "rms_db": None}, []),
+            ({"peak_db": -200, "rms_db": None}, ["peak_db"]),
+            ({"peak_db": None}, ["rms_db"]),
+            ({"peak_db": -200.0, "rms_db": -200.0}, ["peak_db", "rms_db"]),
+        ):
+            with self.subTest(silent=silent):
+                report: list[tuple[str, str]] = []
+                CHECKER._validate_audio_case_relationships(
+                    "native", {("info", "silent"): silent}, self.manifest, report
+                )
+                self.assertEqual(len(report), len(failing))
+                for (_, message), field in zip(report, failing):
+                    self.assertIn(f"native.info.silent.{field}", message)
+
     def test_active_cases_reject_json_null_for_record_payload(self) -> None:
         info = next(item for item in self.manifest["active_paths"] if item["path"] == "info")
         manifest = {"active_paths": [{**info, "cases": info["cases"][:1]}]}
@@ -239,6 +255,26 @@ class CliContractSelfTest(unittest.TestCase):
             CHECKER._run_active_cases("native", "sonare", manifest, {}, 1.0, report)
         self.assertEqual(len(report), 1)
         self.assertIn("native.info.success: expected object", report[0][1])
+
+    def test_a_case_writing_into_its_cwd_is_reported_and_never_reaches_the_tree(self) -> None:
+        gain = next(item for item in self.manifest["active_paths"] if item["path"] == "gain")
+        case = next(c for c in gain["cases"] if c["id"] == "stdout_output_refused")
+        self.assertEqual(case["artifact"], "none")
+        manifest = {"active_paths": [{**gain, "cases": [case]}]}
+        litter = CHECKER.REPO_ROOT / "-"
+        self.assertFalse(litter.exists(), "a file named '-' already sits in the repo root")
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "fake-sonare-cli"
+            fake.write_text("#!/bin/sh\nprintf RIFF > ./-\nexit 0\n", encoding="utf-8")
+            fake.chmod(0o755)
+            report: list[tuple[str, str]] = []
+            CHECKER._run_active_cases(
+                "native", str(fake), manifest, {"{audio}": str(Path(tmp) / "in.wav")}, 5.0, report
+            )
+        self.assertFalse(litter.exists())
+        stray = [message for _, message in report if "into its working directory" in message]
+        self.assertEqual(len(stray), 1, report)
+        self.assertIn("native.gain.stdout_output_refused: wrote '-'", stray[0])
 
     def test_analyze_contract_is_active_and_canonical(self) -> None:
         analyze = self.manifest["commands"]["analyze"]

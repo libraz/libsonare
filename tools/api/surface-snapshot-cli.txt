@@ -422,7 +422,7 @@ cli-native peak-pick --values flag string_value("values", true)
 cli-native peak-pick --wait flag int_value("wait", true)
 cli-native peak-pick command
 cli-native phase --json flag switch
-cli-native phase --reference flag path_value("reference")
+cli-native phase --reference flag path_value("reference", true)
 cli-native phase command
 cli-native pitch --algorithm flag string_value("algorithm", "pyin")
 cli-native pitch --f0-max-hz flag number_value("f0-max-hz") library_default("2093.0")
@@ -607,7 +607,7 @@ cli-native split-silence --top-db flag number_value("top-db") library_default(so
 cli-native split-silence --write-takes flag path_value("write-takes")
 cli-native split-silence command
 cli-native stereo --json flag switch
-cli-native stereo --reference flag path_value("reference")
+cli-native stereo --reference flag path_value("reference", true)
 cli-native stereo command
 cli-native suggest-mix --input flag repeatable_path("input")
 cli-native suggest-mix --json flag switch

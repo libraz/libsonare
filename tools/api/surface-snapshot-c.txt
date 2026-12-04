@@ -42,7 +42,7 @@ SONARE_ENUM_BASE export : : int32_t
 SONARE_EQ_MAX_BANDS export : 24
 SONARE_EQ_SPECTRUM_PROFILE_BANDS export : 16
 SONARE_EQ_SPECTRUM_STREAM_CAPACITY export : 256
-SONARE_FEATURE_ABI_VERSION export : 8u
+SONARE_FEATURE_ABI_VERSION export : 9u
 SONARE_FIXED_VELOCITY_UNSET export : 0
 SONARE_MASTERING_REPORT_BAND_COUNT export : 32
 SONARE_MATERIAL_PRESET_CARPET export : 4
@@ -3452,6 +3452,7 @@ sonare_mastering_insert_names function () -> const char*
 sonare_mastering_insert_param_info function (const char* insert, int sample_rate, char** out_json) -> SonareError
 sonare_mastering_insert_param_names function (const char* insert) -> const char*
 sonare_mastering_insert_timing function (const char* insert, const char* params_json, int sample_rate, int* out_latency_samples, int* out_tail_samples) -> SonareError
+sonare_mastering_normalize_loudness function (const float* samples, size_t length, int sample_rate, const SonareMasteringConfig* config, SonareMasteringResult* out) -> SonareError
 sonare_mastering_pair_analysis_names function () -> const char*
 sonare_mastering_pair_processor_names function () -> const char*
 sonare_mastering_platform_from_name function (const char* name) -> int
@@ -3459,7 +3460,6 @@ sonare_mastering_platform_names function () -> const char*
 sonare_mastering_preset_from_name function (const char* name) -> int
 sonare_mastering_preset_names function () -> const char*
 sonare_mastering_preset_params_json function (const char* preset, char** json_out) -> SonareError
-sonare_mastering_process function (const float* samples, size_t length, int sample_rate, const SonareMasteringConfig* config, SonareMasteringResult* out) -> SonareError
 sonare_mastering_processor_catalog function (char** out_json) -> SonareError
 sonare_mastering_processor_names function () -> const char*
 sonare_mastering_repair_analyze function (const float* const* channels, size_t num_channels, size_t length, int sample_rate, const char* request_json, char** json_out) -> SonareError

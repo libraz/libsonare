@@ -134,6 +134,17 @@
     },
     {
       "entry": "analyze_json",
+      "param": "options.meter_candidate_numerators[]",
+      "kind": "integer",
+      "lo": 2,
+      "hi": 32,
+      "lo_included": true,
+      "hi_included": true,
+      "stricter": null,
+      "sentinel": null
+    },
+    {
+      "entry": "analyze_json",
       "param": "options.meter_denominator",
       "kind": "integer",
       "lo": 1,
@@ -2778,6 +2789,17 @@
       "kind": "integer",
       "lo": 1,
       "hi": 3,
+      "lo_included": true,
+      "hi_included": true,
+      "stricter": null,
+      "sentinel": null
+    },
+    {
+      "entry": "estimate_meter_json",
+      "param": "options.candidate_numerators[]",
+      "kind": "integer",
+      "lo": 2,
+      "hi": 32,
       "lo_included": true,
       "hi_included": true,
       "stricter": null,
@@ -6272,6 +6294,17 @@
     },
     {
       "entry": "polyphonic_analyze",
+      "param": "config.max_polyphony",
+      "kind": "integer",
+      "lo": 1,
+      "hi": 64,
+      "lo_included": true,
+      "hi_included": true,
+      "stricter": null,
+      "sentinel": null
+    },
+    {
+      "entry": "polyphonic_analyze",
       "param": "config.max_refine_hz",
       "kind": "real",
       "lo": 0,
@@ -6302,6 +6335,17 @@
       "hi_included": true,
       "stricter": null,
       "sentinel": 0
+    },
+    {
+      "entry": "polyphonic_analyze",
+      "param": "config.window_frames",
+      "kind": "integer",
+      "lo": 4,
+      "hi": 64,
+      "lo_included": true,
+      "hi_included": true,
+      "stricter": null,
+      "sentinel": null
     },
     {
       "entry": "project_add_automation_lane",

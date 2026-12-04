@@ -137,6 +137,8 @@ Before merging, the maintainer brings a change here to the following:
 - A rename has found every caller in two passes: a language server for the C++ tree, and a grep of the whole tree for the bindings, `benchmarks/` and `tools/`.
 - The Node addon reads every argument and options key through the shared readers in `sonare_wrap_options.h` (`*Property`, `Optional*Arg`, `Required*Arg`), which refuse a value of the wrong type rather than substitute a default.
 - Python APIs take keyword arguments and high-level JS/TS entry points take a request object, with field names and defaults matching across surfaces.
+- A Python analysis call (a free function taking `sample_rate`, or an `Audio` method) declares every defaulted or boolean parameter after `*`; only required operands stay positional.
+- A Python function returning a record returns a frozen dataclass; a dict return is kept only for a homogeneous map, never for `dict[str, Any]` or `dict[str, object]`.
 - A JS/TS one-shot over samples takes `sampleRate` and refuses it outside the audio sample-rate domain even when its computation does not read it, so every one keeps the `(samples, sampleRate, options?)` shape.
 - A helper's declaration ships in `dist/` even when no entry point re-exports it, and a leading underscore is a Python convention, not a TypeScript one.
 - Keyword arguments and request objects are deliberate per-surface idioms, not drift.
@@ -188,6 +190,7 @@ Before merging, the maintainer brings a change here to the following:
 - Each operation has one C entry with its optional parameters in a `Sonare<Op>Options` struct, and no `_ex`, `_with_<thing>` or other suffixed twin, except the closed channel-form (`_stereo`, `_linked`, `_interleaved`) and sample-format (`_u8`, `_i16`) classes.
 - A twin that adds an output is folded into an option on every surface, named after the output (`withMonitor`/`with_monitor`, `withTimeline`, `withResidual`, `db`), with one result type carrying the optional output.
 - Every caller-filled C struct starts with `uint32_t struct_size` and has a `sonare_<struct>_init()`; a NULL options pointer reads as the defaults.
+- A struct no C function takes may go without its own `_init` only as a library-filled array element or as a member nested by value in a struct whose `_init` fills it.
 - An in-memory count is `size_t`, a sample position `int64_t`, a sample rate `int` and a boolean `int32_t`; the auto hop is spelled `0`.
 - A running tally of events since start or arm (xruns, overruns, underruns, overflows, dropped frames or events) is `uint64_t`, in a status record or from a getter named for it, because it outgrows a 32-bit `size_t` in ordinary use.
 - "Not given" is absence on every surface, not a magic value; an optional C float that has no default is NaN.

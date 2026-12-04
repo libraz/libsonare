@@ -559,6 +559,38 @@ class Conventions(CheckerCase):
                 )
             )
 
+    def test_struct_size_check_reaches_every_sized_struct_whatever_its_name(self):
+        sized = lambda owner: _field("c", owner, "struct_size", "uint32_t", index=0)
+        self.add(
+            # Caller-filled with no Options/Config suffix and no _init.
+            _rec("c", "type", "SonareWidget", c_kind="struct"),
+            sized("SonareWidget"),
+            _fn("c", "sonare_widget_apply", "SonareError", _c_param("w", "const SonareWidget*")),
+            # A caller-filled table holding a library-filled array and a nested member.
+            _rec("c", "type", "SonareTable", c_kind="struct"),
+            sized("SonareTable"),
+            _field("c", "SonareTable", "rows", "SonareRow*", index=1),
+            _field("c", "SonareTable", "cell", "SonareCell", index=2),
+            _fn("c", "sonare_table_init", "void", _c_param("table", "SonareTable*")),
+            _rec("c", "type", "SonareRow", c_kind="struct"),
+            sized("SonareRow"),
+            _rec("c", "type", "SonareCell", c_kind="struct"),
+            sized("SonareCell"),
+        )
+        _, lines = self.run_check("--surface", "c", "--check", "options-struct:struct-size")
+        bad = [x.strip() for x in lines if x.startswith("    c type ")]
+        self.assertEqual(bad, ["c type SonareWidget: no sonare_widget_init()"])
+        exempt = [x.strip() for x in lines if "need no _init of their own" in x]
+        self.assertTrue(
+            any("(library-filled array element)" in x and "SonareRow" in x for x in exempt)
+        )
+        self.assertTrue(
+            any(
+                "(nested member filled by the enclosing _init)" in x and "SonareCell" in x
+                for x in exempt
+            )
+        )
+
     def test_c_free_accepts_the_plain_buffer_set_and_names_the_rest(self):
         def free_fn(name, param_type):
             return _rec(
@@ -2049,7 +2081,8 @@ class DomainRule(unittest.TestCase):
             domains.classify("c", "SonareMasteringRepairStage", h), ("effects", "override")
         )
         self.assertEqual(
-            domains.classify("c", "sonare_mastering_process", h), ("mastering", "declaring-file")
+            domains.classify("c", "sonare_mastering_normalize_loudness", h),
+            ("mastering", "declaring-file"),
         )
 
     def test_scale_name_override_beats_the_scale_pattern(self):
@@ -2763,6 +2796,86 @@ REFUSALS = (
             _fn("python", "tempo", "TempoResult"),
         ],
         ["python type TempoResult: result dataclass is not frozen=True"],
+    ),
+    (
+        "frozen-results",
+        [
+            _fn("python", "tempo_segments", "list[dict[str, Any]]"),
+            _fn("python", "diagnostics", "dict"),
+            _fn("python", "chord_symbol", "dict[str, object] | None"),
+            _fn("python", "read_tags", "dict[str, str]"),
+            _fn("python", "enum_tables", "dict[str, tuple[str, ...]]"),
+        ],
+        [
+            "python function chord_symbol: returns a dict record; return a frozen dataclass",
+            "python function diagnostics: returns a dict record; return a frozen dataclass",
+            "python function tempo_segments: returns a dict record; return a frozen dataclass",
+        ],
+    ),
+    (
+        "no-positional-bools:positional-optional",
+        [
+            _fn(
+                "python",
+                "detect_tempo",
+                "TempoResult",
+                declarations=["(samples: Samples, sample_rate: int, hop_length: int=512) -> T"],
+            ),
+            _fn(
+                "python",
+                "detect_flag",
+                "TempoResult",
+                declarations=["(samples: Samples, sample_rate: int, strict: bool) -> T"],
+            ),
+            _fn(
+                "python",
+                "pitch_shift",
+                "Audio",
+                declarations=[
+                    "(samples: Samples, sample_rate: int, semitones: float, *, n: int=1) -> A"
+                ],
+            ),
+            _fn(
+                "python",
+                "midi_note_off",
+                "MidiEvent",
+                declarations=["(time: float, channel: int, note: int, velocity: int=0) -> M"],
+            ),
+            _fn(
+                "python",
+                "synthesize_room",
+                "Room",
+                declarations=["(dims: Dims, *, sample_rate: int, absorb: bool=True) -> R"],
+            ),
+            _fn(
+                "python",
+                "render_room",
+                "Room",
+                declarations=["(dims: Dims, absorb: bool=True, *, sample_rate: int) -> R"],
+            ),
+            _rec(
+                "python",
+                "method",
+                "Audio.trim",
+                owner="Audio",
+                member="trim",
+                declarations=["(self, top_db: float=60.0) -> Audio"],
+            ),
+            _rec(
+                "python",
+                "method",
+                "Mixer.add_bus",
+                owner="Mixer",
+                member="add_bus",
+                declarations=["(self, bus_id: str, role: str='aux') -> None"],
+            ),
+        ],
+        [
+            "python function detect_flag: positional option strict; declare it after `*`",
+            "python function detect_tempo: positional option hop_length; declare it after `*`",
+            "python function render_room: positional option absorb; declare it after `*`",
+            "python method Audio.trim: positional option top_db; declare it after `*`",
+        ],
     ),
     (
         "one-positional-form",

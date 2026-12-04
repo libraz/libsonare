@@ -193,7 +193,6 @@ _CORE_COVERAGE: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "mastering_analyze_pair_ex": ("mastering_analyze_pair", ("analyze_named_pair",)),
     "mastering_analyze_pair_stereo": ("mastering_analyze_pair", ("analyze_named_pair",)),
-    "mastering_process": ("mastering_normalize_loudness", ("loudness_optimize",)),
 }
 
 # Most direct-core variants are reached through the native layer on both JS
@@ -286,8 +285,6 @@ _ALIAS_COVERAGE = {
     # is a lifecycle key, so Python's constructor needs no credit; restore is the classmethod.
     "vocal_session_create": ("create_vocal_edit_session",),
     "vocal_session_restore": ("restore", "restore_vocal_edit_session"),
-    # The loudness helper is the facades' `mastering`; Node and WASM are credited by the core claim.
-    "mastering_process": ("mastering",),
     # C ABI returns a JSON document; facades parse it into the public descriptor.
     "capabilities_json": ("capabilities",),
     "capability_catalog_json": ("capability_catalog",),

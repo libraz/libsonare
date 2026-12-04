@@ -548,7 +548,7 @@ test = "bindings/python/tests/test_mastering_insert_timing.py::test_param_info_f
 [[entry]]
 kind = "function"
 old = "mastering_insert_timing"
-changed = "returns the frozen MasteringInsertTiming dataclass with latency_samples and tail_samples; a sample_rate outside [8000, 384000] raises SonareValueError 'mastering_insert_timing: sample_rate must be an integer in [8000, 384000]'"
+changed = "returns the frozen MasteringInsertTiming dataclass with latency_samples and tail_samples; a sample_rate outside [8000, 384000] raises SonareValueError 'mastering_insert_timing: sample_rate must be an integer in [8000, 384000]'; params and sample_rate are keyword-only after insert"
 domain = "mastering"
 rule = "frozen-results"
 test = "bindings/python/tests/test_mastering_insert_timing.py::test_insert_timing_at_defaults_matches_the_capability_catalog"
@@ -587,7 +587,7 @@ test = "bindings/python/tests/test_error_contract.py::test_code_name_is_the_shar
 [[entry]]
 kind = "class"
 old = "SonareError"
-changed = "The common C-ABI exception translator now raises SonareValueError for native INVALID_PARAMETER, a subclass of SonareError and ValueError. Except SonareError still catches it. Except ValueError now catches these refusals too. Replace checks that required the exact SonareError class."
+changed = "The common C-ABI exception translator now raises SonareValueError for native INVALID_PARAMETER, a subclass of SonareError and ValueError. Except SonareError still catches it. Except ValueError now catches these refusals too. Replace checks that required the exact SonareError class. A native INVALID_PARAMETER that refuses the shape of an argument (a wrong type, or a key the request does not declare or requires) raises TypeError instead, as on Node and WASM."
 domain = "core"
 rule = "individual"
 test = "bindings/python/tests/test_core_validation_refusals.py::test_resample_refuses"
@@ -713,10 +713,18 @@ test = "bindings/python/tests/test_surface_analysis.py::test_operation_requires_
 [[entry]]
 kind = "function"
 old = "detect_acoustic"
-changed = "a blind estimate fits a band's decay over at most the 60 dB an RT60 is defined over, so blind rt60 no longer depends on the build's floating-point contraction and blind rt60_bands change, room recordings included; a band holding only the analysis filter's ringing is NaN (not measured)"
+changed = "a blind estimate fits a band's decay over at most the 60 dB an RT60 is defined over, so blind rt60 no longer depends on the build's floating-point contraction and blind rt60_bands change, room recordings included; a band holding only the analysis filter's ringing is NaN (not measured); every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "individual"
 test = "tests/analysis/acoustic_analyzer_test.cpp::reports a blind band holding only filter ringing as not measured"
+
+[[entry]]
+kind = "function"
+old = "synthesize_rir"
+changed = "length_m, width_m and height_m are keyword-only, like every other option"
+domain = "effects"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_room_dimensions_are_keyword_only"
 
 [[entry]]
 kind = "option"
@@ -974,6 +982,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_operation_requires_
 [[entry]]
 kind = "option"
 old = "mastering(sample_rate)"
+to = "mastering_normalize_loudness(sample_rate)"
 changed = "sample_rate is required (1.x defaulted to 22050)"
 domain = "mastering"
 rule = "sample-rate-required"
@@ -2127,7 +2136,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_one_dimensional_res
 [[entry]]
 kind = "function"
 old = "spectral_flux"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_analysis.py::test_one_dimensional_results_are_float32_arrays"
@@ -2159,7 +2168,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_one_dimensional_res
 [[entry]]
 kind = "function"
 old = "rms_energy"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_analysis.py::test_one_dimensional_results_are_float32_arrays"
@@ -2295,7 +2304,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_one_dimensional_res
 [[entry]]
 kind = "function"
 old = "fix_frames"
-changed = "returns an int32 ndarray instead of list[int]"
+changed = "returns an int32 ndarray instead of list[int]; every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_analysis.py::test_index_results_are_int32_arrays"
@@ -2319,7 +2328,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_tempogram_family_ke
 [[entry]]
 kind = "function"
 old = "cyclic_tempogram"
-changed = "returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list; for an empty onset envelope the result has n_bins rows and zero columns (1.x returned (0, []))"
+changed = "returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list; for an empty onset envelope the result has n_bins rows and zero columns (1.x returned (0, [])); every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "matrix-2d"
 test = "bindings/python/tests/test_surface_analysis.py::test_tempogram_family_keeps_the_tempo_axis_on_an_empty_envelope"
@@ -2335,7 +2344,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_tempogram_family_ke
 [[entry]]
 kind = "function"
 old = "onset_strength_multi"
-changed = "returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list"
+changed = "returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list; every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "matrix-2d"
 test = "bindings/python/tests/test_surface_analysis.py::test_matrix_results_are_two_dimensional"
@@ -2423,7 +2432,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_inverse_transforms_
 [[entry]]
 kind = "function"
 old = "griffin_lim"
-changed = "takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray"
+changed = "takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray; every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "matrix-2d"
 test = "bindings/python/tests/test_surface_analysis.py::test_inverse_transforms_return_audio_arrays"
@@ -2431,7 +2440,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_inverse_transforms_
 [[entry]]
 kind = "function"
 old = "cqt_to_audio"
-changed = "takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray"
+changed = "takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray; every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "matrix-2d"
 test = "bindings/python/tests/test_surface_analysis.py::test_inverse_transforms_return_audio_arrays"
@@ -2439,7 +2448,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_inverse_transforms_
 [[entry]]
 kind = "function"
 old = "vqt_to_audio"
-changed = "takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray"
+changed = "takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray; every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "matrix-2d"
 test = "bindings/python/tests/test_surface_analysis.py::test_inverse_transforms_return_audio_arrays"
@@ -2601,7 +2610,7 @@ rule = "matrix-2d"
 [[entry]]
 kind = "function"
 old = "decompose_stems"
-changed = "returns DecomposeStemsResult(components, w, h, sample_rate) instead of a dict; read the fields by attribute"
+changed = "returns DecomposeStemsResult(components, w, h, sample_rate) instead of a dict; read the fields by attribute; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "typed-results"
 test = "bindings/python/tests/test_new_bindings.py::test_stems_and_residual_results_are_records"
@@ -2609,7 +2618,7 @@ test = "bindings/python/tests/test_new_bindings.py::test_stems_and_residual_resu
 [[entry]]
 kind = "function"
 old = "decompose_stems_linked"
-changed = "returns DecomposeStemsLinkedResult(components, w, h, sample_rate) instead of a dict; read the fields by attribute"
+changed = "returns DecomposeStemsLinkedResult(components, w, h, sample_rate) instead of a dict; read the fields by attribute; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "typed-results"
 test = "bindings/python/tests/test_new_bindings.py::test_stems_and_residual_results_are_records"
@@ -3049,7 +3058,7 @@ test = "bindings/python/tests/test_surface_analysis.py::test_audio_methods_retur
 [[entry]]
 kind = "method"
 old = "Audio.rms_energy"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option is keyword-only"
 domain = "core"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_analysis.py::test_audio_methods_return_arrays"
@@ -3464,7 +3473,7 @@ rule = "typed-results"
 [[entry]]
 kind = "function"
 old = "analyze_sections"
-changed = "returns SectionAnalysis (.sections: list[Section], .form: str) (1.x: SectionResult with .sections only); boundaries use the beat grid and labels use repeated material, so boundaries, labels and confidence can differ on the same audio; the omitted boundary threshold changes from 0.3 to 0.22 as section detection uses beat-grid novelty"
+changed = "returns SectionAnalysis (.sections: list[Section], .form: str) (1.x: SectionResult with .sections only); boundaries use the beat grid and labels use repeated material, so boundaries, labels and confidence can differ on the same audio; the omitted boundary threshold changes from 0.3 to 0.22 as section detection uses beat-grid novelty; every option after sample_rate is keyword-only"
 domain = "analysis"
 rule = "typed-results"
 test = "tests/api/sonare_c_music_test.cpp::sonare_analyze_sections reports each section's material group"
@@ -5496,7 +5505,7 @@ test = "bindings/python/tests/test_state_reads_are_properties.py::test_state_rea
 [[entry]]
 kind = "method"
 old = "StreamingRetune.config"
-changed = "returns the keys pitch_semitones, mix and grain_size_samples (was semitones, mix, grain_size); grain_size_samples is the grain as configured, None when automatic, and the grain in use is the grain_size_samples property"
+changed = "returns a frozen StreamingRetuneAppliedConfig read by attribute, with pitch_semitones, mix and grain_size_samples (1.x: a dict of semitones, mix, grain_size); grain_size_samples is the grain as configured, None when automatic, and the grain in use is the grain_size_samples property"
 domain = "effects"
 rule = "unit-in-name"
 test = "bindings/python/tests/test_voice_and_room_spellings.py::test_streaming_retune_names_its_quantities_with_units"
@@ -5845,7 +5854,7 @@ test = "bindings/python/tests/test_metering_absent_defaults.py::test_a_percentil
 [[entry]]
 kind = "class"
 old = "StreamingMasteringChain"
-changed = "builds and prepares at construction; sample_rate and num_channels are required keywords and an omitted max_block_size takes the library default (an explicit 0 raises SonareValueError); config takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path; a repair stage that needs the whole signal (declick, declip, decrackle, dehum, dereverb) and the quantile noise estimator raise SonareError NotSupported, not SonareValueError. A well-formed configuration requesting a stage or estimator unavailable to streaming raises NotSupported. Prepare checks the sample rate, maximum block size and channel count in that order after validating argument types."
+changed = "builds and prepares at construction; sample_rate and num_channels are required keywords and an omitted max_block_size takes the library default (an explicit 0 raises SonareValueError); config takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path; a repair stage that needs the whole signal (declick, declip, decrackle, dehum, dereverb) and the quantile noise estimator raise SonareError NotSupported, not SonareValueError. A well-formed configuration requesting a stage or estimator unavailable to streaming raises NotSupported. Prepare checks the sample rate, maximum block size and channel count in that order after validating argument types."
 domain = "mastering"
 rule = "error-class-by-cause"
 test = "bindings/python/tests/test_analyzer_streaming_mastering.py::test_streaming_mastering_chain_constructor_preflights_shapes_then_prepare_domains"
@@ -7746,7 +7755,7 @@ rule = "snake-case-only"
 [[entry]]
 kind = "method"
 old = "KeyDetection.shortName"
-new = "KeyDetection.short_name"
+removed = "read short_name"
 domain = "analysis"
 rule = "snake-case-only"
 
@@ -7937,7 +7946,7 @@ test = "bindings/python/tests/test_mastering_preset_params.py::test_preset_param
 [[entry]]
 kind = "option"
 old = "master_audio(overrides)"
-changed = "takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path"
+changed = "takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_analyzer_streaming_mastering.py::test_chain_config_content_is_refused_by_the_core_naming_the_path"
@@ -7945,7 +7954,7 @@ test = "bindings/python/tests/test_analyzer_streaming_mastering.py::test_chain_c
 [[entry]]
 kind = "option"
 old = "master_audio_stereo(overrides)"
-changed = "takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path"
+changed = "takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_analyzer_streaming_mastering.py::test_chain_config_content_is_refused_by_the_core_naming_the_path"
@@ -7953,7 +7962,7 @@ test = "bindings/python/tests/test_analyzer_streaming_mastering.py::test_chain_c
 [[entry]]
 kind = "option"
 old = "streaming_loudness_gain(config)"
-changed = "takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path"
+changed = "takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_analyzer_streaming_mastering.py::test_chain_config_content_is_refused_by_the_core_naming_the_path"
@@ -7961,7 +7970,7 @@ test = "bindings/python/tests/test_analyzer_streaming_mastering.py::test_chain_c
 [[entry]]
 kind = "option"
 old = "streaming_loudness_gain_stereo(config)"
-changed = "takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path"
+changed = "takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_analyzer_streaming_mastering.py::test_chain_config_content_is_refused_by_the_core_naming_the_path"
@@ -8049,10 +8058,10 @@ test = "bindings/python/tests/test_note_objects.py::test_a_note_pitch_is_none_wh
 [[entry]]
 kind = "function"
 old = "chord_symbol_from_analysis"
-changed = "omits slash_bass_pc when the chord has no slash bass (was 255), and quality is a ProjectChordQuality token ('unknown', 'major', 'minor', 'diminished', 'augmented', 'dominant', 'halfDiminished', 'suspended') instead of an ordinal"
+changed = "returns a frozen ChordSymbolFields record (root_pc, quality, extensions as a tuple, slash_bass_pc) instead of a dict, which a Project.annotate_chords entry takes whole as symbol; slash_bass_pc is None when the chord has no slash bass (was 255), and quality is a ProjectChordQuality token ('unknown', 'major', 'minor', 'diminished', 'augmented', 'dominant', 'halfDiminished', 'suspended') instead of an ordinal"
 domain = "project"
-rule = "absent-not-sentinel"
-test = "bindings/python/tests/test_chord_annotation.py::test_an_unknown_root_or_tonic_and_no_slash_bass_are_absent"
+rule = "frozen-results"
+test = "bindings/python/tests/test_chord_annotation.py::test_the_conversion_is_a_frozen_record"
 
 [[entry]]
 kind = "field"
@@ -8431,7 +8440,7 @@ rule = "construction"
 [[entry]]
 kind = "option"
 old = "mastering_streaming_preview(platforms)"
-changed = "each platform is a record with exactly name, target_lufs and ceiling_dbtp; any other key raises SonareValueError naming the replacement; an empty list raises SonareValueError (omit platforms for the built-in set)"
+changed = "each platform is a record with exactly name, target_lufs and ceiling_dbtp; any other key raises TypeError naming the replacement; an empty list raises SonareValueError (omit platforms for the built-in set)"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_analyzer_mastering_mixing.py::test_a_streaming_platform_takes_exactly_its_snake_case_keys"
@@ -8439,7 +8448,7 @@ test = "bindings/python/tests/test_analyzer_mastering_mixing.py::test_a_streamin
 [[entry]]
 kind = "option"
 old = "mastering_streaming_preview_stereo(platforms)"
-changed = "each platform is a record with exactly name, target_lufs and ceiling_dbtp; any other key raises SonareValueError naming the replacement; an empty list raises SonareValueError (omit platforms for the built-in set)"
+changed = "each platform is a record with exactly name, target_lufs and ceiling_dbtp; any other key raises TypeError naming the replacement; an empty list raises SonareValueError (omit platforms for the built-in set)"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_analyzer_mastering_mixing.py::test_a_streaming_platform_takes_exactly_its_snake_case_keys"
@@ -8728,7 +8737,7 @@ test = "bindings/python/tests/test_mastering_result_types.py::test_streaming_pre
 [[entry]]
 kind = "function"
 old = "mastering_audio_profile"
-changed = "returns a MasteringAudioProfile record instead of a JSON string"
+changed = "returns a MasteringAudioProfile record instead of a JSON string; every option after sample_rate is keyword-only"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_mastering_result_types.py::test_audio_profile_result"
@@ -8736,7 +8745,7 @@ test = "bindings/python/tests/test_mastering_result_types.py::test_audio_profile
 [[entry]]
 kind = "function"
 old = "mastering_audio_profile_stereo"
-changed = "returns a MasteringAudioProfile record instead of a JSON string"
+changed = "returns a MasteringAudioProfile record instead of a JSON string; every option after sample_rate is keyword-only"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_mastering_result_types.py::test_audio_profile_result"
@@ -8744,7 +8753,7 @@ test = "bindings/python/tests/test_mastering_result_types.py::test_audio_profile
 [[entry]]
 kind = "function"
 old = "mastering_assistant_suggest"
-changed = "returns a MasteringAssistantResult record instead of a JSON string"
+changed = "returns a MasteringAssistantResult record instead of a JSON string; every option after sample_rate is keyword-only"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_mastering_result_types.py::test_assistant_result"
@@ -8752,7 +8761,7 @@ test = "bindings/python/tests/test_mastering_result_types.py::test_assistant_res
 [[entry]]
 kind = "function"
 old = "mastering_assistant_suggest_stereo"
-changed = "returns a MasteringAssistantResult record instead of a JSON string"
+changed = "returns a MasteringAssistantResult record instead of a JSON string; every option after sample_rate is keyword-only"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_mastering_result_types.py::test_assistant_result"
@@ -8760,7 +8769,7 @@ test = "bindings/python/tests/test_mastering_result_types.py::test_assistant_res
 [[entry]]
 kind = "function"
 old = "mastering_streaming_preview"
-changed = "returns a MasteringStreamingPreviewResult record instead of a JSON string"
+changed = "returns a MasteringStreamingPreviewResult record instead of a JSON string; every option after sample_rate is keyword-only"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_mastering_result_types.py::test_streaming_preview_result"
@@ -8768,7 +8777,7 @@ test = "bindings/python/tests/test_mastering_result_types.py::test_streaming_pre
 [[entry]]
 kind = "function"
 old = "mastering_streaming_preview_stereo"
-changed = "returns a MasteringStreamingPreviewResult record instead of a JSON string"
+changed = "returns a MasteringStreamingPreviewResult record instead of a JSON string; every option after sample_rate is keyword-only"
 domain = "mastering"
 rule = "typed-results"
 test = "bindings/python/tests/test_mastering_result_types.py::test_streaming_preview_result"
@@ -9683,7 +9692,7 @@ test = "bindings/python/tests/test_mapping_keys.py::test_engine_mixing_mappings_
 [[entry]]
 kind = "option"
 old = "RealtimeEngine.set_tempo_segments(segments)"
-changed = "each segment is a mapping (a tuple is TypeError) taking start_ppq, bpm and end_bpm only; any other key raises SonareValueError naming it instead of being ignored; a segment without start_ppq or bpm raises SonareValueError \"segments[i].<key> must be given\" instead of KeyError"
+changed = "each segment is a mapping (a tuple is TypeError) taking start_ppq, bpm and end_bpm only; any other key raises TypeError naming it instead of being ignored; a segment without start_ppq or bpm raises SonareValueError \"segments[i].<key> must be given\" instead of KeyError"
 domain = "engine"
 rule = "one-input-form"
 test = "bindings/python/tests/test_mapping_keys.py::test_engine_tempo_and_meter_segments_take_one_spelling"
@@ -9691,7 +9700,7 @@ test = "bindings/python/tests/test_mapping_keys.py::test_engine_tempo_and_meter_
 [[entry]]
 kind = "option"
 old = "RealtimeEngine.set_time_signature_segments(segments)"
-changed = "each segment is a mapping (a tuple is TypeError) taking start_ppq, numerator and denominator only; any other key raises SonareValueError naming it instead of being ignored; a segment without start_ppq, numerator or denominator raises SonareValueError \"segments[i].<key> must be given\" instead of KeyError"
+changed = "each segment is a mapping (a tuple is TypeError) taking start_ppq, numerator and denominator only; any other key raises TypeError naming it instead of being ignored; a segment without start_ppq, numerator or denominator raises SonareValueError \"segments[i].<key> must be given\" instead of KeyError"
 domain = "engine"
 rule = "one-input-form"
 test = "bindings/python/tests/test_mapping_keys.py::test_engine_tempo_and_meter_segments_take_one_spelling"
@@ -9755,7 +9764,7 @@ test = "bindings/python/tests/test_mapping_keys.py::test_project_mappings_take_o
 [[entry]]
 kind = "option"
 old = "Project.set_time_signatures(segments)"
-changed = "each segment is a mapping (a tuple is TypeError) taking start_ppq, numerator and denominator only; any other key raises SonareValueError naming it instead of being ignored; a segment without start_ppq, numerator or denominator raises SonareValueError \"segments[i].<key> must be given\" instead of KeyError"
+changed = "each segment is a mapping (a tuple is TypeError) taking start_ppq, numerator and denominator only; any other key raises TypeError naming it instead of being ignored; a segment without start_ppq, numerator or denominator raises SonareValueError \"segments[i].<key> must be given\" instead of KeyError"
 domain = "project"
 rule = "one-input-form"
 test = "bindings/python/tests/test_mapping_keys.py::test_project_mappings_take_one_spelling"
@@ -9763,7 +9772,7 @@ test = "bindings/python/tests/test_mapping_keys.py::test_project_mappings_take_o
 [[entry]]
 kind = "option"
 old = "Project.annotate_chords(chords)"
-changed = "a chord mapping takes start_ppq, end_ppq, root_pc, quality, extensions, slash_bass_pc, roman_numeral and modulation_boundary only; any other key raises SonareValueError naming it instead of being ignored. quality is a ProjectChordQuality token (absent or None is 'unknown'); an ordinal is TypeError. An unknown root_pc and a missing slash_bass_pc are absent or None (the 255 default is gone); 255 or any value outside 0..11 raises SonareValueError naming the field; omit roman_numeral for absence, because an explicitly empty string is refused"
+changed = "a chord mapping takes start_ppq, end_ppq, root_pc, quality, extensions, slash_bass_pc, roman_numeral, modulation_boundary and symbol (a ChordSymbolFields record standing in for root_pc, quality, extensions and slash_bass_pc) only; any other key raises TypeError naming it instead of being ignored. quality is a ProjectChordQuality token (absent or None is 'unknown'); an ordinal is TypeError. An unknown root_pc and a missing slash_bass_pc are absent or None (the 255 default is gone); 255 or any value outside 0..11 raises SonareValueError naming the field; omit roman_numeral for absence, because an explicitly empty string is refused"
 domain = "project"
 rule = "snake-case-only"
 test = "bindings/python/tests/test_mapping_keys.py::test_project_mappings_take_one_spelling"
@@ -9771,7 +9780,7 @@ test = "bindings/python/tests/test_mapping_keys.py::test_project_mappings_take_o
 [[entry]]
 kind = "option"
 old = "chord_functions(key)"
-changed = "a key mapping takes root and mode only; any other key raises SonareValueError naming it"
+changed = "a key mapping takes root and mode only; any other key raises TypeError naming it"
 domain = "analysis"
 rule = "snake-case-only"
 test = "bindings/python/tests/test_mapping_keys.py::test_a_helper_mapping_refuses_an_unknown_key"
@@ -9779,7 +9788,7 @@ test = "bindings/python/tests/test_mapping_keys.py::test_a_helper_mapping_refuse
 [[entry]]
 kind = "option"
 old = "auto_tune(key)"
-changed = "a key mapping takes root and mode only; any other key raises SonareValueError naming it"
+changed = "a key mapping takes root and mode only; any other key raises TypeError naming it"
 domain = "effects"
 rule = "snake-case-only"
 test = "bindings/python/tests/test_mapping_keys.py::test_a_helper_mapping_refuses_an_unknown_key"
@@ -10304,7 +10313,7 @@ test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_trans
 [[entry]]
 kind = "function"
 old = "time_stretch"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_transforms_return_float32_arrays"
@@ -10312,7 +10321,7 @@ test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_trans
 [[entry]]
 kind = "function"
 old = "pitch_shift"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_transforms_return_float32_arrays"
@@ -10328,7 +10337,7 @@ test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_trans
 [[entry]]
 kind = "function"
 old = "pitch_correct_timevarying"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_transforms_return_float32_arrays"
@@ -10344,7 +10353,7 @@ test = "bindings/python/tests/test_editing.py::test_pitch_correction_refuses_voi
 [[entry]]
 kind = "function"
 old = "note_stretch"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only; stretch_ratio is required (1.x defaulted it to 1.0 and returned the input)"
 domain = "effects"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_transforms_return_float32_arrays"
@@ -10360,7 +10369,7 @@ test = "bindings/python/tests/test_editing.py::test_note_move_requires_a_target"
 [[entry]]
 kind = "function"
 old = "note_move"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_transforms_return_float32_arrays"
@@ -10368,7 +10377,7 @@ test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_trans
 [[entry]]
 kind = "function"
 old = "voice_change"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_transforms_return_float32_arrays"
@@ -10398,7 +10407,7 @@ rule = "one-entry-per-operation"
 [[entry]]
 kind = "function"
 old = "trim"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_one_shot_transforms_return_float32_arrays"
@@ -10446,7 +10455,7 @@ test = "bindings/python/tests/test_surface_effect_arrays.py::test_audio_methods_
 [[entry]]
 kind = "method"
 old = "Audio.note_stretch"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option is keyword-only; stretch_ratio is required (1.x defaulted it to 1.0 and returned the input)"
 domain = "core"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_audio_methods_return_float32_arrays"
@@ -10462,7 +10471,7 @@ test = "bindings/python/tests/test_editing.py::test_note_move_requires_a_target"
 [[entry]]
 kind = "method"
 old = "Audio.note_move"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option is keyword-only"
 domain = "core"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_audio_methods_return_float32_arrays"
@@ -10470,7 +10479,7 @@ test = "bindings/python/tests/test_surface_effect_arrays.py::test_audio_methods_
 [[entry]]
 kind = "method"
 old = "Audio.voice_change"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option is keyword-only"
 domain = "core"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_audio_methods_return_float32_arrays"
@@ -10495,7 +10504,7 @@ test = "bindings/python/tests/test_surface_effect_arrays.py::test_audio_methods_
 [[entry]]
 kind = "method"
 old = "Audio.trim"
-changed = "returns a float32 ndarray instead of list[float]"
+changed = "returns a float32 ndarray instead of list[float]; every option is keyword-only"
 domain = "core"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_audio_methods_return_float32_arrays"
@@ -10503,7 +10512,7 @@ test = "bindings/python/tests/test_surface_effect_arrays.py::test_audio_methods_
 [[entry]]
 kind = "function"
 old = "remix_aligned_intervals"
-changed = "takes and returns an (n, 2) int array of (start, end) rows instead of a flat list; a flat sequence raises SonareValueError"
+changed = "takes and returns an (n, 2) int array of (start, end) rows instead of a flat list; a flat sequence raises SonareValueError; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_remix_intervals_are_n_by_2_arrays"
@@ -10519,7 +10528,7 @@ test = "bindings/python/tests/test_surface_effect_arrays.py::test_remix_refuses_
 [[entry]]
 kind = "function"
 old = "mastering_repair_noise_band_bins"
-changed = "returns an int32 ndarray instead of list[int]"
+changed = "returns an int32 ndarray instead of list[int]; every option after sample_rate is keyword-only"
 domain = "effects"
 rule = "array-results"
 test = "bindings/python/tests/test_surface_effect_arrays.py::test_noise_band_bins_are_an_int32_array"
@@ -10799,7 +10808,7 @@ test = "bindings/python/tests/test_acoustic.py::test_room_estimate_and_morph_rej
 [[entry]]
 kind = "option"
 old = "mastering(ceiling_db)"
-to = "mastering(ceiling_dbtp)"
+to = "mastering_normalize_loudness(ceiling_dbtp)"
 changed = "the ceiling is held on a true-peak measurement, so the keyword carries dBTP; ceiling_db raises TypeError"
 domain = "mastering"
 rule = "unit-in-name"
@@ -10808,7 +10817,7 @@ test = "bindings/python/tests/test_analyzer_mastering_mixing.py::test_the_true_p
 [[entry]]
 kind = "option"
 old = "Audio.mastering(ceiling_db)"
-to = "Audio.mastering(ceiling_dbtp)"
+to = "Audio.mastering_normalize_loudness(ceiling_dbtp)"
 changed = "the ceiling is held on a true-peak measurement, so the keyword carries dBTP; ceiling_db raises TypeError"
 domain = "core"
 rule = "unit-in-name"
@@ -10817,6 +10826,7 @@ test = "bindings/python/tests/test_analyzer_mastering_mixing.py::test_the_true_p
 [[entry]]
 kind = "option"
 old = "mastering(release_ms)"
+to = "mastering_normalize_loudness(release_ms)"
 changed = "absent is None (the library default 50 ms); an explicit 0 or a negative value raises SonareValueError"
 domain = "mastering"
 rule = "absent-not-sentinel"
@@ -10825,6 +10835,7 @@ test = "bindings/python/tests/test_analyzer_mastering_mixing.py::test_mastering_
 [[entry]]
 kind = "option"
 old = "Audio.mastering(release_ms)"
+to = "Audio.mastering_normalize_loudness(release_ms)"
 changed = "absent is None (the library default 50 ms); an explicit 0 or a negative value raises SonareValueError"
 domain = "core"
 rule = "absent-not-sentinel"
@@ -12581,6 +12592,7 @@ test = "bindings/python/tests/test_metering_and_scale.py::test_an_omitted_clippi
 [[entry]]
 kind = "option"
 old = "mastering(true_peak_oversample)"
+to = "mastering_normalize_loudness(true_peak_oversample)"
 changed = "omitted hands the core its default (was the literal 4); an explicit 0 raises SonareValueError"
 domain = "mastering"
 rule = "library-owned-defaults"
@@ -12589,6 +12601,7 @@ test = "bindings/python/tests/test_analyzer_mastering_mixing.py::test_an_omitted
 [[entry]]
 kind = "option"
 old = "Audio.mastering(true_peak_oversample)"
+to = "Audio.mastering_normalize_loudness(true_peak_oversample)"
 changed = "omitted hands the core its default (was the literal 4); an explicit 0 raises SonareValueError"
 domain = "core"
 rule = "library-owned-defaults"
@@ -15667,3 +15680,463 @@ changed = "The value is float | None: None on silence or an input shorter than t
 domain = "effects"
 rule = "silence-is-infinite"
 test = "bindings/python/tests/test_mastering_result_types.py::test_silence_leaves_the_energy_relative_profile_fields_none"
+
+[[entry]]
+kind = "function"
+old = "detect_key"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "detect_key_candidates"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "analyze_melody"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "chord_functional_analysis"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "detect_chords"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "analyze_bpm"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "analyze_dynamics"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "analyze_impulse_response"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "analyze_rhythm"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "analyze_timbre"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "hpss"
+changed = "every option after sample_rate is keyword-only"
+domain = "effects"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "phase_vocoder"
+changed = "every option after sample_rate is keyword-only"
+domain = "effects"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "auto_tune"
+changed = "every option after sample_rate is keyword-only"
+domain = "effects"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "bass_chroma"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "chroma"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "mel_spectrogram"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "metering_detect_clipping"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "metering_dynamic_range"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "metering_phase_scope"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "metering_silence_ratio"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "metering_spectrum"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "metering_spectrum_frame"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "metering_vectorscope"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "pitch_pyin"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "pitch_yin"
+changed = "every option after sample_rate is keyword-only"
+domain = "analysis"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "mastering"
+to = "mastering_normalize_loudness"
+changed = "renamed to mastering_normalize_loudness, which names what it does; every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "streaming_loudness_gain"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "streaming_loudness_gain_stereo"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "mix_stereo"
+changed = "every option after sample_rate is keyword-only"
+domain = "mastering"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_options_after_sample_rate_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.analyze_bpm"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.analyze_dynamics"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.analyze_impulse_response"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.analyze_rhythm"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.analyze_timbre"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.chroma"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.detect_acoustic"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.detect_chords"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.detect_clipping"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.detect_key"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.detect_key_candidates"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.dynamic_range"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.hpss"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.mastering"
+to = "Audio.mastering_normalize_loudness"
+changed = "renamed to Audio.mastering_normalize_loudness, which names what it does; every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.mel_spectrogram"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.pitch_pyin"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.pitch_yin"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.silence_ratio"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.spectrum"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "Audio.spectrum_frame"
+changed = "every option is keyword-only"
+domain = "core"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_audio_method_options_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "RealtimeEngine.prepare"
+changed = "command_capacity, telemetry_capacity and max_channels are keyword-only; sample_rate and max_block_size stay positional"
+domain = "engine"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_engine_prepare_capacities_are_keyword_only"
+
+[[entry]]
+kind = "method"
+old = "RealtimeEngine.set_loop"
+changed = "enabled is keyword-only"
+domain = "engine"
+rule = "no-positional-bools"
+test = "bindings/python/tests/test_keyword_only_options.py::test_boolean_options_are_keyword_only"
+
+[[entry]]
+kind = "function"
+old = "validate_realtime_voice_changer_preset_json"
+changed = "returns a frozen RealtimeVoiceChangerValidatePresetJsonResult (ok, normalized_json, error) read by attribute instead of a dict"
+domain = "effects"
+rule = "frozen-results"
+test = "bindings/python/tests/test_editing.py::test_realtime_voice_changer_function_and_class"
+
+[[entry]]
+kind = "method"
+old = "PlaybackRenderer.diagnostics"
+changed = "returns a frozen PlaybackDiagnostics with snake_case fields and a nested PlaybackLatency instead of a camelCase dict; stage names stay lowerCamel tokens"
+domain = "engine"
+rule = "frozen-results"
+test = "bindings/python/tests/test_playback.py::test_diagnostics_reports_active_input_layout"
+
+[[entry]]
+kind = "method"
+old = "Key.name"
+changed = "a dataclass field derived from root and mode instead of a property, so dataclasses.fields and asdict carry it; the value is unchanged"
+domain = "analysis"
+rule = "frozen-results"
+test = "bindings/python/tests/test_key_tokens.py::test_a_key_carries_its_name_and_short_name_as_fields"
+
+[[entry]]
+kind = "method"
+old = "Key.short_name"
+changed = "a dataclass field derived from root and mode instead of a property, so dataclasses.fields and asdict carry it; the value is unchanged"
+domain = "analysis"
+rule = "frozen-results"
+test = "bindings/python/tests/test_key_tokens.py::test_a_key_carries_its_name_and_short_name_as_fields"
+
+[[entry]]
+kind = "method"
+old = "KeyDetection.name"
+to = "Key.name"
+changed = "the Key dataclass field KeyDetection inherits, derived from root and mode, instead of a property; the value is unchanged"
+domain = "analysis"
+rule = "frozen-results"
+test = "bindings/python/tests/test_key_tokens.py::test_a_key_carries_its_name_and_short_name_as_fields"
+
+[[entry]]
+kind = "method"
+old = "KeyDetection.short_name"
+to = "Key.short_name"
+changed = "the Key dataclass field KeyDetection inherits, derived from root and mode, instead of a property; the value is unchanged"
+domain = "analysis"
+rule = "frozen-results"
+test = "bindings/python/tests/test_key_tokens.py::test_a_key_carries_its_name_and_short_name_as_fields"

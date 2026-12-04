@@ -238,7 +238,7 @@ Configuration structs carry `struct_size` and are seeded by their `*_init` funct
 | `sonare_analyze_sections(hop_length)` | removed: set SonareSectionOptions.hop_length on the options passed to sonare_analyze_sections |
 | `sonare_analyze_sections(min_section_sec)` | removed: set SonareSectionOptions.min_section_sec on the options passed to sonare_analyze_sections |
 | `sonare_analyze_sections(n_fft)` | removed: set SonareSectionOptions.n_fft on the options passed to sonare_analyze_sections |
-| `sonare_analyze_sections` | takes a const SonareSectionOptions* (non-NULL) in place of n_fft, hop_length and min_section_sec; start from sonare_section_options_init, which also carries the boundary threshold; boundaries use the beat grid and labels use repeated material, so boundaries, labels and confidence can differ on the same audio; the omitted boundary threshold changes from 0.3 to 0.22 as section detection uses beat-grid novelty |
+| `sonare_analyze_sections` | takes a const SonareSectionOptions* (NULL for the defaults) in place of n_fft, hop_length and min_section_sec; start from sonare_section_options_init, which also carries the boundary threshold; boundaries use the beat grid and labels use repeated material, so boundaries, labels and confidence can differ on the same audio; the omitted boundary threshold changes from 0.3 to 0.22 as section detection uses beat-grid novelty |
 | `sonare_boundary_options_default` | removed: call sonare_boundary_options_init(&config) on a caller-owned struct instead |
 | `sonare_chroma_cens_ex` | removed: call sonare_chroma_cens with SonareChromaCensOptions bins_per_octave set |
 | `sonare_chroma_cens` | takes const SonareChromaCensOptions* options (NULL = defaults; sonare_chroma_cens_options_init) before out; bins_per_octave moved into the struct |
@@ -985,6 +985,7 @@ Configuration structs carry `struct_size` and are seeded by their `*_init` funct
 | `sonare_mastering_chain_with_progress` | removed: call sonare_master_audio with preset NULL and the old params as overrides_json, and set the callbacks in SonareMasterAudioOptions |
 | `sonare_mastering_chain` | removed: call sonare_master_audio with preset NULL and the old params as overrides_json |
 | `sonare_mastering_insert_param_info_at_rate` | removed: call sonare_mastering_insert_param_info, which takes the sample rate |
+| `sonare_mastering_process` | `sonare_mastering_normalize_loudness` |
 | `sonare_metering_phase_scope_decimated` | removed: call sonare_metering_phase_scope, which takes max_points |
 | `sonare_metering_phase_scope` | takes size_t max_points before out: 0 (or at least length) for one point per sample, otherwise the point cloud is decimated to at most max_points |
 | `sonare_metering_vectorscope_decimated` | removed: call sonare_metering_vectorscope, which takes max_points |
@@ -1575,7 +1576,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `Audio.detect_chords(tuning)` | `Audio.detect_chords(tuning_cents)` |
 | `Audio.detect_clipping(threshold)` | `Audio.detect_clipping(threshold_db)`: threshold -> threshold_db, a level in dBFS in [-120, 0] instead of a linear amplitude (default 20*log10(0.999)); omitted or NaN hands the core its default and a level outside the range raises SonareValueError |
 | `Audio.detect_key(tuning)` | `Audio.detect_key(tuning_cents)` |
-| `Audio.mastering(ceiling_db)` | `Audio.mastering(ceiling_dbtp)`: the ceiling is held on a true-peak measurement, so the keyword carries dBTP; ceiling_db raises TypeError |
+| `Audio.mastering(ceiling_db)` | `Audio.mastering_normalize_loudness(ceiling_dbtp)`: the ceiling is held on a true-peak measurement, so the keyword carries dBTP; ceiling_db raises TypeError |
 
 #### Loudness quantities use one name per measurement
 
@@ -1590,7 +1591,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 |---|---|
 | `Audio.dynamic_range(hop_sec)` | None (the default) is the library default; an explicit 0 raises SonareValueError |
 | `Audio.dynamic_range(window_sec)` | None (the default) is the library default; an explicit 0 raises SonareValueError |
-| `Audio.mastering(release_ms)` | absent is None (the library default 50 ms); an explicit 0 or a negative value raises SonareValueError |
+| `Audio.mastering(release_ms)` | `Audio.mastering_normalize_loudness(release_ms)`: absent is None (the library default 50 ms); an explicit 0 or a negative value raises SonareValueError |
 | `Audio.note_move(target_onset_sample)` | omission no longer moves the note to sample 0; give exactly one of target_onset_sample or target_onset_sec |
 | `Audio.spectrum(db_amin)` | None (the default) is the library default; an explicit 0 raises SonareValueError |
 | `Audio.spectrum(db_ref)` | None (the default) is the library default; an explicit 0 raises SonareValueError |
@@ -1615,7 +1616,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `Audio.detect_clipping(min_region_samples)` | omitted or 0 hands the core its default (was the literal 1) |
 | `Audio.detect_key(n_fft)` | omission uses 2048 rather than 4096 and the omitted chroma_high_pass_hz is 80 rather than 0; set n_fft=4096 and chroma_high_pass_hz=0 for the former window and filter settings; the chroma is now the constant-Q chord chroma rather than the STFT chroma, so a key decision can differ from 1.x even with n_fft=4096 and chroma_high_pass_hz=0, and no option selects the former front end |
 | `Audio.detect_key_candidates(n_fft)` | omission uses 2048 rather than 4096 and the omitted chroma_high_pass_hz is 80 rather than 0; set n_fft=4096 and chroma_high_pass_hz=0 for the former window and filter settings; the chroma is now the constant-Q chord chroma rather than the STFT chroma, so a key decision can differ from 1.x even with n_fft=4096 and chroma_high_pass_hz=0, and no option selects the former front end |
-| `Audio.mastering(true_peak_oversample)` | omitted hands the core its default (was the literal 4); an explicit 0 raises SonareValueError |
+| `Audio.mastering(true_peak_oversample)` | `Audio.mastering_normalize_loudness(true_peak_oversample)`: omitted hands the core its default (was the literal 4); an explicit 0 raises SonareValueError |
 | `Audio.pitch_correct_to_midi(current_midi)` | current_midi is required (1.x substituted MIDI 69, which nothing measured); pass the note the audio sits on and the note to move it to |
 | `Audio.pitch_correct_to_midi(target_midi)` | target_midi is required (1.x substituted MIDI 69, which nothing measured); pass the note the audio sits on and the note to move it to |
 
@@ -1648,23 +1649,23 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `Audio.harmonic` | returns a float32 ndarray instead of list[float] |
 | `Audio.momentary_lufs` | returns a float32 ndarray instead of list[float] |
 | `Audio.normalize` | returns a float32 ndarray instead of list[float] |
-| `Audio.note_move` | returns a float32 ndarray instead of list[float] |
-| `Audio.note_stretch` | returns a float32 ndarray instead of list[float] |
+| `Audio.note_move` | returns a float32 ndarray instead of list[float]; every option is keyword-only |
+| `Audio.note_stretch` | returns a float32 ndarray instead of list[float]; every option is keyword-only; stretch_ratio is required (1.x defaulted it to 1.0 and returned the input) |
 | `Audio.onset_envelope` | `Audio.onset_strength`: returns a float32 ndarray instead of list[float] |
 | `Audio.percussive` | returns a float32 ndarray instead of list[float] |
 | `Audio.pitch_correct_to_midi` | returns a float32 ndarray instead of list[float] |
 | `Audio.pitch_shift` | returns a float32 ndarray instead of list[float] |
 | `Audio.resample` | returns a float32 ndarray instead of list[float] |
-| `Audio.rms_energy` | returns a float32 ndarray instead of list[float] |
+| `Audio.rms_energy` | returns a float32 ndarray instead of list[float]; every option is keyword-only |
 | `Audio.short_term_lufs` | returns a float32 ndarray instead of list[float] |
 | `Audio.spectral_bandwidth` | returns a float32 ndarray instead of list[float] |
 | `Audio.spectral_centroid` | returns a float32 ndarray instead of list[float] |
 | `Audio.spectral_flatness` | returns a float32 ndarray instead of list[float] |
 | `Audio.spectral_rolloff` | returns a float32 ndarray instead of list[float] |
 | `Audio.time_stretch` | returns a float32 ndarray instead of list[float] |
-| `Audio.trim` | returns a float32 ndarray instead of list[float] |
+| `Audio.trim` | returns a float32 ndarray instead of list[float]; every option is keyword-only |
 | `Audio.voice_change_realtime` | `Audio.realtime_voice_changer_render`: returns a float32 ndarray instead of list[float] |
-| `Audio.voice_change` | returns a float32 ndarray instead of list[float] |
+| `Audio.voice_change` | returns a float32 ndarray instead of list[float]; every option is keyword-only |
 | `Audio.zero_crossing_rate` | returns a float32 ndarray instead of list[float] |
 
 #### Two-dimensional results are one Matrix2D type
@@ -1740,6 +1741,31 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 |---|---|
 | `Audio.file_channel_count` | `Audio.file_num_channels` |
 
+#### Setters take labelled objects, not positional booleans
+
+| 1.x | 2.0.0 |
+|---|---|
+| `Audio.analyze_bpm` | every option is keyword-only |
+| `Audio.analyze_dynamics` | every option is keyword-only |
+| `Audio.analyze_impulse_response` | every option is keyword-only |
+| `Audio.analyze_rhythm` | every option is keyword-only |
+| `Audio.analyze_timbre` | every option is keyword-only |
+| `Audio.chroma` | every option is keyword-only |
+| `Audio.detect_acoustic` | every option is keyword-only |
+| `Audio.detect_chords` | every option is keyword-only |
+| `Audio.detect_clipping` | every option is keyword-only |
+| `Audio.detect_key_candidates` | every option is keyword-only |
+| `Audio.detect_key` | every option is keyword-only |
+| `Audio.dynamic_range` | every option is keyword-only |
+| `Audio.hpss` | every option is keyword-only |
+| `Audio.mastering` | `Audio.mastering_normalize_loudness`: renamed to Audio.mastering_normalize_loudness, which names what it does; every option is keyword-only |
+| `Audio.mel_spectrogram` | every option is keyword-only |
+| `Audio.pitch_pyin` | every option is keyword-only |
+| `Audio.pitch_yin` | every option is keyword-only |
+| `Audio.silence_ratio` | every option is keyword-only |
+| `Audio.spectrum_frame` | every option is keyword-only |
+| `Audio.spectrum` | every option is keyword-only |
+
 #### Pass filters are spelled HighPass, LowPass and BandPass
 
 | 1.x | 2.0.0 |
@@ -1802,7 +1828,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `Audio.from_buffer(data)` | `Audio.from_buffer(samples)` |
 | `Audio.mastering_process(processor_name)` | `Audio.mastering_apply_processor(processor)` |
 | `Audio.pitch_yin(fill_na)` | removed: had no effect: YIN reads no fill flag |
-| `SonareError` | The common C-ABI exception translator now raises SonareValueError for native INVALID_PARAMETER, a subclass of SonareError and ValueError. Except SonareError still catches it. Except ValueError now catches these refusals too. Replace checks that required the exact SonareError class. |
+| `SonareError` | The common C-ABI exception translator now raises SonareValueError for native INVALID_PARAMETER, a subclass of SonareError and ValueError. Except SonareError still catches it. Except ValueError now catches these refusals too. Replace checks that required the exact SonareError class. A native INVALID_PARAMETER that refuses the shape of an argument (a wrong type, or a key the request does not declare or requires) raises TypeError instead, as on Node and WASM. |
 | `libsonare[dev]` | removed: the development tools are dependency groups; contributors run `uv sync` in bindings/python |
 
 ### Python: Analysis and features
@@ -2109,7 +2135,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `BpmHypothesis.value` | `BpmCandidate.bpm` |
 | `SectionResult` | removed: analyze_sections returns SectionAnalysis, whose .sections is the list[Section] and whose .form is the form label |
 | `TranscribeResult.events` | a list of ProjectMidiEvent records instead of (ppq, data0, data1) tuples |
-| `analyze_sections` | returns SectionAnalysis (.sections: list[Section], .form: str) (1.x: SectionResult with .sections only); boundaries use the beat grid and labels use repeated material, so boundaries, labels and confidence can differ on the same audio; the omitted boundary threshold changes from 0.3 to 0.22 as section detection uses beat-grid novelty |
+| `analyze_sections` | returns SectionAnalysis (.sections: list[Section], .form: str) (1.x: SectionResult with .sections only); boundaries use the beat grid and labels use repeated material, so boundaries, labels and confidence can differ on the same audio; the omitted boundary threshold changes from 0.3 to 0.22 as section detection uses beat-grid novelty; every option after sample_rate is keyword-only |
 | `estimate_meter(beat_strengths)` | removed: Pass observations=analysis.beat_observations. |
 | `estimate_meter(beat_times)` | `estimate_meter(observations)` |
 | `estimate_meter` | takes observations: BeatObservations. Pass analysis.beat_observations to score an analysis result. |
@@ -2164,7 +2190,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `detect_beats` | returns a float32 ndarray instead of list[float]; audio-derived beat timestamps compensate the onset window's centering and follow the fine-envelope rise instead of reporting the uncorrected analysis frame time; the tempo search defaults to 60–200 BPM instead of 30–300; pass bpm_min=30 and bpm_max=300 for the earlier range. A first beat less than 0.6 ms (60 s / 100000 BPM, the shortest lead-in a tempo map can draw) from the start of the audio is reported at 0 s; the full analysis takes its beats from the same detector. |
 | `detect_downbeats` | returns a float32 ndarray instead of list[float]; downbeat positions follow the corrected beat timestamps; phase uses low-frequency energy and harmonic change, so the reported bar starts may differ for the same audio; the tempo search defaults to 60–200 BPM instead of 30–300; this entry does not expose tempo-range overrides. A first downbeat less than 0.6 ms (60 s / 100000 BPM) from the start of the audio is reported at 0 s, as its beat is. |
 | `detect_onsets` | returns a float32 ndarray instead of list[float]; non-backtracked onset timestamps follow the fine-envelope rise instead of reporting the uncorrected analysis frame time |
-| `fix_frames` | returns an int32 ndarray instead of list[int] |
+| `fix_frames` | returns an int32 ndarray instead of list[int]; every option after sample_rate is keyword-only |
 | `fix_length` | returns a float32 ndarray instead of list[float] |
 | `momentary_lufs` | returns a float32 ndarray instead of list[float] |
 | `onset_envelope` | `onset_strength`: returns a float32 ndarray instead of list[float] |
@@ -2174,12 +2200,12 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `power_to_db` | returns a float32 ndarray instead of list[float] |
 | `preemphasis` | returns a float32 ndarray instead of list[float] |
 | `resample` | returns a float32 ndarray instead of list[float] |
-| `rms_energy` | returns a float32 ndarray instead of list[float] |
+| `rms_energy` | returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only |
 | `short_term_lufs` | returns a float32 ndarray instead of list[float] |
 | `spectral_bandwidth` | returns a float32 ndarray instead of list[float] |
 | `spectral_centroid` | returns a float32 ndarray instead of list[float] |
 | `spectral_flatness` | returns a float32 ndarray instead of list[float] |
-| `spectral_flux` | returns a float32 ndarray instead of list[float] |
+| `spectral_flux` | returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only |
 | `spectral_rolloff` | returns a float32 ndarray instead of list[float] |
 | `split_silence_common` | returns an int64 (n_intervals, 2) ndarray of [start, end) samples instead of a list of tuples |
 | `split_silence` | returns an int64 (n_intervals, 2) ndarray of [start, end) samples instead of a list of tuples |
@@ -2228,18 +2254,18 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `agglomerative` | `segment_agglomerative`: takes one 2-D (features, frames) array and returns an int32 ndarray instead of list[int] |
 | `cqt_to_audio(n_bins)` | removed: taken from the 2-D array's shape |
 | `cqt_to_audio(n_frames)` | removed: taken from the 2-D array's shape |
-| `cqt_to_audio` | takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray |
+| `cqt_to_audio` | takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray; every option after sample_rate is keyword-only |
 | `cross_similarity(x_cols)` | removed: read from the 2-D array's shape |
 | `cross_similarity(x_rows)` | removed: read from the 2-D array's shape |
 | `cross_similarity(y_cols)` | removed: read from the 2-D array's shape |
 | `cross_similarity(y_rows)` | removed: read from the 2-D array's shape |
 | `cross_similarity` | `segment_cross_similarity`: takes two 2-D (features, frames) arrays and returns a float32 ndarray instead of SegmentMatrix |
-| `cyclic_tempogram` | returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list; for an empty onset envelope the result has n_bins rows and zero columns (1.x returned (0, [])) |
+| `cyclic_tempogram` | returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list; for an empty onset envelope the result has n_bins rows and zero columns (1.x returned (0, [])); every option after sample_rate is keyword-only |
 | `fourier_tempogram` | returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list; for an empty onset envelope the result has win_length // 2 + 1 rows and zero columns (1.x returned (0, [])) |
 | `frame_signal` | returns a float32 (frame_length, n_frames) ndarray whose column j is frame j, instead of a tuple of n_frames and a flat list |
 | `griffin_lim(n_bins)` | removed: taken from the 2-D array's shape |
 | `griffin_lim(n_frames)` | removed: taken from the 2-D array's shape |
-| `griffin_lim` | takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray |
+| `griffin_lim` | takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray; every option after sample_rate is keyword-only |
 | `lag_to_recurrence(n_lags)` | removed: read from the 2-D array's shape |
 | `lag_to_recurrence(n_rows)` | removed: read from the 2-D array's shape |
 | `lag_to_recurrence` | `segment_lag_to_recurrence`: takes one 2-D (n_lags, n_rows) array and returns a float32 ndarray instead of SegmentMatrix. Non-finite cells are carried through. The 1.x facade refused them |
@@ -2259,7 +2285,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `mfcc_to_mel(n_mfcc)` | removed: taken from the 2-D array's shape |
 | `mfcc_to_mel` | takes one 2-D (n_mfcc, n_frames) array and returns a float32 (n_mels, n_frames) ndarray instead of MelPowerResult |
 | `nnls_chroma` | returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list |
-| `onset_strength_multi` | returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list |
+| `onset_strength_multi` | returns one float32 (rows, n_frames) ndarray instead of a tuple of the frame count and a flat list; every option after sample_rate is keyword-only |
 | `path_enhance(n)` | removed: read from the 2-D array's shape |
 | `path_enhance` | `segment_path_enhance`: takes a square 2-D recurrence array and returns a float32 ndarray instead of SegmentMatrix. Non-finite cells are carried through. The 1.x facade refused them |
 | `pcen(n_bins)` | removed: taken from the 2-D array's shape |
@@ -2282,7 +2308,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `tonnetz` | takes one 2-D (n_chroma, n_frames) array and returns a float32 (6, n_frames) ndarray |
 | `vqt_to_audio(n_bins)` | removed: taken from the 2-D array's shape |
 | `vqt_to_audio(n_frames)` | removed: taken from the 2-D array's shape |
-| `vqt_to_audio` | takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray |
+| `vqt_to_audio` | takes one 2-D (n_bins, n_frames) array and returns a float32 ndarray; every option after sample_rate is keyword-only |
 
 #### Public types never expose Wasm* names
 
@@ -2299,6 +2325,10 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 
 | 1.x | 2.0.0 |
 |---|---|
+| `Key.name` | a dataclass field derived from root and mode instead of a property, so dataclasses.fields and asdict carry it; the value is unchanged |
+| `Key.short_name` | a dataclass field derived from root and mode instead of a property, so dataclasses.fields and asdict carry it; the value is unchanged |
+| `KeyDetection.name` | `Key.name`: the Key dataclass field KeyDetection inherits, derived from root and mode, instead of a property; the value is unchanged |
+| `KeyDetection.short_name` | `Key.short_name`: the Key dataclass field KeyDetection inherits, derived from root and mode, instead of a property; the value is unchanged |
 | `TranscribeResult` | a frozen dataclass; assigning a field raises |
 
 #### Python keyword arguments and attributes are snake_case only
@@ -2317,8 +2347,8 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `EqSpectrumSnapshot.profileDb` | removed: read profile_db |
 | `FunctionalChord.bassName` | `FunctionalChord.bass_name` |
 | `FunctionalChord.rootName` | `FunctionalChord.root_name` |
-| `KeyDetection.shortName` | `KeyDetection.short_name` |
-| `chord_functions(key)` | a key mapping takes root and mode only; any other key raises SonareValueError naming it |
+| `KeyDetection.shortName` | removed: read short_name |
+| `chord_functions(key)` | a key mapping takes root and mode only; any other key raises TypeError naming it |
 
 #### Progress is an onProgress option, not a separate function
 
@@ -2390,6 +2420,21 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 |---|---|
 | `PolyphonicAnalysis.analyze(tonality_off)` | `PolyphonicAnalysis.analyze(tonality)`: renamed to tonality, stated positively and True by default |
 | `PolyphonicAnalysis.constructor(tonality_off)` | `PolyphonicAnalysis.constructor(tonality)`: renamed to tonality, stated positively and True by default |
+| `analyze_bpm` | every option after sample_rate is keyword-only |
+| `analyze_dynamics` | every option after sample_rate is keyword-only |
+| `analyze_impulse_response` | every option after sample_rate is keyword-only |
+| `analyze_melody` | every option after sample_rate is keyword-only |
+| `analyze_rhythm` | every option after sample_rate is keyword-only |
+| `analyze_timbre` | every option after sample_rate is keyword-only |
+| `bass_chroma` | every option after sample_rate is keyword-only |
+| `chord_functional_analysis` | every option after sample_rate is keyword-only |
+| `chroma` | every option after sample_rate is keyword-only |
+| `detect_chords` | every option after sample_rate is keyword-only |
+| `detect_key_candidates` | every option after sample_rate is keyword-only |
+| `detect_key` | every option after sample_rate is keyword-only |
+| `mel_spectrogram` | every option after sample_rate is keyword-only |
+| `pitch_pyin` | every option after sample_rate is keyword-only |
+| `pitch_yin` | every option after sample_rate is keyword-only |
 
 #### Pass filters are spelled HighPass, LowPass and BandPass
 
@@ -2570,7 +2615,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `StreamFramesU8.feature_flags` | removed: test the feature field itself; a feature not computed is None |
 | `analyze_bpm(start_bpm)` | removed: omit start_bpm. If passed positionally, move n_fft, hop_length and max_candidates one position earlier. The result's bpm is None when no tempo is measured. Apply any fallback in the caller. |
 | `decode_channels` | Returns DecodedChannels. Read channels and sample_rate instead of unpacking the two-tuple. |
-| `detect_acoustic` | a blind estimate fits a band's decay over at most the 60 dB an RT60 is defined over, so blind rt60 no longer depends on the build's floating-point contraction and blind rt60_bands change, room recordings included; a band holding only the analysis filter's ringing is NaN (not measured) |
+| `detect_acoustic` | a blind estimate fits a band's decay over at most the 60 dB an RT60 is defined over, so blind rt60 no longer depends on the build's floating-point contraction and blind rt60_bands change, room recordings included; a band holding only the analysis filter's ringing is NaN (not measured); every option after sample_rate is keyword-only |
 | `note_segments` | voicing is voiced= (per-frame flags) or voiced_prob= by keyword, exactly one of them: both or neither raises SonareValueError; frame_rate follows f0_hz |
 | `pitch_tuning` | a NaN frequency is read as an unvoiced frame instead of raising SonareValueError, and a track with no voiced frame, including an empty one, returns 0.0 instead of raising; an infinite frequency is still refused naming its index |
 | `pitch_yin(fill_na)` | removed: had no effect: YIN reads no fill flag |
@@ -2653,7 +2698,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `ClipDetection.sample_count` | `ClipDetection.clipped_samples` |
 | `ClipDetection.sample_fraction` | `ClipDetection.clipped_ratio` |
 | `RealtimeVoiceChangerConfig.retune_grain_size` | `RealtimeVoiceChangerConfig.retune_grain_size_samples`: int \| None: None derives the grain from the sample rate, an explicit 0 is refused, and any other grain must be a multiple of 4 in [4, 8192] (it was rounded up before); RealtimeVoiceChanger.config reads it back as configured |
-| `StreamingRetune.config` | returns the keys pitch_semitones, mix and grain_size_samples (was semitones, mix, grain_size); grain_size_samples is the grain as configured, None when automatic, and the grain in use is the grain_size_samples property |
+| `StreamingRetune.config` | returns a frozen StreamingRetuneAppliedConfig read by attribute, with pitch_semitones, mix and grain_size_samples (1.x: a dict of semitones, mix, grain_size); grain_size_samples is the grain as configured, None when automatic, and the grain in use is the grain_size_samples property |
 | `mastering_repair_declip(clip_threshold)` | `mastering_repair_declip(clip_threshold_db)`: clip_threshold -> clip_threshold_db, a level in dBFS (default 20*log10(0.98)) instead of a linear amplitude |
 | `mastering_repair_declip_stereo(clip_threshold)` | `mastering_repair_declip_stereo(clip_threshold_db)`: clip_threshold -> clip_threshold_db, a level in dBFS (default 20*log10(0.98)) instead of a linear amplitude |
 | `mastering_repair_detect_clipping(clip_threshold)` | `mastering_repair_detect_clipping(clip_threshold_db)`: clip_threshold -> clip_threshold_db, a level in dBFS (default 20*log10(0.98)) instead of a linear amplitude |
@@ -2831,8 +2876,8 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `MasteringRepairAnalysis.integratedLufs` | `MasteringRepairAnalysis.integrated_lufs` |
 | `MasteringRepairAnalysis` | a frozen dataclass with snake_case attributes instead of a TypedDict; defects and channels are AudioDefects or None, and recommended holds DeclipStage ... DereverbStage records with the declip level in dBFS |
 | `RealtimeVoiceChangerConfig.limiter_enable_isp_limiter` | a bool (was an int read as non-zero); an int, 0 and 1 included, raises TypeError, and RealtimeVoiceChangerConfig.vocoder_enabled is a bool the same way |
-| `decompose_stems_linked` | returns DecomposeStemsLinkedResult(components, w, h, sample_rate) instead of a dict; read the fields by attribute |
-| `decompose_stems` | returns DecomposeStemsResult(components, w, h, sample_rate) instead of a dict; read the fields by attribute |
+| `decompose_stems_linked` | returns DecomposeStemsLinkedResult(components, w, h, sample_rate) instead of a dict; read the fields by attribute; every option after sample_rate is keyword-only |
+| `decompose_stems` | returns DecomposeStemsResult(components, w, h, sample_rate) instead of a dict; read the fields by attribute; every option after sample_rate is keyword-only |
 | `mastering_repair_apply(stages)` | takes DeclipStage, DeclickStage, DecrackleStage, DehumStage, DenoiseStage and DereverbStage records with snake_case settings, declip in clip_threshold_db; a mapping raises TypeError; a refused stage list is SonareValueError naming stages[<i>].<key> |
 | `mastering_repair_declick` | returns a frozen DeclickResult (samples, report) instead of a bare ndarray; read .samples for the audio |
 | `mastering_repair_declip` | returns a frozen DeclipResult (samples, report) instead of a bare ndarray; read .samples for the audio |
@@ -2861,20 +2906,20 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `RoomMorphStereoResult` | left, right are float32 ndarrays instead of list[float]; the record compares by identity |
 | `StreamingRetune.process_mono` | returns a float32 ndarray instead of list[float] |
 | `harmonic` | returns a float32 ndarray instead of list[float] |
-| `mastering_repair_noise_band_bins` | returns an int32 ndarray instead of list[int] |
+| `mastering_repair_noise_band_bins` | returns an int32 ndarray instead of list[int]; every option after sample_rate is keyword-only |
 | `normalize` | returns a float32 ndarray instead of list[float]; a silent take is refused with SonareValueError ('has no measurable level') in both modes |
-| `note_move` | returns a float32 ndarray instead of list[float] |
-| `note_stretch` | returns a float32 ndarray instead of list[float] |
+| `note_move` | returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only |
+| `note_stretch` | returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only; stretch_ratio is required (1.x defaulted it to 1.0 and returned the input) |
 | `percussive` | returns a float32 ndarray instead of list[float] |
-| `pitch_correct_timevarying` | returns a float32 ndarray instead of list[float] |
+| `pitch_correct_timevarying` | returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only |
 | `pitch_correct_to_midi` | returns a float32 ndarray instead of list[float] |
-| `pitch_shift` | returns a float32 ndarray instead of list[float] |
-| `remix_aligned_intervals` | takes and returns an (n, 2) int array of (start, end) rows instead of a flat list; a flat sequence raises SonareValueError |
+| `pitch_shift` | returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only |
+| `remix_aligned_intervals` | takes and returns an (n, 2) int array of (start, end) rows instead of a flat list; a flat sequence raises SonareValueError; every option after sample_rate is keyword-only |
 | `remix` | intervals is an (n, 2) array of (start, end) rows instead of a flat list; a flat sequence raises SonareValueError |
 | `spectral_edit` | returns a float32 ndarray instead of list[float] |
-| `time_stretch` | returns a float32 ndarray instead of list[float] |
-| `trim` | returns a float32 ndarray instead of list[float] |
-| `voice_change` | returns a float32 ndarray instead of list[float] |
+| `time_stretch` | returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only |
+| `trim` | returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only |
+| `voice_change` | returns a float32 ndarray instead of list[float]; every option after sample_rate is keyword-only |
 
 #### Python composite results are frozen dataclasses
 
@@ -2884,12 +2929,13 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `NoteTarget` | a frozen dataclass; a changed copy comes from dataclasses.replace |
 | `PercussiveEvent` | a frozen dataclass; a changed copy comes from dataclasses.replace (the pending edit is still edited in place); every field but edit is required and the bounds are never None, so a hand-made span is a PercussiveEventInput |
 | `RealtimeVoiceChangerConfig` | a frozen dataclass; a changed copy comes from dataclasses.replace |
+| `validate_realtime_voice_changer_preset_json` | returns a frozen RealtimeVoiceChangerValidatePresetJsonResult (ok, normalized_json, error) read by attribute instead of a dict |
 
 #### Python keyword arguments and attributes are snake_case only
 
 | 1.x | 2.0.0 |
 |---|---|
-| `auto_tune(key)` | a key mapping takes root and mode only; any other key raises SonareValueError naming it |
+| `auto_tune(key)` | a key mapping takes root and mode only; any other key raises TypeError naming it |
 
 #### librosa-mirror functions default to librosa's values
 
@@ -2940,6 +2986,15 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `RealtimeVoiceChanger.process_interleaved(channels)` | `RealtimeVoiceChanger.process_interleaved(num_channels)` |
 | `RealtimeVoiceChanger` | num_channels (was channels, default 1) is a required keyword, and an omitted max_block_size takes the library default (was 128); an explicit 0 raises SonareValueError. The preset argument is the keyword config, as the Node and WASM facades name it: a string is a lowerCamel preset id only (JSON text raises SonareValueError, parse it with json.loads), a mapping is a preset document or flat config, a RealtimeVoiceChangerConfig record builds the changer from that config (formant mode included), and any other type is TypeError; the omitted realtime engine changes from the grain engine to PSOLA (latency at 48 kHz changes from 2263 to 717 samples); set voice_engine='grain' in the config to retain the grain engine |
 | `voice_change_realtime(channels)` | `realtime_voice_changer_render(num_channels)` |
+
+#### Setters take labelled objects, not positional booleans
+
+| 1.x | 2.0.0 |
+|---|---|
+| `auto_tune` | every option after sample_rate is keyword-only |
+| `hpss` | every option after sample_rate is keyword-only |
+| `phase_vocoder` | every option after sample_rate is keyword-only |
+| `synthesize_rir` | length_m, width_m and height_m are keyword-only, like every other option |
 
 #### Pass filters are spelled HighPass, LowPass and BandPass
 
@@ -3062,7 +3117,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `lufs_series_interleaved(sample_rate)` | sample_rate is required (1.x defaulted to 22050) |
 | `master_audio(sample_rate)` | sample_rate is required (1.x defaulted to 22050) |
 | `master_audio_stereo(sample_rate)` | sample_rate is required (1.x defaulted to 22050) |
-| `mastering(sample_rate)` | sample_rate is required (1.x defaulted to 22050) |
+| `mastering(sample_rate)` | `mastering_normalize_loudness(sample_rate)`: sample_rate is required (1.x defaulted to 22050) |
 | `mastering_ab_match_loudness(sample_rate)` | sample_rate is required (1.x defaulted to 22050) |
 | `mastering_ab_match_loudness_stereo(sample_rate)` | sample_rate is required (1.x defaulted to 22050) |
 | `mastering_assistant_suggest(sample_rate)` | sample_rate is required (1.x defaulted to 22050) |
@@ -3106,7 +3161,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `MasteringAssistantProfile.attackDensity` | `MasteringAssistantProfile.attack_per_second`: attackDensity -> attack_per_second |
 | `MasteringAudioProfileDynamics.attackDensity` | `MasteringAudioProfileDynamics.attack_per_second`: attackDensity -> attack_per_second |
 | `MasteringChainStereoResult.output_lra` | `MasteringChainStereoResult.output_loudness_range_lu` |
-| `mastering(ceiling_db)` | `mastering(ceiling_dbtp)`: the ceiling is held on a true-peak measurement, so the keyword carries dBTP; ceiling_db raises TypeError |
+| `mastering(ceiling_db)` | `mastering_normalize_loudness(ceiling_dbtp)`: the ceiling is held on a true-peak measurement, so the keyword carries dBTP; ceiling_db raises TypeError |
 | `metering_detect_clipping(threshold)` | `metering_detect_clipping(threshold_db)`: threshold -> threshold_db, a level in dBFS in [-120, 0] instead of a linear amplitude (default 20*log10(0.999)); omitted or NaN hands the core its default and a level outside the range raises SonareValueError |
 
 #### Loudness quantities use one name per measurement
@@ -3124,7 +3179,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 
 | 1.x | 2.0.0 |
 |---|---|
-| `mastering(release_ms)` | absent is None (the library default 50 ms); an explicit 0 or a negative value raises SonareValueError |
+| `mastering(release_ms)` | `mastering_normalize_loudness(release_ms)`: absent is None (the library default 50 ms); an explicit 0 or a negative value raises SonareValueError |
 | `metering_dynamic_range(hop_sec)` | None (the default) is the library default; an explicit 0 raises SonareValueError |
 | `metering_dynamic_range(window_sec)` | None (the default) is the library default; an explicit 0 raises SonareValueError |
 | `metering_phase_scope(max_points)` | omitted (None) is full resolution; 0 or a negative raises SonareValueError (0 was the full-resolution sentinel) |
@@ -3144,7 +3199,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 
 | 1.x | 2.0.0 |
 |---|---|
-| `mastering(true_peak_oversample)` | omitted hands the core its default (was the literal 4); an explicit 0 raises SonareValueError |
+| `mastering(true_peak_oversample)` | `mastering_normalize_loudness(true_peak_oversample)`: omitted hands the core its default (was the literal 4); an explicit 0 raises SonareValueError |
 | `metering_detect_clipping(min_region_samples)` | omitted or 0 hands the core its default (was the literal 1) |
 
 #### Silence is an infinite level; a measurement that was not taken is absent
@@ -3313,24 +3368,24 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `StereoMonoCompatCheckResult` | a frozen dataclass with snake_case attributes instead of a TypedDict; width is inf for a fully out-of-phase pair, and correlation and width are None when both channels are silent |
 | `StreamingEqualizer.process_stereo` | returns a StereoBlock named tuple of float32 ndarrays instead of a tuple of lists |
 | `StreamingMasteringChain.flush_stereo` | returns a StereoBlock named tuple of float32 ndarrays instead of a tuple of lists; an enabled stage with an unbounded tail (tape saturation with a bias, for one) raises SonareError (NOT_SUPPORTED) 'StreamingMasteringChain.flush_stereo: cannot automatically flush a chain with an unbounded tail'; 1.x kept emitting blocks for up to 2147483647 samples, so a loop flushing until an empty block did not end. Feed a bounded number of silent blocks to process_stereo instead |
-| `master_audio(overrides)` | takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path |
-| `master_audio_stereo(overrides)` | takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path |
+| `master_audio(overrides)` | takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path |
+| `master_audio_stereo(overrides)` | takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path |
 | `mastering_ab_match_loudness(with_match)` | removed: the match is always measured and returned in the LoudnessMatchResult; read samples for the audio alone |
 | `mastering_ab_match_loudness_stereo(with_match)` | removed: the match is always measured and returned in the LoudnessMatchStereoResult; read left and right for the audio alone |
-| `mastering_assistant_suggest_stereo` | returns a MasteringAssistantResult record instead of a JSON string |
-| `mastering_assistant_suggest` | returns a MasteringAssistantResult record instead of a JSON string |
-| `mastering_audio_profile_stereo` | returns a MasteringAudioProfile record instead of a JSON string |
-| `mastering_audio_profile` | returns a MasteringAudioProfile record instead of a JSON string |
+| `mastering_assistant_suggest_stereo` | returns a MasteringAssistantResult record instead of a JSON string; every option after sample_rate is keyword-only |
+| `mastering_assistant_suggest` | returns a MasteringAssistantResult record instead of a JSON string; every option after sample_rate is keyword-only |
+| `mastering_audio_profile_stereo` | returns a MasteringAudioProfile record instead of a JSON string; every option after sample_rate is keyword-only |
+| `mastering_audio_profile` | returns a MasteringAudioProfile record instead of a JSON string; every option after sample_rate is keyword-only |
 | `mastering_pair_analyze` | `mastering_analyze_pair`: renamed to the C/JS name and returns the analysis's record (MatchReferenceLoudnessResult, MatchTonalBalanceResult, MatchEqCurveResult or MatchEstimateReferenceDelaySamplesResult) instead of a JSON string. match.matchEqCurve raises SonareValueError naming a source or reference with no measurable level ('source has no measurable level'), where v1.10.0 returned a curve. |
 | `mastering_preset_params` | returns the version 2 chain document's params as the core wrote them: dotted-path keys, enum leaves as tokens and dynamics.multibandComp as a structured record |
 | `mastering_stereo_analyze` | `mastering_analyze_stereo`: renamed to the C/JS name and returns a StereoMonoCompatCheckResult or StereoMonoCompatCheckLogBandsResult record instead of a JSON string |
-| `mastering_streaming_preview(platforms)` | each platform is a record with exactly name, target_lufs and ceiling_dbtp; any other key raises SonareValueError naming the replacement; an empty list raises SonareValueError (omit platforms for the built-in set) |
-| `mastering_streaming_preview_stereo(platforms)` | each platform is a record with exactly name, target_lufs and ceiling_dbtp; any other key raises SonareValueError naming the replacement; an empty list raises SonareValueError (omit platforms for the built-in set) |
-| `mastering_streaming_preview_stereo` | returns a MasteringStreamingPreviewResult record instead of a JSON string |
-| `mastering_streaming_preview` | returns a MasteringStreamingPreviewResult record instead of a JSON string |
+| `mastering_streaming_preview(platforms)` | each platform is a record with exactly name, target_lufs and ceiling_dbtp; any other key raises TypeError naming the replacement; an empty list raises SonareValueError (omit platforms for the built-in set) |
+| `mastering_streaming_preview_stereo(platforms)` | each platform is a record with exactly name, target_lufs and ceiling_dbtp; any other key raises TypeError naming the replacement; an empty list raises SonareValueError (omit platforms for the built-in set) |
+| `mastering_streaming_preview_stereo` | returns a MasteringStreamingPreviewResult record instead of a JSON string; every option after sample_rate is keyword-only |
+| `mastering_streaming_preview` | returns a MasteringStreamingPreviewResult record instead of a JSON string; every option after sample_rate is keyword-only |
 | `mixing_scene_preset_json` | `mixing_scene_preset`: renamed to the C/JS name and returns the scene as a MixSceneDocument dict instead of JSON text (pass it as Mixer(scene=...)); the argument is name, a non-string raises TypeError and a name mixing_scene_preset_names does not list raises SonareValueError |
-| `streaming_loudness_gain(config)` | takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path |
-| `streaming_loudness_gain_stereo(config)` | takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path |
+| `streaming_loudness_gain(config)` | takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path |
+| `streaming_loudness_gain_stereo(config)` | takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path |
 | `suggest_mix_scene_json` | removed: read mixing_assistant_suggest(...).scene, the same scene document |
 | `suggest_mix_scene` | `mixing_assistant_suggest`: renamed to the C/JS name and returns a MixAssistantResult record (scene document, MixAssistantTrackProfile per track, MixAssistantMixProfile) instead of a dict; an absent name, exclusion reason or loudness is None. Analysis and supplied track rates must be in [8000, 384000] for a nonempty input list. After argument shape, the analysis checks supplied track rates in track order, then the call rate, then the tempo. |
 
@@ -3371,7 +3426,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `MasteringProcessorCatalogEntry` | a frozen dataclass read by attribute instead of a TypedDict read by key; lists are tuples |
 | `mastering_amp_preset_catalog` | returns frozen MasteringAmpPresetCatalogEntry dataclasses read by attribute |
 | `mastering_insert_param_info` | returns frozen MasteringInsertParamInfo dataclasses read by attribute; an insert outside the mastering_processor_catalog() ids raises SonareValueError 'mastering_insert_param_info: unknown insert processor: <id>' (a retired id with ' (renamed to <current id>)' appended) instead of returning an empty list; a sample_rate outside [8000, 384000] raises SonareValueError 'mastering_insert_param_info: sample_rate must be an integer in [8000, 384000]' |
-| `mastering_insert_timing` | returns the frozen MasteringInsertTiming dataclass with latency_samples and tail_samples; a sample_rate outside [8000, 384000] raises SonareValueError 'mastering_insert_timing: sample_rate must be an integer in [8000, 384000]' |
+| `mastering_insert_timing` | returns the frozen MasteringInsertTiming dataclass with latency_samples and tail_samples; a sample_rate outside [8000, 384000] raises SonareValueError 'mastering_insert_timing: sample_rate must be an integer in [8000, 384000]'; params and sample_rate are keyword-only after insert |
 | `mastering_processor_catalog` | returns frozen MasteringProcessorCatalogEntry dataclasses read by attribute |
 
 #### Python keyword arguments and attributes are snake_case only
@@ -3412,7 +3467,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `LoudnessMatch.reference_lufs` | `LoudnessMatchResult.reference_lufs`: a silent or below-gate take is refused with SonareValueError ('has no measurable loudness') instead of reading a non-finite loudness. The same refusal applies to both mono and stereo matching. |
 | `StreamingMasteringChain.process_mono` | returns a float32 ndarray instead of list[float]. For nonempty buffers, the prepared channel mode is checked before reading non-finite samples. |
 | `StreamingMasteringChain.process_stereo` | returns a StereoBlock named tuple of float32 ndarrays instead of a tuple of lists. For nonempty buffers, the prepared channel mode is checked before reading non-finite samples. |
-| `StreamingMasteringChain` | builds and prepares at construction; sample_rate and num_channels are required keywords and an omitted max_block_size takes the library default (an explicit 0 raises SonareValueError); config takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so a path given twice, a null, a number for a token or a value outside its domain raises SonareValueError naming the path; a repair stage that needs the whole signal (declick, declip, decrackle, dehum, dereverb) and the quantile noise estimator raise SonareError NotSupported, not SonareValueError. A well-formed configuration requesting a stage or estimator unavailable to streaming raises NotSupported. Prepare checks the sample rate, maximum block size and channel count in that order after validating argument types. |
+| `StreamingMasteringChain` | builds and prepares at construction; sample_rate and num_channels are required keywords and an omitted max_block_size takes the library default (an explicit 0 raises SonareValueError); config takes a version 2 chain document's params: a key is a dotted path and nesting is prefix shorthand, enum leaves are tokens; the core reads the content, so an unknown key, a path given twice, a null or a number for a token raises TypeError and a value outside its domain raises SonareValueError, each naming the path; a repair stage that needs the whole signal (declick, declip, decrackle, dehum, dereverb) and the quantile noise estimator raise SonareError NotSupported, not SonareValueError. A well-formed configuration requesting a stage or estimator unavailable to streaming raises NotSupported. Prepare checks the sample rate, maximum block size and channel count in that order after validating argument types. |
 | `mastering_pair_process_stereo` | `mastering_apply_pair_processor_stereo`: An undeclared processor raises SonareValueError before the audio domain is checked. A declared processor without a stereo pair implementation raises a coded NotSupported error. Request shape, including parameter types, is checked first. After processor admission the source is checked before the reference. |
 
 #### A refusal names the public entry the caller invoked
@@ -3486,6 +3541,22 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `MixMeterSnapshot.true_peak_db_l` | removed: read true_peak_dbtp[0] |
 | `MixMeterSnapshot.true_peak_db_r` | removed: read true_peak_dbtp[1] |
 | `MixMeterSnapshot.true_peak_db` | `MixMeterSnapshot.true_peak_dbtp`: true_peak_db -> true_peak_dbtp; a tuple of num_channels values, with None for unmeasured channels and -inf for silence |
+
+#### Setters take labelled objects, not positional booleans
+
+| 1.x | 2.0.0 |
+|---|---|
+| `mastering` | `mastering_normalize_loudness`: renamed to mastering_normalize_loudness, which names what it does; every option after sample_rate is keyword-only |
+| `metering_detect_clipping` | every option after sample_rate is keyword-only |
+| `metering_dynamic_range` | every option after sample_rate is keyword-only |
+| `metering_phase_scope` | every option after sample_rate is keyword-only |
+| `metering_silence_ratio` | every option after sample_rate is keyword-only |
+| `metering_spectrum_frame` | every option after sample_rate is keyword-only |
+| `metering_spectrum` | every option after sample_rate is keyword-only |
+| `metering_vectorscope` | every option after sample_rate is keyword-only |
+| `mix_stereo` | every option after sample_rate is keyword-only |
+| `streaming_loudness_gain_stereo` | every option after sample_rate is keyword-only |
+| `streaming_loudness_gain` | every option after sample_rate is keyword-only |
 
 #### Pass filters are spelled HighPass, LowPass and BandPass
 
@@ -3762,6 +3833,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 
 | 1.x | 2.0.0 |
 |---|---|
+| `PlaybackRenderer.diagnostics` | returns a frozen PlaybackDiagnostics with snake_case fields and a nested PlaybackLatency instead of a camelCase dict; stage names stay lowerCamel tokens |
 | `SynthParamCondition` | a frozen dataclass read by attribute instead of a TypedDict read by key; lists are tuples |
 | `SynthParamInfo` | a frozen dataclass read by attribute instead of a TypedDict read by key; lists are tuples |
 | `synth_patch_param_info` | returns frozen SynthParamInfo dataclasses read by attribute |
@@ -3885,6 +3957,13 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `MeterTelemetryRecordWide` | removed: read MeterTelemetryRecord, which carries the per-channel planes and num_channels |
 | `RealtimeEngine.drain_meter_telemetry_wide` | removed: call RealtimeEngine.drain_meter_telemetry, whose records carry the per-channel planes |
 
+#### Setters take labelled objects, not positional booleans
+
+| 1.x | 2.0.0 |
+|---|---|
+| `RealtimeEngine.prepare` | command_capacity, telemetry_capacity and max_channels are keyword-only; sample_rate and max_block_size stay positional |
+| `RealtimeEngine.set_loop` | enabled is keyword-only |
+
 #### Mixer strips are addressed by StripRef
 
 | 1.x | 2.0.0 |
@@ -3985,8 +4064,8 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `RealtimeEngine.set_master_strip_json(scene_json)` | removed: set_strip('master', settings) takes one MixSceneStripInput mapping as settings |
 | `RealtimeEngine.set_master_strip_json` | `RealtimeEngine.set_strip`: set_strip(ref, settings) with ref 'master' takes one MixSceneStripInput mapping instead of a whole scene JSON document; JSON text is TypeError (parse it with json.loads and pass its strips[0]); a key or value refused inside settings is SonareValueError naming settings.<path>, where 1.x raised SonareError [2] naming strips[0].<path> |
 | `RealtimeEngine.set_midi_fx(config_json)` | `RealtimeEngine.set_midi_fx(config)`: a MidiFxConfig mapping with camelCase keys (transposeSemitones, velocityScale, quantizePpq, chordIntervals, ...) instead of JSON text; JSON text raises TypeError, so parse it with json.loads first, and an earlier snake_case key or an unknown key raises SonareError InvalidFormat naming it |
-| `RealtimeEngine.set_tempo_segments(segments)` | each segment is a mapping (a tuple is TypeError) taking start_ppq, bpm and end_bpm only; any other key raises SonareValueError naming it instead of being ignored; a segment without start_ppq or bpm raises SonareValueError "segments[i].<key> must be given" instead of KeyError |
-| `RealtimeEngine.set_time_signature_segments(segments)` | each segment is a mapping (a tuple is TypeError) taking start_ppq, numerator and denominator only; any other key raises SonareValueError naming it instead of being ignored; a segment without start_ppq, numerator or denominator raises SonareValueError "segments[i].<key> must be given" instead of KeyError |
+| `RealtimeEngine.set_tempo_segments(segments)` | each segment is a mapping (a tuple is TypeError) taking start_ppq, bpm and end_bpm only; any other key raises TypeError naming it instead of being ignored; a segment without start_ppq or bpm raises SonareValueError "segments[i].<key> must be given" instead of KeyError |
+| `RealtimeEngine.set_time_signature_segments(segments)` | each segment is a mapping (a tuple is TypeError) taking start_ppq, numerator and denominator only; any other key raises TypeError naming it instead of being ignored; a segment without start_ppq, numerator or denominator raises SonareValueError "segments[i].<key> must be given" instead of KeyError |
 | `RealtimeEngine.set_track_lanes(lanes)` | each lane is a mapping (a bare track id is TypeError) taking track_id, sends, output_bus_id and source_channel_layout only, and a send takes bus_id, level_db, enabled and send_timing only; trackId, busId, levelDb, outputBusId, sourceChannelLayout, sendTiming and timing raise SonareValueError naming the key; an absent or None output_bus_id keeps the lane on the master mix and 0 raises SonareValueError; a lane without track_id or a send without bus_id raises SonareValueError "lanes[i].track_id must be given" / "lanes[i].sends[j].bus_id must be given" instead of KeyError |
 | `RealtimeEngine.set_track_strip_eq_band(band)` | `RealtimeEngine.set_strip_eq_band(band)`: takes a band mapping only; a JSON string is TypeError; parse JSON text with json.loads first |
 | `RealtimeEngine.set_track_strip_eq_band_json` | removed: call set_strip_eq_band(track_id, band_index, band) with an EqBandInput mapping (json.loads the text first) |
@@ -4127,7 +4206,6 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `VocalNote.median_hz` | None on an unpitched note (was 0.0) |
 | `align_take_to_reference(bins_per_octave)` | an explicit 0 (or any value below 1) raises SonareValueError instead of being read as the library value; omit it or pass None for that |
 | `align_take_to_reference(hop_length)` | an explicit 0 (or any value below 1) raises SonareValueError instead of being read as the library value; omit it or pass None for that |
-| `chord_symbol_from_analysis` | omits slash_bass_pc when the chord has no slash bass (was 255), and quality is a ProjectChordQuality token ('unknown', 'major', 'minor', 'diminished', 'augmented', 'dominant', 'halfDiminished', 'suspended') instead of an ordinal |
 
 #### Every call scans its input for non-finite values
 
@@ -4209,11 +4287,17 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `Project.bake_midi_fx` | with with_source_index returns an int32 ndarray instead of list[int]; raises SonareValueError (INVALID_PARAMETER) instead of SonareError (INVALID_FORMAT) for a config the library refuses, naming the key under config ('config.velocityGamma must be > 0') |
 | `Project.unresolved_audio_source_ids` | returns a uint32 ndarray instead of list[int] |
 
+#### Python composite results are frozen dataclasses
+
+| 1.x | 2.0.0 |
+|---|---|
+| `chord_symbol_from_analysis` | returns a frozen ChordSymbolFields record (root_pc, quality, extensions as a tuple, slash_bass_pc) instead of a dict, which a Project.annotate_chords entry takes whole as symbol; slash_bass_pc is None when the chord has no slash bass (was 255), and quality is a ProjectChordQuality token ('unknown', 'major', 'minor', 'diminished', 'augmented', 'dominant', 'halfDiminished', 'suspended') instead of an ordinal |
+
 #### Python keyword arguments and attributes are snake_case only
 
 | 1.x | 2.0.0 |
 |---|---|
-| `Project.annotate_chords(chords)` | a chord mapping takes start_ppq, end_ppq, root_pc, quality, extensions, slash_bass_pc, roman_numeral and modulation_boundary only; any other key raises SonareValueError naming it instead of being ignored. quality is a ProjectChordQuality token (absent or None is 'unknown'); an ordinal is TypeError. An unknown root_pc and a missing slash_bass_pc are absent or None (the 255 default is gone); 255 or any value outside 0..11 raises SonareValueError naming the field; omit roman_numeral for absence, because an explicitly empty string is refused |
+| `Project.annotate_chords(chords)` | a chord mapping takes start_ppq, end_ppq, root_pc, quality, extensions, slash_bass_pc, roman_numeral, modulation_boundary and symbol (a ChordSymbolFields record standing in for root_pc, quality, extensions and slash_bass_pc) only; any other key raises TypeError naming it instead of being ignored. quality is a ProjectChordQuality token (absent or None is 'unknown'); an ordinal is TypeError. An unknown root_pc and a missing slash_bass_pc are absent or None (the 255 default is gone); 255 or any value outside 0..11 raises SonareValueError naming the field; omit roman_numeral for absence, because an explicitly empty string is refused |
 | `Project.import_external_stems(stems)` | a stem mapping takes name, layout, planar_samples, role and start_frame only, any other key raising SonareValueError naming it; layout is a ProjectStemLayout token ('mono', 'stereo') and a channel count 1 or 2 is TypeError |
 
 #### MIDI message packers and GM lookups are module functions
@@ -4364,7 +4448,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `Project.set_clip_takes(takes)` | each take is a mapping (a tuple is TypeError) taking id, source_id, source_offset_ppq and name only; sourceId and sourceOffsetPpq raise SonareValueError naming the key; takes is required and None raises TypeError, pass [] to clear; id is required and non-zero, a source_id absent or None uses the clip's source and 0 raises SonareValueError, a name absent or None leaves the take unnamed, an empty name raises SonareValueError and a non-string name raises TypeError instead of being converted with str() |
 | `Project.set_midi_events(events)` | each event is a ProjectMidiEvent record, or the whole list is one (n, 3) array of ppq, word0, word1 columns; a tuple or mapping is TypeError |
 | `Project.set_tempo_segments(segments)` | each segment is a mapping (a tuple is TypeError) taking start_ppq, bpm and end_bpm only; start_sample, which was ignored, and any other key raise SonareValueError naming it; a segment without start_ppq or bpm raises SonareValueError "segments[i].<key> must be given" instead of KeyError |
-| `Project.set_time_signatures(segments)` | each segment is a mapping (a tuple is TypeError) taking start_ppq, numerator and denominator only; any other key raises SonareValueError naming it instead of being ignored; a segment without start_ppq, numerator or denominator raises SonareValueError "segments[i].<key> must be given" instead of KeyError |
+| `Project.set_time_signatures(segments)` | each segment is a mapping (a tuple is TypeError) taking start_ppq, numerator and denominator only; any other key raises TypeError naming it instead of being ignored; a segment without start_ppq, numerator or denominator raises SonareValueError "segments[i].<key> must be given" instead of KeyError |
 
 #### A JSON argument is named and refused by what it is
 
@@ -13966,6 +14050,12 @@ The native `sonare-cli` and the Python `sonare` take the same commands, options 
 | `samples-to-frames --n-fft` (native CLI only) | omitted, no centring offset is applied, as the library does; pass --n-fft 2048 to keep the 1.x offset of 1024 samples; a spelled value below 1 is refused as a usage error (exit 2) rather than read as the same thing as omitting it |
 | `samples-to-frames --samples` (native CLI only) | leaving it out is refused as a usage error (exit 2) rather than converting sample 0 |
 
+#### Silence is an infinite level; a measurement that was not taken is absent
+
+| 1.x | 2.0.0 |
+|---|---|
+| `info` | on a silent or empty input the JSON peak_db and rms_db are null (the infinite low end), as every other level field reports silence, rather than a finite floor |
+
 #### Frequency bounds are f0MinHz/f0MaxHz and fminHz/fmaxHz
 
 | 1.x | 2.0.0 |
@@ -14232,7 +14322,8 @@ The native `sonare-cli` and the Python `sonare` take the same commands, options 
 
 | 1.x | 2.0.0 |
 |---|---|
-| `voice-change --preset-json` | a preset document the library refuses (an unknown field, an earlier schemaVersion) exits 5 as an invalid format on the native CLI too, rather than 3; a duplicate key also exits 5 at its document path, including when --set would otherwise overwrite it |
+| `voice-change --preset-json` | a preset document the library refuses (an unknown field, an earlier schemaVersion) exits 5 as an invalid format on the native CLI too, rather than 3; a duplicate key also exits 5 at its document path, including when --set would otherwise overwrite it; a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3 |
+| `voice-change --preset-pack` | a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3 |
 
 #### Pitch and formant shifts are named in semitones
 
@@ -14352,7 +14443,7 @@ The native `sonare-cli` and the Python `sonare` take the same commands, options 
 
 | 1.x | 2.0.0 |
 |---|---|
-| `mastering --chain-config` | the Python CLI reads the document through the library's chain-config reader, as the native CLI does: a document it refuses (an unknown or earlier key, a value outside its domain, a version 2 document without a complete multiband block) exits 5 as an invalid format rather than 3, and the chain runs with every parameter the document leaves out at its default |
+| `mastering --chain-config` | the Python CLI reads the document through the library's chain-config reader, as the native CLI does: a document it refuses (an unknown or earlier key, a value outside its domain, a version 2 document without a complete multiband block) exits 5 as an invalid format rather than 3, and the chain runs with every parameter the document leaves out at its default; a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3 |
 | `mastering-pair-processor` | --processor match.applyMatchEq refuses a source or reference with no measurable level with exit 3 naming that side ('source has no measurable level'), where v1.10.0 wrote processed audio |
 
 #### masterAudio is the mastering entry; mastering is renamed
@@ -14388,6 +14479,7 @@ The native `sonare-cli` and the Python `sonare` take the same commands, options 
 | `eq --type` | a value outside the accepted set is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) |
 | `master` (python CLI only) | removed: use mastering with --preset (master's default was pop), --chain-config or --assistant; each --config leaf goes to --params as path=value |
 | `mastering --bits` | a value outside the accepted set is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) |
+| `mastering --chain-config` (python CLI only) | takes the path of a chain-config document only, as the native CLI does; inline JSON text is read as a path (exit 4 when no such file exists), so write the document to a file and pass its path |
 | `mastering --params` | an entry that is not key=value is refused as a usage error (exit 2) before the input is read, with the one text 'argument --params: must be a comma-separated list of key=value entries' on both front-ends and on repair, eq, mastering-processor, mastering-pair-processor, mastering-pair-analyze, mastering-stereo-analyze, mastering-profile and mastering-suggest; the text no longer echoes the entry |
 | `mastering --preset` | a name outside the catalog is refused as a usage error (exit 2) before the input is read with 'argument --preset: must be one of ...'; the same holds for repair --preset, mastering-suggest --preset, mastering-processor --processor, mastering-pair-processor --processor, mastering-pair-analyze --analysis and mastering-stereo-analyze --analysis |
 | `mastering-chain` (python CLI only) | removed: use mastering --chain-config with a version-2 document, {"version":2,"params":<the old config>} |
@@ -14396,12 +14488,14 @@ The native `sonare-cli` and the Python `sonare` take the same commands, options 
 | `mastering-processor --params` | a key the processor does not read is refused as a usage error (exit 2) before the input is read, as is a shortcut option beside eq --params (the first one supplied is named) and an earlier mastering-suggest --params spelling or a setting given both as an option and as a key. A refusal names the supplied key as --params KEY; effects.reverb.room and effects.acoustic.roomMorph enable air absorption by default (1.x defaulted it off); pass airAbsorptionEnabled=false to retain the old air-loss setting, and provide coordinates and spacing explicitly to retain fixed placement |
 | `mastering-profile --params` | a value that cannot be read as a finite number now exits 2 before input is read instead of exiting 3 after decoding. This also applies to the numeric --params bags of eq, mastering-pair-processor, mastering-pair-analyze and mastering-stereo-analyze. The refusal names the supplied key as --params KEY |
 | `mastering-stereo-analyze --params` | the log-band analysis refuses bandsPerOctave below 1 before opening the input or the reference, naming --params bandsPerOctave and exiting 2 instead of 3; when highHz is omitted the upper edge is the lesser of 20 kHz and Nyquist; at rates below 40 kHz the analysis succeeds where the former fixed 20 kHz default was refused |
-| `mastering-streaming --platforms-file` | duplicate object keys are refused as InvalidFormat (exit 5), with the duplicate JSON path |
+| `mastering-streaming --platforms-file` | duplicate object keys are refused as InvalidFormat (exit 5), with the duplicate JSON path; a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3 |
 | `mastering-suggest --params` | unread keys and invalid values are usage errors (exit 2) before any input is read on both front-ends. An invalid preset or targetPlatform value now exits 2 instead of 3 and the refusal lists the accepted tokens. An earlier key spelling such as target_platform is an unknown key and the refusal lists the accepted keys in sorted order. A refusal names the supplied key as --params KEY |
 | `mix-strip --pan` | a value outside the accepted set is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) |
 | `mix-strip --width` | a value outside the accepted set is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) |
+| `phase --reference` (native CLI only) | leaving it out is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) after decoding it |
 | `repair --bits` | a value outside the accepted set is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) |
 | `repair --output` | leaving it out without --detect, or giving it with --detect, is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) |
+| `stereo --reference` (native CLI only) | leaving it out is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) after decoding it |
 | `suggest-mix --input` | an entry with an empty track id or an empty path, and a call with no entry, are refused as a usage error (exit 2) before any input is read |
 | `suggest-mix --params` | malformed entries, unread keys, invalid numeric values, out-of-domain tempoBpm, nFft and hopLength values, and a tempoBpm clash with --tempo-bpm are usage errors (exit 2) before any input is read on both front-ends. An earlier key spelling is an unknown key and the refusal lists the accepted keys in sorted order. A refusal names the supplied key as --params KEY |
 | `suggest-mix --sample-rate` | if --params nFft or hopLength cannot be rescaled to the explicit rate, both front ends refuse before opening any track (exit 2), including when --tempo-bpm auto would read the first track |
@@ -14422,6 +14516,12 @@ The native `sonare-cli` and the Python `sonare` take the same commands, options 
 | `project.bounce --synth` | takes the library synth preset id (sawLead, warmPad, ...) in any letter case; the kebab-case spellings (1.x saw-lead is now sawLead, warm-pad warmPad, e-piano ePiano, drum-kit drumKit) and a name no NativeSynth preset carries are refused as a usage error (exit 2) before the project is read |
 | `project.synth-presets` | lists the library synth preset ids (sawLead, warmPad, ...) rather than their kebab-case spellings (1.x saw-lead is now sawLead, warm-pad warmPad, e-piano ePiano, drum-kit drumKit) |
 
+#### Errors are coded by cause on every surface
+
+| 1.x | 2.0.0 |
+|---|---|
+| `playback --hrtf` | a path that names no file, or names a directory, exits 4 naming the path on both front-ends, where the native CLI exited 3 and the Python CLI exited 10 for a directory |
+
 #### Both CLIs share command names, flags, defaults and failures
 
 | 1.x | 2.0.0 |
@@ -14429,7 +14529,7 @@ The native `sonare-cli` and the Python `sonare` take the same commands, options 
 | `mix --input` (python CLI only) | an entry with an empty strip id or an empty path is refused as a usage error (exit 2) before any input is read |
 | `mix --output` (python CLI only) | giving it without --input, or --input without it, is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) |
 | `mix --sample-rate` (python CLI only) | a rate outside 8000-384000 is refused as a usage error (exit 2) before any input is read |
-| `playback --config` | a duplicate key is refused as an invalid document (exit 5) at its document path before flags are overlaid |
+| `playback --config` | a duplicate key is refused as an invalid document (exit 5) at its document path before flags are overlaid; a path that names no file, or names a directory, exits 4 naming the path on both front-ends rather than 3 |
 | `playback --output` | leaving it out is refused as a usage error (exit 2) before the input is read, rather than as an invalid parameter (exit 3) |
 
 #### Other individual changes
@@ -15388,7 +15488,7 @@ SonareError err = sonare_frames_to_time(10, 0, 512, &t); /* INVALID_PARAMETER */
 
 ### Errors are coded by cause on every surface
 
-Worker and worklet failures are `SonareError` with a code: a missing Worker is `NotSupported`, an unreadable response `InvalidFormat`, and a response after destroy `InvalidState`. An unknown name or invalid conversion is a `RangeError` / `SonareValueError`, never `-1`, `null` or `false`. A request that is well-formed but names a mode the target cannot run (an upmix, a streaming insert mode that needs the whole signal) is `NotSupported`. On Node and WASM a key that a request object, options bag, config record or parameter bag does not declare is a `TypeError` reading `<entry>: unknown key <path> (expected a, b, c)`, the path running from the request root (`platforms[0].gain`, `params.ratio`), in place of the 1.x `unknown option` and `does not read parameter(s)` texts. On WASM a count or position option is an integer in [0, Number.MAX_SAFE_INTEGER]: a larger value is a `RangeError`, where 1.x let it wrap.
+Worker and worklet failures are `SonareError` with a code: a missing Worker is `NotSupported`, an unreadable response `InvalidFormat`, and a response after destroy `InvalidState`. An unknown name or invalid conversion is a `RangeError` / `SonareValueError`, never `-1`, `null` or `false`. A request that is well-formed but names a mode the target cannot run (an upmix, a streaming insert mode that needs the whole signal) is `NotSupported`. On Node and WASM a key that a request object, options bag, config record or parameter bag does not declare is a `TypeError` reading `<entry>: unknown key <path> (expected a, b, c)`, the path running from the request root (`platforms[0].gain`, `params.ratio`), in place of the 1.x `unknown option` and `does not read parameter(s)` texts. On WASM a count or position option is an integer in [0, Number.MAX_SAFE_INTEGER]: a larger value is a `RangeError`, where 1.x let it wrap. In Python a key that a request mapping, parameter bag or chain configuration does not declare, a missing required key and a wrong-typed value are a `TypeError` naming the path, where 1.x raised `SonareValueError`; an unknown token or out-of-domain value stays `SonareValueError`.
 
 WASM, 1.x:
 
@@ -16032,7 +16132,7 @@ op = VocalSplitNote(note_id=3, source_sample=48000)
 
 ### CLI input is a positional argument
 
-In both CLI front-ends the primary input is positional and `--in`, `--input`, `--smf` and `--midi2` are removed. Commands without a single primary input (`mix`, `suggest-mix`) keep a repeatable `--input [ID=]WAV`, and `-` means standard input or output.
+In both CLI front-ends the primary input is positional and `--in`, `--input`, `--smf` and `--midi2` are removed. Commands without a single primary input (`mix`, `suggest-mix`) keep a repeatable `--input [ID=]WAV`. A `-` positional, `-o -`, a path option or an `--input` part is refused as a usage error (exit 2) before any input is read, rather than read as standard input or output.
 
 Command line, 1.x:
 

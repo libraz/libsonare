@@ -711375,7 +711375,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "toleranceBasis": {
           "result[].correlation": "2x the largest difference measured from the stored value across GCC 14 -O0 and Clang Release on Linux x86-64, AppleClang -O0 on macOS arm64 and the WASM build; measured 3.97e-5 (macOS -O0), 1331 binary32 ULPs at the largest magnitude",
@@ -712241,7 +712242,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -712284,7 +712286,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -712327,7 +712330,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -712358,7 +712362,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -712401,7 +712406,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -717028,7 +717034,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -719363,7 +719370,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -720102,7 +720110,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -720155,7 +720164,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -720293,7 +720303,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "toleranceBasis": {
           "result.data": "2x the largest difference measured from the stored value across GCC 14 -O0 and Clang Release on Linux x86-64, AppleClang -O0 on macOS arm64 and the WASM build; measured 3.40e-4 (GCC -O0), 356 binary32 ULPs at the largest magnitude"
@@ -720435,7 +720446,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -720505,7 +720517,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -720728,7 +720741,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07,
@@ -720952,7 +720966,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ],
         "tolerances": {
           "*": 9.5367431640625e-07
@@ -726177,7 +726192,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ]
       },
       {
@@ -727272,6 +727288,106 @@
         ]
       },
       {
+        "entry": "sonare_chord_functional_analysis",
+        "fixture": "tone",
+        "id": "chord_functional_analysis_tone_slow",
+        "slow": true,
+        "surfaces": [
+          "c",
+          "python"
+        ],
+        "result": [
+          {
+            "bass": 5,
+            "confidence": 0.71957159042358398,
+            "endSec": 0.5,
+            "function": "subdominant",
+            "name": "F",
+            "quality": "major",
+            "romanNumeral": "IV",
+            "root": 5,
+            "startSec": 0
+          }
+        ]
+      },
+      {
+        "entry": "sonare_chord_functions",
+        "fixture": "empty",
+        "id": "chord_functions_c_major",
+        "surfaces": [
+          "c",
+          "python"
+        ],
+        "result": [
+          {
+            "bass": 0,
+            "confidence": 0.75,
+            "endSec": 0.5,
+            "function": "tonic",
+            "name": "C",
+            "quality": "major",
+            "romanNumeral": "I",
+            "root": 0,
+            "startSec": 0
+          },
+          {
+            "bass": 7,
+            "confidence": 0.75,
+            "endSec": 1,
+            "function": "dominant",
+            "name": "G7",
+            "quality": "dominant7",
+            "romanNumeral": "V7",
+            "root": 7,
+            "startSec": 0.5
+          },
+          {
+            "bass": 9,
+            "confidence": 0.75,
+            "endSec": 1.5,
+            "function": "tonic",
+            "name": "Am",
+            "quality": "minor",
+            "romanNumeral": "vi",
+            "root": 9,
+            "startSec": 1
+          },
+          {
+            "bass": 5,
+            "confidence": 0.75,
+            "endSec": 2,
+            "function": "subdominant",
+            "name": "F",
+            "quality": "major",
+            "romanNumeral": "IV",
+            "root": 5,
+            "startSec": 1.5
+          },
+          {
+            "bass": 6,
+            "confidence": 0.75,
+            "endSec": 2.5,
+            "function": "chromatic",
+            "name": "F#",
+            "quality": "major",
+            "romanNumeral": "bV",
+            "root": 6,
+            "startSec": 2
+          },
+          {
+            "bass": 0,
+            "confidence": 0.75,
+            "endSec": 3,
+            "function": "none",
+            "name": "N.C.",
+            "quality": "unknown",
+            "romanNumeral": "N.C.",
+            "root": 0,
+            "startSec": 2.5
+          }
+        ]
+      },
+      {
         "entry": "sonare_detect_key",
         "fixture": "tone",
         "id": "detect_key_tone_slow",
@@ -727310,7 +727426,8 @@
         "id": "mastering_processor_catalog_slow",
         "slow": true,
         "surfaces": [
-          "c"
+          "c",
+          "python"
         ]
       },
       {
@@ -749984,12 +750101,12 @@
       {
         "apis": {
           "node": "masteringNormalizeLoudness",
-          "python": "mastering",
+          "python": "mastering_normalize_loudness",
           "wasm": "masteringNormalizeLoudness"
         },
-        "entry": "sonare_mastering_process",
+        "entry": "sonare_mastering_normalize_loudness",
         "fixture": "tone",
-        "id": "mastering_process_tone",
+        "id": "mastering_normalize_loudness_tone",
         "result": {
           "appliedGainDb": 5.6503362655639648,
           "inputLufs": -19.650335311889648,
@@ -960503,7 +960620,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ]
       },
       {
@@ -960514,7 +960632,8 @@
         "surfaces": [
           "c",
           "node",
-          "wasm"
+          "wasm",
+          "python"
         ]
       },
       {

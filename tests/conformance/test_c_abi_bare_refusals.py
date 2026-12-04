@@ -263,6 +263,95 @@ SonareError sonare_rt_setter(float* x) {
         self.assertGreater(scanner.scan(scanner.ROOT).accessor_returns, 0)
 
 
+class EveryCodeTest(unittest.TestCase):
+    def test_a_bare_return_of_another_code_is_untexted(self) -> None:
+        r = one(
+            "SonareError f(Engine* e) {\n  if (!e->ready()) return SONARE_ERROR_INVALID_STATE;\n}\n"
+        )
+        self.assertEqual((r.code, r.state), ("INVALID_STATE", "none"))
+        result = scanner.Scan()
+        result.refusals.append(r)
+        self.assertEqual(scanner.counts(result)["no_text"], 1)
+
+    def test_a_texted_return_of_another_code_passes(self) -> None:
+        r = one(
+            "SonareError f(Engine* e) {\n  if (!e->ready()) {\n"
+            '    refuse_with(SONARE_ERROR_INVALID_STATE, "the engine is not prepared");\n'
+            "    return SONARE_ERROR_INVALID_STATE;\n  }\n}\n"
+        )
+        self.assertEqual((r.code, r.state), ("INVALID_STATE", "text"))
+
+    def test_the_failing_arm_of_a_ternary_is_read(self) -> None:
+        r = one(
+            "SonareError f(Engine* e) {\n  return e->push() ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;\n}\n"
+        )
+        self.assertEqual((r.code, r.state, r.line), ("OUT_OF_MEMORY", "none", 2))
+
+    def test_a_case_path_does_not_borrow_an_earlier_cases_message(self) -> None:
+        found = read(
+            "SonareError f(Result x) {\n  switch (x) {\n    case Result::kFull:\n"
+            '      refuse_with(SONARE_ERROR_OUT_OF_MEMORY, "the lane is full");\n'
+            "      return SONARE_ERROR_OUT_OF_MEMORY;\n    case Result::kUnsupported:\n"
+            "      return SONARE_ERROR_NOT_SUPPORTED;\n  }\n}\n"
+        )
+        self.assertEqual(
+            [(r.code, r.state) for r in found],
+            [("OUT_OF_MEMORY", "text"), ("NOT_SUPPORTED", "none")],
+        )
+
+    def test_another_code_null_guard_is_outside_the_null_wording_rule(self) -> None:
+        r = one(
+            "SonareError f(Source* s) {\n  if (s == nullptr) {\n"
+            '    refuse_with(SONARE_ERROR_INVALID_STATE, "no MIDI input is bound");\n'
+            "    return SONARE_ERROR_INVALID_STATE;\n  }\n}\n"
+        )
+        result = scanner.Scan(refusals=[r])
+        self.assertEqual(scanner.counts(result)["null_nonconforming"], 0)
+
+    def test_any_core_code_translation_is_counted_apart(self) -> None:
+        source = (
+            "SonareError map(sonare::ErrorCode code) {\n  switch (code) {\n"
+            "    case sonare::ErrorCode::NotSupported:\n      return SONARE_ERROR_NOT_SUPPORTED;\n  }\n"
+            "  return SONARE_ERROR_UNKNOWN;\n}\n"
+        )
+        result = scanner.Scan()
+        scanner.scan_text("t.cpp", source, set(), result)
+        self.assertEqual((result.translation_returns, result.refusals), (2, []))
+
+    def test_an_internal_helper_called_only_from_audio_thread_entries_shares_their_exemption(
+        self,
+    ) -> None:
+        source = """
+SonareError run_block(Handle* h) {
+  return h->process() ? SONARE_OK : SONARE_ERROR_INVALID_STATE;
+}
+SonareError sonare_rt_process(Handle* h) {
+  SONARE_C_RT_API_ENTRY;
+  return run_block(h);
+}
+SonareError control_block(Handle* h) {
+  return h->process() ? SONARE_OK : SONARE_ERROR_INVALID_STATE;
+}
+SonareError sonare_rt_process_too(Handle* h) {
+  SONARE_C_RT_API_ENTRY;
+  return control_block(h);
+}
+SonareError sonare_setter(Handle* h) {
+  SONARE_C_API_ENTRY;
+  return control_block(h);
+}
+"""
+        texts = {"t.cpp": source}
+        stated = {"sonare_rt_process", "sonare_rt_process_too"}
+        realtime = frozenset(scanner.realtime_functions(texts, stated))
+        self.assertIn("run_block", realtime)
+        self.assertNotIn("control_block", realtime)
+        result = scanner.Scan()
+        scanner.scan_text("t.cpp", source, set(), result, realtime=realtime)
+        self.assertEqual(result.realtime_returns, 1)
+        self.assertEqual([r.line for r in result.refusals], [10])
+
+
 class RatchetTest(unittest.TestCase):
     def test_both_ways_above_and_below_the_line_fail_and_equal_passes(self) -> None:
         line = {"no_text": 5, "null_nonconforming": 3, "unclassified": 1, "interim_no_cause": 2}

@@ -14,7 +14,7 @@
     "array-scan": 0
   },
   "native": {
-    "value-echo": 24,
+    "value-echo": 23,
     "unknown-key": 0,
     "array-scan": 1
   },

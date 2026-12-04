@@ -42,17 +42,63 @@ def c_entries(c: c_api.Extraction) -> set[str]:
     return entries
 
 
-def returns_record(annotation: str, records: set[str]) -> bool:
-    # Unwrap the asynchronous form without treating array/tuple elements as
-    # whole result records. Inline records and dictionary results count too.
+# Generic containers whose elements are the result: TS `T[]` reads as `T` below, so `Array<T>`
+# and a Python `list[T]` / `tuple[T, ...]` / `Sequence[T]` of records read as `T` too.
+_SEQUENCE_WRAPPERS = (
+    "list",
+    "tuple",
+    "Sequence",
+    "typing.Sequence",
+    "collections.abc.Sequence",
+    "Array",
+    "ReadonlyArray",
+)
+
+# A Python function returning an ndarray is a result only where the Node facade returns a record
+# for it (a TS matrix is a `{rows, cols, data}` record; a flat Float32Array is not one), because
+# the annotation alone cannot tell a matrix from a vector.
+_ARRAY_RESULTS = ("ndarray", "NDArray")
+
+
+def _split_top_level(text: str, sep: str) -> list[str]:
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(text):
+        if ch in "[<({":
+            depth += 1
+        elif ch in "]>)}":
+            depth -= 1
+        elif depth == 0 and text.startswith(sep, i):
+            parts.append(text[start:i])
+            start = i + len(sep)
+    parts.append(text[start:])
+    return [part.strip() for part in parts]
+
+
+def returns_record(annotation: str, records: set[str], array_results: bool = False) -> bool:
+    # Unwrap the asynchronous form; a record, an array of records and a sequence of records
+    # are all results, on every surface alike. Inline records and dictionary results count too.
+    annotation = annotation.strip()
     for wrapper in ("Promise", "Readonly"):
         if annotation.startswith(f"{wrapper}<") and annotation.endswith(">"):
             annotation = annotation[len(wrapper) + 1 : -1]
     if annotation.startswith(("{", "Record<", "dict[")):
         return True
-    for part in annotation.split(" | "):
-        match = re.fullmatch(r"([\w.]+)(?:<.*>|\[.*\])?", part)
-        if match and match[1].split(".")[-1] in records:
+    for part in _split_top_level(annotation, "|"):
+        match = re.fullmatch(r"([\w.]+)(?:<(.*)>|\[(.*)\])?", part)
+        if not match:
+            continue
+        name, args = match[1], match[2] if match[2] is not None else match[3]
+        if name in _SEQUENCE_WRAPPERS and args:
+            if any(
+                returns_record(arg, records, array_results)
+                for arg in _split_top_level(args, ",")
+                if arg and arg != "..."
+            ):
+                return True
+            continue
+        if name.split(".")[-1] in records or (
+            array_results and name.split(".")[-1] in _ARRAY_RESULTS
+        ):
             return True
     return False
 
@@ -61,11 +107,19 @@ def facade_entries(surface: str) -> set[str]:
     if surface == "python":
         rows, _, _ = inventory.extract_python(ROOT)
         data_types = {row["owner"] for row in rows if row["kind"] == "field"}
+        matrix_results = {canonical_key(entry, "node") for entry in facade_entries("node")}
         return {
             row["name"]
             for row in rows
             if row["kind"] == "function"
-            and any(returns_record(sig["returns"], data_types) for sig in row["sigs"])
+            and any(
+                returns_record(
+                    sig["returns"],
+                    data_types,
+                    canonical_key(row["name"], "python") in matrix_results,
+                )
+                for sig in row["sigs"]
+            )
         }
 
     entries = inventory.NODE_ENTRIES if surface == "node" else inventory.wasm_entries(ROOT).values()

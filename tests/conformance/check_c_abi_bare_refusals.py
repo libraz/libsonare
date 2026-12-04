@@ -1,4 +1,9 @@
-"""Classify every ``return SONARE_ERROR_INVALID_PARAMETER;`` in the C ABI and ratchet the untexted ones.
+"""Classify every bare ``return SONARE_ERROR_*;`` in the C ABI and ratchet the untexted ones.
+
+Every error code is read, including the failing arm of ``return cond ? SONARE_OK :
+SONARE_ERROR_X;``; a return of any code with no message set on its path counts in ``no_text``. Inside
+a ``switch`` the path starts at the last case label. The guard classes and the null wording rule
+below apply to ``INVALID_PARAMETER`` returns only.
 
 Each return is read with the guard that reaches it: the condition of a braceless ``if``, or of the
 ``if`` whose block holds it. The condition is split at top-level ``||`` and each disjunct is filed
@@ -30,9 +35,11 @@ Audio-thread entries (opened with ``SONARE_C_RT_API_ENTRY``) keep a bare code th
 writing the thread-local message is not realtime-safe; they are counted on a line of their own. An
 entry is exempt only while its public header calls it realtime-safe (``REALTIME_CONTRACT``), in its
 declaration's ``///`` block or in a ``/// -`` bullet naming it in backticks; an entry merely opened
-with the macro, as a control-thread setter could be, is filed as usual.
-A return directly under ``case ...ErrorCode::InvalidParameter:`` translates a core error whose
-text was recorded where it was raised, so it is not a refusal and is counted apart as well.
+with the macro, as a control-thread setter could be, is filed as usual. An internal function called
+only from such entries (or from other functions exempt this way) shares their exemption.
+A return directly under ``case ...ErrorCode::<code>:``, or inside a function taking an ``ErrorCode``,
+translates a core error whose text was recorded where it was raised, so it is not a refusal and is
+counted apart as well.
 
 ``interim_no_cause`` counts the sites that state no cause because the engine does not report one
 yet: a literal carrying one of ``INTERIM_MARKERS``, and each call of a helper whose body holds such a
@@ -53,7 +60,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = Path(__file__).resolve().parent / "c_abi_bare_refusals.json"
 SOURCE_DIR = "src/c_api"
-RETURN = "return SONARE_ERROR_INVALID_PARAMETER;"
+# A bare code, or the failing arm of ``return cond ? SONARE_OK : SONARE_ERROR_X;``.
+RETURN = re.compile(
+    r"\breturn\s+(?:(?P<cond>[^;?]+?)\s*\?\s*SONARE_OK\s*:\s*)?SONARE_ERROR_(?P<code>[A-Z][A-Z0-9_]*)\s*;"
+)
+INVALID_PARAMETER = "INVALID_PARAMETER"
 CLASSES = ("null", "count", "relation", "value", "helper", "unclassified")
 TEXT_STATES = ("conforming", "text", "helper", "none")
 # The ratcheted lines: refusals with no message, null refusals in a non-ruled form, guards the
@@ -76,7 +87,10 @@ ACCESSOR_CONTRACT = "Like every sonare_last_* accessor, it records no error"
 HEADER_DIR = "include/sonare"
 RT_ENTRY = "SONARE_C_RT_API_ENTRY"
 REALTIME_CONTRACT = re.compile(r"realtime-safe|audio-thread only", re.IGNORECASE)
-TRANSLATION_CASE = re.compile(r"\bcase\s+[\w:]*\bErrorCode::InvalidParameter\s*:\s*$")
+TRANSLATION_CASE = re.compile(r"\bcase\s+[\w:]*\bErrorCode::\w+\s*:\s*$")
+# A function taking a core ``ErrorCode`` maps it to the C code; its returns are translations.
+TRANSLATOR_HEAD = re.compile(r"\(\s*(?:const\s+)?(?:[\w:]*::)?ErrorCode\s+\w+\s*\)")
+CASE_LABEL = re.compile(r"(?:\bcase\b[^;{}]*?|\bdefault\s*)(?<!:):(?!:)")
 NOT_FUNCTIONS = frozenset({"if", "for", "while", "switch", "catch", "return", "sizeof"})
 
 MESSAGE_CALL = re.compile(r"\b(set_last_error(?:_static)?|refuse\w*|\w+_or_refuse)\s*\(")
@@ -307,6 +321,7 @@ class Refusal:
     classes: set[str]
     state: str
     guard: str
+    code: str = INVALID_PARAMETER
 
     @property
     def label(self) -> str:
@@ -321,19 +336,23 @@ class Scan:
     accessor_returns: int = 0
     # Bare returns inside audio-thread entries, which write no message.
     realtime_returns: int = 0
-    # Returns that translate a core ErrorCode::InvalidParameter into the C code.
+    # Returns that translate a core ErrorCode into the C code.
     translation_returns: int = 0
 
+    @property
+    def invalid_parameter(self) -> list[Refusal]:
+        return [r for r in self.refusals if r.code == INVALID_PARAMETER]
 
-def enclosing_function(code: str, pos: int) -> tuple[str, int] | None:
-    """Name and body start of the outermost function definition whose body holds ``pos``."""
+
+def enclosing_function(code: str, pos: int) -> tuple[str, int, str] | None:
+    """Name, body start and head text of the outermost function definition whose body holds ``pos``."""
     for m in FUNCTION_HEAD.finditer(code, 0, pos):
         if m.group(1) in NOT_FUNCTIONS:
             continue
         open_ = m.end() - 1
         close = match_forward(code, open_)
         if open_ < pos < close:
-            return m.group(1), open_
+            return m.group(1), open_, m.group(0)
     return None
 
 
@@ -371,6 +390,41 @@ def stated_realtime(headers: dict[str, str]) -> set[str]:
         for bullet in re.finditer(r"^/// - (.*(?:\n///   .*)*)", raw, re.MULTILINE):
             if REALTIME_CONTRACT.search(bullet.group(1)):
                 names.update(re.findall(r"`(sonare_\w+)`", bullet.group(1)))
+    return names
+
+
+def realtime_functions(texts: dict[str, str], stated: set[str]) -> set[str]:
+    """Stated realtime entries plus the internal functions called only from their bodies."""
+    bodies: list[tuple[str, int, int, str]] = []
+    for path, raw in texts.items():
+        code = blank_comments_and_strings(raw)
+        for m in FUNCTION_HEAD.finditer(code):
+            if m.group(1) in NOT_FUNCTIONS:
+                continue
+            open_ = m.end() - 1
+            bodies.append((path, open_, match_forward(code, open_), m.group(1)))
+    defined = {name for *_, name in bodies if not name.startswith("sonare_")}
+    callers: dict[str, set[str]] = defaultdict(set)
+    for path, raw in texts.items():
+        code = blank_comments_and_strings(raw)
+        spans = [(a, b, name) for p, a, b, name in bodies if p == path]
+        for m in CALL.finditer(code):
+            callee = m.group(1).split("::")[-1]
+            if callee not in defined:
+                continue
+            outer = [(a, b, name) for a, b, name in spans if a < m.start() < b]
+            if outer:
+                caller = min(outer, key=lambda s: s[1] - s[0])
+                rt = caller[2] in stated and RT_ENTRY in code[caller[0] : m.start()]
+                callers[callee].add(caller[2] if rt or caller[2] not in stated else "")
+    names = set(stated)
+    changed = True
+    while changed:
+        changed = False
+        for callee, seen in callers.items():
+            if callee not in names and seen and seen <= names:
+                names.add(callee)
+                changed = True
     return names
 
 
@@ -450,32 +504,42 @@ def scan_text(
     realtime: frozenset[str] = frozenset(),
 ) -> None:
     code = blank_comments_and_strings(raw)
-    start = 0
-    while True:
-        pos = code.find(RETURN, start)
-        if pos < 0:
-            break
-        start = pos + len(RETURN)
+    for ret in RETURN.finditer(code):
+        pos, error = ret.start(), ret.group("code")
         owner = enclosing_function(code, pos)
         if owner is not None and owner[0] in accessors:
             scan.accessor_returns += 1
             continue
-        if owner is not None and owner[0] in realtime and RT_ENTRY in code[owner[1] : pos]:
+        stated_entry = owner is not None and owner[0].startswith("sonare_")
+        if (
+            owner is not None
+            and owner[0] in realtime
+            and (not stated_entry or RT_ENTRY in code[owner[1] : pos])
+        ):
             scan.realtime_returns += 1
             continue
-        if TRANSLATION_CASE.search(code[max(0, pos - 200) : pos]):
+        if TRANSLATION_CASE.search(code[max(0, pos - 200) : pos]) or (
+            owner is not None and TRANSLATOR_HEAD.search(owner[2])
+        ):
             scan.translation_returns += 1
             continue
         line = code.count("\n", 0, pos) + 1
         braceless = if_condition_before(code, pos)
         region_raw: str | None = None
-        if braceless:
+        if ret.group("cond"):
+            # The failing arm runs when the condition is false; nothing on that path sets a message.
+            cond = f"!({ret.group('cond').strip()})"
+            prev = code[max(0, pos - 400) : pos]
+        elif braceless:
             cond = braceless[0]
             prev = code[max(0, braceless[1] - 400) : braceless[1]]
         else:
             brace = enclosing_open_brace(code, pos)
             found = if_condition_before(code, brace) if brace >= 0 else None
-            region_raw = raw[brace + 1 : pos] if brace >= 0 else None
+            # Inside a switch the path starts at the last case label, not at the switch's brace.
+            labels = list(CASE_LABEL.finditer(code, brace + 1, pos)) if brace >= 0 else []
+            region_start = labels[-1].end() if labels else brace + 1
+            region_raw = raw[region_start:pos] if brace >= 0 else None
             if found:
                 cond = found[0]
                 prev = code[max(0, found[1] - 400) : found[1]]
@@ -502,7 +566,7 @@ def scan_text(
             classes = {"helper"}
         cond_helper = "helper" in classes
         state = text_state(classes, region_raw, cond_helper)
-        scan.refusals.append(Refusal(path, line, classes, state, guard or "(no guard)"))
+        scan.refusals.append(Refusal(path, line, classes, state, guard or "(no guard)", error))
 
 
 def scan(root: Path) -> Scan:
@@ -515,7 +579,7 @@ def scan(root: Path) -> Scan:
         for p in sorted((root / HEADER_DIR).glob("*.h"))
     }
     accessors = frozenset(accessor_functions(texts, stated_accessors(headers)))
-    realtime = frozenset(stated_realtime(headers))
+    realtime = frozenset(realtime_functions(texts, stated_realtime(headers)))
     result = Scan()
     for path, raw in texts.items():
         scan_text(path, raw, refusing, result, accessors, realtime)
@@ -524,12 +588,13 @@ def scan(root: Path) -> Scan:
 
 
 def counts(result: Scan) -> dict[str, int]:
+    invalid = result.invalid_parameter
     return {
         "no_text": sum(r.state == "none" for r in result.refusals),
         "null_nonconforming": sum(
-            r.classes == {"null"} and r.state != "conforming" for r in result.refusals
+            r.classes == {"null"} and r.state != "conforming" for r in invalid
         ),
-        "unclassified": sum("unclassified" in r.classes for r in result.refusals),
+        "unclassified": sum("unclassified" in r.classes for r in invalid),
         "interim_no_cause": len(result.interim),
     }
 
@@ -540,7 +605,7 @@ def table(result: Scan) -> str:
     by_class = Counter(c for r in rows for c in r.classes)
     by_state = Counter(r.state for r in rows)
     lines = [
-        "# Bare INVALID_PARAMETER returns in src/c_api",
+        "# Bare error returns in src/c_api",
         "",
         "Generated by `python3 tests/conformance/check_c_abi_bare_refusals.py --table <this file>`; do not edit.",
         "",
@@ -631,22 +696,29 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     result = scan(ROOT)
     if not result.refusals:
-        print(f"no '{RETURN}' read under {SOURCE_DIR}; the scan reads nothing")
+        print(f"no 'return SONARE_ERROR_*;' read under {SOURCE_DIR}; the scan reads nothing")
         return 1
     found = counts(result)
-    by_label = Counter(r.label for r in result.refusals)
-    print(f"bare INVALID_PARAMETER returns: {len(result.refusals)}")
-    print("by class: " + ", ".join(f"{c} {by_label.get(c, 0)}" for c in (*CLASSES, "mixed")))
+    invalid = result.invalid_parameter
+    by_label = Counter(r.label for r in invalid)
+    by_code = Counter(r.code for r in result.refusals)
+    print(f"bare error returns: {len(result.refusals)}")
+    print("by code: " + ", ".join(f"{c} {n}" for c, n in sorted(by_code.items())))
+    print(
+        "INVALID_PARAMETER by class: "
+        + ", ".join(f"{c} {by_label.get(c, 0)}" for c in (*CLASSES, "mixed"))
+    )
     print("ratchet: " + ", ".join(f"{k} {found[k]}" for k in RATCHET_KEYS))
     print(
         f"error-channel accessors ({ACCESSOR_PREFIX}*): {result.accessor_returns} bare returns, "
         "untexted by contract, not ratcheted"
     )
     print(
-        f"audio-thread entries ({RT_ENTRY}): {result.realtime_returns} bare returns, not ratcheted"
+        f"audio-thread entries ({RT_ENTRY}) and helpers only they call: "
+        f"{result.realtime_returns} bare returns, not ratcheted"
     )
     print(
-        "error-code translations (ErrorCode::InvalidParameter): "
+        "error-code translations (ErrorCode -> SonareError): "
         f"{result.translation_returns} returns, not refusals"
     )
     if args.table:

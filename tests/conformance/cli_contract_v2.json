@@ -4676,7 +4676,7 @@
           "stated_default": null,
           "aliases": [],
           "repeatable": false,
-          "required": false,
+          "required": true,
           "domain": null
         }
       ],
@@ -6872,7 +6872,7 @@
           "stated_default": null,
           "aliases": [],
           "repeatable": false,
-          "required": false,
+          "required": true,
           "domain": null
         }
       ],
@@ -10555,6 +10555,23 @@
           "stdout_excludes": [
             "Project JSON is valid"
           ]
+        },
+        {
+          "id": "directory_input_refused",
+          "argv": [
+            "project",
+            "validate",
+            ".",
+            "--json"
+          ],
+          "exit": 4,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "Cannot open file: . (is a directory)"
+          ]
         }
       ],
       "artifacts": {
@@ -11541,6 +11558,48 @@
           "stderr_contains": [
             "unknown key --set dsp.formant.[x] (expected amount, body, brightness, factor, mode, nasal)"
           ]
+        },
+        {
+          "id": "preset_json_missing_file",
+          "argv": [
+            "voice-change",
+            "{audio}",
+            "-o",
+            "{output}",
+            "--preset-json",
+            "{preset_missing}",
+            "--json"
+          ],
+          "exit": 4,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "Cannot open file: "
+          ]
+        },
+        {
+          "id": "preset_pack_missing_file",
+          "argv": [
+            "voice-change",
+            "{audio}",
+            "-o",
+            "{output}",
+            "--preset-pack",
+            "{preset_missing}",
+            "--preset",
+            "brightIdol",
+            "--json"
+          ],
+          "exit": 4,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "Cannot open file: "
+          ]
         }
       ],
       "artifacts": {
@@ -12041,6 +12100,24 @@
           "stdout": "text",
           "stdout_contains": [
             "Output LUFS"
+          ]
+        },
+        {
+          "id": "chain_config_missing_file",
+          "argv": [
+            "mastering",
+            "{audio}",
+            "--chain-config",
+            "{preset_missing}",
+            "--json"
+          ],
+          "exit": 4,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "Cannot open file: "
           ]
         }
       ],
@@ -15576,6 +15653,38 @@
           "payload": "success",
           "artifact": "none",
           "stdout": "json"
+        },
+        {
+          "id": "stdin_input_refused",
+          "argv": [
+            "bpm",
+            "-",
+            "--json"
+          ],
+          "exit": 2,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "must name a file, not standard input or output"
+          ]
+        },
+        {
+          "id": "directory_input_refused",
+          "argv": [
+            "bpm",
+            ".",
+            "--json"
+          ],
+          "exit": 4,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "Cannot open file: . (is a directory)"
+          ]
         }
       ],
       "artifacts": {}
@@ -16364,8 +16473,8 @@
             "sample_rate": "integer",
             "channels": "integer",
             "samples": "integer",
-            "peak_db": "number",
-            "rms_db": "number",
+            "peak_db": "measured:-inf",
+            "rms_db": "measured:-inf",
             "tags": "map:string"
           }
         }
@@ -16412,6 +16521,18 @@
             "Ada!",
             "Morning"
           ]
+        },
+        {
+          "id": "silent",
+          "argv": [
+            "info",
+            "{audio_silent}",
+            "--json"
+          ],
+          "exit": 0,
+          "payload": "success",
+          "artifact": "none",
+          "stdout": "json"
         }
       ],
       "artifacts": {}
@@ -20908,6 +21029,24 @@
           "stderr_contains": [
             "duplicate key [0].name"
           ]
+        },
+        {
+          "id": "platforms_file_missing",
+          "argv": [
+            "mastering-streaming",
+            "{audio}",
+            "--platforms-file",
+            "{preset_missing}",
+            "--json"
+          ],
+          "exit": 4,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "Cannot open file: "
+          ]
         }
       ],
       "artifacts": {}
@@ -25167,6 +25306,26 @@
           "payload": "success",
           "artifact": "none",
           "stdout": "json"
+        },
+        {
+          "id": "stdout_output_refused",
+          "argv": [
+            "gain",
+            "{audio}",
+            "--gain-db",
+            "-3",
+            "-o",
+            "-",
+            "--json"
+          ],
+          "exit": 2,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "must name a file, not standard input or output"
+          ]
         }
       ],
       "artifacts": {}
@@ -28446,10 +28605,10 @@
       "payloads": {
         "success": {
           "keys": {
-            "peak_db": "number",
-            "rms_db": "number",
-            "crest_factor_db": "number",
-            "true_peak_db": "number",
+            "peak_db": "measured:-inf",
+            "rms_db": "measured:-inf",
+            "crest_factor_db": "measured",
+            "true_peak_db": "measured:-inf",
             "clipping_ratio": "number",
             "silence_ratio": "number",
             "dc_offset": "number"
@@ -28483,6 +28642,18 @@
           "artifact": "none",
           "stdout": "empty",
           "stderr": "nonempty"
+        },
+        {
+          "id": "silent",
+          "argv": [
+            "meter",
+            "{audio_silent}",
+            "--json"
+          ],
+          "exit": 0,
+          "payload": "success",
+          "artifact": "none",
+          "stdout": "json"
         },
         {
           "id": "silent_text",
@@ -28823,7 +28994,7 @@
           "stated_default": null,
           "aliases": [],
           "repeatable": false,
-          "required": false,
+          "required": true,
           "domain": null
         }
       ],
@@ -28864,13 +29035,13 @@
             "{audio}",
             "--json"
           ],
-          "exit": 3,
+          "exit": 2,
           "payload": "none",
           "artifact": "none",
           "stdout": "empty",
           "stderr": "nonempty",
           "stderr_contains": [
-            "--reference is required"
+            "--reference"
           ]
         },
         {
@@ -28900,6 +29071,22 @@
           "payload": "success",
           "artifact": "none",
           "stdout": "json"
+        },
+        {
+          "id": "reference_missing_before_input_read",
+          "argv": [
+            "stereo",
+            "/nonexistent/contract-missing.wav",
+            "--json"
+          ],
+          "exit": 2,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "--reference"
+          ]
         }
       ],
       "artifacts": {}
@@ -28926,7 +29113,7 @@
           "stated_default": null,
           "aliases": [],
           "repeatable": false,
-          "required": false,
+          "required": true,
           "domain": null
         }
       ],
@@ -28968,13 +29155,13 @@
             "{audio}",
             "--json"
           ],
-          "exit": 3,
+          "exit": 2,
           "payload": "none",
           "artifact": "none",
           "stdout": "empty",
           "stderr": "nonempty",
           "stderr_contains": [
-            "--reference is required"
+            "--reference"
           ]
         },
         {
@@ -28990,6 +29177,22 @@
           "payload": "success",
           "artifact": "none",
           "stdout": "json"
+        },
+        {
+          "id": "reference_missing_before_input_read",
+          "argv": [
+            "phase",
+            "/nonexistent/contract-missing.wav",
+            "--json"
+          ],
+          "exit": 2,
+          "payload": "none",
+          "artifact": "none",
+          "stdout": "empty",
+          "stderr": "nonempty",
+          "stderr_contains": [
+            "--reference"
+          ]
         }
       ],
       "artifacts": {}

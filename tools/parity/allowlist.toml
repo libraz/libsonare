@@ -330,11 +330,6 @@ python = [
 # midi, reference_midi=default) and remap to C order internally (verified in the
 # addon / embind / ctypes wrappers).
 #
-# chord_functional_analysis (python): C is (options-bag, key_root, key_mode); the
-# facade puts (key_root, key_mode) first and INLINES the
-# SonareChordDetectionOptions fields after them — the same ergonomic
-# options-inlining + key-first shape already used for detect_chords. Remapped
-# internally; not order drift.
 # midi_cc_learn (python): C is (events, count, param_id, min_value, max_value,
 # min_movement). The facade DERIVES `count` from the events array length and keeps
 # the range params as keyword args. Passing both the array and a redundant count
@@ -392,7 +387,6 @@ python = [
   "chord_functions",
   "scale_quantize_midi",
   "scale_correction_semitones",
-  "chord_functional_analysis",
   "midi_cc_learn",
   "midi_route_events",
   "split_note",
