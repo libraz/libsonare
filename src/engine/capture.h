@@ -38,10 +38,11 @@ struct CaptureSegment {
 ///    audio callback never waits for a preempted control-thread store. Accessor
 ///    getters use the spinning @c load() path and are control-thread helpers.
 ///
-/// Note: @ref reset zeroes @c captured_frames_, which is otherwise owned by the
-/// audio thread. @ref reset is therefore expected to be issued while the audio
-/// thread is not capturing (i.e. before arming / between renders), matching the
-/// engine's command-driven reset path.
+/// @ref prepare and @ref reset start a new take by bumping a generation in the
+/// published snapshot; the audio thread, the counter's only writer, zeroes it
+/// when it first sees the new generation, and @ref captured_frames reports 0
+/// until then. A replaced buffer must stay valid until the next @ref process
+/// call returns, since a block already in flight finishes on its snapshot.
 class CaptureSink {
  public:
   void prepare(CaptureSegment segment) noexcept;
@@ -52,7 +53,9 @@ class CaptureSink {
   void process(const float* const* input, int num_channels, int num_frames,
                int64_t timeline_sample) noexcept;
 
+  /// CONTROL thread: frames written into the current segment.
   int64_t captured_frames() const noexcept {
+    if (counter_generation_.load(std::memory_order_acquire) != control_state_.generation) return 0;
     return captured_frames_.load(std::memory_order_acquire);
   }
   uint64_t dropped_frames() const noexcept {
@@ -91,6 +94,7 @@ class CaptureSink {
     bool punch_enabled = false;
     int64_t punch_start_sample = 0;
     int64_t punch_end_sample = 0;
+    uint32_t generation = 0;
   };
 
   Control snapshot() const noexcept { return control_.load(); }
@@ -105,7 +109,9 @@ class CaptureSink {
   // handle owns the stale-value cache the non-spinning path falls back on.
   mutable rt::SeqlockCell<Control>::Reader control_reader_ = control_.reader();
 
+  // Written only by the audio thread; counter_generation_ names the take it counts.
   std::atomic<int64_t> captured_frames_{0};
+  std::atomic<uint32_t> counter_generation_{0};
   // The audio thread publishes discarded frames for control-thread readers.
   static_assert(std::atomic<uint64_t>::is_always_lock_free);
   std::atomic<uint64_t> dropped_frames_{0};

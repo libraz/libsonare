@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <limits>
 #include <thread>
+#include <vector>
 
 namespace sonare::engine {
 
@@ -238,4 +239,69 @@ TEST_CASE("CaptureSink publishes captured samples before captured_frames", "[eng
 
   REQUIRE(sink.captured_frames() == static_cast<int64_t>(kFrames));
   REQUIRE_FALSE(stale_prefix.load(std::memory_order_relaxed));
+}
+
+TEST_CASE("CaptureSink starts a swapped buffer at index 0 while armed", "[engine][capture]") {
+  std::array<float, 4> in{1.0f, 2.0f, 3.0f, 4.0f};
+  const float* input[] = {in.data()};
+  std::array<float, 8> first{};
+  std::array<float, 8> second{};
+  float* first_channels[] = {first.data()};
+  float* second_channels[] = {second.data()};
+
+  sonare::engine::CaptureSink sink;
+  sink.prepare({first_channels, 1, 8});
+  sink.arm(true);
+  sink.process(input, 1, 3, 0);
+  REQUIRE(sink.captured_frames() == 3);
+
+  sink.prepare({second_channels, 1, 8});
+  // Counted against the new take before the audio thread has seen it.
+  REQUIRE(sink.captured_frames() == 0);
+  sink.process(input, 1, 2, 3);
+  REQUIRE(sink.captured_frames() == 2);
+  REQUIRE(second[0] == 1.0f);
+  REQUIRE(second[1] == 2.0f);
+  REQUIRE(second[2] == 0.0f);
+  REQUIRE(first[3] == 0.0f);
+}
+
+TEST_CASE("CaptureSink buffer swaps racing the audio thread never offset the new take",
+          "[engine][capture]") {
+  constexpr int kBlock = 16;
+  constexpr int kCapacity = 4096;
+  constexpr int kSwaps = 400;
+  std::array<float, kBlock> block{};
+  block.fill(1.0f);
+  const float* input[] = {block.data()};
+  std::vector<std::vector<float>> buffers(kSwaps, std::vector<float>(kCapacity, 0.0f));
+
+  sonare::engine::CaptureSink sink;
+  std::vector<std::array<float*, 1>> channel_sets(kSwaps);
+  for (int i = 0; i < kSwaps; ++i) channel_sets[i][0] = buffers[i].data();
+  sink.prepare({channel_sets[0].data(), 1, kCapacity});
+  sink.arm(true);
+
+  std::atomic<bool> stop{false};
+  std::thread audio([&] {
+    int64_t position = 0;
+    while (!stop.load(std::memory_order_acquire)) {
+      sink.process(input, 1, kBlock, position);
+      position += kBlock;
+    }
+  });
+  bool offset_take = false;
+  for (int i = 1; i < kSwaps && !offset_take; ++i) {
+    sink.prepare({channel_sets[i].data(), 1, kCapacity});
+    // Wait until the audio thread has written into the new take.
+    while (sink.captured_frames() == 0) std::this_thread::yield();
+    const int64_t frames = sink.captured_frames();
+    // Every counted frame is a written frame, starting at index 0.
+    for (int64_t f = 0; f < frames; ++f) {
+      if (buffers[i][static_cast<size_t>(f)] != 1.0f) offset_take = true;
+    }
+  }
+  stop.store(true, std::memory_order_release);
+  audio.join();
+  REQUIRE_FALSE(offset_take);
 }

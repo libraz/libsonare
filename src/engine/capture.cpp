@@ -8,7 +8,6 @@ namespace sonare::engine {
 
 void CaptureSink::prepare(CaptureSegment segment) noexcept {
   control_state_.segment = segment;
-  control_.store(control_state_);  // publish the whole snapshot atomically
   reset();
 }
 
@@ -25,7 +24,8 @@ void CaptureSink::set_punch(int64_t start_sample, int64_t end_sample, bool enabl
 }
 
 void CaptureSink::reset() noexcept {
-  captured_frames_.store(0, std::memory_order_release);
+  ++control_state_.generation;
+  control_.store(control_state_);  // publish the whole snapshot atomically
   dropped_frames_.store(0, std::memory_order_relaxed);
 }
 
@@ -35,6 +35,10 @@ void CaptureSink::process(const float* const* input, int num_channels, int num_f
   // seqlock returns either the old or new whole snapshot, never a torn mix, when
   // racing a control-thread store().
   const Control control = snapshot_rt();
+  if (control.generation != counter_generation_.load(std::memory_order_relaxed)) {
+    captured_frames_.store(0, std::memory_order_relaxed);
+    counter_generation_.store(control.generation, std::memory_order_release);
+  }
   if (!control.armed || !input || !control.segment.channels || num_channels <= 0 ||
       num_frames <= 0 || control.segment.num_channels <= 0 ||
       control.segment.capacity_frames <= 0) {

@@ -52,8 +52,10 @@ extern "C" {
 ///   `sonare_engine_arm_capture`, `sonare_engine_set_capture_punch`,
 ///   `sonare_engine_set_record_offset_samples`, `sonare_engine_set_capture_timing`,
 ///   `sonare_engine_reset_capture`. The buffer given to `set_capture_buffer`
-///   must outlive capture and must not be freed while armed, and
-///   `reset_capture` clears the frame counter, so issue it while not capturing.
+///   must outlive capture and must not be freed while armed; a buffer it
+///   replaces must stay valid until the next `sonare_engine_process` returns.
+///   `set_capture_buffer` and `reset_capture` start a new take: frames from the
+///   next block land at index 0 and the frame count restarts from 0.
 ///
 /// CONTROL-thread, NON realtime-safe (they allocate — issue them between renders
 /// or while stopped, never concurrently with `sonare_engine_process`):
@@ -1005,7 +1007,7 @@ SonareError sonare_engine_set_input_monitor(SonareEngine* engine, int enabled, f
 /// @param out_gain Receives the monitor gain.
 SonareError sonare_engine_input_monitor(const SonareEngine* engine, int* out_enabled,
                                         float* out_gain);
-/// @brief Clears the captured-frame and overflow counters. Issue it while not capturing.
+/// @brief Clears the captured-frame and overflow counters; the next block writes from index 0.
 SonareError sonare_engine_reset_capture(SonareEngine* engine);
 /// @brief Reads capture state, including frames recorded and frames dropped.
 SonareError sonare_engine_capture_status(const SonareEngine* engine,
