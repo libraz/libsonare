@@ -259,7 +259,7 @@ _NOISE_BAND_EDGE_COUNT = SONARE_REPAIR_NOISE_BAND_COUNT + 1
 
 
 @_entry("mastering_repair_noise_band_bins")
-def mastering_repair_noise_band_bins(sample_rate: int, n_fft: int = 1024) -> np.ndarray:
+def mastering_repair_noise_band_bins(sample_rate: int, *, n_fft: int = 1024) -> np.ndarray:
     """Bin boundaries of the grid a denoise noise floor is reported on.
 
     Band ``k`` covers the one-sided STFT bins ``[bins[k], bins[k + 1])``, and bin

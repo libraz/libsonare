@@ -9,6 +9,7 @@ import math
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -431,7 +432,7 @@ def test_streaming_retune_controls_follow_the_corpus(case: dict[str, Any], entry
     if entry == "constructor":
         if refusal is None:
             with StreamingRetune(**{**base, case["key"]: value}) as retune:
-                assert retune.config()[case["key"]] == value
+                assert getattr(retune.config(), case["key"]) == value
         else:
             with refusal:
                 StreamingRetune(**{**base, case["key"]: value})
@@ -439,12 +440,12 @@ def test_streaming_retune_controls_follow_the_corpus(case: dict[str, Any], entry
     with StreamingRetune(**base) as retune:
         if refusal is None:
             retune.set_config(**{case["key"]: value})
-            assert retune.config()[case["key"]] == value
+            assert getattr(retune.config(), case["key"]) == value
         else:
             with refusal:
                 retune.set_config(**{case["key"]: value})
             config = retune.config()
-            assert (config["pitch_semitones"], config["mix"]) == (
+            assert (config.pitch_semitones, config.mix) == (
                 base["pitch_semitones"],
                 base["mix"],
             )
@@ -586,6 +587,38 @@ def test_declip_link_channels_follow_the_corpus(case: dict[str, Any]) -> None:
     assert type(refused.value).__name__ == _DECLIP_LINK["error"]["python"]
 
 
+_INSERT_UNKNOWN_KEY = _CORPUS["insert_unknown_key"]
+_INSERT_UNKNOWN_KEY_CALLS: dict[str, Callable[[str, dict[str, float]], object]] = {
+    "mastering_insert_timing": lambda processor, params: libsonare.mastering_insert_timing(
+        processor, params=params, sample_rate=_INSERT_UNKNOWN_KEY["sample_rate"]
+    ),
+    "mastering_apply_processor": lambda processor, params: libsonare.mastering_apply_processor(
+        processor,
+        [0.0] * _INSERT_UNKNOWN_KEY["samples"],
+        _INSERT_UNKNOWN_KEY["sample_rate"],
+        params=params,
+    ),
+    "mastering_apply_processor_stereo": lambda processor, params: (
+        libsonare.mastering_apply_processor_stereo(
+            processor,
+            [0.0] * _INSERT_UNKNOWN_KEY["samples"],
+            [0.0] * _INSERT_UNKNOWN_KEY["samples"],
+            _INSERT_UNKNOWN_KEY["sample_rate"],
+            params=params,
+        )
+    ),
+}
+
+
+@pytest.mark.parametrize("entry", _INSERT_UNKNOWN_KEY["entries"])
+@pytest.mark.parametrize("case", _INSERT_UNKNOWN_KEY["cases"], ids=lambda case: case["id"])
+def test_an_unknown_insert_key_follows_the_corpus(entry: str, case: dict[str, Any]) -> None:
+    with pytest.raises(Exception) as refused:
+        _INSERT_UNKNOWN_KEY_CALLS[entry](case["processor"], case["params"])
+    assert type(refused.value).__name__ == _INSERT_UNKNOWN_KEY["error"]["python"]
+    assert str(refused.value) == f"{entry}: {case['message']}"
+
+
 _ONE_SHOT_RESULTS = json.loads(
     (
         Path(__file__).resolve().parents[3] / "tests/conformance/public_result_corpus.json"
@@ -639,6 +672,44 @@ def _interleave(left: list[float], right: list[float]) -> list[float]:
     return [value for pair in zip(left, right, strict=True) for value in pair]
 
 
+def _chord_functions_input(case: dict[str, Any] | None) -> list[Any]:
+    """The C route's six C-major chords, named as the stored result names them."""
+    recorded = (case or {}).get("result")
+    if isinstance(recorded, list):
+        return [
+            libsonare.Chord(
+                root=item["root"],
+                quality=item["quality"],
+                start_sec=item["startSec"],
+                end_sec=item["endSec"],
+                confidence=item["confidence"],
+                bass=item["bass"],
+                name=item["name"],
+            )
+            for item in recorded
+        ]
+    spec = [
+        (0, "major", "C"),
+        (7, "dominant7", "G7"),
+        (9, "minor", "Am"),
+        (5, "major", "F"),
+        (6, "major", "F#"),
+        (0, "unknown", ""),
+    ]
+    return [
+        libsonare.Chord(
+            root=root,
+            quality=quality,
+            start_sec=0.5 * index,
+            end_sec=0.5 * (index + 1),
+            confidence=0.75,
+            bass=root,
+            name=name,
+        )
+        for index, (root, quality, name) in enumerate(spec)
+    ]
+
+
 def _one_shot_call(
     entry: str,
     samples: list[float],
@@ -686,6 +757,18 @@ def _one_shot_call(
                 samples, rate, f0_hz, frame_rate, notes, 0, 16, voiced=voiced
             )
         return libsonare.merge_notes(samples, rate, f0_hz, frame_rate, notes, 0, 1, voiced=voiced)
+    if entry == "sonare_note_segments":
+        f0_hz = [440.0, 440.0, 440.0, 440.0, 0.0, 880.0, 880.0, 880.0, 880.0, 0.0]
+        voiced = [1, 1, 1, 1, 0, 1, 1, 1, 1, 0]
+        return libsonare.note_segments(f0_hz, 100.0, voiced=voiced)
+    if entry == "sonare_extract_notes":
+        return libsonare.extract_notes(samples, rate, [0.0] * 16, 100.0, voiced=[0] * 16)
+    if entry == "sonare_mastering_processor_catalog":
+        return libsonare.mastering_processor_catalog()
+    if entry == "sonare_chord_functional_analysis":
+        return libsonare.chord_functional_analysis(samples, rate, 0, key_mode="major")
+    if entry == "sonare_chord_functions":
+        return libsonare.chord_functions(_chord_functions_input(case), (0, "major"))
     if entry == "sonare_mixer_process_stereo":
         return libsonare.mix_stereo([(samples, [value * 0.5 for value in reversed(samples)])], rate)
     if entry == "sonare_playback_render_interleaved":
@@ -749,9 +832,9 @@ def _one_shot_call(
     if entry == "sonare_realtime_voice_changer_validate_preset_json":
         document = libsonare.realtime_voice_changer_preset_json("neutralMonitor")
         result = libsonare.validate_realtime_voice_changer_preset_json(document)
-        normalized = result.get("normalizedJson")
+        normalized = result.normalized_json
         assert isinstance(normalized, str)
-        return {**result, "normalizedJson": json.loads(normalized)}
+        return {**_json_result_value(result), "normalizedJson": json.loads(normalized)}
     if entry == "sonare_split_silence_common":
         return libsonare.split_silence_common_with_report([samples, samples[: len(samples) // 2]])
     if entry == "sonare_align_take_to_reference":
@@ -823,8 +906,8 @@ def _one_shot_call(
     function = getattr(libsonare, function_name, None)
     if function is None and entry == "sonare_normalize_rms_stereo":
         function = libsonare.normalize_stereo
-    if function is None and entry == "sonare_mastering_process":
-        function = libsonare.mastering
+    if function is None and entry == "sonare_mastering_normalize_loudness":
+        function = libsonare.mastering_normalize_loudness
     if function is None and entry == "sonare_mastering_analyze_pair_stereo":
         function = libsonare.mastering_analyze_pair
     if function is None:
@@ -907,7 +990,7 @@ def _one_shot_call(
         return function(samples, samples, sample_rate)
     if entry == "sonare_normalize_rms_stereo":
         return libsonare.normalize_stereo(samples, samples, sample_rate, mode="rms")
-    if entry == "sonare_mastering_process":
+    if entry == "sonare_mastering_normalize_loudness":
         return function(samples, sample_rate)
     if entry == "sonare_mastering_ab_match_loudness":
         return function(samples, reference, sample_rate)
@@ -928,6 +1011,26 @@ def _one_shot_call(
             [sample * 0.5 for sample in reversed(samples)],
             sample_rate,
         )
+    if entry == "sonare_mel_filterbank":
+        return function(sample_rate, 128, n_mels=6)
+    if entry in {"sonare_pcen", "sonare_tonnetz", "sonare_mel_delta", "sonare_nn_filter"}:
+        import numpy as np
+
+        # The C route's fixed 24-value feature matrix, shaped (2, 12) or (12, 2).
+        values = np.asarray(
+            [3, 2, 1, 2, 3, 2, 1, 2, 4, 3, 2, 1, 2, 4, 3, 1, 2, 4, 4, 1, 3, 2, 1, 3],
+            dtype=np.float32,
+        )
+        if entry == "sonare_pcen":
+            return function(values.reshape(2, 12))
+        if entry == "sonare_mel_delta":
+            return function(values.reshape(2, 12), 9)
+        if entry == "sonare_nn_filter":
+            return function(values, 2, 12, "mean", 7, 1)
+        return function(values.reshape(12, 2))
+    if entry in {"sonare_tempogram", "sonare_fourier_tempogram"}:
+        # The C route analyses these at 22050 Hz whatever the corpus rate is.
+        return function(samples, sr=22050)
     if entry == "sonare_trim_silence":
         return function(samples)
     if entry == "sonare_mastering_audio_profile" and fixture in {
@@ -935,7 +1038,7 @@ def _one_shot_call(
         "clipped",
         "historical_reference_right",
     }:
-        return function(samples, sample_rate, {"detectDefects": True})
+        return function(samples, sample_rate, params={"detectDefects": True})
     analysis_entries = {
         "sonare_analyze_bpm",
         "sonare_analyze_rhythm",
@@ -1036,6 +1139,25 @@ def _one_shot_public_result(entry: str, result: Any) -> Any:
     if entry == "sonare_playback_render_interleaved":
         assert result.ndim == 2
         return {"samples": result.reshape(-1).tolist(), "numChannels": int(result.shape[1])}
+    if entry in {
+        "sonare_pcen",
+        "sonare_tonnetz",
+        "sonare_tempogram",
+        "sonare_fourier_tempogram",
+        "sonare_cyclic_tempogram",
+        "sonare_nnls_chroma",
+        "sonare_mel_filterbank",
+        "sonare_mel_delta",
+        "sonare_nn_filter",
+        "sonare_poly_features",
+        "sonare_spectral_contrast",
+        "sonare_onset_strength_multi",
+    }:
+        import numpy as np
+
+        a = np.asarray(result)
+        assert a.ndim == 2, f"{entry}: expected a matrix, got shape {a.shape}"
+        return {"rows": int(a.shape[0]), "cols": int(a.shape[1]), "data": a.reshape(-1).tolist()}
     if entry in {
         "sonare_segment_cross_similarity",
         "sonare_segment_recurrence_matrix",
@@ -1184,12 +1306,8 @@ def _catalog_without_null_fields(value: Any) -> Any:
 def _facade_result_oracle(entry: str, value: Any) -> Any:
     if entry == "sonare_capability_catalog_json":
         return _catalog_without_null_fields(value)
-    if entry == "sonare_detect_key":
-        return {key: item for key, item in value.items() if key not in {"name", "shortName"}}
     if entry == "sonare_analyze_json":
         key = dict(value["key"])
-        key.pop("name")
-        key.pop("shortName")
         if key["mode"] == 1:
             key["mode"] = "minor"
         chords = []
@@ -1390,7 +1508,10 @@ def test_public_one_shot_results_follow_the_shared_corpus(case: dict[str, Any]) 
     samples = [] if "midi" in case else _one_shot_fixture(fixture)
     result = _one_shot_call(case["entry"], samples, fixture, case.get("midi"), case)
     actual = _one_shot_public_result(case["entry"], result)
-    if case.get("catalogReference") == "all":
+    if case.get("catalogReference") == "processors":
+        catalog = Path(__file__).resolve().parents[3] / "tools/capability-catalog.json"
+        expected = json.loads(catalog.read_text(encoding="utf-8"))["processors"]
+    elif case.get("catalogReference") == "all":
         catalog = Path(__file__).resolve().parents[3] / "tools/capability-catalog.json"
         expected = json.loads(catalog.read_text(encoding="utf-8"))
         capabilities = libsonare.capabilities()

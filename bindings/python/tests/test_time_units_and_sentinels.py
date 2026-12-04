@@ -83,9 +83,11 @@ class TestNoteRegions:
 
     def test_both_spellings_and_negative_bounds_are_refused(self) -> None:
         with pytest.raises(SonareValueError, match=r"onset_sample.*onset_sec"):
-            libsonare.note_stretch(self.samples, SR, onset_sample=0, onset_sec=0.0)
+            libsonare.note_stretch(
+                self.samples, SR, stretch_ratio=1.5, onset_sample=0, onset_sec=0.0
+            )
         with pytest.raises(SonareValueError, match="offset_sample"):
-            libsonare.note_stretch(self.samples, SR, offset_sample=-1)
+            libsonare.note_stretch(self.samples, SR, stretch_ratio=1.5, offset_sample=-1)
         with pytest.raises(SonareValueError, match=r"target_onset_sample.*target_onset_sec"):
             libsonare.note_move(self.samples, SR, target_onset_sample=5, target_onset_sec=1.0)
         with pytest.raises(SonareValueError, match="target_onset_sec"):
@@ -378,12 +380,12 @@ class TestSentinelsAreAbsence:
 
 class TestVocalRenderRange:
     def _session(self):  # type: ignore[no-untyped-def]
-        from libsonare.vocal_edit import VocalAnalysis, VocalEditSession
+        from libsonare.vocal_edit import VocalAnalysisInput, VocalEditSession
 
         rate = 16_000
         source = (0.25 * np.sin(2.0 * np.pi * 440.0 * np.arange(4096) / rate)).astype(np.float32)
         frames = 33
-        analysis = VocalAnalysis(
+        analysis = VocalAnalysisInput(
             frame_origin_sample=0.0,
             samples_per_frame=128.0,
             frame_length_samples=256,

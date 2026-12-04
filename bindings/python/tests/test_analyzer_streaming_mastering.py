@@ -77,7 +77,7 @@ def test_streaming_mastering_chain_processes_mono_block() -> None:
 def test_streaming_mastering_config_refusal_precedes_prepare_domains() -> None:
     from libsonare import ErrorCode, StreamingMasteringChain
 
-    with raises_coded(ErrorCode.INVALID_PARAMETER, match=r"config\.unknown"):
+    with pytest.raises(TypeError, match=r"config\.unknown"):
         StreamingMasteringChain({"unknown": 1}, sample_rate=0, max_block_size=-1, num_channels=3)
 
     with raises_coded(ErrorCode.NOT_SUPPORTED, match="repair.declick"):
@@ -252,22 +252,25 @@ def test_streaming_mastering_chain_refuses_to_flush_an_unbounded_tail(num_channe
 
 
 @pytest.mark.parametrize(
-    ("band", "current"),
+    ("band", "current", "error_class"),
     [
-        ({"type": "Peak", "enabled": True}, "peak"),
-        ({"type": "AllPass", "enabled": True}, "allPass"),
-        ({"type": "peak", "lookaheadMs": 1.0, "enabled": True}, "detectorDelayMs"),
+        ({"type": "Peak", "enabled": True}, "peak", libsonare.SonareValueError),
+        ({"type": "AllPass", "enabled": True}, "allPass", libsonare.SonareValueError),
+        ({"type": "peak", "lookaheadMs": 1.0, "enabled": True}, "detectorDelayMs", TypeError),
     ],
 )
-def test_streaming_equalizer_refuses_earlier_band_spellings(band: dict, current: str) -> None:
+def test_streaming_equalizer_refuses_earlier_band_spellings(
+    band: dict, current: str, error_class: type[Exception]
+) -> None:
     """Band types are lowerCamel and ``lookaheadMs`` is gone; the refusal names what is accepted."""
-    from libsonare import ErrorCode, StreamingEqualizer
+    from libsonare import StreamingEqualizer
 
     with (
         StreamingEqualizer(sample_rate=44100, max_block_size=256) as eq,
-        raises_coded(int(ErrorCode.INVALID_PARAMETER), match=current),
+        pytest.raises(error_class, match=current) as caught,
     ):
         eq.set_band(0, band)
+    assert type(caught.value) is error_class
 
 
 def test_streaming_equalizer_takes_a_band_mapping_and_refuses_json_text() -> None:
@@ -747,10 +750,10 @@ def test_streaming_mastering_chain_refuses_a_whole_signal_repair_stage(stage: st
 
 @pytest.mark.parametrize("value", [{}, "x", None, []])
 def test_master_audio_refuses_any_value_under_an_undeclared_key(value: object) -> None:
-    from libsonare import ErrorCode, master_audio
+    from libsonare import master_audio
 
-    with raises_coded(
-        ErrorCode.INVALID_PARAMETER,
+    with pytest.raises(
+        TypeError,
         match=re.escape(chain_unknown_key_text("unknown key overrides.eq.tilt.undeclared")) + "$",
     ):
         master_audio(
@@ -771,14 +774,14 @@ def test_master_audio_accepts_annotation_keys() -> None:
 
 
 def test_streaming_set_parameter_refuses_an_undeclared_parameter() -> None:
-    from libsonare import ErrorCode, StreamingMasteringChain
+    from libsonare import StreamingMasteringChain
     from libsonare._runtime import _get_lib
 
     with StreamingMasteringChain(
         {"eq": {"tilt": {"enabled": True}}}, sample_rate=48000, num_channels=1
     ) as chain:
-        with raises_coded(
-            ErrorCode.INVALID_PARAMETER,
+        with pytest.raises(
+            TypeError,
             match=re.escape(chain_unknown_key_text("unknown key eq.tilt.undeclared")) + "$",
         ):
             chain.set_parameter("eq.tilt.undeclared", 2.0)
@@ -789,10 +792,10 @@ def test_streaming_set_parameter_refuses_an_undeclared_parameter() -> None:
 
 
 def test_streaming_mastering_chain_refuses_a_renamed_key_as_any_other_unknown_key() -> None:
-    from libsonare import SonareError, StreamingMasteringChain
+    from libsonare import StreamingMasteringChain
 
     with pytest.raises(
-        SonareError,
+        TypeError,
         match=re.escape(chain_unknown_key_text("unknown key config.dynamics.deesser.bandpassQ"))
         + "$",
     ):
@@ -1022,7 +1025,9 @@ _CHAIN_CONFIG_CALLS = {
     "master_audio": lambda c: libsonare.master_audio(
         [0.1] * 2205, 22050, preset="pop", overrides=c
     ),
-    "streaming_loudness_gain": lambda c: libsonare.streaming_loudness_gain([0.1] * 2205, 22050, c),
+    "streaming_loudness_gain": lambda c: libsonare.streaming_loudness_gain(
+        [0.1] * 2205, 22050, config=c
+    ),
     "StreamingMasteringChain": lambda c: libsonare.StreamingMasteringChain(
         c, sample_rate=22050, num_channels=1
     ),
@@ -1033,7 +1038,7 @@ _CHAIN_CONFIG_CALLS = {
         [0.1] * 2205, [0.1] * 2205, 22050, preset="pop", overrides=c
     ),
     "streaming_loudness_gain_stereo": lambda c: libsonare.streaming_loudness_gain_stereo(
-        [0.1] * 2205, [0.1] * 2205, 22050, c
+        [0.1] * 2205, [0.1] * 2205, 22050, config=c
     ),
 }
 
@@ -1041,26 +1046,32 @@ _CHAIN_CONFIG_CALLS = {
 # The accepted-key list a chain reader appends to its unknown-key refusal, as a pattern.
 _CHAIN_KEYS_TAIL = re.escape(chain_unknown_key_text("")) + "$"
 
-_CHAIN_CONTENT_REFUSALS = {
+# A wrong type, unknown key or repeated path is a shape refusal; a value out of range is not.
+_CHAIN_CONTENT_REFUSALS: dict[str, tuple[dict[str, object], str, type[Exception]]] = {
     "duplicate_path": (
         {"eq": {"tilt": {"tiltDb": 1.0}}, "eq.tilt.tiltDb": 1.0},
         r"{root}\.eq\.tilt\.tiltDb must not be given twice$",
+        TypeError,
     ),
     "null_leaf": (
         {"loudness": {"targetLufs": None}},
         r"{root}\.loudness\.targetLufs must be a number, a boolean or a token",
+        TypeError,
     ),
     "number_for_a_token": (
         {"dynamics": {"compressor": {"detector": 1}}},
         r"{root}\.dynamics\.compressor\.detector must be one of peak, rms, logRms$",
+        TypeError,
     ),
     "clip_threshold_above_full_scale": (
         {"repair": {"declip": {"clipThresholdDb": 1.0}}},
         r"{root}\.repair\.declip\.clipThresholdDb must be finite and in \[-890, 0\]$",
+        libsonare.SonareValueError,
     ),
     "earlier_true_peak_ceiling_spelling": (
         {"loudness": {"ceilingDb": -1.0}},
         r"unknown key {root}\.loudness\.ceilingDb" + _CHAIN_KEYS_TAIL,
+        TypeError,
     ),
 }
 
@@ -1078,11 +1089,12 @@ def test_a_dotted_chain_key_names_the_path_its_nesting_does(name: str) -> None:
 def test_chain_config_content_is_refused_by_the_core_naming_the_path(
     name: str, refusal: str
 ) -> None:
-    config, message = _CHAIN_CONTENT_REFUSALS[refusal]
+    config, message, error_class = _CHAIN_CONTENT_REFUSALS[refusal]
     # A per-call bag is an argument, so it is refused under the caller's own name.
     root = "config" if name.lower().startswith("streaming") else "overrides"
-    with raises_coded(libsonare.ErrorCode.INVALID_PARAMETER, match=message.replace("{root}", root)):
+    with pytest.raises(error_class, match=message.replace("{root}", root)) as caught:
         _CHAIN_CONFIG_CALLS[name](config)
+    assert type(caught.value) is error_class
 
 
 def test_color_saturation_stages_engage_only_when_meaningful() -> None:
@@ -1226,3 +1238,22 @@ def test_stream_estimates_are_absent_before_any_audio() -> None:
     assert estimate.bpm is None and estimate.bpm_confidence is None
     assert estimate.current_bar is None and estimate.bar_duration_sec is None
     assert estimate.detected_pattern_name is None and estimate.detected_pattern_score is None
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize(
+    ("spelling", "path"),
+    [
+        (lambda v: {"loudness": {"targetLufs": v}}, "loudness.targetLufs"),
+        (lambda v: {"loudness.targetLufs": v}, "loudness.targetLufs"),
+    ],
+)
+def test_a_non_finite_chain_leaf_is_refused_naming_its_path(value, spelling, path) -> None:
+    """JSON cannot carry a non-finite number, so the leaf is refused before serialization."""
+    from libsonare import SonareValueError, StreamingMasteringChain, master_audio
+
+    samples = np.zeros(4800, dtype=np.float32)
+    with pytest.raises(SonareValueError, match=rf"overrides\.{re.escape(path)} must be finite$"):
+        master_audio(samples, 48000, overrides=spelling(value))
+    with pytest.raises(SonareValueError, match=rf"config\.{re.escape(path)} must be finite$"):
+        StreamingMasteringChain(spelling(value), sample_rate=48000, num_channels=1)

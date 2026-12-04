@@ -159,3 +159,81 @@ def test_every_declared_domain_is_refused_on_the_command_line(path, name, capsys
     assert exc_info.value.code == 2
     predicate = expected_predicate(option["domain"], option["type"])
     assert f"argument --{name}: {predicate}" in capsys.readouterr().err
+
+
+_STREAM = "must name a file, not standard input or output"
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["bpm", "-", "--json"], f"argument file: {_STREAM}"),
+        (["gain", _UNREADABLE, "--gain-db", "-3", "-o", "-"], f"argument --output: {_STREAM}"),
+        (["stereo", _UNREADABLE, "--reference", "-"], f"argument --reference: {_STREAM}"),
+        (["project", "validate", "-"], f"argument project.json: {_STREAM}"),
+        (["stereo", _UNREADABLE, "--json"], "Missing required option '--reference'"),
+        (["phase", _UNREADABLE, "--json"], "Missing required option '--reference'"),
+    ],
+)
+def test_standard_streams_and_missing_reference_are_usage_refusals(
+    tmp_path, monkeypatch, argv, message
+) -> None:
+    """Refused from argv alone with exit 2; nothing is read and no file named ``-`` appears."""
+    monkeypatch.chdir(tmp_path)
+    result = _run_cli(argv)
+    assert result.returncode == 2, result.stderr
+    assert message in result.stderr
+    assert result.stdout == ""
+    assert not (tmp_path / "-").exists()
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["bpm", "{dir}", "--json"],
+        ["info", "{dir}", "--json"],
+        ["project", "validate", "{dir}", "--json"],
+        ["stereo", "{tone}", "--reference", "{dir}", "--json"],
+        ["voice-change", "{tone}", "-o", "{out}", "--preset-json", "{missing}"],
+        [
+            "voice-change",
+            "{tone}",
+            "-o",
+            "{out}",
+            "--preset-pack",
+            "{missing}",
+            "--preset",
+            "brightIdol",
+        ],
+        ["mastering", "{tone}", "--chain-config", "{missing}", "--json"],
+        ["mastering", "{tone}", "--chain-config", "{dir}", "--json"],
+        ["mastering-streaming", "{tone}", "--platforms-file", "{missing}", "--json"],
+        ["voice-preset-validate", "{missing}", "--json"],
+        ["playback", "{tone}", "-o", "{out}", "--config", "{missing}"],
+        ["playback", "{tone}", "-o", "{out}", "--hrtf", "{missing}"],
+        ["playback", "{tone}", "-o", "{out}", "--hrtf", "{dir}"],
+    ],
+)
+def test_an_input_path_that_is_not_a_readable_file_exits_4_naming_it(tmp_path, argv) -> None:
+    import math
+
+    from ._analyzer_helpers import _write_test_wav
+
+    tone = tmp_path / "tone.wav"
+    rate = 22050
+    _write_test_wav(
+        str(tone), [0.5 * math.sin(2 * math.pi * 220 * n / rate) for n in range(rate // 2)], rate
+    )
+    directory = tmp_path / "a-directory"
+    directory.mkdir()
+    places = {
+        "{dir}": str(directory),
+        "{tone}": str(tone),
+        "{out}": str(tmp_path / "out.wav"),
+        "{missing}": str(tmp_path / "missing.json"),
+    }
+    result = _run_cli([places.get(token, token) for token in argv])
+    assert result.returncode == 4, result.stderr
+    named = next(places[token] for token in argv if token in ("{dir}", "{missing}"))
+    assert f"Cannot open file: {named}" in result.stderr
+    assert not (tmp_path / "out.wav").exists()

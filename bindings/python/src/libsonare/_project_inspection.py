@@ -24,15 +24,21 @@ from ._project_model import (
     _PROJECT_CHORD_QUALITIES,
     _PROJECT_KEY_MODES,
     _SOURCE_KINDS,
+    _TEMPO_LABELS,
     _TRACK_KINDS,
+    ChordSymbolFields,
     ProjectFadeCurve,
     ProjectLoopMode,
     ProjectSourceKind,
+    ProjectTempoCandidate,
+    ProjectTempoLabel,
+    ProjectTempoSegment,
     ProjectTrackKind,
     _absent_or_in_range,
     _automation_target_kind_names,
     _automation_target_kind_token,
     _marker_name_arg,
+    _segment_fields,
 )
 from ._project_render import _compile_diagnostics
 from ._project_synth import (
@@ -73,10 +79,12 @@ from ._runtime import (
     SonareStringList,
     _bool_flag,
     _check,
+    _finite_json_arg,
     _get_lib,
     _mapping_keys,
     _narrow_int,
     _ordinal_token,
+    _to_c_byte_array,
     _to_c_float_array,
     _to_c_int,
     _to_c_int64,
@@ -111,8 +119,31 @@ _CHORD_KEYS = (
     "slash_bass_pc",
     "roman_numeral",
     "modulation_boundary",
+    "symbol",
 )
+# The keys a ChordSymbolFields record given as ``symbol`` stands in for.
+_CHORD_SYMBOL_KEYS = ("root_pc", "quality", "extensions", "slash_bass_pc")
 _MAX_PROJECT_CHORD_EXTENSIONS = 32
+
+
+def _chord_entry(chord: object, path: str) -> Mapping[str, object]:
+    """Return an annotate_chords entry with a ``symbol`` record spelled as its four keys."""
+    c = _mapping_keys(chord, _CHORD_KEYS, path, required=("start_ppq", "end_ppq"))
+    symbol = c.get("symbol")
+    if symbol is None:
+        return c
+    if not isinstance(symbol, ChordSymbolFields):
+        raise _refuse_type(f"{path}.symbol must be a ChordSymbolFields")
+    clash = next((key for key in _CHORD_SYMBOL_KEYS if key in c), None)
+    if clash is not None:
+        raise _refuse_type(f"{path}.symbol and {path}.{clash} cannot both be given")
+    return {
+        **c,
+        "root_pc": symbol.root_pc,
+        "quality": symbol.quality,
+        "extensions": symbol.extensions,
+        "slash_bass_pc": symbol.slash_bass_pc,
+    }
 
 
 def _project_pitch_class(value: int, path: str) -> int | None:
@@ -161,7 +192,7 @@ class _ProjectInspectionMixin:
         tempo_update_interval_beats: int | None = None,
         ramp_threshold: float | None = None,
         include_octave_candidates: bool | None = None,
-    ) -> list[dict[str, object]]:
+    ) -> list[ProjectTempoCandidate]:
         """Return ranked primary/half/double tempo and meter candidates without editing.
 
         Args:
@@ -182,7 +213,7 @@ class _ProjectInspectionMixin:
                 double-tempo alternatives alongside the primary.
 
         Returns:
-            One dict per ranked candidate, most-supported first.
+            One record per ranked candidate, most-supported first.
 
         Raises:
             SonareValueError: If ``audio`` is empty or holds a NaN or Inf sample.
@@ -212,19 +243,21 @@ class _ProjectInspectionMixin:
             ),
             flattened="options",
         )
-        labels = ("primary", "half", "double")
         return [
-            {
-                "bpm": float(candidate.bpm),
-                "confidence": float(candidate.confidence),
-                "label": labels[candidate.kind] if candidate.kind < len(labels) else "primary",
-                "time_signature_count": int(candidate.time_signature_count),
-                "time_signature": {
-                    "start_ppq": float(candidate.first_time_signature.start_ppq),
-                    "numerator": int(candidate.first_time_signature.numerator),
-                    "denominator": int(candidate.first_time_signature.denominator),
-                },
-            }
+            ProjectTempoCandidate(
+                bpm=float(candidate.bpm),
+                confidence=float(candidate.confidence),
+                label=cast(
+                    ProjectTempoLabel,
+                    _ordinal_token(int(candidate.kind), _TEMPO_LABELS, "tempo candidate kind"),
+                ),
+                time_signature_count=int(candidate.time_signature_count),
+                first_time_signature=ProjectTimeSignatureSegment(
+                    start_ppq=float(candidate.first_time_signature.start_ppq),
+                    numerator=int(candidate.first_time_signature.numerator),
+                    denominator=int(candidate.first_time_signature.denominator),
+                ),
+            )
             for candidate in candidates[: min(count.value, len(candidates))]
         ]
 
@@ -449,6 +482,10 @@ class _ProjectInspectionMixin:
         such as 7, 9, 13, up to 32), ``slash_bass_pc`` (0..11, absent or ``None``
         for a chord that is not a slash chord), ``roman_numeral`` (optional str) and
         ``modulation_boundary`` (bool). Pass an empty sequence to clear.
+
+        A :class:`ChordSymbolFields` from :func:`chord_symbol_from_analysis` may be
+        given as ``symbol`` in place of ``root_pc``, ``quality``, ``extensions`` and
+        ``slash_bass_pc``; giving it beside any of them raises TypeError.
         """
         if not isinstance(chords, Sequence) or isinstance(chords, (str, bytes, bytearray)):
             raise _refuse_type("chords must be a sequence")
@@ -458,7 +495,7 @@ class _ProjectInspectionMixin:
         backing: list[object] = []
         for i, chord in enumerate(chords):
             path = f"chords[{i}]"
-            c = _mapping_keys(chord, _CHORD_KEYS, path, required=("start_ppq", "end_ppq"))
+            c = _chord_entry(chord, path)
             extension_values = c.get("extensions")
             if extension_values is None:
                 extension_values = ()
@@ -606,8 +643,7 @@ class _ProjectInspectionMixin:
             raise _refuse_type("module_id must be a string")
         if not module_id:
             raise _refuse("module_id must be a non-empty string")
-        raw = bytes(payload)
-        buf = (ctypes.c_uint8 * len(raw)).from_buffer_copy(raw)
+        buf, size = _to_c_byte_array(payload, "payload")
         _check(
             _get_lib().sonare_project_set_assist_sidecar(
                 self._require_handle(),
@@ -617,7 +653,7 @@ class _ProjectInspectionMixin:
                 _narrow_double(region_start_ppq, "region_start_ppq"),
                 _narrow_double(region_end_ppq, "region_end_ppq"),
                 buf,
-                ctypes.c_size_t(len(raw)),
+                ctypes.c_size_t(size),
             )
         )
 
@@ -797,7 +833,7 @@ class _ProjectInspectionMixin:
                 lib.sonare_free_string(output_target)
         return ProjectTrack(
             id=int(raw.id),
-            kind=cast(ProjectTrackKind, _TRACK_KINDS[int(raw.kind)]),
+            kind=cast(ProjectTrackKind, _ordinal_token(int(raw.kind), _TRACK_KINDS, "track kind")),
             midi_destination_id=int(raw.midi_destination_id),
             gain=float(raw.gain),
             pan=float(raw.pan),
@@ -820,12 +856,17 @@ class _ProjectInspectionMixin:
             id=int(raw.id),
             track_id=int(raw.track_id),
             source_id=int(raw.source_id),
-            source_kind=cast(ProjectSourceKind, _SOURCE_KINDS[int(raw.source_kind)]),
+            source_kind=cast(
+                ProjectSourceKind,
+                _ordinal_token(int(raw.source_kind), _SOURCE_KINDS, "source kind"),
+            ),
             start_ppq=float(raw.start_ppq),
             length_ppq=float(raw.length_ppq),
             source_offset_ppq=float(raw.source_offset_ppq),
             gain=float(raw.gain),
-            loop_mode=cast(ProjectLoopMode, _LOOP_MODES[int(raw.loop_mode)]),
+            loop_mode=cast(
+                ProjectLoopMode, _ordinal_token(int(raw.loop_mode), _LOOP_MODES, "loop mode")
+            ),
             loop_length_ppq=float(raw.loop_length_ppq) or None,
             fade_in_ppq=float(raw.fade_in_ppq),
             fade_in_curve=cast(
@@ -882,7 +923,9 @@ class _ProjectInspectionMixin:
             name_or_uri = self._audio_source_uri(raw)
         return ProjectSource(
             id=int(raw.id),
-            kind=cast(ProjectSourceKind, _SOURCE_KINDS[int(raw.kind)]),
+            kind=cast(
+                ProjectSourceKind, _ordinal_token(int(raw.kind), _SOURCE_KINDS, "source kind")
+            ),
             num_channels=int(raw.num_channels),
             storage_handle_id=int(raw.storage_handle_id),
             sample_rate_hint=float(raw.sample_rate_hint),
@@ -935,7 +978,7 @@ class _ProjectInspectionMixin:
         _check(
             lib.sonare_project_set_mixer_scene_json(
                 self._require_handle(),
-                _utf8_arg(json.dumps(dict(scene)), "scene") if scene is not None else None,
+                _finite_json_arg(dict(scene), "scene") if scene is not None else None,
             ),
             document_root="scene",
         )
@@ -995,12 +1038,12 @@ class _ProjectInspectionMixin:
     @_entry("Project.set_tempo_segments")
     def set_tempo_segments(
         self,
-        segments: Sequence[Mapping[str, float]],
+        segments: Sequence[Mapping[str, float] | ProjectTempoSegment],
     ) -> None:
         """Replace the project's tempo map.
 
-        Each segment is a mapping with ``start_ppq``, ``bpm`` and an optional
-        ``end_bpm``; sample positions are derived during normalization.
+        Each segment is a :class:`ProjectTempoSegment` or a mapping with ``start_ppq``,
+        ``bpm`` and an optional ``end_bpm``; sample positions are derived during normalization.
         ``bpm`` and a non-zero ``end_bpm`` must be finite and in
         ``[1e-6, 100000]`` BPM. ``end_bpm`` 0 means a constant-tempo segment.
         Pass an empty sequence to clear.
@@ -1009,8 +1052,12 @@ class _ProjectInspectionMixin:
         count = len(rows)
         c_segments = (SonareProjectTempoSegment * count)()
         for i, seg in enumerate(rows):
-            fields = _mapping_keys(
-                seg, _TEMPO_SEGMENT_KEYS, f"segments[{i}]", required=_TEMPO_SEGMENT_REQUIRED
+            fields = _segment_fields(
+                seg,
+                ProjectTempoSegment,
+                _TEMPO_SEGMENT_KEYS,
+                f"segments[{i}]",
+                _TEMPO_SEGMENT_REQUIRED,
             )
             start_ppq = _narrow_double(fields["start_ppq"], f"segments[{i}].start_ppq")
             bpm = _narrow_double(fields["bpm"], f"segments[{i}].bpm")
@@ -1027,19 +1074,23 @@ class _ProjectInspectionMixin:
     @_entry("Project.set_time_signatures")
     def set_time_signatures(
         self,
-        segments: Sequence[Mapping[str, float]],
+        segments: Sequence[Mapping[str, float] | ProjectTimeSignatureSegment],
     ) -> None:
         """Replace the project's time-signature map.
 
-        Each segment is a mapping with ``start_ppq``, ``numerator`` and
-        ``denominator``. Pass an empty sequence to clear.
+        Each segment is a :class:`ProjectTimeSignatureSegment` or a mapping with
+        ``start_ppq``, ``numerator`` and ``denominator``. Pass an empty sequence to clear.
         """
         rows = list(segments)
         count = len(rows)
         c_segments = (SonareProjectTimeSignatureSegment * count)()
         for i, seg in enumerate(rows):
-            fields = _mapping_keys(
-                seg, _METER_SEGMENT_KEYS, f"segments[{i}]", required=_METER_SEGMENT_KEYS
+            fields = _segment_fields(
+                seg,
+                ProjectTimeSignatureSegment,
+                _METER_SEGMENT_KEYS,
+                f"segments[{i}]",
+                _METER_SEGMENT_KEYS,
             )
             c_segments[i].start_ppq = _narrow_double(
                 fields["start_ppq"], f"segments[{i}].start_ppq"
@@ -1199,7 +1250,7 @@ class _ProjectInspectionMixin:
         return [self._source_by_index(i) for i in range(self._count("sonare_project_source_count"))]
 
     @_entry("Project.tempo_segments")
-    def tempo_segments(self) -> list[dict[str, float]]:
+    def tempo_segments(self) -> list[ProjectTempoSegment]:
         """Every tempo-map segment in stored order, as :meth:`set_tempo_segments` takes it."""
         lib = _get_lib()
         result = SonareProjectTempoSegmentList()
@@ -1209,18 +1260,18 @@ class _ProjectInspectionMixin:
             if bool(result.items) != bool(count):
                 raise _malformed_output("tempo segment list has an inconsistent pointer and count")
             return [
-                {
-                    "start_ppq": float(result.items[index].start_ppq),
-                    "bpm": float(result.items[index].bpm),
-                    "end_bpm": float(result.items[index].end_bpm),
-                }
+                ProjectTempoSegment(
+                    start_ppq=float(result.items[index].start_ppq),
+                    bpm=float(result.items[index].bpm),
+                    end_bpm=float(result.items[index].end_bpm),
+                )
                 for index in range(count)
             ]
         finally:
             lib.sonare_free_project_tempo_segment_list(ctypes.byref(result))
 
     @_entry("Project.time_signatures")
-    def time_signatures(self) -> list[dict[str, float | int]]:
+    def time_signatures(self) -> list[ProjectTimeSignatureSegment]:
         """Every time-signature segment in stored order, as :meth:`set_time_signatures` takes it."""
         lib = _get_lib()
         result = SonareProjectTimeSignatureList()
@@ -1230,11 +1281,11 @@ class _ProjectInspectionMixin:
             if bool(result.items) != bool(count):
                 raise _malformed_output("time-signature list has an inconsistent pointer and count")
             return [
-                {
-                    "start_ppq": float(result.items[index].start_ppq),
-                    "numerator": int(result.items[index].numerator),
-                    "denominator": int(result.items[index].denominator),
-                }
+                ProjectTimeSignatureSegment(
+                    start_ppq=float(result.items[index].start_ppq),
+                    numerator=int(result.items[index].numerator),
+                    denominator=int(result.items[index].denominator),
+                )
                 for index in range(count)
             ]
         finally:

@@ -103,6 +103,8 @@ _REQUIRED_OPTIONS: dict[str, tuple[str, ...]] = {
     "mel-to-audio": ("output",),
     "mfcc-to-audio": ("output",),
     "mastering-pair-analyze": ("analysis", "reference"),
+    "stereo": ("reference",),
+    "phase": ("reference",),
     "mastering-pair-processor": ("processor", "reference"),
     "mastering-processor": ("processor",),
     "mastering-stereo-analyze": ("analysis", "reference"),

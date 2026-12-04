@@ -696,6 +696,58 @@ def test_cancelled_error_maps_to_cancelled_exit() -> None:
     assert cli._exit_code_for(SonareError(8, "cancelled")) == cli.EXIT_CANCELLED
 
 
+def test_shape_refusal_maps_to_the_invalid_parameter_exit_like_a_value_refusal() -> None:
+    from libsonare import cli
+    from libsonare._runtime import SonareValueError
+
+    assert cli._exit_code_for(TypeError("unknown key x")) == cli.EXIT_INVALID_PARAMETER
+    assert cli._exit_code_for(SonareValueError("bad")) == cli.EXIT_INVALID_PARAMETER
+
+
+def test_playback_json_diagnostics_keep_the_cli_field_names(tmp_path) -> None:
+    """Top-level fields are snake_case; latency.stages stays keyed by stage token."""
+    import os
+    from pathlib import Path
+
+    source = tmp_path / "input.wav"
+    _write_test_wav(str(source), [0.03] * 4800, 48_000)
+    result = _run_cli(["playback", str(source), "-o", str(tmp_path / "out.wav"), "--json"])
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert set(report) == {
+        "active_input_layout",
+        "hrtf_ignored",
+        "inactive_stages",
+        "latency",
+        "layout_switches",
+        "limiter_gain_reduction_db",
+        "loudness_gain_clamped",
+        "loudness_gain_db",
+        "non_finite_discards",
+        "output_gain_db",
+        "truncated_drains",
+    }
+    assert set(report["latency"]) == {"samples", "stages"}
+    stages = report["latency"]["stages"]
+    assert "dialogueLevel" in stages and "outputLimiter" in stages
+    assert all(set(entry) == {"samples"} for entry in stages.values())
+    assert set(report["inactive_stages"]) <= set(stages)
+
+    native = os.environ.get("SONARE_NATIVE_CLI")
+    if native and Path(native).is_file():
+        import subprocess
+
+        native_out = tmp_path / "native.wav"
+        completed = subprocess.run(
+            [native, "playback", str(source), "-o", str(native_out), "--json"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert completed.returncode == 0, completed.stderr
+        assert json.loads(completed.stdout) == report
+
+
 def test_resample_uses_native_antialiased_resampler(monkeypatch) -> None:
     """cmd_resample routes through the native resampler, not linear interpolation."""
     from libsonare import cli
@@ -1048,7 +1100,9 @@ def test_voice_preset_validate_accepts_native_preset_json_alias() -> None:
         result = _run_cli(["voice-preset-validate", "--preset-json", preset_path, "--json"])
         assert result.returncode == 0, result.stderr
         payload = json.loads(result.stdout)
+        assert set(payload) == {"ok", "normalized_json"}
         assert payload["ok"] is True
+        assert isinstance(payload["normalized_json"], str)
 
 
 def test_voice_preset_validate_rejects_an_invalid_preset_file() -> None:
@@ -1060,7 +1114,9 @@ def test_voice_preset_validate_rejects_an_invalid_preset_file() -> None:
         result = _run_cli(["voice-preset-validate", preset_path, "--json"])
         assert result.returncode == 3, result.stderr
         payload = json.loads(result.stdout)
+        assert set(payload) == {"ok", "error"}
         assert payload["ok"] is False
+        assert isinstance(payload["error"], str) and payload["error"]
 
 
 def test_synthesize_rir_reports_every_warning_and_keeps_the_tail_headroom() -> None:

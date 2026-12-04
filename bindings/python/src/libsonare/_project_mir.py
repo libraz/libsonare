@@ -16,6 +16,8 @@ from ._project_model import (
     _NO_PITCH_CLASS,
     _PROJECT_CHORD_QUALITIES,
     _PROJECT_KEY_MODES,
+    ChordSymbolFields,
+    ProjectChordQuality,
     ProjectKeyMode,
 )
 from ._runtime import (
@@ -28,6 +30,7 @@ from ._runtime import (
     _get_lib,
     _guard_buffer,
     _mode_value,
+    _ordinal_token,
     _to_c_float_array,
     _to_c_int,
     _to_c_int32,
@@ -216,23 +219,20 @@ def _pitch_class_arg(value: object, name: str) -> int:
 
 
 @_entry("chord_symbol_from_analysis")
-def chord_symbol_from_analysis(chord: Chord) -> dict[str, object]:
+def chord_symbol_from_analysis(chord: Chord) -> ChordSymbolFields:
     """Convert an analysis :class:`Chord` into the fields of a chord annotation.
 
     The 25 analysis qualities are coarser in the annotation (8 families plus
     extension scale degrees), so an ordinal offset mislabels most of them; this is
-    the library's own conversion. The result carries the keys
-    :meth:`Project.annotate_chords` reads, so it spreads into an entry once the
-    caller adds the span:
-    ``{"start_ppq": a, "end_ppq": b, **chord_symbol_from_analysis(c)}``.
+    the library's own conversion. A :meth:`Project.annotate_chords` entry takes the
+    result whole once the caller adds the span:
+    ``{"start_ppq": a, "end_ppq": b, "symbol": chord_symbol_from_analysis(c)}``.
     Times are not converted.
 
     Returns:
-        ``{"root_pc", "quality", "extensions"}``, plus ``"slash_bass_pc"`` only for
-        a slash chord: the key is absent when ``chord.bass`` is ``None`` or equals
-        the root. The root is kept as given, including for an unknown chord.
-        ``quality`` is a :data:`ProjectChordQuality` token and ``extensions`` a
-        list of scale degrees.
+        A frozen :class:`ChordSymbolFields`. ``slash_bass_pc`` is ``None`` when
+        ``chord.bass`` is ``None`` or equals the root. The root is kept as given,
+        including for an unknown chord.
 
     Raises:
         TypeError: If ``chord`` is not a :class:`Chord`.
@@ -265,14 +265,16 @@ def chord_symbol_from_analysis(chord: Chord) -> dict[str, object]:
             ctypes.byref(out_slash),
         )
     )
-    fields: dict[str, object] = {
-        "root_pc": int(out_root.value),
-        "quality": _PROJECT_CHORD_QUALITIES[int(out_quality.value)],
-        "extensions": [int(extensions[i]) for i in range(out_count.value)],
-    }
-    if int(out_slash.value) != _NO_PITCH_CLASS:
-        fields["slash_bass_pc"] = int(out_slash.value)
-    return fields
+    slash = int(out_slash.value)
+    return ChordSymbolFields(
+        root_pc=int(out_root.value),
+        quality=cast(
+            ProjectChordQuality,
+            _ordinal_token(int(out_quality.value), _PROJECT_CHORD_QUALITIES, "chord quality"),
+        ),
+        extensions=tuple(int(extensions[i]) for i in range(out_count.value)),
+        slash_bass_pc=None if slash == _NO_PITCH_CLASS else slash,
+    )
 
 
 @_entry("key_mode_from_analysis")
@@ -290,4 +292,4 @@ def key_mode_from_analysis(mode: KeyMode) -> ProjectKeyMode:
     lib = _get_lib()
     out_mode = ctypes.c_uint32()
     _check(lib.sonare_key_mode_from_analysis(_to_c_int32(ordinal, "mode"), ctypes.byref(out_mode)))
-    return cast(ProjectKeyMode, _PROJECT_KEY_MODES[int(out_mode.value)])
+    return cast(ProjectKeyMode, _ordinal_token(int(out_mode.value), _PROJECT_KEY_MODES, "key mode"))

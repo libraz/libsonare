@@ -18,7 +18,9 @@ from ._project import (
     MpeDimension,
     NoteTracking,
     PartRigMode,
+    ProjectTempoSegment,
     ProjectTimeline,
+    ProjectTimeSignatureSegment,
     SampleBank,
     Sf2InstrumentConfig,
     SynthPatch,
@@ -87,6 +89,7 @@ class RealtimeEngine:
         self,
         sample_rate: int,
         max_block_size: int | None = None,
+        *,
         command_capacity: int | None = None,
         telemetry_capacity: int | None = None,
         max_channels: int | None = None,
@@ -152,10 +155,14 @@ class RealtimeEngine:
     def set_time_signature(self, numerator: int, denominator: int) -> None:
         """Set the time signature, e.g. 3/4 as ``numerator`` 3, ``denominator`` 4."""
         ...
-    def set_tempo_segments(self, segments: Sequence[Mapping[str, float]]) -> None: ...
-    def set_time_signature_segments(self, segments: Sequence[Mapping[str, float]]) -> None: ...
+    def set_tempo_segments(
+        self, segments: Sequence[Mapping[str, float] | ProjectTempoSegment]
+    ) -> None: ...
+    def set_time_signature_segments(
+        self, segments: Sequence[Mapping[str, float] | ProjectTimeSignatureSegment]
+    ) -> None: ...
     def sample_at_ppq(self, ppq: float) -> int: ...
-    def set_loop(self, start_ppq: float, end_ppq: float, enabled: bool = True) -> None: ...
+    def set_loop(self, start_ppq: float, end_ppq: float, *, enabled: bool = True) -> None: ...
     def add_parameter(self, info: ParameterInfo) -> None:
         """Register an automatable parameter; a duplicate id is refused."""
         ...

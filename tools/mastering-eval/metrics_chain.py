@@ -97,10 +97,6 @@ TRUE_PEAK_OVERSAMPLE = 4
 ABSOLUTE_GATE_LUFS = -70.0
 """Blocks below this are not measurements. Mirrors ``metering::kLufsAbsoluteGate``."""
 
-# Sentinel the Python binding reads as "use the library's own default" for the spectrum's dB
-# reference and floor.
-_LIBRARY_DEFAULT = 0.0
-
 
 def _as_feed(x: npt.ArrayLike, name: str) -> npt.NDArray[np.float64]:
     """Take a feed as ``(frames, channels)``, widening a mono feed to one column."""
@@ -152,11 +148,9 @@ def _band_levels_db(feed: npt.NDArray[np.float64], sample_rate: float) -> npt.ND
         report = libsonare.metering_spectrum(
             _channel(feed, index),
             int(sample_rate),
-            SPECTRUM_N_FFT,
-            True,
-            SPECTRUM_OCTAVE_FRACTION,
-            _LIBRARY_DEFAULT,
-            _LIBRARY_DEFAULT,
+            n_fft=SPECTRUM_N_FFT,
+            apply_octave_smoothing=True,
+            octave_fraction=SPECTRUM_OCTAVE_FRACTION,
         )
         db = np.interp(centres, np.asarray(report.frequencies), np.asarray(report.db))
         channel_power[index] = 10.0 ** (db / 10.0)
@@ -202,7 +196,7 @@ def true_peak_dbtp(x: npt.ArrayLike, sample_rate: float) -> float:
     feed = _as_feed(x, "x")
     return max(
         libsonare.metering_true_peak_dbtp(
-            _channel(feed, index), int(sample_rate), TRUE_PEAK_OVERSAMPLE
+            _channel(feed, index), int(sample_rate), oversample_factor=TRUE_PEAK_OVERSAMPLE
         )
         for index in range(feed.shape[1])
     )

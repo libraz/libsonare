@@ -128,13 +128,11 @@ def spectral_edit(
         Leaving a value out is spelled ``None``; an explicit 0 is refused. The shape
         rules of a given value -- ``n_fft`` a power of two, ``hop_length`` within
         ``(0, n_fft / 2]`` when ``n_fft`` is given too, ``heal_radius_frames``
-        positive -- are validated eagerly here and raise :class:`SonareValueError`, which is both a
-        ``ValueError`` (the idiomatic Python contract) and a ``SonareError``. The
-        upper bound on ``n_fft`` is a value rule and is checked by the C++ core
-        instead, so exceeding it raises a plain :class:`SonareError`; both carry
-        ``ErrorCode.INVALID_PARAMETER``, so only ``except ValueError`` tells them
-        apart. The Node and WASM facades refuse the same given values before the
-        core is reached, so the accepted input range is identical across surfaces.
+        positive -- are validated eagerly here; the upper bound on ``n_fft`` is checked
+        by the C++ core. Every out-of-domain value, whichever layer refuses it, raises
+        :class:`SonareValueError` with ``ErrorCode.INVALID_PARAMETER``. The Node and WASM
+        facades refuse the same given values, so the accepted input range is identical
+        across surfaces.
     """
     # An omitted value keeps the init's default; a given one is narrowed first.
     c_n_fft = c_hop = c_heal = None

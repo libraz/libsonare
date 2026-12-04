@@ -9,14 +9,20 @@ from ._live import LiveSession as LiveSession
 from ._live import LiveSessionStatus as LiveSessionStatus
 from ._mixing import StripRef as StripRef
 from ._playback import HrtfSet as HrtfSet
+from ._playback import PlaybackDiagnostics as PlaybackDiagnostics
+from ._playback import PlaybackInputLayout as PlaybackInputLayout
+from ._playback import PlaybackLatency as PlaybackLatency
 from ._playback import PlaybackLoudnessMeter as PlaybackLoudnessMeter
 from ._playback import PlaybackRenderer as PlaybackRenderer
 from ._playback import PlaybackRendererConfig as PlaybackRendererConfig
+from ._playback import PlaybackStageLatency as PlaybackStageLatency
+from ._playback import PlaybackStageName as PlaybackStageName
 from ._playback import render_playback as render_playback
 from ._project import AlignTakeToReferenceResult as AlignTakeToReferenceResult
 from ._project import Articulation as Articulation
 from ._project import AssistSidecar as AssistSidecar
 from ._project import BuiltinSynthConfig as BuiltinSynthConfig
+from ._project import ChordSymbolFields as ChordSymbolFields
 from ._project import ControllerAxis as ControllerAxis
 from ._project import ControllerInput as ControllerInput
 from ._project import ExternalInstrument as ExternalInstrument
@@ -56,6 +62,9 @@ from ._project import ProjectSection as ProjectSection
 from ._project import ProjectSf2InstrumentBinding as ProjectSf2InstrumentBinding
 from ._project import ProjectSourceKind as ProjectSourceKind
 from ._project import ProjectStemLayout as ProjectStemLayout
+from ._project import ProjectTempoCandidate as ProjectTempoCandidate
+from ._project import ProjectTempoLabel as ProjectTempoLabel
+from ._project import ProjectTempoSegment as ProjectTempoSegment
 from ._project import ProjectTimeline as ProjectTimeline
 from ._project import ProjectTimeSignatureSegment as ProjectTimeSignatureSegment
 from ._project import ProjectTrackKind as ProjectTrackKind
@@ -222,6 +231,9 @@ from .analyzer import (
 from .analyzer import (
     RealtimeVoiceChangerPreset as RealtimeVoiceChangerPreset,
 )
+from .analyzer import (
+    RealtimeVoiceChangerValidatePresetJsonResult as RealtimeVoiceChangerValidatePresetJsonResult,
+)
 from .analyzer import ReverbVariation as ReverbVariation
 from .analyzer import ScaleKind as ScaleKind
 from .analyzer import (
@@ -241,6 +253,9 @@ from .analyzer import (
 )
 from .analyzer import (
     StreamingRetune as StreamingRetune,
+)
+from .analyzer import (
+    StreamingRetuneAppliedConfig as StreamingRetuneAppliedConfig,
 )
 from .analyzer import (
     TranscribeResult as TranscribeResult,
@@ -445,9 +460,6 @@ from .analyzer import (
     master_audio_stereo as master_audio_stereo,
 )
 from .analyzer import (
-    mastering as mastering,
-)
-from .analyzer import (
     mastering_ab_match_loudness as mastering_ab_match_loudness,
 )
 from .analyzer import (
@@ -503,6 +515,9 @@ from .analyzer import (
 )
 from .analyzer import (
     mastering_insert_timing as mastering_insert_timing,
+)
+from .analyzer import (
+    mastering_normalize_loudness as mastering_normalize_loudness,
 )
 from .analyzer import (
     mastering_pair_analysis_names as mastering_pair_analysis_names,
@@ -1553,6 +1568,10 @@ from .types import SynthParamCondition as SynthParamCondition
 from .types import SynthParamInfo as SynthParamInfo
 from .types import SynthPatchEnumParamInfo as SynthPatchEnumParamInfo
 from .types import SynthPatchParamInfo as SynthPatchParamInfo
+from .types import SystemInfo as SystemInfo
+from .types import SystemInfoCpu as SystemInfoCpu
+from .types import SystemInfoMemory as SystemInfoMemory
+from .types import SystemInfoParallel as SystemInfoParallel
 from .types import (
     TempogramMode as TempogramMode,
 )
@@ -1597,6 +1616,9 @@ from .types import (
 )
 from .vocal_edit import (
     VocalAnalysis as VocalAnalysis,
+)
+from .vocal_edit import (
+    VocalAnalysisInput as VocalAnalysisInput,
 )
 from .vocal_edit import (
     VocalAnalysisResult as VocalAnalysisResult,

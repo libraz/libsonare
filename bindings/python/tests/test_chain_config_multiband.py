@@ -93,9 +93,7 @@ def test_a_dotted_key_and_a_nested_object_name_the_same_path() -> None:
         master_audio(LEFT, SR, overrides=FLAT).samples,
         master_audio(LEFT, SR, overrides=TYPED).samples,
     )
-    with raises_coded(
-        ErrorCode.INVALID_PARAMETER, match=rf"overrides\.{MB}\.enabled must not be given twice$"
-    ):
+    with pytest.raises(TypeError, match=rf"overrides\.{MB}\.enabled must not be given twice$"):
         master_audio(
             LEFT,
             SR,
@@ -228,8 +226,8 @@ def test_multiband_shorthand_keys_are_refused_as_any_other_unknown_key(
     config: dict, retired: str
 ) -> None:
     """The three-band shorthand is gone; the refusal never points at a successor."""
-    with raises_coded(
-        ErrorCode.INVALID_PARAMETER,
+    with pytest.raises(
+        TypeError,
         match=re.escape(chain_unknown_key_text(f"unknown key overrides.{MB}.{retired}")) + "$",
     ):
         master_audio(LEFT, SR, overrides={"dynamics": {"multibandComp": config}})

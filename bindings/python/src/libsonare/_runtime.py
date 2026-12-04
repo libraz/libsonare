@@ -180,7 +180,8 @@ def _coded_error(
     InvalidParameter is always a refused caller argument, so it is a
     :class:`SonareValueError` with the plain message, and so is a refusal ``argument``
     marks: a document path inside the mapping the entry wrapped into the document it
-    handed the C ABI. A rebased refusal marked as a shape error raises TypeError.
+    handed the C ABI. Either one marked as a shape error (a wrong type, an unknown key or
+    a missing key) raises TypeError.
     Every other code is a coded :class:`SonareError`. Either way the
     calling entry prefixes its name on the way out, in place of a C entry name the text
     opened with. Read the thread-local reason only when the caller identifies the error
@@ -342,8 +343,13 @@ def _check(
         argument = rendered is not None and rendered[1]
         detail_str = (rendered[0] if rendered is not None else "") or detail_str
         if detail_str:
+            # A wrong type, unknown key or missing key is a shape refusal on every surface.
             shape = bool(
-                typed_document and is_format and argument and lib.sonare_last_refusal_is_shape()
+                (
+                    rc == int(ErrorCode.INVALID_PARAMETER)
+                    or (typed_document and is_format and argument)
+                )
+                and lib.sonare_last_refusal_is_shape()
             )
             error = _coded_error(rc, detail_str, argument=argument, native_reason=True, shape=shape)
             if rendered is not None and rendered[2]:
@@ -852,6 +858,22 @@ def _planar_channel_arrays(
     ptr_type = ctypes.POINTER(ctypes.c_float) * len(arrays)
     ptrs = ptr_type(*[ctypes.cast(array, ctypes.POINTER(ctypes.c_float)) for array in arrays])
     return arrays, ptrs, frame_count
+
+
+def _to_c_byte_array(data: object, name: str) -> tuple[ctypes.Array[ctypes.c_uint8], int]:
+    """Copy a byte-buffer argument once into a ctypes byte array and return it with its size.
+
+    Anything other than ``bytes``, ``bytearray`` or ``memoryview`` is refused by type before
+    anything is allocated, so an ``int`` never becomes that many zero bytes.
+    """
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        raise _refuse_type(f"{name} must be bytes, bytearray or memoryview")
+    view = memoryview(data)
+    if not view.c_contiguous:
+        view = memoryview(view.tobytes())
+    view = view.cast("B")
+    size = view.nbytes
+    return (ctypes.c_uint8 * size).from_buffer_copy(view), size
 
 
 def _to_c_float_array(
@@ -1389,11 +1411,43 @@ def _token_ordinal(value: object, tokens: tuple[str, ...], key: str) -> int:
         raise _refuse(message) from None
 
 
+def _refuse_non_finite_leaves(node: object, path: str, *, dotted_indices: bool) -> None:
+    """Refuse a NaN or infinite leaf by its path under the reader's root.
+
+    A mapping member is ``.key``; a list element is ``[i]``, or ``.i`` for a
+    reader that spells indices as path segments.
+    """
+    if isinstance(node, Mapping):
+        for key, value in node.items():
+            _refuse_non_finite_leaves(value, f"{path}.{key}", dotted_indices=dotted_indices)
+    elif isinstance(node, (list, tuple)):
+        for index, value in enumerate(node):
+            child = f"{path}.{index}" if dotted_indices else f"{path}[{index}]"
+            _refuse_non_finite_leaves(value, child, dotted_indices=dotted_indices)
+    elif isinstance(node, float) and not math.isfinite(node):
+        raise _refuse(f"{path} must be finite")
+
+
+def _finite_json_text(value: object, root: str, *, dotted_indices: bool = False) -> str:
+    """Serialize a caller-built JSON argument, refusing a non-finite leaf JSON cannot carry.
+
+    ``root`` is the argument name the C reader roots its refusals at, so a
+    non-finite leaf is named the way the reader names every other leaf.
+    """
+    _refuse_non_finite_leaves(value, root, dotted_indices=dotted_indices)
+    return json.dumps(value, allow_nan=False, separators=(",", ":"))
+
+
+def _finite_json_arg(value: object, root: str, *, dotted_indices: bool = False) -> bytes:
+    """:func:`_finite_json_text` encoded for a C ``const char*`` parameter."""
+    return _utf8_arg(_finite_json_text(value, root, dotted_indices=dotted_indices), root)
+
+
 def _midi_fx_config_json(config: Mapping[str, Any]) -> bytes:
     """Serialize a MidiFxConfig mapping for the C entry points that take it as JSON."""
     if not isinstance(config, Mapping):
         raise _refuse_type("config must be a mapping (parse JSON text with json.loads first)")
-    return _utf8_arg(json.dumps(dict(config)), "config")
+    return _finite_json_arg(dict(config), "config")
 
 
 def _token_arg(value: object, tokens: tuple[str, ...], key: str) -> str:
@@ -1417,20 +1471,19 @@ def _mapping_keys(
     """Return a caller-built mapping once every key in it is one of ``keys``.
 
     ``where`` is the mapping's path from the root the caller spelled. A
-    non-mapping raises ``TypeError``; any other key, including another spelling
-    of an accepted one, raises :class:`SonareValueError` naming its path.
-    A missing required key is also refused by its path.
+    non-mapping, any other key (including another spelling of an accepted one)
+    and a missing required key are shape refusals: ``TypeError`` naming the path.
     """
     if not isinstance(mapping, Mapping):
         raise _refuse_type(f"{where} must be a mapping")
     for key in mapping:
         if key not in keys:
             path = f"{where}.{key}" if where else str(key)
-            raise _refuse(f"unknown key {path} (expected {', '.join(sorted(keys))})")
+            raise _refuse_type(f"unknown key {path} (expected {', '.join(sorted(keys))})")
     for key in required:
         if key not in mapping:
             path = f"{where}.{key}" if where else key
-            raise _refuse(f"{path} must be given")
+            raise _refuse_type(f"{path} must be given")
     return cast("Mapping[str, object]", mapping)
 
 

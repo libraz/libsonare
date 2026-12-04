@@ -460,7 +460,8 @@ def _exit_code_for(exc: BaseException) -> int:
         return EXIT_FILE_NOT_FOUND
     if isinstance(exc, MemoryError):
         return EXIT_OUT_OF_MEMORY
-    if isinstance(exc, (ValueError, json.JSONDecodeError)):
+    # A shape refusal (wrong type, unknown or missing key) is a refused argument too.
+    if isinstance(exc, (TypeError, ValueError, json.JSONDecodeError)):
         return EXIT_INVALID_PARAMETER
     return EXIT_ERROR
 
@@ -528,10 +529,51 @@ def _warn_downmix(channels: int) -> None:
         )
 
 
+# The predicate both front-ends refuse ``-`` with: neither streams standard input or output.
+_STANDARD_STREAM_PREDICATE = "must name a file, not standard input or output"
+
+
+def _cli_input_file_refusal(path: str) -> str | None:
+    """The refusal for an input path that cannot be read as a file, naming it, or ``None``.
+
+    A missing or unreachable path and a directory are refused; a FIFO or device passes.
+    """
+    if os.path.isdir(path):
+        return f"Cannot open file: {path} (is a directory)"
+    if not os.path.exists(path):
+        return f"Cannot open file: {path}"
+    return None
+
+
+def _cli_file_not_found(message: str) -> SonareError:
+    """A file-not-found error reported with the native CLI's text, without the code prefix."""
+    error = SonareError(SONARE_ERROR_FILE_NOT_FOUND, message)
+    error._cli_error_message = message
+    return error
+
+
+def _require_cli_input_file(path: str) -> None:
+    """The one gate every CLI input path passes before it is read or decoded (exit 4)."""
+    refusal = _cli_input_file_refusal(path)
+    if refusal is not None:
+        raise _cli_file_not_found(refusal)
+
+
+def _read_cli_input_bytes(path: str) -> bytes:
+    """Read a whole document input within the native CLI's input ceiling."""
+    return _read_bounded(path, _MAX_PROJECT_OR_MIDI_BYTES)
+
+
+def _read_cli_input_text(path: str) -> str:
+    """Read a whole document input as UTF-8 text within the native CLI's input ceiling."""
+    return _read_cli_input_bytes(path).decode("utf-8")
+
+
 def _decode_mono(path: str) -> tuple[list[float], int]:
     """Decode a file to a mono buffer without any downmix warning."""
     from .audio import Audio
 
+    _require_cli_input_file(path)
     with Audio.from_file(path) as audio:
         return audio.data, audio.sample_rate
 
@@ -558,14 +600,13 @@ def _read_audio_bounded(path: str) -> bytes:
     try:
         stream = open(path, "rb")  # noqa: SIM115 - classify the open before entering context
     except IsADirectoryError as exc:
-        # The native path loaders refuse a directory as a read failure.
-        raise SonareError(SONARE_ERROR_DECODE_FAILED, f"Failed to read file: {path}") from exc
+        raise _cli_file_not_found(f"Cannot open file: {path} (is a directory)") from exc
     except OSError as exc:
         # Native read_file() maps every failure to open the path, including
         # PermissionError and other open-time OSError subclasses, to
         # FileNotFound/Cannot open file. Only errors after this point are read
         # failures and retain DecodeFailed/Failed to read file.
-        raise SonareError(SONARE_ERROR_FILE_NOT_FOUND, f"Cannot open file: {path}") from exc
+        raise _cli_file_not_found(f"Cannot open file: {path}") from exc
 
     data = bytearray()
     try:
@@ -704,20 +745,17 @@ def _read_bounded(path: str, max_bytes: int) -> bytes:
     """Read at most ``max_bytes`` and reject oversized files before facade copies."""
     if max_bytes < 0:
         raise ValueError("max_bytes must be non-negative")
-    # A missing path keeps the FileNotFoundError the file-not-found exit maps.
-    # Anything else -- a directory, an unreadable file -- is a path that exists
-    # but holds nothing this reader can accept, which is the class the native
-    # CLI reports for it after its own read returns no parseable bytes.
+    # A missing path or a directory is refused as file-not-found, as the native reader does;
+    # a path that exists but will not open is the same answer.
+    _require_cli_input_file(path)
     try:
         size = os.stat(path).st_size
         if size > max_bytes:
             raise ValueError(f"input file exceeds {max_bytes} byte limit")
         with open(path, "rb") as fh:
             data = fh.read(max_bytes + 1)
-    except FileNotFoundError:
-        raise
     except OSError as exc:
-        raise SonareError(SONARE_ERROR_INVALID_FORMAT, f"cannot read {path}: {exc}") from exc
+        raise _cli_file_not_found(f"Cannot open file: {path}") from exc
     if len(data) > max_bytes:
         raise ValueError(f"input file exceeds {max_bytes} byte limit")
     return data
@@ -1002,8 +1040,7 @@ def _cli_load_json_document(
 
 
 def _load_json_object(path: str) -> dict[str, Any]:
-    with open(path, encoding="utf-8") as fh:
-        loaded = _cli_load_json_document(fh.read())
+    loaded = _cli_load_json_document(_read_cli_input_text(path))
     if not isinstance(loaded, dict):
         raise ValueError("JSON config must be an object")
     return loaded
@@ -1064,8 +1101,7 @@ def _library_token(flag: str, value: str, library_tokens: Sequence[str]) -> str:
 
 
 def _load_voice_preset_pack(path: str, preset_id: str) -> dict[str, Any]:
-    with open(path, encoding="utf-8") as fh:
-        pack = _cli_load_json_document(fh.read())
+    pack = _cli_load_json_document(_read_cli_input_text(path))
     presets = pack.get("presets")
     if not isinstance(presets, list):
         raise ValueError("preset pack must contain a presets array")

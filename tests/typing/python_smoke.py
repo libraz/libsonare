@@ -24,7 +24,7 @@ analysis: libsonare.AnalysisResult = libsonare.analyze(samples, 22050)
 acoustic: libsonare.AcousticResult = libsonare.analyze_impulse_response(ir_samples, 48000)
 blind_acoustic: libsonare.AcousticResult = libsonare.detect_acoustic(ir_samples, 48000)
 rir: libsonare.RirResult = libsonare.synthesize_rir(
-    6.0, 5.0, 3.0, absorption=0.2, sample_rate=48000
+    length_m=6.0, width_m=5.0, height_m=3.0, absorption=0.2, sample_rate=48000
 )
 room_estimate: libsonare.RoomEstimate = libsonare.estimate_room(
     ir_samples, 48000, prefer_eyring=True
@@ -49,7 +49,7 @@ mastered: libsonare.MasteringChainResult = libsonare.master_audio(samples, 48000
 catalog = libsonare.mastering_processor_catalog()
 param_info = libsonare.mastering_insert_param_info("saturation.softClipper")
 insert_timing = libsonare.mastering_insert_timing(
-    "saturation.softClipper", {"aliasing": 3.0}, 48000
+    "saturation.softClipper", params={"aliasing": 3.0}, sample_rate=48000
 )
 project = libsonare.Project()
 project.set_assist_sidecar("python-smoke", b"payload")

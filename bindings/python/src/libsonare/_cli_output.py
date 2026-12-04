@@ -421,6 +421,7 @@ def _atomic_riff_writer(
             raw.flush()
             os.fsync(raw.fileno())
             raw.close()
+            _apply_created_file_mode(temporary)
             os.replace(temporary, target)
     except BaseException:
         with suppress(Exception):
@@ -687,6 +688,18 @@ def _write_project_bounce_wav(
     return _write_frame_major_wav(path, audio, sample_rate, fit=fit)
 
 
+def _apply_created_file_mode(path: str) -> None:
+    """Give a scratch output the mode a newly created file takes, ``0666`` less the umask.
+
+    The scratch file is created private, and it replaces the destination whole, so
+    without this every output -- an overwritten one included -- would end up ``0600``
+    where the native CLI's writes follow the umask.
+    """
+    mask = os.umask(0)
+    os.umask(mask)
+    os.chmod(path, 0o666 & ~mask)
+
+
 def _atomic_write_bytes(path: str, data: bytes) -> None:
     """Atomically replace ``path`` with ``data`` after a successful flush."""
     target = os.path.abspath(path)
@@ -707,6 +720,7 @@ def _atomic_write_bytes(path: str, data: bytes) -> None:
                 fh.write(data)
                 fh.flush()
                 os.fsync(fh.fileno())
+            _apply_created_file_mode(temporary)
             os.replace(temporary, target)
     except BaseException:
         if temporary:

@@ -394,7 +394,7 @@ def test_a_cc_binding_mapping_is_a_type_error() -> None:
 @pytest.mark.parametrize("data", [10, [1, 2]])
 def test_engine_sound_font_refuses_non_bytes_like_data_before_native_call(data: object) -> None:
     engine = RealtimeEngine.__new__(RealtimeEngine)
-    with pytest.raises(TypeError, match="data must be bytes-like"):
+    with pytest.raises(TypeError, match="data must be bytes, bytearray or memoryview"):
         engine.load_sound_font(data)  # type: ignore[arg-type]
 
 

@@ -148,13 +148,17 @@ def test_cqt_vqt_inverse_reconstruction_and_shape_validation():
     sr = 8000
     source = _sine(2048, 261.6256, sr)
     cq = ls.cqt(source, sr=sr, hop_length=128, fmin=130.8128, n_bins=12)
-    reconstructed = ls.cqt_to_audio(cq.magnitude, sr, 128, 130.8128, 12, 2)
+    reconstructed = ls.cqt_to_audio(
+        cq.magnitude, sr, hop_length=128, fmin_hz=130.8128, bins_per_octave=12, n_iter=2
+    )
     assert len(reconstructed) == len(source)
     assert np.isfinite(reconstructed).all()
     assert np.abs(reconstructed).max() > 1e-5
 
     vq = ls.vqt(source, sr=sr, hop_length=128, fmin=130.8128, n_bins=12)
-    vqt_reconstructed = ls.vqt_to_audio(vq.magnitude, sr, 128, 130.8128, 12, 0, 2)
+    vqt_reconstructed = ls.vqt_to_audio(
+        vq.magnitude, sr, hop_length=128, fmin_hz=130.8128, bins_per_octave=12, gamma=0, n_iter=2
+    )
     assert len(vqt_reconstructed) == len(source)
     assert np.isfinite(vqt_reconstructed).all()
     with pytest.raises(ls.SonareValueError, match="magnitude must be a 2-D array"):

@@ -32,6 +32,7 @@ from ._runtime import (
     _last_diagnostics,
     _measured,
     _optional_from_c_float_array,
+    _ordinal_token,
     _to_c_float_array,
     _to_c_int,
     _to_c_size_t,
@@ -65,9 +66,7 @@ def _read_diagnostics() -> list[RirDiagnostic]:
         RirDiagnostic(
             code=code,
             message=message,
-            severity=_DIAGNOSTIC_SEVERITIES[severity]
-            if 0 <= severity < len(_DIAGNOSTIC_SEVERITIES)
-            else "info",
+            severity=_ordinal_token(severity, _DIAGNOSTIC_SEVERITIES, "diagnostic severity"),
         )
         for code, message, severity in _last_diagnostics()
     ]
@@ -186,10 +185,10 @@ def _fill_room_config(
 
 @_entry("synthesize_rir")
 def synthesize_rir(
+    *,
     length_m: float = 7.0,
     width_m: float = 5.0,
     height_m: float = 3.0,
-    *,
     source: tuple[float, float, float] | None = None,
     listener: tuple[float, float, float] | None = None,
     absorption: float = 0.2,

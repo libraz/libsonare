@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import dataclasses
 import json
 import re
 from collections.abc import Callable
@@ -276,7 +277,7 @@ def _retune_controls(case: dict) -> dict[str, float | int | None]:
 def test_streaming_retune_config_accepts(case: dict) -> None:
     controls = _retune_controls(case)
     with libsonare.StreamingRetune(**controls) as retune:  # type: ignore[arg-type]
-        assert retune.config() == pytest.approx(controls)
+        assert dataclasses.asdict(retune.config()) == pytest.approx(controls)
         retune.set_config(**controls)  # type: ignore[arg-type]
 
 
@@ -549,7 +550,15 @@ _CODE_NAMES = {"InvalidFormat": "INVALID_FORMAT"}
 
 _RIG = _CORPUS["part_rig_inserts"]
 _FX = _CORPUS["midi_fx_config"]
-_ARGUMENT_CAUSES = ("argument", "shape")
+# A shape refusal (wrong type, unknown or missing key) is a TypeError, a domain one a
+# SonareValueError carrying INVALID_PARAMETER.
+_ARGUMENT_CLASSES: dict[str, type[Exception]] = {"argument": SonareValueError, "shape": TypeError}
+
+
+def _assert_argument_refusal(caught: pytest.ExceptionInfo[Exception], cause: str) -> None:
+    assert type(caught.value) is _ARGUMENT_CLASSES[cause]
+    if cause == "argument":
+        assert caught.value.code == libsonare.ErrorCode.INVALID_PARAMETER  # type: ignore[attr-defined]
 
 
 def _project_part_rig(inserts: list) -> None:
@@ -581,10 +590,11 @@ def test_part_rig_inserts_accepted(case: dict) -> None:
 @pytest.mark.parametrize("setter", sorted(_RIG_SETTERS))
 @pytest.mark.parametrize("case", _RIG["refused"], ids=lambda case: case["id"])
 def test_part_rig_inserts_refused_as_an_argument(case: dict, setter: str) -> None:
-    assert case["cause"] in _ARGUMENT_CAUSES
-    with pytest.raises(SonareValueError, match=re.escape(case["message"])) as caught:
+    with pytest.raises(
+        _ARGUMENT_CLASSES[case["cause"]], match=re.escape(case["message"])
+    ) as caught:
         _RIG_SETTERS[setter](case["inserts"])
-    assert caught.value.code == libsonare.ErrorCode.INVALID_PARAMETER
+    _assert_argument_refusal(caught, case["cause"])
 
 
 @pytest.mark.parametrize("case", _RIG["project_document"], ids=lambda case: case["id"])
@@ -634,10 +644,11 @@ def test_midi_fx_config_accepted(case: dict, setter: str) -> None:
 @pytest.mark.parametrize("setter", sorted(_FX_SETTERS))
 @pytest.mark.parametrize("case", _FX["refused"], ids=lambda case: case["id"])
 def test_midi_fx_config_refused_as_an_argument(case: dict, setter: str) -> None:
-    assert case["cause"] in _ARGUMENT_CAUSES
-    with pytest.raises(SonareValueError, match=re.escape(case["message"])) as caught:
+    with pytest.raises(
+        _ARGUMENT_CLASSES[case["cause"]], match=re.escape(case["message"])
+    ) as caught:
         _FX_SETTERS[setter](case["config"])
-    assert caught.value.code == libsonare.ErrorCode.INVALID_PARAMETER
+    _assert_argument_refusal(caught, case["cause"])
 
 
 def test_tonnetz_accepts_a_twelve_row_empty_chromagram() -> None:

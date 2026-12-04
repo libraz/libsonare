@@ -55,7 +55,7 @@ OPERATIONS = (
     "lufs_series_interleaved",
     "master_audio",
     "master_audio_stereo",
-    "mastering",
+    "mastering_normalize_loudness",
     "mastering_ab_match_loudness",
     "mastering_ab_match_loudness_stereo",
     "mastering_assistant_suggest",
@@ -428,7 +428,7 @@ def test_db_conversions_keep_values_and_shape() -> None:
 def test_index_results_are_int32_arrays() -> None:
     c = _chain()
     peaks = libsonare.peak_pick(c["env"], 3, 3, 3, 5, 0.05, 5)
-    fixed = libsonare.fix_frames([5, 20, 500], 0, 100)
+    fixed = libsonare.fix_frames([5, 20, 500], x_min=0, x_max=100)
     labels = libsonare.segment_agglomerative(c["chroma"], 3)
     refined = libsonare.segment_subsegment(c["chroma"], [0, 10, 20], n_segments=2)
     for out in (peaks, fixed, labels, refined):
@@ -870,7 +870,7 @@ def test_note_segments_takes_voiced_or_voiced_prob_by_keyword() -> None:
     assert [s.start_sec for s in by_flags] == pytest.approx([0.0, 0.06])
     assert [s.end_sec for s in by_flags] == pytest.approx([0.04, 0.10])
 
-    with pytest.raises(SonareValueError, match="voiced_prob and voiced must not both be None$"):
+    with pytest.raises(TypeError, match="voiced_prob and voiced must not both be None$"):
         libsonare.note_segments(f0, 100.0)
     with pytest.raises(SonareValueError, match="f0_hz and voiced must have the same length$"):
         libsonare.note_segments(f0, 100.0, voiced=flags[:-1])
@@ -884,7 +884,7 @@ def test_note_segments_refuses_both_voicing_arrays() -> None:
     f0 = [440.0, 441.0, 439.0, 440.0, 0.0, 0.0, 660.0, 661.0, 659.0, 660.0]
     flags = [1, 1, 1, 1, 0, 0, 1, 1, 1, 1]
     silent = [0.0] * len(f0)
-    with pytest.raises(SonareValueError, match="voiced must be None when voiced_prob is not None$"):
+    with pytest.raises(TypeError, match="voiced must be None when voiced_prob is not None$"):
         libsonare.note_segments(f0, 100.0, voiced=flags, voiced_prob=silent)
 
 

@@ -47,20 +47,24 @@ RESAMPLED = np.asarray(resample(REFERENCE, REF_SR, SR), dtype=np.float32) if LIB
 
 def test_pair_process_resamples_the_reference() -> None:
     params = {"mix": 0.5}
-    expected = mastering_apply_pair_processor("match.abCrossfade", SOURCE, RESAMPLED, SR, params)
+    expected = mastering_apply_pair_processor(
+        "match.abCrossfade", SOURCE, RESAMPLED, SR, params=params
+    )
     actual = mastering_apply_pair_processor(
-        "match.abCrossfade", SOURCE, REFERENCE, SR, params, reference_sample_rate=REF_SR
+        "match.abCrossfade", SOURCE, REFERENCE, SR, params=params, reference_sample_rate=REF_SR
     )
     assert actual.sample_rate == SR
     assert np.array_equal(actual.samples, expected.samples)
-    misread = mastering_apply_pair_processor("match.abCrossfade", SOURCE, REFERENCE, SR, params)
+    misread = mastering_apply_pair_processor(
+        "match.abCrossfade", SOURCE, REFERENCE, SR, params=params
+    )
     assert not np.array_equal(misread.samples, expected.samples)
 
 
 def test_pair_process_stereo_resamples_the_reference() -> None:
     params = {"mix": 0.25}
     expected = mastering_apply_pair_processor_stereo(
-        "match.abCrossfade", SOURCE, SOURCE, RESAMPLED, RESAMPLED, SR, params
+        "match.abCrossfade", SOURCE, SOURCE, RESAMPLED, RESAMPLED, SR, params=params
     )
     actual = mastering_apply_pair_processor_stereo(
         "match.abCrossfade",
@@ -69,13 +73,13 @@ def test_pair_process_stereo_resamples_the_reference() -> None:
         REFERENCE,
         REFERENCE,
         SR,
-        params,
+        params=params,
         reference_sample_rate=REF_SR,
     )
     assert np.array_equal(actual.left, expected.left)
     assert np.array_equal(actual.right, expected.right)
     misread = mastering_apply_pair_processor_stereo(
-        "match.abCrossfade", SOURCE, SOURCE, REFERENCE, REFERENCE, SR, params
+        "match.abCrossfade", SOURCE, SOURCE, REFERENCE, REFERENCE, SR, params=params
     )
     assert not np.array_equal(misread.left, expected.left)
 

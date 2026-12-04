@@ -66,9 +66,9 @@ acoustic = pytest.mark.skipif(
 @acoustic
 def test_synthesize_rir_produces_decaying_response() -> None:
     result = libsonare.synthesize_rir(
-        7.0,
-        5.0,
-        3.0,
+        length_m=7.0,
+        width_m=5.0,
+        height_m=3.0,
         source=(1.5, 1.0, 1.2),
         listener=(5.0, 4.0, 1.7),
         absorption=0.15,
@@ -104,9 +104,17 @@ def test_an_unset_placement_is_the_default_scaled_to_the_room() -> None:
     source, listener = _scaled_default(4.0, 3.0, 2.6)
     for point in (source, listener):
         assert all(0.0 < c < extent for c, extent in zip(point, (4.0, 3.0, 2.6), strict=True))
-    small = libsonare.synthesize_rir(4.0, 3.0, 2.6, sample_rate=48000, max_sec=0.1).rir
+    small = libsonare.synthesize_rir(
+        length_m=4.0, width_m=3.0, height_m=2.6, sample_rate=48000, max_sec=0.1
+    ).rir
     small_given = libsonare.synthesize_rir(
-        4.0, 3.0, 2.6, sample_rate=48000, max_sec=0.1, source=source, listener=listener
+        length_m=4.0,
+        width_m=3.0,
+        height_m=2.6,
+        sample_rate=48000,
+        max_sec=0.1,
+        source=source,
+        listener=listener,
     ).rir
     assert len(small) > 0
     assert list(small) == list(small_given)
@@ -138,13 +146,17 @@ def test_synthesize_rir_raises_for_invalid_geometry() -> None:
     with pytest.raises(
         libsonare.SonareValueError, match=r"source\.x must be finite and in \[0, 7\]"
     ) as caught:
-        libsonare.synthesize_rir(7.0, 5.0, 3.0, source=(99.0, 1.0, 1.2), sample_rate=48000)
+        libsonare.synthesize_rir(
+            length_m=7.0, width_m=5.0, height_m=3.0, source=(99.0, 1.0, 1.2), sample_rate=48000
+        )
     assert caught.value.code == libsonare.ErrorCode.INVALID_PARAMETER
 
 
 @acoustic
 def test_synthesize_rir_result_has_no_error_fields() -> None:
-    result = libsonare.synthesize_rir(5.0, 4.0, 3.0, absorption=0.3, max_sec=0.2, sample_rate=48000)
+    result = libsonare.synthesize_rir(
+        length_m=5.0, width_m=4.0, height_m=3.0, absorption=0.3, max_sec=0.2, sample_rate=48000
+    )
     assert not hasattr(result, "has_error")
     assert not hasattr(result, "error_message")
 
@@ -154,7 +166,7 @@ def test_synthesize_rir_surfaces_non_fatal_diagnostics() -> None:
     # Warnings accompany SUCCESSFUL calls; without them a truncated RIR is
     # indistinguishable from a complete one.
     clamped = libsonare.synthesize_rir(
-        12.0, 9.0, 5.0, absorption=0.05, max_sec=0.3, sample_rate=48000
+        length_m=12.0, width_m=9.0, height_m=5.0, absorption=0.05, max_sec=0.3, sample_rate=48000
     )
     clamp = next(d for d in clamped.diagnostics if d.code == "acoustic.rir_length_clamped")
     # Each entry keeps its own severity and message rather than arriving as one
@@ -164,16 +176,18 @@ def test_synthesize_rir_surfaces_non_fatal_diagnostics() -> None:
 
     # ... and a request that needed no clamping reports nothing, so the field is
     # a real signal rather than always-populated noise.
-    clean = libsonare.synthesize_rir(5.0, 4.0, 3.0, absorption=0.3, max_sec=3.0, sample_rate=48000)
+    clean = libsonare.synthesize_rir(
+        length_m=5.0, width_m=4.0, height_m=3.0, absorption=0.3, max_sec=3.0, sample_rate=48000
+    )
     assert clean.diagnostics == []
 
 
 @acoustic
 def test_estimate_room_round_trips_a_known_shoebox() -> None:
     rir = libsonare.synthesize_rir(
-        7.0,
-        5.0,
-        3.0,
+        length_m=7.0,
+        width_m=5.0,
+        height_m=3.0,
         source=(1.5, 1.0, 1.2),
         listener=(5.0, 4.0, 1.7),
         absorption=0.15,
@@ -252,10 +266,22 @@ def test_synthesize_rir_late_model_is_honored() -> None:
     # A more absorptive room makes Sabine and Eyring diverge; selecting the model
     # via prefer_eyring must change the synthesized tail.
     sabine = libsonare.synthesize_rir(
-        7.0, 5.0, 3.0, absorption=0.4, max_sec=0.3, prefer_eyring=False, sample_rate=48000
+        length_m=7.0,
+        width_m=5.0,
+        height_m=3.0,
+        absorption=0.4,
+        max_sec=0.3,
+        prefer_eyring=False,
+        sample_rate=48000,
     )
     eyring = libsonare.synthesize_rir(
-        7.0, 5.0, 3.0, absorption=0.4, max_sec=0.3, prefer_eyring=True, sample_rate=48000
+        length_m=7.0,
+        width_m=5.0,
+        height_m=3.0,
+        absorption=0.4,
+        max_sec=0.3,
+        prefer_eyring=True,
+        sample_rate=48000,
     )
     assert not np.array_equal(sabine.rir, eyring.rir)
 
@@ -283,7 +309,9 @@ def test_band_arguments_use_the_node_and_wasm_spelling() -> None:
         libsonare.synthesize_rir(**room, absorption_bands=[0.2])
     with pytest.raises(TypeError, match="scattering_bands"):
         libsonare.synthesize_rir(**room, scattering_bands=[0.2])
-    rir = libsonare.synthesize_rir(7.0, 5.0, 3.0, absorption=0.15, sample_rate=48000)
+    rir = libsonare.synthesize_rir(
+        length_m=7.0, width_m=5.0, height_m=3.0, absorption=0.15, sample_rate=48000
+    )
     est = libsonare.estimate_room(
         rir.rir, sample_rate=48000, mode="impulseResponse", min_decay_db=25.0
     )
@@ -293,7 +321,9 @@ def test_band_arguments_use_the_node_and_wasm_spelling() -> None:
 
 @acoustic
 def test_estimate_room_band_arrays_share_length() -> None:
-    rir = libsonare.synthesize_rir(7.0, 5.0, 3.0, absorption=0.15, sample_rate=48000)
+    rir = libsonare.synthesize_rir(
+        length_m=7.0, width_m=5.0, height_m=3.0, absorption=0.15, sample_rate=48000
+    )
     est = libsonare.estimate_room(
         rir.rir, sample_rate=48000, mode="impulseResponse", min_decay_db=25.0
     )
@@ -727,9 +757,9 @@ def test_an_unknown_preset_or_mode_name_is_refused_naming_the_valid_set() -> Non
 @acoustic
 def test_room_geometry_from_estimate_feeds_synthesize_rir() -> None:
     rir = libsonare.synthesize_rir(
-        7.0,
-        5.0,
-        3.0,
+        length_m=7.0,
+        width_m=5.0,
+        height_m=3.0,
         source=(1.5, 1.0, 1.2),
         listener=(5.0, 4.0, 1.7),
         absorption=0.15,
@@ -759,9 +789,9 @@ def test_room_geometry_from_estimate_feeds_synthesize_rir() -> None:
     options = dict(max_sec=0.1, ism_order=2, sample_rate=48000)
     mapped = libsonare.synthesize_rir(**geometry, **options)
     by_hand = libsonare.synthesize_rir(
-        estimate.length_m,
-        estimate.width_m,
-        estimate.height_m,
+        length_m=estimate.length_m,
+        width_m=estimate.width_m,
+        height_m=estimate.height_m,
         source=(1.0, 1.0, 1.2),
         listener=(3.0, 2.0, 1.7),
         band_absorption=estimate.band_absorption,

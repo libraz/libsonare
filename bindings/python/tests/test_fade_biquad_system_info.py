@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
+import json
+
 import numpy as np
 import pytest
 
 import libsonare
-from libsonare import SonareValueError
+from libsonare import SonareValueError, _analysis_music
 
 from ._helpers import LIB_AVAILABLE, sine
 
@@ -86,6 +89,30 @@ class TestBiquadFilter:
 class TestSystemInfo:
     def test_reports_the_three_sections(self) -> None:
         info = libsonare.system_info()
-        assert isinstance(info, dict)
-        assert {"cpu", "memory", "parallel"} <= set(info)
-        assert isinstance(info["parallel"]["enabled"], bool)
+        assert isinstance(info, libsonare.SystemInfo)
+        assert isinstance(info.parallel.enabled, bool)
+        assert info.parallel.workers >= 1
+        assert isinstance(info.parallel.strategy, str)
+        for count in (info.cpu.logical_cores, info.cpu.physical_cores):
+            assert count is None or count >= 1
+        for size in (info.memory.total_gb, info.memory.available_gb):
+            assert size is None or size > 0.0
+
+    def test_is_a_frozen_record(self) -> None:
+        info = libsonare.system_info()
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            info.cpu = info.cpu  # type: ignore[misc]
+
+    def test_an_unreported_fact_is_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        document = {"parallel": {"enabled": False, "workers": 1, "strategy": "serial"}}
+        monkeypatch.setattr(_analysis_music, "_call_string", lambda _function: json.dumps(document))
+        info = libsonare.system_info()
+        assert info.cpu == libsonare.SystemInfoCpu(logical_cores=None, physical_cores=None)
+        assert info.memory == libsonare.SystemInfoMemory(total_gb=None, available_gb=None)
+
+    def test_a_malformed_document_is_invalid_format(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        document = {"parallel": {"enabled": False, "strategy": "serial"}}
+        monkeypatch.setattr(_analysis_music, "_call_string", lambda _function: json.dumps(document))
+        with pytest.raises(libsonare.SonareError, match="system info workers") as caught:
+            libsonare.system_info()
+        assert caught.value.code == libsonare.ErrorCode.INVALID_FORMAT

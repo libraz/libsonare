@@ -22,6 +22,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any, NoReturn, cast
 
 from ._cli_common import (
+    _STANDARD_STREAM_PREDICATE,
     EXIT_USAGE,
     _cli_mode_names,
     _numeric_params_refusal,
@@ -138,6 +139,13 @@ class _ContractArgumentParser(argparse.ArgumentParser):
         through the parser as a usage failure.
         """
         option = _canonical_option_string(action) if action.option_strings else action.dest
+        if (
+            arg_string == "-"
+            and not isinstance(action, argparse._SubParsersAction)
+            and (not action.option_strings or _option_type(action, option.lstrip("-")) == "path")
+        ):
+            subject = option if action.option_strings else (action.metavar or action.dest)
+            raise argparse.ArgumentError(None, f"argument {subject}: {_STANDARD_STREAM_PREDICATE}")
         try:
             value = super()._get_value(action, arg_string)
         except argparse.ArgumentError as exc:

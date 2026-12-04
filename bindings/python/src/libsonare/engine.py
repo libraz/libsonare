@@ -71,6 +71,7 @@ from ._errors import (
 from ._facade import rebind_facade_exports as _rebind_facade_exports
 from ._mixing import StripRef
 from ._narrowing import _narrow_double, _resolve_zero_default
+from ._project_model import ProjectTempoSegment, ProjectTimeSignatureSegment, _segment_fields
 from ._runtime import (
     _METER_SEGMENT_KEYS,
     _TEMPO_SEGMENT_KEYS,
@@ -82,7 +83,6 @@ from ._runtime import (
     _curve_value,
     _get_lib,
     _int_refusal,
-    _mapping_keys,
     _max_block_size,
     _narrow_int,
     _optional_positive_int,
@@ -173,7 +173,11 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
         # Page providers the published clips read from, kept alive by clip id.
         self._clip_page_providers: dict[int, list[ClipPageProvider]] = {}
         self.prepare(
-            sample_rate, max_block_size, command_capacity, telemetry_capacity, max_channels
+            sample_rate,
+            max_block_size,
+            command_capacity=command_capacity,
+            telemetry_capacity=telemetry_capacity,
+            max_channels=max_channels,
         )
 
     @_entry("RealtimeEngine.close")
@@ -228,6 +232,7 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
         self,
         sample_rate: int,
         max_block_size: int | None = None,
+        *,
         command_capacity: int | None = None,
         telemetry_capacity: int | None = None,
         max_channels: int | None = None,
@@ -443,7 +448,7 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
     @_entry("RealtimeEngine.set_tempo_segments")
     def set_tempo_segments(
         self,
-        segments: Sequence[Mapping[str, float]],
+        segments: Sequence[Mapping[str, float] | ProjectTempoSegment],
     ) -> None:
         """Install a tempo map from ramp segments.
 
@@ -457,8 +462,12 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
         count = len(rows)
         c_segments = (_ffi_project.SonareProjectTempoSegment * count)() if count else None
         for i, seg in enumerate(rows):
-            fields = _mapping_keys(
-                seg, _TEMPO_SEGMENT_KEYS, f"segments[{i}]", required=_TEMPO_SEGMENT_REQUIRED
+            fields = _segment_fields(
+                seg,
+                ProjectTempoSegment,
+                _TEMPO_SEGMENT_KEYS,
+                f"segments[{i}]",
+                _TEMPO_SEGMENT_REQUIRED,
             )
             start_ppq = _narrow_double(fields["start_ppq"], f"segments[{i}].start_ppq")
             bpm = _narrow_double(fields["bpm"], f"segments[{i}].bpm")
@@ -475,7 +484,7 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
     @_entry("RealtimeEngine.set_time_signature_segments")
     def set_time_signature_segments(
         self,
-        segments: Sequence[Mapping[str, float]],
+        segments: Sequence[Mapping[str, float] | ProjectTimeSignatureSegment],
     ) -> None:
         """Install a time-signature map.
 
@@ -489,8 +498,12 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
         # narrowing sees each caller value; int() truncated 4.5 onto the legal 4,
         # which the core's positive-signature check then accepts as written.
         for i, seg in enumerate(rows):
-            fields = _mapping_keys(
-                seg, _METER_SEGMENT_KEYS, f"segments[{i}]", required=_METER_SEGMENT_KEYS
+            fields = _segment_fields(
+                seg,
+                ProjectTimeSignatureSegment,
+                _METER_SEGMENT_KEYS,
+                f"segments[{i}]",
+                _METER_SEGMENT_KEYS,
             )
             c_segments[i].start_ppq = _narrow_double(
                 fields["start_ppq"], f"segments[{i}].start_ppq"
@@ -516,7 +529,7 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
         return int(out.value)
 
     @_entry("RealtimeEngine.set_loop")
-    def set_loop(self, start_ppq: float, end_ppq: float, enabled: bool = True) -> None:
+    def set_loop(self, start_ppq: float, end_ppq: float, *, enabled: bool = True) -> None:
         """Set the loop region and whether it is enabled.
 
         A loop wrap, seek or stop sends note-offs plus CC64=0, CC121, CC123 and a

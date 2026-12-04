@@ -20,7 +20,7 @@ from ._helpers import LIB_AVAILABLE, raises_coded, sine
 
 pytestmark = pytest.mark.skipif(not LIB_AVAILABLE, reason="libsonare shared library not available")
 
-# Members that need a positional argument; everything else on Audio is either
+# Members that need an argument; everything else on Audio is either
 # a property or fully defaulted, so the table stays this short.
 _REQUIRED_ARGS: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] = {
     "resample": ((22050,), {}),
@@ -28,6 +28,7 @@ _REQUIRED_ARGS: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] = {
     "pitch_correct_to_midi": ((60.0, 62.0), {}),
     "pitch_shift": ((2.0,), {}),
     "time_stretch": ((1.5,), {}),
+    "note_stretch": ((), {"stretch_ratio": 1.5}),
 }
 
 # close() is the teardown entry point itself and must stay callable (and a

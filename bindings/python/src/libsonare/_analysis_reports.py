@@ -45,6 +45,7 @@ from ._runtime import (
     _measured_level,
     _narrow_int,
     _optional_from_c_float_array,
+    _ordinal_token,
     _to_c_float,
     _to_c_float_array,
     _to_c_int,
@@ -70,6 +71,8 @@ from .types import (
 # MusicAnalyzerConfig::meter_candidate_numerators, so a default-argument
 # analyze() reproduces the native default rather than a Python-side guess.
 _DEFAULT_METER_CANDIDATE_NUMERATORS = (3, 4, 6)
+# Groove types in the C enum's ordinal order.
+_GROOVE_TYPES = ("straight", "shuffle", "swing")
 
 
 def _music_analyze_options(
@@ -589,6 +592,7 @@ def estimate_meter(
 def analyze_bpm(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     bpm_min: float | None = None,
     bpm_max: float | None = None,
     n_fft: int = 2048,
@@ -643,6 +647,7 @@ def analyze_bpm(
 def analyze_impulse_response(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     n_octave_bands: int = 6,
     min_decay_db: float = 30.0,
 ) -> AcousticResult:
@@ -698,6 +703,7 @@ def analyze_impulse_response(
 def detect_acoustic(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     n_octave_bands: int = 6,
     n_third_octave_subbands: int = 24,
     min_decay_db: float = 30.0,
@@ -743,6 +749,7 @@ def detect_acoustic(
 def analyze_rhythm(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     bpm_min: float | None = None,
     bpm_max: float | None = None,
     start_bpm: float = 120.0,
@@ -779,7 +786,6 @@ def analyze_rhythm(
         ctypes.byref(out),
     )
     _check(rc)
-    groove_names = {0: "straight", 1: "shuffle", 2: "swing"}
     try:
         return RhythmResult(
             bpm=_measured(out.bpm),
@@ -788,7 +794,7 @@ def analyze_rhythm(
                 denominator=int(out.time_signature.denominator),
                 confidence=float(out.time_signature.confidence),
             ),
-            groove_type=groove_names.get(int(out.groove_type), "straight"),
+            groove_type=_ordinal_token(int(out.groove_type), _GROOVE_TYPES, "groove type"),
             syncopation=_measured(out.syncopation),
             pattern_regularity=_measured(out.pattern_regularity),
             tempo_stability=_measured(out.tempo_stability),
@@ -803,6 +809,7 @@ def analyze_rhythm(
 def analyze_dynamics(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     window_sec: float = 0.4,
     hop_length: int = 512,
     compression_threshold_db: float = 6.0,
@@ -844,6 +851,7 @@ def analyze_dynamics(
 def analyze_timbre(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     n_mels: int = 128,

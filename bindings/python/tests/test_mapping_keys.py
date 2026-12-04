@@ -26,7 +26,7 @@ def _refuses(
     call: Callable[[dict[str, object]], object], good: Mapping[str, object], key: str
 ) -> None:
     call(dict(good))
-    with pytest.raises(SonareValueError, match=rf"unknown key [^ ]*\b{re.escape(key)}\b"):
+    with pytest.raises(TypeError, match=rf"unknown key [^ ]*\b{re.escape(key)}\b"):
         call({**good, key: 1})
 
 
@@ -51,7 +51,7 @@ def test_a_non_mapping_descriptor_is_a_type_error() -> None:
 
 
 def test_unknown_key_refusal_lists_expected_keys_in_sorted_order() -> None:
-    with pytest.raises(SonareValueError) as caught:
+    with pytest.raises(TypeError) as caught:
         _mapping_keys({"wrong": 1}, ("z", "a", "b"), "segments[2]")
     assert str(caught.value) == "unknown key segments[2].wrong (expected a, b, z)"
 
@@ -119,7 +119,7 @@ def _requires(
 ) -> None:
     call(dict(good))
     missing = {k: v for k, v in good.items() if k != key}
-    with pytest.raises(SonareValueError, match=rf"(^|: ){re.escape(path)} must be given$"):
+    with pytest.raises(TypeError, match=rf"(^|: ){re.escape(path)} must be given$"):
         call(missing)
 
 
@@ -180,7 +180,7 @@ def test_an_external_stem_takes_one_spelling_and_a_layout_token() -> None:
     try:
         stem = {"name": "vox", "layout": "mono", "planar_samples": [[0.0] * 64], "role": "vocals"}
         before = project.to_json()
-        with pytest.raises(SonareValueError, match=r"unknown key stems\[0\]\.channels \(expected "):
+        with pytest.raises(TypeError, match=r"unknown key stems\[0\]\.channels \(expected "):
             project.import_external_stems(48000, [{**stem, "channels": stem["planar_samples"]}])
         # A channel count is not the layout token, and a near spelling lists the tokens.
         with pytest.raises(TypeError, match=r"stems\[0\]\.layout must be one of mono, stereo"):

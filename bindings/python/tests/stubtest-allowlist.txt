@@ -5,7 +5,6 @@ libsonare\.types  # Annotated implementation ships no separate stub.
 
 libsonare\.analyzer\.BiquadFilterType  # mypy models multi-value Literal as a union; the runtime object has Literal origin.
 libsonare\.analyzer\.NormalizeMode  # mypy models multi-value Literal as a union; the runtime object has Literal origin.
-libsonare\.analyzer\.mastering_insert_timing  # The runtime sentinel default is refused; the overload models required sample_rate.
 libsonare\.audio\.Audio\.__del__  # Python invokes this finalizer; it is not a public method.
 libsonare\.engine\.RealtimeEngine\.__del__  # Python invokes this finalizer; it is not a public method.
 libsonare\.vocal_edit\.VocalFormantMode  # mypy models multi-value Literal as a union; the runtime object has Literal origin.

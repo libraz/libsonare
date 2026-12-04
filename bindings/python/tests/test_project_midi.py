@@ -527,6 +527,21 @@ def test_midi_route_absent_filters_mean_any_and_a_negative_is_refused() -> None:
             ls.midi_route_events(events, {key: 16})
 
 
+def test_midi_route_refuses_an_undeclared_config_key_by_name() -> None:
+    events = [ls.midi_cc(0.0, 0, 2, 1, 64), ls.midi_cc(0.1, 0, 5, 1, 20)]
+    with pytest.raises(TypeError, match=r"unknown key config\.bogus"):
+        ls.midi_route_events(events, {"bogus": 1})  # type: ignore[dict-item]
+    with pytest.raises(TypeError, match=r"unknown key config\.filterChannel"):
+        ls.midi_route_events(events, {"filterChannel": 2})
+    with pytest.raises(TypeError, match="config must be a mapping"):
+        ls.midi_route_events(events, [("filter_channel", 2)])  # type: ignore[arg-type]
+    # Every declared key is read without a refusal.
+    routed = ls.midi_route_events(
+        events, {"filter_group": 0, "filter_channel": 2, "remap_channel": 3, "thru": 1}
+    )
+    assert routed.overflowed is False
+
+
 def test_midi_route_preserves_sysex_and_absent_payloads() -> None:
     payload = bytes([0xF0, 0x00, 0x7D, 0xF7])
     events = [
@@ -885,11 +900,28 @@ def test_project_import_smf_preserves_salvaged_truncation() -> None:
 @pytest.mark.parametrize(
     ("config", "message"),
     [
-        (
-            {"transpose_semitones": 12},
-            "unknown key config.transpose_semitones (expected ",
-        ),
+        ({"transpose_semitones": 12}, "unknown key config.transpose_semitones (expected "),
         ({"transposeSemitone": 12}, "unknown key config.transposeSemitone"),
+    ],
+    ids=["earlier_spelling", "unknown_key"],
+)
+def test_an_undeclared_midi_fx_config_key_is_a_shape_refusal(
+    config: dict[str, object], message: str
+) -> None:
+    project = Project()
+    try:
+        clip = project.add_midi_clip(0.0, 4.0).clip_id
+        with pytest.raises(TypeError, match=re.escape(message)):
+            project.preview_midi_fx_count(clip, config)
+        with pytest.raises(TypeError, match=re.escape(message)):
+            project.bake_midi_fx(clip, config)
+    finally:
+        project.close()
+
+
+@pytest.mark.parametrize(
+    ("config", "message"),
+    [
         ({"velocityScale": float("nan")}, None),
         ({"velocityGamma": 0.0}, "config.velocityGamma must be > 0"),
         (
@@ -899,8 +931,6 @@ def test_project_import_smf_preserves_salvaged_truncation() -> None:
         ({"humanizeVelocity": 200}, "config.humanizeVelocity must be an integer in [0, 127]"),
     ],
     ids=[
-        "earlier_spelling",
-        "unknown_key",
         "non_finite_value",
         "velocity_gamma",
         "quantize_strength",

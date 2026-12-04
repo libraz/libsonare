@@ -242,6 +242,7 @@ def _pitch_result(out: SonarePitchResult) -> PitchResult:
 def pitch_yin(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     frame_length: int = 2048,
     hop_length: int = 512,
     f0_min_hz: float = 65.0,
@@ -290,6 +291,7 @@ def pitch_yin(
 def pitch_pyin(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     frame_length: int = 2048,
     hop_length: int = 512,
     f0_min_hz: float = 65.0,

@@ -35,6 +35,7 @@ from ._runtime import (
     _check,
     _get_lib,
     _ordinal_token,
+    _to_c_byte_array,
     _validate_samples,
 )
 from ._vocal_edit_model import _VOCAL_REASONS, VocalReason
@@ -171,15 +172,6 @@ def _write_digest(destination: Any, digest: bytes) -> None:
         destination[index] = byte
 
 
-def _byte_buffer(value: bytes | bytearray | memoryview, name: str) -> bytes:
-    if not isinstance(value, (bytes, bytearray, memoryview)):
-        raise _refuse_type(f"{name} must be bytes-like")
-    try:
-        return bytes(value)
-    except (BufferError, TypeError, ValueError) as exc:
-        raise _refuse_type(f"{name} must be bytes-like") from exc
-
-
 def _project_handle(project: Project) -> ctypes.c_void_p:
     return project._require_handle()
 
@@ -285,8 +277,8 @@ def _apply_project_vocal_edit(
     start = _narrow_int(rendered_start_sample, "rendered_start_sample", _INT64_MIN, _INT64_MAX)
     if start != 0:
         raise _refuse("rendered_start_sample must be zero for the v1 Project vocal API")
-    sve1_bytes = _byte_buffer(sve1, "sve1")
-    if not sve1_bytes:
+    sve1_buffer, sve1_size = _to_c_byte_array(sve1, "sve1")
+    if not sve1_size:
         raise _refuse("sve1 must not be empty")
     token = _token_to_c(render_token)
     if token.draft_id != 0 or token.generation != 0:
@@ -314,9 +306,8 @@ def _apply_project_vocal_edit(
     desc.rendered_sample_rate = rendered_rate
     desc.rendered_start_sample = start
     desc.render_token = token
-    sve1_buffer = (ctypes.c_uint8 * len(sve1_bytes)).from_buffer_copy(sve1_bytes)
     desc.sve1 = ctypes.cast(sve1_buffer, ctypes.POINTER(ctypes.c_uint8))
-    desc.sve1_size = len(sve1_bytes)
+    desc.sve1_size = sve1_size
     result = SonareProjectVocalEditApplyResult()
     _check(
         lib.sonare_project_apply_vocal_edit(handle, ctypes.byref(desc), ctypes.byref(result)),

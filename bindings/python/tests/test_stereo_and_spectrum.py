@@ -70,10 +70,10 @@ def test_metering_scope_max_points_folds_into_primary() -> None:
     # Passing max_points bounds the point count; omitting it is the per-sample call.
     left = _sine(440.0, 0.1)
     max_points = 64
-    vs = libsonare.metering_vectorscope(left, left, SR, max_points)
+    vs = libsonare.metering_vectorscope(left, left, SR, max_points=max_points)
     assert vs.mid.shape[0] <= max_points
 
-    ps = libsonare.metering_phase_scope(left, left, SR, max_points)
+    ps = libsonare.metering_phase_scope(left, left, SR, max_points=max_points)
     assert ps.radius.shape[0] <= max_points
 
     # An omitted max_points is the per-sample call: one point per input sample.
@@ -82,8 +82,8 @@ def test_metering_scope_max_points_folds_into_primary() -> None:
     assert full_vs.mid.shape == left.shape
     assert full_ps.radius.shape == left.shape
     # A max_points of the buffer length or more is the same per-sample result.
-    big_vs = libsonare.metering_vectorscope(left, left, SR, left.shape[0] + 10)
-    big_ps = libsonare.metering_phase_scope(left, left, SR, left.shape[0] + 10)
+    big_vs = libsonare.metering_vectorscope(left, left, SR, max_points=left.shape[0] + 10)
+    big_ps = libsonare.metering_phase_scope(left, left, SR, max_points=left.shape[0] + 10)
     assert np.array_equal(big_vs.mid, full_vs.mid)
     assert np.array_equal(big_vs.side, full_vs.side)
     assert np.array_equal(big_ps.radius, full_ps.radius)
@@ -101,7 +101,7 @@ def test_a_non_positive_max_points_is_refused(fn: Any, max_points: int) -> None:
     """Full resolution is spelled by omission; the C entry's 0 is not a point count."""
     left = _sine(440.0, 0.1)
     with pytest.raises(libsonare.SonareValueError, match="max_points"):
-        fn(left, left, SR, max_points)
+        fn(left, left, SR, max_points=max_points)
 
 
 def test_metering_phase_scope_populates_summary_stats() -> None:

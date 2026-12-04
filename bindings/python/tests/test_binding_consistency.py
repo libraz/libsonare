@@ -517,7 +517,9 @@ def test_public_analysis_and_catalog_helpers_return_usable_values() -> None:
     chromagram = chroma(samples, sample_rate, n_fft=1024, hop_length=256)
     assert chromagram.features.shape[0] == 12
     assert chromagram.features.shape[1] > 0
-    tempogram = cyclic_tempogram([abs(sample) for sample in samples], sample_rate, 256, 128)
+    tempogram = cyclic_tempogram(
+        [abs(sample) for sample in samples], sample_rate, hop_length=256, win_length=128
+    )
     assert tempogram.shape[1] > 0
     assert tempogram.shape[0] == 60
 

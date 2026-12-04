@@ -111,7 +111,7 @@ def test_project_and_engine_insert_parameter_refusals_name_the_scene_path() -> N
             lambda: engine.set_strip("master", {"id": "s", "inserts": [insert]}),
             lambda: engine.set_bus_strip(1, {"id": "s", "inserts": [insert]}),
         ):
-            with pytest.raises(SonareValueError) as engine_refusal:
+            with pytest.raises(TypeError) as engine_refusal:
                 call()
             assert str(engine_refusal.value).endswith(
                 f"unknown key settings.inserts[0].params.drive {expected}"
@@ -141,9 +141,8 @@ def test_engine_strip_setters_refuse_an_unknown_key() -> None:
             lambda: engine.set_strip(10, scene_strip(_TYPO_STRIP)),
             lambda: engine.set_strip("master", scene_strip(_TYPO_STRIP)),
         ):
-            with pytest.raises(SonareValueError) as refused:
+            with pytest.raises(TypeError) as refused:
                 call()
-            assert refused.value.code == int(ErrorCode.INVALID_PARAMETER)
             assert "unknown key settings.faderDB" in str(refused.value)
         annotated = '{"$schema":"s","version":2,"strips":[{"id":"s","faderDb":-3,"x-t":1}]}'
         engine.set_strip(10, scene_strip(annotated))

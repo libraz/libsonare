@@ -57,7 +57,9 @@ def test_sound_font_uri_helper_names_its_argument_without_loading_the_library() 
         _sound_font_uri("memory://font\x00truncated")
     with pytest.raises(SonareValueError, match="must contain well-formed Unicode"):
         _sound_font_uri("\ud800")
-    with pytest.raises(TypeError, match="Project.load_sound_font: data must be bytes-like"):
+    with pytest.raises(
+        TypeError, match="Project.load_sound_font: data must be bytes, bytearray or memoryview"
+    ):
         _ProjectRenderMixin.load_sound_font(object(), 1)  # type: ignore[arg-type]
 
 

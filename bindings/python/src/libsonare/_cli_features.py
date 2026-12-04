@@ -167,7 +167,7 @@ def cmd_meter(args: argparse.Namespace) -> int:
                 {
                     "peak_db": peak,
                     "rms_db": rms,
-                    "crest_factor_db": crest,
+                    "crest_factor_db": _absent_if_none(crest),
                     "true_peak_db": true_peak,
                     "clipping_ratio": clipping_ratio,
                     "silence_ratio": silence,
@@ -261,8 +261,6 @@ def cmd_dynamic_range(args: argparse.Namespace) -> int:
 
 def _load_reference(args: argparse.Namespace, sample_rate: int, length: int) -> Sequence[float]:
     """The reference channel, which has to match the input's rate and length."""
-    if not args.reference:
-        raise ValueError("--reference is required")
     samples, reference_rate = _decode_mono(args.reference)
     if reference_rate != sample_rate:
         raise ValueError("reference sample rate must match input sample rate")

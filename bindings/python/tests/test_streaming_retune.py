@@ -15,7 +15,7 @@ import math
 import numpy as np
 import pytest
 
-from libsonare import SonareError, SonareValueError, StreamingRetune
+from libsonare import SonareError, SonareValueError, StreamingRetune, StreamingRetuneAppliedConfig
 
 SR = 48000
 BLOCK = 512
@@ -32,7 +32,9 @@ def test_streaming_retune_lifecycle() -> None:
         retune.prepare(SR, BLOCK)
         assert retune.grain_size_samples == 512
         assert retune.latency_samples == 512
-        assert retune.config() == {"pitch_semitones": 12.0, "mix": 1.0, "grain_size_samples": 512}
+        assert retune.config() == StreamingRetuneAppliedConfig(
+            pitch_semitones=12.0, mix=1.0, grain_size_samples=512
+        )
         retune.reset()
         assert retune.grain_size_samples == 512
 
@@ -47,11 +49,11 @@ def test_streaming_retune_applies_grain_requested_after_prepare() -> None:
     with StreamingRetune() as retune:
         retune.prepare(SR, BLOCK)
         derived = retune.grain_size_samples
-        assert retune.config()["grain_size_samples"] is None
+        assert retune.config().grain_size_samples is None
         retune.set_config(grain_size_samples=512)
         # Structural: config() reports the configured grain at once, and the
         # grain in use follows at the next prepare.
-        assert retune.config()["grain_size_samples"] == 512
+        assert retune.config().grain_size_samples == 512
         assert retune.grain_size_samples == derived
         retune.prepare(SR, BLOCK)
         assert retune.grain_size_samples == 512
@@ -61,8 +63,12 @@ def test_streaming_retune_config_round_trips_through_set_config() -> None:
     with StreamingRetune(pitch_semitones=3.0) as retune:
         retune.prepare(SR, BLOCK)
         before = retune.config()
-        assert before["grain_size_samples"] is None
-        retune.set_config(**before)  # type: ignore[arg-type]
+        assert before.grain_size_samples is None
+        retune.set_config(
+            pitch_semitones=before.pitch_semitones,
+            mix=before.mix,
+            grain_size_samples=before.grain_size_samples,
+        )
         assert retune.config() == before
         with pytest.raises(
             SonareValueError,
@@ -73,7 +79,7 @@ def test_streaming_retune_config_round_trips_through_set_config() -> None:
 
 
 def test_streaming_retune_rederives_grain_after_an_unrelated_set_config() -> None:
-    # set_config seeded every field from config(), and config()["grain_size_samples"] is
+    # set_config seeded every field from config(), and config().grain_size_samples is
     # the EFFECTIVE grain once prepared -- so touching any other control froze
     # the 0 "derive from the sample rate" sentinel into a literal, and a host
     # re-preparing at 22.05 kHz kept the 48 kHz grain: double the latency and
@@ -96,8 +102,8 @@ def test_streaming_retune_set_config_keeps_unmentioned_keywords() -> None:
         retune.prepare(SR, BLOCK)
         retune.set_config(mix=0.75)
         config = retune.config()
-        assert config["pitch_semitones"] == pytest.approx(5.0)
-        assert config["mix"] == pytest.approx(0.75)
+        assert config.pitch_semitones == pytest.approx(5.0)
+        assert config.mix == pytest.approx(0.75)
 
 
 def test_streaming_retune_shifts_pitch_without_mutating_the_input() -> None:
@@ -187,6 +193,6 @@ def test_streaming_retune_refuses_a_control_that_is_not_a_number(field: str, val
 @pytest.mark.parametrize("grain", [4, 8192])
 def test_streaming_retune_runs_at_the_grain_it_was_given(grain: int) -> None:
     with StreamingRetune(grain_size_samples=grain) as retune:
-        assert retune.config()["grain_size_samples"] == grain
+        assert retune.config().grain_size_samples == grain
         retune.prepare(SR, BLOCK)
         assert retune.grain_size_samples == grain

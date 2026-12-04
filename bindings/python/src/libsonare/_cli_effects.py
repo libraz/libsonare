@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -27,6 +28,7 @@ from ._cli_common import (
     _mean_abs,
     _note_output_fit,
     _OutputFit,
+    _read_cli_input_text,
     _resample,
     _strict_json_dumps,
     _voice_set_refusal,
@@ -633,9 +635,7 @@ def cmd_voice_change(args: argparse.Namespace) -> int:
 
         preset: str | dict[str, Any]
         if preset_json:
-            with open(preset_json, encoding="utf-8") as fh:
-                document = fh.read()
-            preset = _VoicePresetDocument(document)
+            preset = _VoicePresetDocument(_read_cli_input_text(preset_json))
         elif preset_pack:
             assert preset_id is not None  # a pack without --preset was refused above
             preset = _load_voice_preset_pack(preset_pack, preset_id)
@@ -730,8 +730,7 @@ def cmd_voice_preset_validate(args: argparse.Namespace) -> int:
             text_or_preset = _apply_voice_sets(preset, args.set, provenance=writes)
             text = json.dumps(text_or_preset)
         else:
-            with open(path, encoding="utf-8") as fh:
-                text = fh.read()
+            text = _read_cli_input_text(path)
             text_or_preset = _apply_voice_sets(text, args.set, provenance=writes)
             text = (
                 json.dumps(text_or_preset) if isinstance(text_or_preset, dict) else text_or_preset
@@ -745,16 +744,16 @@ def cmd_voice_preset_validate(args: argparse.Namespace) -> int:
     if args.set and isinstance(text_or_preset, dict):
         with _cli_voice_set_subjects(writes, text_or_preset) as mapper:
             result = validate_realtime_voice_changer_preset_json(text)
-            if not result.get("ok"):
+            if not result.ok:
                 rendered = _render_as_given(_get_lib(), None, None)
                 mapped_override = mapper.matched
                 if mapped_override and rendered is not None:
-                    result = {**result, "error": rendered[0]}
+                    result = dataclasses.replace(result, error=rendered[0])
     else:
         result = validate_realtime_voice_changer_preset_json(text)
-    normalized = result.get("normalizedJson")
-    if not result.get("ok") or not normalized:
-        error = str(result.get("error", "invalid voice preset"))
+    normalized = result.normalized_json
+    if not result.ok or not normalized:
+        error = result.error or "invalid voice preset"
         payload = {"ok": False, "error": error}
         if args.json:
             print(_strict_json_dumps(payload))

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, cast
 
@@ -26,6 +25,7 @@ from ._cli_common import (
     _parse_kv_params,
     _print_unreconstructed_runs,
     _read_audio_bounded,
+    _read_cli_input_text,
     _strict_json_dumps,
     _write_mastering_output,
 )
@@ -172,17 +172,15 @@ def _assistant_params_from_args(
     return params
 
 
-def _chain_config_document(raw: str) -> dict[str, Any]:
-    """Read a chain config document, from JSON text or a file path, as flat parameter paths.
+def _chain_config_document(path: str) -> dict[str, Any]:
+    """Read the chain config file ``--chain-config`` names, as flat parameter paths.
 
-    The library reads the document, so a refused one is an invalid format, as on the native CLI.
+    The library reads the document, so a refused one is an invalid format, as on the native CLI;
+    a path that cannot be opened is file-not-found.
     """
     from . import mastering_chain_config_from_json
 
-    if os.path.isfile(raw):
-        with open(raw, encoding="utf-8") as fh:
-            raw = fh.read()
-    return _chain_config_paths(mastering_chain_config_from_json(raw))
+    return _chain_config_paths(mastering_chain_config_from_json(_read_cli_input_text(path)))
 
 
 def _mastering_chain_payload(
@@ -537,7 +535,7 @@ def cmd_mastering_normalize_loudness(args: argparse.Namespace) -> int:
     else:
         from .audio import Audio
 
-        result = Audio.from_buffer(samples, sr).mastering(
+        result = Audio.from_buffer(samples, sr).mastering_normalize_loudness(
             target_lufs=getattr(args, "target_lufs", -14.0),
             ceiling_dbtp=getattr(args, "ceiling_dbtp", -1.0),
             true_peak_oversample=getattr(args, "true_peak_oversample", 4),
@@ -933,7 +931,8 @@ def _parse_streaming_platforms(text: str, subject: str) -> list[dict[str, Any]]:
                     "ceiling_dbtp": _streaming_platform_number(entry, where, "ceiling_dbtp"),
                 }
             )
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
+        # A record key refusal is a shape refusal in the library; the CLI reports both alike.
         message = str(exc)
         if subject == "argument --platforms" and (
             message.startswith("unknown key --platforms ") or message.startswith("--platforms ")
@@ -959,8 +958,9 @@ def cmd_mastering_streaming(args: argparse.Namespace) -> int:
 
     samples, sr = _load_audio(args.file)
     if args.platforms_file:
-        with open(args.platforms_file, encoding="utf-8") as fh:
-            records = _parse_streaming_platforms(fh.read(), "--platforms-file")
+        records = _parse_streaming_platforms(
+            _read_cli_input_text(args.platforms_file), "--platforms-file"
+        )
     else:
         records = _parse_streaming_platforms(args.platforms or "", "argument --platforms")
     platforms = cast("list[StreamingPlatform] | None", records or None)

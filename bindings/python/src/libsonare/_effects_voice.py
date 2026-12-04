@@ -6,7 +6,6 @@ import contextlib
 import ctypes
 import dataclasses
 import functools
-import json
 import operator
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal, SupportsIndex, TypeAlias, cast, get_args
@@ -29,6 +28,7 @@ from ._runtime import (
     _bool_flag,
     _check,
     _check_realtime,
+    _finite_json_arg,
     _from_c_float_array,
     _get_lib,
     _joined_names,
@@ -110,6 +110,7 @@ def _enum_name(field: str, ordinal: int) -> str:
 def voice_change(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     pitch_semitones: float = 0.0,
     formant_factor: float = 1.0,
     formant_mode: FormantMode = "relative",
@@ -183,7 +184,7 @@ def _voice_config_to_json(config: object) -> bytes:
         _token_ordinal(config, _VOICE_PRESET_IDS, "config")
         return _utf8_arg(config, "config")
     if isinstance(config, Mapping):
-        return _utf8_arg(json.dumps(dict(config), separators=(",", ":")), "config")
+        return _finite_json_arg(dict(config), "config")
     raise _refuse_type(
         "config must be a preset id or a mapping (parse JSON text with json.loads first)"
     )
@@ -393,8 +394,7 @@ class RealtimeVoiceChanger:
         length raises ``SonareValueError``. With an external carrier configured and
         none given, the call raises ``SonareError`` (invalid state) and writes nothing.
 
-        Returns a ``numpy.ndarray`` of dtype ``float32`` (changed from
-        ``list[float]`` in the prior implementation). The realtime path is
+        Returns a ``numpy.ndarray`` of dtype ``float32``. The realtime path is
         zero-copy: each ``max_block_size`` block aliases the input/output
         numpy buffers as ``c_float*`` via ``ctypes.from_buffer``, so the
         per-block Python overhead is independent of block size.
@@ -624,10 +624,8 @@ def realtime_voice_changer_render(
     is flushed and the leading pre-roll is dropped — so the result is time-aligned
     with the input rather than shifted by the chain latency.
 
-    Returns a ``numpy.ndarray`` of dtype ``float32`` (changed from
-    ``list[float]`` in the prior implementation). ``len(result)`` still
-    equals ``len(samples)`` so existing length-based assertions keep
-    working.
+    Returns a ``numpy.ndarray`` of dtype ``float32`` whose length equals
+    ``len(samples)``.
     """
     num_channels = _narrow_int(num_channels, "num_channels", 1, 2)
     in_buf = _validate_samples(samples)
@@ -679,9 +677,23 @@ def realtime_voice_changer_preset_json(name: str) -> str:
             lib.sonare_free_string(out)
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class RealtimeVoiceChangerValidatePresetJsonResult:
+    """Verdict of :func:`validate_realtime_voice_changer_preset_json`."""
+
+    ok: bool
+    """Whether the document was accepted."""
+    normalized_json: str | None = None
+    """The document with defaults filled in; present when ``ok``."""
+    error: str | None = None
+    """Why the document was refused; present when not ``ok``."""
+
+
 @_entry("validate_realtime_voice_changer_preset_json")
-def validate_realtime_voice_changer_preset_json(document: str) -> dict[str, object]:
-    """Validate a preset JSON text; return the verdict as a dict rather than raising."""
+def validate_realtime_voice_changer_preset_json(
+    document: str,
+) -> RealtimeVoiceChangerValidatePresetJsonResult:
+    """Validate a preset JSON text; return the verdict rather than raising."""
     lib = _get_lib()
     normalized = ctypes.c_char_p()
     error = ctypes.c_char_p()
@@ -690,13 +702,15 @@ def validate_realtime_voice_changer_preset_json(document: str) -> dict[str, obje
     )
     if rc == SONARE_OK:
         try:
-            return {"ok": True, "normalizedJson": ctypes.string_at(normalized).decode("utf-8")}
+            return RealtimeVoiceChangerValidatePresetJsonResult(
+                ok=True, normalized_json=ctypes.string_at(normalized).decode("utf-8")
+            )
         finally:
             if normalized:
                 lib.sonare_free_string(normalized)
     try:
         message = ctypes.string_at(error).decode("utf-8") if error else "invalid preset JSON"
-        return {"ok": False, "error": message}
+        return RealtimeVoiceChangerValidatePresetJsonResult(ok=False, error=message)
     finally:
         if error:
             lib.sonare_free_string(error)
@@ -793,6 +807,18 @@ def _grain_size_request(grain_size_samples: int | None, name: str) -> int:
             f"in [{_GRAIN_SIZE_MIN}, {_GRAIN_SIZE_MAX}]"
         )
     return value
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class StreamingRetuneAppliedConfig:
+    """The controls :meth:`StreamingRetune.config` reports."""
+
+    pitch_semitones: float
+    """Pitch shift in semitones."""
+    mix: float
+    """Dry/wet blend in [0, 1]."""
+    grain_size_samples: int | None
+    """Configured grain length in samples; ``None`` for the automatic grain."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1283,17 +1309,17 @@ class StreamingRetune:
         return float(pitch_semitones.value), float(mix.value), int(grain_size_samples.value)
 
     @_entry("StreamingRetune.config")
-    def config(self) -> dict[str, float | int | None]:
+    def config(self) -> StreamingRetuneAppliedConfig:
         """The controls as configured; ``grain_size_samples`` is ``None`` when automatic.
 
         The grain in use is :attr:`grain_size_samples`.
         """
         pitch_semitones, mix, grain_size_samples = self._read_config()
-        return {
-            "pitch_semitones": pitch_semitones,
-            "mix": mix,
-            "grain_size_samples": grain_size_samples or None,
-        }
+        return StreamingRetuneAppliedConfig(
+            pitch_semitones=pitch_semitones,
+            mix=mix,
+            grain_size_samples=grain_size_samples or None,
+        )
 
     @property
     def grain_size_samples(self) -> int:

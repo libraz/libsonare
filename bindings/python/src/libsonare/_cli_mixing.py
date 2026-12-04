@@ -20,6 +20,7 @@ import numpy as np
 
 from ._cli_common import (
     _CLI_HOST_CHUNK_FRAMES,
+    _STANDARD_STREAM_PREDICATE,
     _atomic_wav_writer,
     _atomic_write_bytes,
     _audio_array,
@@ -36,6 +37,7 @@ from ._cli_common import (
     _params_keys,
     _parse_kv_params,
     _PcmQuantizer,
+    _read_cli_input_text,
     _resample,
     _strict_json_dumps,
     _write_channel_output,
@@ -153,6 +155,8 @@ def mix_input_refusal(entries: list[str]) -> str | None:
             return f"--input strip id must not be empty: {entry}"
         if not (path if separator else entry):
             return f"--input requires a file path: {entry}"
+        if (path if separator else entry) == "-":
+            return f"argument --input: {_STANDARD_STREAM_PREDICATE}"
     return None
 
 
@@ -175,6 +179,8 @@ def suggest_mix_refusal(args: argparse.Namespace) -> str | None:
             return f"--input track id must not be empty: {entry}"
         if not path:
             return f"--input requires a file path: {entry}"
+        if path == "-":
+            return f"argument --input: {_STANDARD_STREAM_PREDICATE}"
     known = sorted(_PARAM_KEYS.values())
     # One entry per comma, as the native reader splits: a trailing comma adds none.
     items = args.params.split(",")
@@ -433,8 +439,7 @@ def cmd_mix(args: argparse.Namespace) -> int:
     # Resolve the scene JSON from either a file or a built-in preset.
     # The validator has settled that exactly one of the two is given.
     if args.scene is not None:
-        with open(args.scene, encoding="utf-8") as fh:
-            scene_json = fh.read()
+        scene_json = _read_cli_input_text(args.scene)
     else:
         scene_json = json.dumps(mixing_scene_preset(args.preset))
 

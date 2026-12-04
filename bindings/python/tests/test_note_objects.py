@@ -352,13 +352,13 @@ def test_note_apis_refuse_both_voicing_arrays() -> None:
     audio, f0_hz, voiced, notes = _gapped_notes()
     prob = np.ones(len(f0_hz), dtype=np.float32)
     both = "voiced must be None when voiced_prob is not None$"
-    with pytest.raises(SonareValueError, match=both):
+    with pytest.raises(TypeError, match=both):
         libsonare.extract_notes(audio, SR, f0_hz, FRAME_RATE, voiced=voiced, voiced_prob=prob)
-    with pytest.raises(SonareValueError, match=both):
+    with pytest.raises(TypeError, match=both):
         libsonare.split_note(
             audio, SR, f0_hz, FRAME_RATE, notes, 1, 13, voiced=voiced, voiced_prob=prob
         )
-    with pytest.raises(SonareValueError, match=both):
+    with pytest.raises(TypeError, match=both):
         libsonare.merge_notes(
             audio, SR, f0_hz, FRAME_RATE, notes, 0, 1, voiced=voiced, voiced_prob=prob
         )
@@ -373,7 +373,7 @@ def test_note_apis_refuse_both_voicing_arrays() -> None:
 
 def test_extract_notes_rejects_invalid_arguments() -> None:
     audio, f0_hz, voiced = _melody()
-    with pytest.raises(SonareValueError, match="voiced"):
+    with pytest.raises(TypeError, match="voiced"):
         libsonare.extract_notes(audio, SR, f0_hz, FRAME_RATE)
     with pytest.raises(SonareValueError):
         libsonare.extract_notes(audio, SR, f0_hz, FRAME_RATE, voiced=voiced[:-1])
@@ -588,7 +588,7 @@ def test_decompose_note_pitch_splits_a_curve_into_two_parts_that_add_back_up() -
     assert float(np.max(np.abs(curve.vibrato_cents))) > 10.0
 
 
-def test_the_decompose_note_pitch_cutoff_takes_its_default_at_none() -> None:
+def test_the_decompose_note_pitch_cutoff_takes_its_default_only_at_none() -> None:
     center_hz = 220.0
     f0_hz = _injected_f0(center_hz, 400, [(0.5, 60.0), (5.5, 40.0)])
 
@@ -600,8 +600,13 @@ def test_the_decompose_note_pitch_cutoff_takes_its_default_at_none() -> None:
 
     explicit_default = both_curves(3.0)
     np.testing.assert_array_equal(both_curves(None), explicit_default)
-    # 0 is the C ABI's spelling of the default and reaches it unchanged.
-    np.testing.assert_array_equal(both_curves(0.0), explicit_default)
+    # Only None selects the default; a given 0 is refused, as render_notes refuses it.
+    for bad in (0.0, -1.0, np.nan, np.inf):
+        with pytest.raises(
+            SonareValueError,
+            match=r"^decompose_note_pitch: vibrato_cutoff_hz must be finite and greater than 0$",
+        ):
+            both_curves(bad)
 
     # Non-vacuity: the cutoff does decide the split, so the equalities above are
     # the default being applied rather than an argument nobody reads.
@@ -887,7 +892,7 @@ def test_split_note_rejects_an_out_of_range_index_and_a_frame_outside_the_note()
         with pytest.raises(SonareError):
             libsonare.split_note(audio, SR, f0_hz, FRAME_RATE, notes, 1, frame, voiced=voiced)
 
-    with pytest.raises(SonareValueError, match="voiced"):
+    with pytest.raises(TypeError, match="voiced"):
         libsonare.split_note(audio, SR, f0_hz, FRAME_RATE, notes, 1, 13)
     with pytest.raises(SonareValueError):
         libsonare.split_note(audio, SR, f0_hz, FRAME_RATE, notes, 1, 13, voiced=voiced[:-1])
@@ -1042,7 +1047,7 @@ def test_merge_notes_rejects_a_run_that_does_not_ascend_or_runs_past_the_set() -
     with pytest.raises(SonareValueError, match="first"):
         libsonare.merge_notes(audio, SR, f0_hz, FRAME_RATE, notes, -1, 1, voiced=voiced)
 
-    with pytest.raises(SonareValueError, match="voiced"):
+    with pytest.raises(TypeError, match="voiced"):
         libsonare.merge_notes(audio, SR, f0_hz, FRAME_RATE, notes, 0, 1)
 
     # Positive control: merging the whole run collapses the list to one note over

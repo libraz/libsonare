@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 from ._vocal_edit_marshal import VocalEditError as VocalEditError
 from ._vocal_edit_marshal import VocalErrorDetail as VocalErrorDetail
 from ._vocal_edit_model import VocalAnalysis as VocalAnalysis
+from ._vocal_edit_model import VocalAnalysisInput as VocalAnalysisInput
 from ._vocal_edit_model import VocalAnalysisResult as VocalAnalysisResult
 from ._vocal_edit_model import VocalCapabilities as VocalCapabilities
 from ._vocal_edit_model import VocalEditResult as VocalEditResult
@@ -61,7 +62,7 @@ class VocalEditSession:
         samples: Sequence[float] | NDArray[Any],
         sample_rate: int,
         *,
-        analysis: VocalAnalysis | None = ...,
+        analysis: VocalAnalysis | VocalAnalysisInput | None = ...,
         output_length_samples: int | None = ...,
         edge_fade_ms: float | None = ...,
         vibrato_cutoff_hz: float | None = ...,
@@ -166,9 +167,11 @@ class VocalEditDraft:
     def apply(
         self,
         operations: Iterable[VocalOperation],
-        expected_generation: int,
+        expected_generation: int | None = ...,
     ) -> VocalEditResult:
-        """Apply operations in order; ``expected_generation`` must be the draft's generation.
+        """Apply operations in order; ``expected_generation`` None means the draft's generation.
+
+        A given ``expected_generation`` must equal the draft's generation.
 
         Raises VocalEditError when refused.
         """

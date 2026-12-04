@@ -250,6 +250,7 @@ def normalize_stereo(
 def trim(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     threshold_db: float = -60.0,
     frame_length: int = _DEFAULT_TRIM_FRAME_LENGTH,
     hop_length: int = _DEFAULT_TRIM_HOP_LENGTH,

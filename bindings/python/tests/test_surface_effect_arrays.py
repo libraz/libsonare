@@ -33,9 +33,13 @@ def test_one_shot_transforms_return_float32_arrays(tone: np.ndarray) -> None:
         libsonare.pitch_shift(tone, _SR, 2.0),
         libsonare.pitch_correct_to_midi(tone, _SR, 57.0, 58.0),
         libsonare.pitch_correct_timevarying(tone, _SR, f0),
-        libsonare.note_stretch(tone, _SR, 0, len(tone) // 2, 1.5),
-        libsonare.note_move(tone, _SR, 0, len(tone) // 2, 100),
-        libsonare.voice_change(tone, _SR, 3.0),
+        libsonare.note_stretch(
+            tone, _SR, stretch_ratio=1.5, onset_sample=0, offset_sample=len(tone) // 2
+        ),
+        libsonare.note_move(
+            tone, _SR, onset_sample=0, offset_sample=len(tone) // 2, target_onset_sample=100
+        ),
+        libsonare.voice_change(tone, _SR, pitch_semitones=3.0),
         libsonare.normalize(tone, _SR, target_db=-3.0),
         libsonare.normalize(tone, _SR, mode="rms", target_db=-20.0),
         libsonare.trim(tone, _SR),
@@ -53,9 +57,9 @@ def test_audio_methods_return_float32_arrays(tone: np.ndarray) -> None:
         audio.time_stretch(1.25),
         audio.pitch_shift(2.0),
         audio.pitch_correct_to_midi(57.0, 58.0),
-        audio.note_stretch(0, len(tone) // 2, 1.5),
-        audio.note_move(0, len(tone) // 2, 100),
-        audio.voice_change(3.0),
+        audio.note_stretch(stretch_ratio=1.5, onset_sample=0, offset_sample=len(tone) // 2),
+        audio.note_move(onset_sample=0, offset_sample=len(tone) // 2, target_onset_sample=100),
+        audio.voice_change(pitch_semitones=3.0),
         audio.realtime_voice_changer_render(),
         audio.normalize(target_db=-3.0),
         audio.trim(),

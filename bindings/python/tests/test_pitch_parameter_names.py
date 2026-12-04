@@ -98,14 +98,14 @@ def test_the_fixed_midi_contour_corrector_is_the_default_target_mode() -> None:
     samples = _tone()
     f0 = _contour(samples)
     implicit = libsonare.pitch_correct_timevarying(
-        samples, SR, f0, HOP, target_midi=60.0, voiced=[1] * len(f0)
+        samples, SR, f0, hop_length=HOP, target_midi=60.0, voiced=[1] * len(f0)
     )
     explicit = libsonare.pitch_correct_timevarying(
-        samples, SR, f0, HOP, target_mode="midi", target_midi=60.0, voiced=[1] * len(f0)
+        samples, SR, f0, hop_length=HOP, target_mode="midi", target_midi=60.0, voiced=[1] * len(f0)
     )
     np.testing.assert_array_equal(implicit, explicit)
     scaled = libsonare.pitch_correct_timevarying(
-        samples, SR, f0, HOP, target_mode="scale", voiced=[1] * len(f0)
+        samples, SR, f0, hop_length=HOP, target_mode="scale", voiced=[1] * len(f0)
     )
     assert not np.array_equal(scaled, implicit)
 
@@ -117,20 +117,26 @@ def test_an_unknown_target_mode_names_the_tokens(value: str) -> None:
         SonareValueError,
         match="^pitch_correct_timevarying: target_mode must be one of midi, scale$",
     ):
-        libsonare.pitch_correct_timevarying(samples, SR, _contour(samples), HOP, target_mode=value)  # type: ignore[arg-type]
+        libsonare.pitch_correct_timevarying(
+            samples, SR, _contour(samples), hop_length=HOP, target_mode=value
+        )  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("value", [0, 1, None])
 def test_a_non_string_target_mode_is_a_type_error(value: object) -> None:
     samples = _tone()
     with pytest.raises(TypeError):
-        libsonare.pitch_correct_timevarying(samples, SR, _contour(samples), HOP, target_mode=value)  # type: ignore[arg-type]
+        libsonare.pitch_correct_timevarying(
+            samples, SR, _contour(samples), hop_length=HOP, target_mode=value
+        )  # type: ignore[arg-type]
 
 
 def test_the_removed_mode_keyword_is_refused() -> None:
     samples = _tone()
     with pytest.raises(TypeError):
-        libsonare.pitch_correct_timevarying(samples, SR, _contour(samples), HOP, mode="scale")  # type: ignore[call-arg]
+        libsonare.pitch_correct_timevarying(
+            samples, SR, _contour(samples), hop_length=HOP, mode="scale"
+        )  # type: ignore[call-arg]
 
 
 def test_scale_reference_midi_moves_the_scale_grid() -> None:
@@ -138,13 +144,15 @@ def test_scale_reference_midi_moves_the_scale_grid() -> None:
     samples = _tone()
     f0 = _contour(samples, 225.0)
     kw: dict[str, Any] = {"target_mode": "scale", "voiced": [1] * len(f0)}
-    default = libsonare.pitch_correct_timevarying(samples, SR, f0, HOP, **kw)
+    default = libsonare.pitch_correct_timevarying(samples, SR, f0, hop_length=HOP, **kw)
     detuned = libsonare.pitch_correct_timevarying(
-        samples, SR, f0, HOP, scale_reference_midi=69.5, **kw
+        samples, SR, f0, hop_length=HOP, scale_reference_midi=69.5, **kw
     )
     assert not np.array_equal(default, detuned)
     with pytest.raises(TypeError):
-        libsonare.pitch_correct_timevarying(samples, SR, f0, HOP, reference_midi=69.5, **kw)  # type: ignore[call-arg]
+        libsonare.pitch_correct_timevarying(
+            samples, SR, f0, hop_length=HOP, reference_midi=69.5, **kw
+        )  # type: ignore[call-arg]
 
 
 def test_auto_tune_takes_scale_reference_midi() -> None:

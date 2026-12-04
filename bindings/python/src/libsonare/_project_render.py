@@ -50,8 +50,10 @@ from ._runtime import (
     _get_lib,
     _narrow_double,
     _narrow_int,
+    _ordinal_token,
     _out_float_array,
     _Respelling,
+    _to_c_byte_array,
     _to_c_size_t,
     _to_c_uint32,
     _utf8_arg,
@@ -583,17 +585,14 @@ class _ProjectRenderMixin:
         the call. Raises :class:`SonareError`
         (``INVALID_FORMAT``) on malformed input (the previous SoundFont is kept).
         """
-        if not isinstance(data, (bytes, bytearray, memoryview)):
-            raise _refuse_type("data must be bytes-like")
-        buf = bytes(data)
-        if not buf:
+        c_data, size = _to_c_byte_array(data, "data")
+        if not size:
             raise _refuse("data must not be empty")
-        c_data = (ctypes.c_uint8 * len(buf)).from_buffer_copy(buf)
         encoded_uri = _sound_font_uri(uri)
         lib = _get_lib()
         _check(
             lib.sonare_project_load_sound_font(
-                self._require_handle(), encoded_uri, c_data, ctypes.c_size_t(len(buf))
+                self._require_handle(), encoded_uri, c_data, ctypes.c_size_t(size)
             )
         )
 
@@ -651,7 +650,10 @@ class _ProjectRenderMixin:
                 channel=int(e.channel),
                 bank=int(e.bank),
                 program=int(e.program),
-                backend=cast(SourceBackend, _SOURCE_BACKENDS[int(e.backend)]),
+                backend=cast(
+                    SourceBackend,
+                    _ordinal_token(int(e.backend), _SOURCE_BACKENDS, "source backend"),
+                ),
                 preset_name=e.preset_name.decode("utf-8", errors="replace"),
             )
             for e in entries[: min(count, int(total.value))]

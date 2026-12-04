@@ -53,6 +53,7 @@ from ._runtime import (
     _midi_fx_config_json,
     _resolve_render_frame,
     _Respelling,
+    _to_c_byte_array,
     _to_c_int,
     _to_c_int64,
     _to_c_size_t,
@@ -220,17 +221,16 @@ class _EngineMidiMixin:
             ("data", data, "bytes_like"),
             ("render_frame", render_frame, "optional_index_integer"),
         )
-        lib = _get_lib()
-        buf = bytes(data)
-        if not buf:
+        c_data, size = _to_c_byte_array(data, "data")
+        if not size:
             raise _refuse("SysEx data must not be empty")
-        c_data = (ctypes.c_uint8 * len(buf)).from_buffer_copy(buf)
+        lib = _get_lib()
         _check(
             lib.sonare_engine_push_midi_sysex(
                 self._require_handle(),
                 _to_c_uint32(destination_id, "destination_id"),
                 c_data,
-                ctypes.c_size_t(len(buf)),
+                ctypes.c_size_t(size),
                 _to_c_int64(_resolve_render_frame(render_frame), "render_frame"),
             )
         )
@@ -505,17 +505,12 @@ class _EngineMidiMixin:
         referenced after the call. Raises :class:`SonareError` on malformed
         input.
         """
-        if not isinstance(data, (bytes, bytearray, memoryview)):
-            raise _refuse_type("data must be bytes-like")
-        buf = bytes(data)
-        if not buf:
+        c_data, size = _to_c_byte_array(data, "data")
+        if not size:
             raise _refuse("data must not be empty")
         lib = _get_lib()
-        c_data = (ctypes.c_uint8 * len(buf)).from_buffer_copy(buf)
         _check(
-            lib.sonare_engine_load_sound_font(
-                self._require_handle(), c_data, ctypes.c_size_t(len(buf))
-            )
+            lib.sonare_engine_load_sound_font(self._require_handle(), c_data, ctypes.c_size_t(size))
         )
 
     @_entry("RealtimeEngine.set_sf2_instrument")

@@ -35,7 +35,12 @@ def _find_dev_lib_path() -> str | None:
 
 _dev_lib_path = _find_dev_lib_path()
 if _dev_lib_path is not None:
+    _dev_lib_path = os.path.abspath(_dev_lib_path)
     os.environ["SONARE_LIB_PATH"] = _dev_lib_path
+
+# Resolved here, before any test leaves the invocation directory.
+if os.environ.get("SONARE_NATIVE_CLI"):
+    os.environ["SONARE_NATIVE_CLI"] = os.path.abspath(os.environ["SONARE_NATIVE_CLI"])
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -59,3 +64,9 @@ def lib_path() -> str:
     from libsonare._ffi import resolved_library_path
 
     return resolved_library_path()
+
+
+@pytest.fixture(autouse=True)
+def _scratch_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run every test from its own tmp_path, so a relative write never lands in the tree."""
+    monkeypatch.chdir(tmp_path)

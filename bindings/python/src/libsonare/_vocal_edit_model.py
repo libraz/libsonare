@@ -225,21 +225,61 @@ class VocalAnalysis:
     """Identifier of the pitch algorithm that produced the analysis."""
     algorithm_version: int
     """Version of the pitch algorithm."""
-    fmin_hz: float = 65.0
+    fmin_hz: float
     """Lowest frequency searched, in Hz."""
-    fmax_hz: float = 2093.0
+    fmax_hz: float
     """Highest frequency searched, in Hz."""
-    yin_threshold: float = 0.1
+    yin_threshold: float
     """Cutoff on the normalized YIN function, in (0, 1]."""
-    voiced_threshold: float = 0.5
+    voiced_threshold: float
     """Voicing decision threshold, a probability in [0, 1]."""
-    centered: bool = True
+    centered: bool
     """True when frames are centred on their position."""
-    segmentation_threshold_cents: float = 50.0
+    segmentation_threshold_cents: float
     """Pitch change in cents that starts a new note."""
-    min_note_ms: float = 30.0
+    min_note_ms: float
     """Shortest note kept, in milliseconds."""
-    reference_hz: float = 440.0
+    reference_hz: float
+    """Reference tuning (A4) in Hz."""
+
+
+@dataclass(frozen=True, slots=True)
+class VocalAnalysisInput:
+    """A host-supplied pitch analysis; a setting left as None takes the session's.
+
+    Each omitted setting takes the matching session keyword, else the library default. The
+    algorithm defaults to ``"host"`` version 1.
+    """
+
+    frame_origin_sample: float
+    """Source sample of the first analysis frame."""
+    samples_per_frame: float
+    """Hop between analysis frames, in samples."""
+    frame_length_samples: int
+    """Analysis window length, in samples."""
+    f0_hz: NDArray[np.float32]
+    """Fundamental frequency per frame, in Hz."""
+    voiced: NDArray[np.uint8]
+    """Voicing flag per frame (0 or 1)."""
+    algorithm_id: str | None = None
+    """Identifier of the algorithm that produced the analysis."""
+    algorithm_version: int | None = None
+    """Version of that algorithm."""
+    fmin_hz: float | None = None
+    """Lowest frequency searched, in Hz."""
+    fmax_hz: float | None = None
+    """Highest frequency searched, in Hz."""
+    yin_threshold: float | None = None
+    """Cutoff on the normalized YIN function, in (0, 1]."""
+    voiced_threshold: float | None = None
+    """Voicing decision threshold, a probability in [0, 1]."""
+    centered: bool | None = None
+    """True when frames are centred on their position."""
+    segmentation_threshold_cents: float | None = None
+    """Pitch change in cents that starts a new note."""
+    min_note_ms: float | None = None
+    """Shortest note kept, in milliseconds."""
+    reference_hz: float | None = None
     """Reference tuning (A4) in Hz."""
 
 

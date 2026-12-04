@@ -158,3 +158,21 @@ def test_section_types_are_tokens() -> None:
     assert all(section.type in get_args(SectionType) for section in sections)
     result = libsonare.analyze(tone, SR)
     assert all(section.type in get_args(SectionType) for section in result.sections)
+
+
+def test_a_key_carries_its_name_and_short_name_as_fields() -> None:
+    """The record's fields match the other surfaces' key object, names included."""
+    import dataclasses
+
+    key = libsonare.Key(libsonare.PitchClass.GS, "minor", 0.5)
+    assert [f.name for f in dataclasses.fields(key)] == [
+        "root",
+        "mode",
+        "confidence",
+        "name",
+        "short_name",
+    ]
+    assert (key.name, key.short_name) == ("G# minor", "G#m")
+    detected = libsonare.KeyDetection(libsonare.PitchClass.C, "major", 0.5, tuning_cents=3.0)
+    assert (detected.name, detected.short_name) == ("C major", "C")
+    assert dataclasses.replace(key, mode="major").short_name == "G#"

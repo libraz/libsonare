@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ctypes
 import dataclasses
-import json
 import operator
 from collections.abc import Mapping, Sequence
 from typing import cast
@@ -39,9 +38,11 @@ from ._runtime import (
     SonareParameterInfo,
     SonareScopeTelemetryRecord,
     _curve_value,
+    _finite_json_arg,
     _from_c_float_array,
     _measured_level,
     _optional_positive_int,
+    _ordinal_token,
     _planar_channel_arrays,
     _require_instance,
     _token_ordinal,
@@ -98,7 +99,9 @@ def _capture_source_value(source: EngineCaptureSource, key: str) -> int:
 
 
 def _capture_source_name(source: int) -> EngineCaptureSource:
-    return cast(EngineCaptureSource, _CAPTURE_SOURCES[int(source)])
+    return cast(
+        EngineCaptureSource, _ordinal_token(int(source), _CAPTURE_SOURCES, "capture source")
+    )
 
 
 def _marker_kind_value(kind: MarkerKind, key: str) -> int:
@@ -107,20 +110,20 @@ def _marker_kind_value(kind: MarkerKind, key: str) -> int:
 
 
 def _marker_kind_name(kind: int) -> MarkerKind:
-    return cast(MarkerKind, _MARKER_KINDS[int(kind)])
+    return cast(MarkerKind, _ordinal_token(int(kind), _MARKER_KINDS, "marker kind"))
 
 
 def _band_json_arg(band: Mapping[str, object]) -> bytes:
     if not isinstance(band, Mapping):
         raise _refuse_type("band must be a mapping")
-    return _utf8_arg(json.dumps(dict(band)), "band")
+    return _finite_json_arg(dict(band), "band")
 
 
 def _settings_json_arg(settings: Mapping[str, object]) -> bytes:
     """One strip or bus mapping as the bare settings object the engine strip setters read."""
     if not isinstance(settings, Mapping):
         raise _refuse_type("settings must be a mapping (parse JSON text with json.loads first)")
-    return _utf8_arg(json.dumps(dict(settings)), "settings")
+    return _finite_json_arg(dict(settings), "settings")
 
 
 def _fixed_bytes(value: str, capacity: int, name: str) -> bytes:
@@ -147,7 +150,10 @@ def _parameter_from_c(raw: SonareParameterInfo) -> ParameterInfo:
         max_value=float(raw.max_value),
         default_value=float(raw.default_value),
         rt_safe=bool(raw.rt_safe),
-        default_curve=cast(AutomationCurve, _AUTOMATION_CURVES[int(raw.default_curve)]),
+        default_curve=cast(
+            AutomationCurve,
+            _ordinal_token(int(raw.default_curve), _AUTOMATION_CURVES, "automation curve"),
+        ),
     )
 
 
@@ -405,8 +411,14 @@ _LATENCY_Q8_SCALE = 256.0
 
 def _telemetry_from_c(raw: SonareEngineTelemetry) -> EngineTelemetry:
     return EngineTelemetry(
-        type=cast(EngineTelemetryType, _ENGINE_TELEMETRY_TYPES[int(raw.type)]),
-        error=cast(EngineTelemetryError, _ENGINE_TELEMETRY_ERRORS[int(raw.error)]),
+        type=cast(
+            EngineTelemetryType,
+            _ordinal_token(int(raw.type), _ENGINE_TELEMETRY_TYPES, "telemetry type"),
+        ),
+        error=cast(
+            EngineTelemetryError,
+            _ordinal_token(int(raw.error), _ENGINE_TELEMETRY_ERRORS, "telemetry error"),
+        ),
         render_frame=int(raw.render_frame),
         timeline_sample=int(raw.timeline_sample),
         audible_timeline_sample=int(raw.audible_timeline_sample),

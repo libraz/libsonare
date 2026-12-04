@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
-import json
 from collections.abc import Mapping, Sequence
 from typing import Literal, cast, get_args
 
@@ -32,13 +31,13 @@ from ._narrowing import _is_number, _narrow_double, _narrow_int, _optional_nonze
 from ._runtime import (
     _UINT32_MAX,
     _check,
+    _finite_json_arg,
     _get_lib,
     _joined_names,
     _to_c_float_array,
     _to_c_int,
     _to_c_size_t,
     _token_arg,
-    _utf8_arg,
     _validate_samples,
 )
 from ._runtime import _synth_enum_value as _synth_enum_value
@@ -135,7 +134,7 @@ def _part_rig_inserts_arg(
     if isinstance(inserts, (str, bytes, Mapping)) or not isinstance(inserts, Sequence):
         raise _refuse_type("inserts must be a sequence of insert mappings")
     entries = [dict(item) if isinstance(item, Mapping) else item for item in inserts]
-    return _utf8_arg(json.dumps(entries), "inserts")
+    return _finite_json_arg(entries, "inserts")
 
 
 _SYNTH_OSC_WAVEFORMS = {

@@ -11,8 +11,8 @@ from ._ffi_types import *  # noqa: F403,F405
 def configure_mastering_signatures(lib: ctypes.CDLL) -> None:
     lib.sonare_mastering_config_init.restype = None
     lib.sonare_mastering_config_init.argtypes = [ctypes.POINTER(SonareMasteringConfig)]
-    lib.sonare_mastering_process.restype = ctypes.c_int32
-    lib.sonare_mastering_process.argtypes = [
+    lib.sonare_mastering_normalize_loudness.restype = ctypes.c_int32
+    lib.sonare_mastering_normalize_loudness.argtypes = [
         ctypes.POINTER(ctypes.c_float),
         ctypes.c_size_t,
         ctypes.c_int,

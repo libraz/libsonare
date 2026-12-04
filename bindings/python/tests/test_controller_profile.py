@@ -40,7 +40,7 @@ def _reed_engine() -> RealtimeEngine:
     """An engine with a reed synth on DESTINATION: an engine whose excitation
     axis a controller can actually reach, so a binding has somewhere to land."""
     engine = RealtimeEngine(sample_rate=48000)
-    engine.prepare(SAMPLE_RATE, BLOCK, 16, 16)
+    engine.prepare(SAMPLE_RATE, BLOCK, command_capacity=16, telemetry_capacity=16)
     engine.set_synth_instrument(SynthPatch(engine_mode="reed"), destination_id=DESTINATION)
     return engine
 
@@ -196,7 +196,7 @@ def test_controller_note_tracking_round_trips_per_dimension() -> None:
 def test_controller_calls_name_the_destination_that_has_no_instrument() -> None:
     engine = RealtimeEngine(sample_rate=48000)
     try:
-        engine.prepare(SAMPLE_RATE, BLOCK, 16, 16)
+        engine.prepare(SAMPLE_RATE, BLOCK, command_capacity=16, telemetry_capacity=16)
         for call in (
             lambda: engine.set_controller_profile(5, "gm"),
             lambda: engine.bind_controller(5, input="controlChange", axis="excitation"),

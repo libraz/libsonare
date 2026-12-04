@@ -206,15 +206,15 @@ apply in this order: ``transposeSemitones``; ``velocityScale`` / ``velocityOffse
 ``velocityGamma``; ``quantizePpq`` / ``quantizeStrength``; ``chordIntervals``;
 ``arpeggiatorIntervals`` / ``arpeggiatorStepPpq`` / ``arpeggiatorGatePpq``;
 ``humanizePpq`` / ``humanizeVelocity`` / ``seed``. An earlier snake_case key or an
-unknown key raises ``SonareError`` (InvalidFormat) naming it; a non-finite value raises
-InvalidFormat too. JSON text is parsed by the caller (``json.loads``) before it is passed.
+unknown key raises ``TypeError`` naming it; a non-finite value raises InvalidFormat.
+JSON text is parsed by the caller (``json.loads``) before it is passed.
 """
 
 MixSceneStripInput = dict[str, Any]
 """One mixer scene strip with camelCase keys, as :meth:`RealtimeEngine.set_strip` takes it.
 
 ``id`` is required; every other key is optional and takes the scene parser's default. An unknown
-key or token raises ``SonareError`` (InvalidFormat) naming it.
+key raises ``TypeError`` and an unknown token ``SonareValueError``, each naming it.
 """
 
 MixSceneDocument = dict[str, Any]
@@ -228,7 +228,7 @@ MixSceneBusInput = dict[str, Any]
 """One mixer scene bus with camelCase keys, as :meth:`RealtimeEngine.set_bus_strip` takes it.
 
 ``id`` and ``role`` are required; every other key is optional and takes the scene parser's default.
-An unknown key or token raises ``SonareError`` (InvalidFormat) naming it.
+An unknown key raises ``TypeError`` and an unknown token ``SonareValueError``, each naming it.
 """
 
 

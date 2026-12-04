@@ -54,6 +54,7 @@ _REQUIRED: dict[str, Any] = {
     "frame_length": 256,
     "hop_length": 128,
     "speed_ratio": 1.0,
+    "stretch_ratio": 1.0,
     "pitch_semitones": 0.0,
     "recurrence": np.eye(8, dtype=np.float32),
     "boundaries": [0, 4],

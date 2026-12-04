@@ -84,14 +84,16 @@ def test_insert_queries_refuse_a_rate_outside_the_audio_domain(rate: int) -> Non
     ):
         libsonare.mastering_insert_param_info("utility.gain", sample_rate=rate)
     with pytest.raises(libsonare.SonareValueError, match=r"^mastering_insert_timing: " + predicate):
-        libsonare.mastering_insert_timing("utility.gain", {}, rate)
+        libsonare.mastering_insert_timing("utility.gain", params={}, sample_rate=rate)
 
 
 def test_insert_timing_reports_positive_latency_for_oversampling() -> None:
     """Selecting the 4x-oversampling choice reports a non-zero latency."""
     import libsonare
 
-    timing = libsonare.mastering_insert_timing("saturation.softClipper", {"aliasing": 3}, 48000)
+    timing = libsonare.mastering_insert_timing(
+        "saturation.softClipper", params={"aliasing": 3}, sample_rate=48000
+    )
     assert timing.latency_samples > 0
     assert timing.tail_samples >= 0
 
@@ -100,7 +102,9 @@ def test_insert_timing_at_defaults_matches_the_capability_catalog() -> None:
     """An empty configuration answers the same as the catalog's default probe."""
     import libsonare
 
-    timing = libsonare.mastering_insert_timing("saturation.softClipper", {}, 48000)
+    timing = libsonare.mastering_insert_timing(
+        "saturation.softClipper", params={}, sample_rate=48000
+    )
     catalog = libsonare.capability_catalog()
     entry = next(
         processor for processor in catalog.processors if processor.id == "saturation.softClipper"
@@ -113,21 +117,21 @@ def test_insert_timing_accepts_omitted_params() -> None:
     import libsonare
 
     insert = "saturation.softClipper"
-    explicit = libsonare.mastering_insert_timing(insert, {}, 48000)
+    explicit = libsonare.mastering_insert_timing(insert, params={}, sample_rate=48000)
     assert libsonare.mastering_insert_timing(insert, sample_rate=48000) == explicit
-    assert libsonare.mastering_insert_timing(insert, None, 48000) == explicit
+    assert libsonare.mastering_insert_timing(insert, params=None, sample_rate=48000) == explicit
 
 
 def test_insert_timing_requires_a_sample_rate() -> None:
     import libsonare
 
     with pytest.raises(TypeError, match="sample_rate"):
-        libsonare.mastering_insert_timing("saturation.softClipper")  # type: ignore[call-overload]
+        libsonare.mastering_insert_timing("saturation.softClipper")  # type: ignore[call-arg]
     with pytest.raises(TypeError, match="sample_rate"):
         libsonare.mastering_insert_timing(
             "saturation.softClipper",
-            {},
-            None,  # type: ignore[arg-type]
+            params={},
+            sample_rate=None,  # type: ignore[arg-type]
         )
 
 
@@ -135,8 +139,10 @@ def test_insert_timing_rejects_an_unknown_key() -> None:
     """A key the insert does not read is refused rather than silently ignored."""
     import libsonare
 
-    with pytest.raises(libsonare.SonareValueError) as caught:
-        libsonare.mastering_insert_timing("saturation.softClipper", {"bogus": 1.0}, 48000)
+    with pytest.raises(TypeError) as caught:
+        libsonare.mastering_insert_timing(
+            "saturation.softClipper", params={"bogus": 1.0}, sample_rate=48000
+        )
     assert str(caught.value) == (
         "mastering_insert_timing: unknown key params.bogus "
         "(expected aliasing, ceiling, driveDb, mix)"
@@ -149,10 +155,12 @@ def test_insert_timing_rejects_non_finite_and_non_numeric_values() -> None:
 
     with pytest.raises(libsonare.SonareValueError, match="aliasing"):
         libsonare.mastering_insert_timing(
-            "saturation.softClipper", {"aliasing": float("nan")}, 48000
+            "saturation.softClipper", params={"aliasing": float("nan")}, sample_rate=48000
         )
     with pytest.raises(libsonare.SonareValueError, match="aliasing"):
-        libsonare.mastering_insert_timing("saturation.softClipper", {"aliasing": "x"}, 48000)  # type: ignore[dict-item]
+        libsonare.mastering_insert_timing(
+            "saturation.softClipper", params={"aliasing": "x"}, sample_rate=48000
+        )  # type: ignore[dict-item]
 
 
 def test_insert_timing_rejects_an_unknown_insert() -> None:
@@ -163,7 +171,7 @@ def test_insert_timing_rejects_an_unknown_insert() -> None:
         libsonare.SonareValueError,
         match=r"^mastering_insert_timing: unknown insert processor: nope\.nope$",
     ):
-        libsonare.mastering_insert_timing("nope.nope", {}, 48000)
+        libsonare.mastering_insert_timing("nope.nope", params={}, sample_rate=48000)
 
 
 def test_insert_timing_accepts_boolean_values() -> None:
@@ -176,7 +184,7 @@ def test_insert_timing_accepts_boolean_values() -> None:
     }
     assert params["linkedDetection"].type == "boolean"
     timing = libsonare.mastering_insert_timing(
-        "dynamics.parallelComp", {"linkedDetection": True}, 48000
+        "dynamics.parallelComp", params={"linkedDetection": True}, sample_rate=48000
     )
     assert math.isfinite(timing.latency_samples)
 
@@ -186,7 +194,11 @@ def test_causal_repair_stages_reach_the_generic_insert_path() -> None:
     import libsonare
 
     def latency(name: str, params: dict[str, float | bool]) -> int:
-        return int(libsonare.mastering_insert_timing(name, params, 48000).latency_samples)
+        return int(
+            libsonare.mastering_insert_timing(
+                name, params=params, sample_rate=48000
+            ).latency_samples
+        )
 
     assert latency("repair.decrackle", {}) == 1
     assert latency("repair.dehum", {}) == 0
@@ -202,7 +214,9 @@ def test_causal_repair_stages_reach_the_generic_insert_path() -> None:
         libsonare.SonareError,
         match=r"^\[6\] mastering_insert_timing: params\.wpeEnabled is not supported ",
     ) as excinfo:
-        libsonare.mastering_insert_timing("repair.dereverbClassical", {"wpeEnabled": True}, 48000)
+        libsonare.mastering_insert_timing(
+            "repair.dereverbClassical", params={"wpeEnabled": True}, sample_rate=48000
+        )
     assert not isinstance(excinfo.value, libsonare.SonareValueError)
     assert excinfo.value.code == libsonare.ErrorCode.NOT_SUPPORTED
     # The quantile estimator (0) ranks a whole signal; the insert defaults to spp.
@@ -210,7 +224,9 @@ def test_causal_repair_stages_reach_the_generic_insert_path() -> None:
         libsonare.SonareError,
         match=r"^\[6\] mastering_insert_timing: params\.noiseEstimator quantile is not supported ",
     ) as excinfo:
-        libsonare.mastering_insert_timing("repair.denoiseClassical", {"noiseEstimator": 0}, 48000)
+        libsonare.mastering_insert_timing(
+            "repair.denoiseClassical", params={"noiseEstimator": 0}, sample_rate=48000
+        )
     assert not isinstance(excinfo.value, libsonare.SonareValueError)
     assert excinfo.value.code == libsonare.ErrorCode.NOT_SUPPORTED
     params = {p.name: p for p in libsonare.mastering_insert_param_info("repair.denoiseClassical")}
@@ -238,7 +254,7 @@ def _scene_timing(processor: str, params: dict) -> tuple[int, int]:
 def _timing_pair(processor: str, params: dict) -> tuple[int, int]:
     import libsonare
 
-    timing = libsonare.mastering_insert_timing(processor, params, 48000)
+    timing = libsonare.mastering_insert_timing(processor, params=params, sample_rate=48000)
     return timing.latency_samples, timing.tail_samples
 
 
@@ -269,7 +285,7 @@ def test_insert_timing_refuses_a_value_that_does_not_match_the_key_type() -> Non
     import libsonare
 
     def timing(name: str, params: dict) -> None:
-        libsonare.mastering_insert_timing(name, params, 48000)
+        libsonare.mastering_insert_timing(name, params=params, sample_rate=48000)
 
     with pytest.raises(TypeError, match="bandAbsorption"):
         timing("effects.acoustic.roomMorph", {"bandAbsorption": 0.1})

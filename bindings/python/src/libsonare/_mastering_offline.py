@@ -30,6 +30,7 @@ from ._narrowing import _narrow_double, _resolve_zero_default, _Respelling
 from ._runtime import (
     _call_string,
     _check,
+    _finite_json_arg,
     _from_c_float_array,
     _get_lib,
     _guard_buffer,
@@ -59,11 +60,12 @@ from .types import (
 )
 
 
-@_entry("mastering")
+@_entry("mastering_normalize_loudness")
 @_guard_buffer("samples")
-def mastering(
+def mastering_normalize_loudness(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     target_lufs: float = -14.0,
     ceiling_dbtp: float = -1.0,
     true_peak_oversample: int | None = None,
@@ -97,7 +99,7 @@ def mastering(
     if release_ms is not None:
         config.release_ms = release_ms
     out = SonareMasteringResult()
-    rc = lib.sonare_mastering_process(
+    rc = lib.sonare_mastering_normalize_loudness(
         c_array,
         _to_c_size_t(length, "length"),
         _to_c_int(sample_rate, "sample_rate"),
@@ -345,8 +347,9 @@ def mastering_insert_param_info(
 @_entry("mastering_insert_timing")
 def mastering_insert_timing(
     insert: str,
+    *,
     params: Mapping[str, float | bool | str | Sequence[float]] | None = None,
-    sample_rate: int | None = None,
+    sample_rate: int,
 ) -> MasteringInsertTiming:
     """Return the latency and tail of one insert built from ``params`` at ``sample_rate``.
 
@@ -452,6 +455,7 @@ def mastering_apply_processor(
     processor: str,
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     params: dict[str, float | int | bool | str] | None = None,
 ) -> MasteringResult:
     """Apply a named mastering processor using the shared cross-language API.
@@ -496,6 +500,7 @@ def mastering_apply_processor_stereo(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     params: dict[str, float | int | bool | str] | None = None,
 ) -> MasteringStereoResult:
     """Apply a named stereo mastering processor using the shared cross-language API.
@@ -670,13 +675,13 @@ def _chain_config_json(config: Mapping[str, Any] | None, name: str) -> bytes | N
     """Serialize a chain config for the C entries that take it as JSON; None is absent.
 
     The core reads it rooted at ``name``, so every content refusal names the
-    caller's own argument.
+    caller's own argument; a non-finite leaf is refused here with the same path.
     """
     if config is None:
         return None
     if not isinstance(config, Mapping):
         raise _refuse_type(f"{name} must be a mapping (parse JSON text with json.loads first)")
-    return _utf8_arg(json.dumps(dict(config)), name)
+    return _finite_json_arg(dict(config), name, dotted_indices=True)
 
 
 class _StageCounts(TypedDict):
@@ -864,10 +869,11 @@ def master_audio(
             "loudness.targetLufs": -14}``, applied on top of the preset defaults
             when a preset is given. A boolean toggles a module/processor's
             ``enabled`` flag. The core reads it rooted at ``overrides``, so an
-            unknown key, a path given twice or a null raises SonareValueError
-            naming ``overrides.<path>``. The color stages ``saturation.tape`` and
-            ``saturation.exciter`` are engaged from an override only when you
-            pass ``enabled=True`` explicitly: on a preset where they are off,
+            unknown key, a wrong-typed value or a path given twice raises
+            TypeError naming ``overrides.<path>``. The
+            color stages ``saturation.tape`` and ``saturation.exciter`` are
+            engaged from an override only when you pass ``enabled=True``
+            explicitly: on a preset where they are off,
             ``{"saturation": {"tape": {"driveDb": 6}}}`` alone has no audible
             effect; use ``{"saturation": {"tape": {"enabled": True, "driveDb": 6}}}``.
         on_progress: Optional callback ``(progress, stage)`` invoked after each

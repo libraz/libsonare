@@ -20,7 +20,7 @@ from __future__ import annotations
 import ctypes
 import math
 import numbers
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
@@ -199,6 +199,7 @@ from ._runtime import (
     _check,
     _get_lib,
     _joined_names,
+    _mapping_keys,
     _ordinal_token,
     _to_c_size_t,
     _token_ordinal,
@@ -344,6 +345,23 @@ class ProjectChordSymbol(TypedDict):
     """Whether this chord marks a key change."""
     roman_numeral: NotRequired[str]
     """Optional Roman-numeral label, omitted when absent."""
+
+
+@dataclass(frozen=True, slots=True)
+class ChordSymbolFields:
+    """The annotation fields of one analysis chord, from :func:`chord_symbol_from_analysis`.
+
+    A :meth:`Project.annotate_chords` entry takes the record whole as ``symbol``.
+    """
+
+    root_pc: int
+    """Root pitch class 0..11 (C=0); kept as given, including for an unknown chord."""
+    quality: ProjectChordQuality
+    """Annotation chord quality token, not the analysis quality."""
+    extensions: tuple[int, ...]
+    """Extensions as scale degrees, e.g. ``(7, 9, 13)`` for a dominant 13th."""
+    slash_bass_pc: int | None
+    """Slash-bass pitch class 0..11, or ``None`` when the bass is the root."""
 
 
 def _automation_target_kind_value(value: object, key: str) -> int:
@@ -579,6 +597,52 @@ class ProjectTimeSignatureSegment:
     """Beats per bar."""
     denominator: int
     """Beat unit, such as 4 for a quarter note."""
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectTempoSegment:
+    """One tempo-map segment, in the shape the tempo-map setters take."""
+
+    start_ppq: float
+    """Segment start position in PPQ."""
+    bpm: float
+    """Tempo in BPM at the segment start."""
+    end_bpm: float
+    """Tempo in BPM at the segment end for a ramp; 0 for a constant tempo."""
+
+
+ProjectTempoLabel: TypeAlias = Literal["primary", "half", "double"]
+"""Which tempo octave a tempo candidate is, in SonareProjectTempoCandidateKind order."""
+_TEMPO_LABELS: tuple[str, ...] = get_args(ProjectTempoLabel)
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectTempoCandidate:
+    """One ranked tempo and meter candidate of :meth:`Project.analyze_tempo`."""
+
+    bpm: float
+    """Tempo in BPM."""
+    confidence: float
+    """Ranking confidence in [0, 1]."""
+    label: ProjectTempoLabel
+    """Which tempo octave the candidate is."""
+    time_signature_count: int
+    """Number of time-signature segments the candidate would install."""
+    first_time_signature: ProjectTimeSignatureSegment
+    """The first time-signature segment the candidate would install."""
+
+
+def _segment_fields(
+    segment: object,
+    record: type,
+    keys: tuple[str, ...],
+    where: str,
+    required: tuple[str, ...],
+) -> Mapping[str, object]:
+    """A tempo or meter segment as a mapping, whether given as a mapping or as its record."""
+    if isinstance(segment, record):
+        return {key: getattr(segment, key) for key in keys}
+    return _mapping_keys(segment, keys, where, required=required)
 
 
 @dataclass(frozen=True, slots=True)

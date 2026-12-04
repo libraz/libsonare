@@ -13,13 +13,6 @@ _BAND = {"type": "peak", "frequencyHz": 1000, "gainDb": 3, "q": 1, "enabled": Tr
 _UNKNOWN_ID = 99
 
 _VALUE_REFUSALS: list[tuple[str, Callable[[RealtimeEngine], object]]] = [
-    (
-        "unknown_engine_param_key",
-        lambda e: e.set_synth_instrument(
-            SynthPatch(engine_mode="bowedString", engine_params={"noSuchKey": 1.0}),
-            destination_id=3,
-        ),
-    ),
     ("unknown_synth_preset", lambda e: e.set_synth_instrument("no-such-preset", destination_id=3)),
     ("track_sends_unknown_track", lambda e: e.set_track_sends(_UNKNOWN_ID, [])),
     ("track_output_bus_unknown_track", lambda e: e.set_track_output_bus(_UNKNOWN_ID, None)),
@@ -36,6 +29,16 @@ def test_value_refusal_is_sonare_value_error(
             call(engine)
         assert exc.value.code == int(ErrorCode.INVALID_PARAMETER)
         assert isinstance(exc.value, SonareError)
+
+
+def test_an_undeclared_engine_param_key_is_a_shape_refusal() -> None:
+    with RealtimeEngine(sample_rate=48000, max_block_size=64) as engine:
+        with pytest.raises(TypeError, match="noSuchKey") as exc:
+            engine.set_synth_instrument(
+                SynthPatch(engine_mode="bowedString", engine_params={"noSuchKey": 1.0}),
+                destination_id=3,
+            )
+        assert type(exc.value) is TypeError
 
 
 _MASTER_INSERT_SETTERS: list[tuple[str, Callable[[RealtimeEngine], object]]] = [

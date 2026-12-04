@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import stat
 import struct
 import tracemalloc
 import wave
@@ -97,25 +99,39 @@ def test_every_artifact_writer_classifies_a_failed_write(tmp_path, capsys, artif
     capsys.readouterr()
 
 
-def test_bounded_reader_classifies_a_path_it_cannot_read(tmp_path) -> None:
-    """A directory reads as invalid format, the class the native CLI reports.
+@pytest.mark.skipif(os.name != "posix", reason="file mode bits are POSIX")
+@pytest.mark.parametrize("artifact", ["wav", "bytes"])
+@pytest.mark.parametrize("existing", [False, True])
+def test_artifact_writers_create_files_with_the_umask_default_mode(
+    tmp_path, artifact, existing
+) -> None:
+    """Both writers leave ``0666`` less the umask, as a native CLI write does, on a new file
+    and on one they replace."""
+    destination = tmp_path / "out.bin"
+    if existing:
+        destination.write_bytes(b"old artifact")
+        destination.chmod(0o600)
+    previous = os.umask(0o022)
+    try:
+        _artifact_writers(tmp_path / "unused.wav", destination)[artifact]()
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE(destination.stat().st_mode) == 0o644
 
-    A missing path keeps the file-not-found class, so the two refusals stay
-    distinguishable.
-    """
+
+def test_bounded_reader_classifies_a_path_it_cannot_read(tmp_path) -> None:
+    """A directory and a missing path are both file-not-found, each named, as on the native CLI."""
     from libsonare import cli
-    from libsonare._cli_common import EXIT_FILE_NOT_FOUND, EXIT_INVALID_FORMAT
+    from libsonare._cli_common import EXIT_FILE_NOT_FOUND
     from libsonare._runtime import SonareError
 
     directory = tmp_path / "not-a-file"
     directory.mkdir()
-    with pytest.raises(SonareError) as raised:
-        cli._read_bounded(str(directory), _NATIVE_PROJECT_MIDI_LIMIT)
-    assert cli._exit_code_for(raised.value) == EXIT_INVALID_FORMAT
-
-    with pytest.raises(FileNotFoundError) as missing:
-        cli._read_bounded(str(tmp_path / "absent.json"), _NATIVE_PROJECT_MIDI_LIMIT)
-    assert cli._exit_code_for(missing.value) == EXIT_FILE_NOT_FOUND
+    for path in (directory, tmp_path / "absent.json"):
+        with pytest.raises(SonareError) as raised:
+            cli._read_bounded(str(path), _NATIVE_PROJECT_MIDI_LIMIT)
+        assert cli._exit_code_for(raised.value) == EXIT_FILE_NOT_FOUND
+        assert str(path) in str(raised.value)
 
 
 class _TemporaryFileProxy:

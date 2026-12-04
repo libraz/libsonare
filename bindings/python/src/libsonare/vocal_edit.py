@@ -33,6 +33,7 @@ from ._ffi_types_vocal import (
 from ._runtime import (
     _get_lib,
     _Respelling,
+    _to_c_byte_array,
     _to_c_int,
     _validate_samples,
 )
@@ -149,6 +150,9 @@ from ._vocal_edit_model import (
 )
 from ._vocal_edit_model import (
     VocalAnalysis as VocalAnalysis,
+)
+from ._vocal_edit_model import (
+    VocalAnalysisInput as VocalAnalysisInput,
 )
 from ._vocal_edit_model import (
     VocalAnalysisResult as VocalAnalysisResult,
@@ -380,7 +384,7 @@ class VocalEditSession(_HandleOwner):
         samples: Sequence[float] | np.ndarray[Any, Any],
         sample_rate: int,
         *,
-        analysis: VocalAnalysis | None = None,
+        analysis: VocalAnalysis | VocalAnalysisInput | None = None,
         output_length_samples: int | None = None,
         edge_fade_ms: float | None = None,
         vibrato_cutoff_hz: float | None = None,
@@ -401,7 +405,9 @@ class VocalEditSession(_HandleOwner):
     ) -> None:
         """Copy ``samples`` and analyse them, or adopt ``analysis`` instead.
 
-        Every keyword left as None takes the library default.
+        Every keyword left as None takes the library default. A supplied
+        :class:`VocalAnalysisInput` takes each setting it leaves as None from these
+        keywords, else from the library default.
         """
         lib = _get_lib()
         if not int(lib.sonare_has_feature(b"vocalEdit")):
@@ -474,8 +480,7 @@ class VocalEditSession(_HandleOwner):
         restore_options = _restore_options_to_c(
             lib, max_history_bytes, max_cache_bytes, max_undo_depth, max_render_jobs
         )
-        state_bytes = bytes(state)
-        payload = (ctypes.c_uint8 * len(state_bytes)).from_buffer_copy(state_bytes)
+        payload, payload_size = _to_c_byte_array(state, "state")
         handle = ctypes.c_void_p()
         _vocal_check(
             lib.sonare_vocal_session_restore(
@@ -484,7 +489,7 @@ class VocalEditSession(_HandleOwner):
                 1,
                 _to_c_int(rate, "sample_rate"),
                 ctypes.cast(payload, ctypes.POINTER(ctypes.c_uint8)),
-                len(state_bytes),
+                payload_size,
                 ctypes.byref(restore_options),
                 ctypes.byref(handle),
             ),
@@ -693,11 +698,15 @@ class VocalEditDraft(_HandleOwner):
     def apply(
         self,
         operations: Iterable[VocalOperation],
-        expected_generation: int,
+        expected_generation: int | None = None,
     ) -> VocalEditResult:
         lib = _get_lib()
         ops = tuple(operations)
-        generation = _uint64(expected_generation, "expected_generation")
+        generation = (
+            self.token().generation
+            if expected_generation is None
+            else _uint64(expected_generation, "expected_generation")
+        )
         raw_ops = (SonareVocalOperation * len(ops))()
         keepalive: list[Any] = []
         respelled: dict[str, _Respelling] = {}
@@ -964,6 +973,7 @@ __all__ = [
     "VocalHistory",
     "VocalStateToken",
     "VocalAnalysis",
+    "VocalAnalysisInput",
     "VocalAnalysisResult",
     "VocalCapabilities",
     "VocalIdChange",

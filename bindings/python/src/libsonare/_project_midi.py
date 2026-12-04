@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import ctypes
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 
@@ -55,9 +55,12 @@ from ._runtime import (
     _from_c_int_array,
     _get_lib,
     _guard_buffer,
+    _mapping_keys,
     _midi_fx_config_json,
     _narrow_int,
+    _ordinal_token,
     _Respelling,
+    _to_c_byte_array,
     _to_c_float,
     _to_c_float_array,
     _to_c_int,
@@ -274,6 +277,9 @@ def per_note_controller_name(index: int) -> str | None:
 # -- MIDI routing and automation ----------------------------------------
 
 
+_MIDI_ROUTE_KEYS = ("filter_group", "filter_channel", "remap_channel", "thru")
+
+
 @_entry("midi_route_events")
 def midi_route_events(
     events: Sequence[ProjectMidiEvent],
@@ -288,7 +294,9 @@ def midi_route_events(
     group or channel is refused rather than read as "any".
     """
     event_rows = _require_midi_events(events, "events")
-    cfg_map: Mapping[str, int | None] = config or {}
+    cfg_map: Mapping[str, Any] = (
+        {} if config is None else _mapping_keys(config, _MIDI_ROUTE_KEYS, "config")
+    )
     _require_midi_shapes(
         ("filter_group", cfg_map.get("filter_group"), "optional_integer"),
         ("filter_channel", cfg_map.get("filter_channel"), "optional_integer"),
@@ -396,7 +404,10 @@ def midi_cc_to_breakpoint(
     if rc == SONARE_ERROR_INVALID_STATE:
         return None
     _check(rc)
-    curve = cast(AutomationCurve, _AUTOMATION_CURVES[int(pt.curve_to_next)])
+    curve = cast(
+        AutomationCurve,
+        _ordinal_token(int(pt.curve_to_next), _AUTOMATION_CURVES, "automation curve"),
+    )
     return AutomationPoint(float(pt.ppq), float(pt.value), curve)
 
 
@@ -667,15 +678,14 @@ class _ProjectMidiMixin:
         Raises :class:`SonareError` (``INVALID_FORMAT``) on malformed or partially truncated input
         instead of installing a silently shortened clip.
         """
+        buf, size = _to_c_byte_array(data, "data")
         lib = _get_lib()
-        raw = bytes(data)
-        buf = (ctypes.c_uint8 * len(raw)).from_buffer_copy(raw)
         out_id = ctypes.c_uint32()
         _check(
             lib.sonare_project_import_smf(
                 self._require_handle(),
                 buf,
-                ctypes.c_size_t(len(raw)),
+                ctypes.c_size_t(size),
                 ctypes.byref(out_id),
             )
         )
@@ -708,17 +718,17 @@ class _ProjectMidiMixin:
         Unlike :meth:`import_smf`, the UMP-based container preserves MIDI 2.0
         channel-voice messages (16-bit velocity, 32-bit CC, per-note /
         registered controllers, bank-valid Program Change) without loss. Raises
-        ``ValueError`` on malformed input, never crashing.
+        :class:`SonareError` (``INVALID_FORMAT``) on malformed or truncated input, never
+        crashing.
         """
+        buf, size = _to_c_byte_array(data, "data")
         lib = _get_lib()
-        raw = bytes(data)
-        buf = (ctypes.c_uint8 * len(raw)).from_buffer_copy(raw)
         out_id = ctypes.c_uint32()
         _check(
             lib.sonare_project_import_clip_file(
                 self._require_handle(),
                 buf,
-                ctypes.c_size_t(len(raw)),
+                ctypes.c_size_t(size),
                 ctypes.byref(out_id),
             )
         )

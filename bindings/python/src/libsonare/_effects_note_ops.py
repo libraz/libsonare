@@ -55,6 +55,7 @@ from ._runtime import (
     _resolve_sample_bound,
     _Respelling,
     _respellings,
+    _to_c_byte_array,
     _to_c_float,
     _to_c_float_array,
     _to_c_int,
@@ -120,10 +121,10 @@ def _optional_note_voiced(
 def note_stretch(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
+    stretch_ratio: float,
     onset_sample: int | None = None,
     offset_sample: int | None = None,
-    stretch_ratio: float = 1.0,
-    *,
     onset_sec: float | None = None,
     offset_sec: float | None = None,
 ) -> np.ndarray:
@@ -170,10 +171,10 @@ def note_stretch(
 def note_move(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     onset_sample: int | None = None,
     offset_sample: int | None = None,
     target_onset_sample: int | None = None,
-    *,
     onset_sec: float | None = None,
     offset_sec: float | None = None,
     target_onset_sec: float | None = None,
@@ -480,8 +481,8 @@ def decompose_note_pitch(
         median_hz: The note's ``median_hz``: finite and greater than 0, or ``None`` for
             a note with no pitch. Zero or a negative value is a caller bug rather
             than a second way of saying that, and is refused.
-        vibrato_cutoff_hz: Boundary between the two curves; ``None`` keeps the
-            default (3 Hz).
+        vibrato_cutoff_hz: Boundary between the two curves; finite and greater
+            than 0. ``None`` keeps the default (3 Hz).
 
     Returns:
         :class:`PitchDecompositionResult`. A note with no usable pitch is reported as
@@ -506,6 +507,12 @@ def decompose_note_pitch(
 
     f0_array, n_frames = _to_c_float_array(f0_hz)
     voiced_array = _optional_note_voiced(voiced, f0_supplied=True, n_frames=n_frames)
+    # None selects the C default; a given 0 is refused, as render_notes refuses it.
+    cutoff = 0.0
+    if vibrato_cutoff_hz is not None:
+        cutoff = _domain_float(vibrato_cutoff_hz, "vibrato_cutoff_hz").value
+        if not (math.isfinite(cutoff) and cutoff > 0):
+            raise _refuse("vibrato_cutoff_hz must be finite and greater than 0")
     out = SonarePitchDecompositionResult()
     rc = lib.sonare_decompose_note_pitch(
         f0_array,
@@ -513,7 +520,7 @@ def decompose_note_pitch(
         _to_c_size_t(n_frames, "n_frames"),
         _to_c_float(frame_rate, "frame_rate"),
         _to_c_float(_note_pitch_hz(median_hz, "median_hz"), "median_hz"),
-        _to_c_float(0.0 if vibrato_cutoff_hz is None else vibrato_cutoff_hz, "vibrato_cutoff_hz"),
+        _to_c_float(cutoff, "vibrato_cutoff_hz"),
         ctypes.byref(out),
     )
     _check(rc)
@@ -853,16 +860,14 @@ def _note_targets_from_smf(
     track_index: int = 0,
     respelled: dict[str, _Respelling] | None = None,
 ) -> list[NoteTarget]:
+    buf, size = _to_c_byte_array(data, "data")
     lib = _get_lib()
-
-    raw = bytes(data)
-    buf = (ctypes.c_uint8 * len(raw)).from_buffer_copy(raw)
     out = ctypes.POINTER(SonareNoteTarget)()
     out_count = ctypes.c_size_t()
     _check(
         lib.sonare_note_targets_from_smf(
             buf,
-            _to_c_size_t(len(raw), "length"),
+            _to_c_size_t(size, "length"),
             _to_c_int(track_index, "track_index"),
             ctypes.byref(out),
             ctypes.byref(out_count),

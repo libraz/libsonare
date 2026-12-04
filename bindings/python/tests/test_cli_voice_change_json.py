@@ -40,7 +40,6 @@ def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
             environment["SONARE_LIB_PATH"] = in_tree
     return subprocess.run(
         [sys.executable, "-m", "libsonare.cli", *args],
-        cwd=ROOT,
         env=environment,
         capture_output=True,
         text=True,

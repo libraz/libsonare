@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from ._helpers import LIB_AVAILABLE, raises_coded
+from ._helpers import LIB_AVAILABLE
 
 pytestmark = pytest.mark.skipif(not LIB_AVAILABLE, reason="libsonare shared library not found")
 
@@ -112,7 +112,7 @@ def test_eq_ceiling_follows_the_rate_the_insert_is_built_for() -> None:
 
     x = _noise(2048)
     params = {"band0.frequencyHz": 30000.0, "band0.gainDb": 3.0}
-    libsonare.mastering_apply_processor("eq.parametric", x, 96000, params)
+    libsonare.mastering_apply_processor("eq.parametric", x, 96000, params=params)
     with pytest.raises(
         SonareValueError,
         match=(
@@ -120,7 +120,7 @@ def test_eq_ceiling_follows_the_rate_the_insert_is_built_for() -> None:
             r"must be finite and in \(0, 24000\)$"
         ),
     ):
-        libsonare.mastering_apply_processor("eq.parametric", x, SR, params)
+        libsonare.mastering_apply_processor("eq.parametric", x, SR, params=params)
 
 
 def test_streaming_denoise_prepares_at_its_default_estimator() -> None:
@@ -161,14 +161,13 @@ def test_streaming_loudness_gain_measures_through_the_streaming_default() -> Non
     gain = libsonare.streaming_loudness_gain(
         _noise(SR),
         SR,
-        {"loudness": {"targetLufs": -20.0}, "repair": {"denoise": {"enabled": True}}},
+        config={"loudness": {"targetLufs": -20.0}, "repair": {"denoise": {"enabled": True}}},
     )
     assert math.isfinite(gain.loudness_static_gain_db)
 
 
 def test_an_enum_leaf_takes_its_name_and_refuses_the_number() -> None:
     import libsonare
-    from libsonare import ErrorCode
 
     x = _noise(SR)
     by_name = libsonare.master_audio(
@@ -180,8 +179,8 @@ def test_an_enum_leaf_takes_its_name_and_refuses_the_number() -> None:
         },
     )
     assert by_name.report is not None
-    with raises_coded(
-        ErrorCode.INVALID_PARAMETER,
+    with pytest.raises(
+        TypeError,
         match=r"overrides\.repair\.denoise\.mode must be one of logMmse, mmseStsa, "
         r"spectralSubtraction$",
     ):
@@ -215,16 +214,18 @@ def test_per_processor_enum_names_resolve_to_the_numbers() -> None:
 
     x = _noise(2048)
     by_name = libsonare.mastering_apply_processor(
-        "saturation.softClipper", x, SR, {"aliasing": "oversample4x"}
+        "saturation.softClipper", x, SR, params={"aliasing": "oversample4x"}
     )
     by_number = libsonare.mastering_apply_processor(
-        "saturation.softClipper", x, SR, {"aliasing": 3}
+        "saturation.softClipper", x, SR, params={"aliasing": 3}
     )
     assert list(by_name.samples) == list(by_number.samples)
     assert by_name.latency_samples == by_number.latency_samples > 0
     assert libsonare.mastering_insert_timing(
-        "saturation.softClipper", {"aliasing": "oversample4x"}, SR
-    ) == libsonare.mastering_insert_timing("saturation.softClipper", {"aliasing": 3}, SR)
+        "saturation.softClipper", params={"aliasing": "oversample4x"}, sample_rate=SR
+    ) == libsonare.mastering_insert_timing(
+        "saturation.softClipper", params={"aliasing": 3}, sample_rate=SR
+    )
 
 
 def test_per_processor_unknown_enum_name_is_refused_with_the_valid_names() -> None:
@@ -236,8 +237,14 @@ def test_per_processor_unknown_enum_name_is_refused_with_the_valid_names() -> No
         SonareError,
         match=r"aliasing must be one of none, adaa1, adaa2, oversample4x$",
     ):
-        libsonare.mastering_apply_processor("saturation.softClipper", x, SR, {"aliasing": "nope"})
+        libsonare.mastering_apply_processor(
+            "saturation.softClipper", x, SR, params={"aliasing": "nope"}
+        )
     with pytest.raises(SonareError, match=r"aliasing must be one of none, adaa1, adaa2"):
-        libsonare.mastering_insert_timing("saturation.softClipper", {"aliasing": "nope"}, SR)
+        libsonare.mastering_insert_timing(
+            "saturation.softClipper", params={"aliasing": "nope"}, sample_rate=SR
+        )
     with pytest.raises(ValueError):
-        libsonare.mastering_apply_processor("saturation.softClipper", x, SR, {"ceiling": "loud"})
+        libsonare.mastering_apply_processor(
+            "saturation.softClipper", x, SR, params={"ceiling": "loud"}
+        )

@@ -31,6 +31,9 @@ from libsonare import (
     ProjectLoopRecordingResult,
     ProjectMidiClipResult,
     ProjectSection,
+    ProjectTempoCandidate,
+    ProjectTempoSegment,
+    ProjectTimeSignatureSegment,
     SonareError,
     SonareValueError,
     project_abi_version,
@@ -403,9 +406,9 @@ def test_annotate_sections_replaces_overlapping_sections_and_undoes() -> None:
 
         with pytest.raises(TypeError, match=r"sections\[0\] must be a mapping"):
             project.annotate_sections(["not a mapping"])  # type: ignore[list-item]
-        with pytest.raises(SonareValueError, match=r"sections\[0\]\.label must be given"):
+        with pytest.raises(TypeError, match=r"sections\[0\]\.label must be given"):
             project.annotate_sections([{"start_ppq": 0.0, "end_ppq": 1.0}])  # type: ignore[list-item]
-        with pytest.raises(SonareValueError, match=r"unknown key sections\[0\]\.unknown"):
+        with pytest.raises(TypeError, match=r"unknown key sections\[0\]\.unknown"):
             project.annotate_sections(
                 [{"start_ppq": 0.0, "end_ppq": 1.0, "label": "A", "unknown": 1}]
             )  # type: ignore[list-item]
@@ -1048,9 +1051,10 @@ def test_auto_tempo_returns_selected_bpm_confidence_and_meter(apply_meter: bool)
             audio[beat : beat + 64] = 1.0
         candidates = project.analyze_tempo(audio, sr)
         assert candidates
-        assert candidates[0]["bpm"] > 0.0
-        assert candidates[0]["label"] in {"primary", "half", "double"}
-        assert candidates[0]["time_signature"]["numerator"] > 0
+        assert isinstance(candidates[0], ProjectTempoCandidate)
+        assert candidates[0].bpm > 0.0
+        assert candidates[0].label in {"primary", "half", "double"}
+        assert candidates[0].first_time_signature.numerator > 0
         result = project.auto_tempo(audio, sr, candidate_index=0, apply_time_signatures=apply_meter)
         assert isinstance(result, ProjectAutoTempoResult)
         assert result.bpm > 0.0
@@ -1138,7 +1142,7 @@ def test_chord_annotation_requires_both_ppq_endpoints(missing: str) -> None:
     project = Project.__new__(Project)
     chord = {"start_ppq": 0.0, "end_ppq": 0.5}
     del chord[missing]
-    with pytest.raises(SonareValueError, match=rf"chords\[0\]\.{missing} must be given"):
+    with pytest.raises(TypeError, match=rf"chords\[0\]\.{missing} must be given"):
         project.annotate_chords((MappingProxyType(chord),))
 
 
@@ -1201,10 +1205,13 @@ def test_project_getters_setters_and_counts() -> None:
             [{"start_ppq": 0.25, "bpm": 120.0}, {"start_ppq": 480.125, "bpm": 140.0}]
         )
         # A segment read back is in the shape set_tempo_segments takes.
-        assert project.tempo_segments() == [
-            {"start_ppq": 0.25, "bpm": 120.0, "end_bpm": 0.0},
-            {"start_ppq": 480.125, "bpm": 140.0, "end_bpm": 0.0},
+        segments = project.tempo_segments()
+        assert segments == [
+            ProjectTempoSegment(start_ppq=0.25, bpm=120.0, end_bpm=0.0),
+            ProjectTempoSegment(start_ppq=480.125, bpm=140.0, end_bpm=0.0),
         ]
+        project.set_tempo_segments(segments)
+        assert project.tempo_segments() == segments
 
         project.set_time_signatures(
             [
@@ -1212,10 +1219,13 @@ def test_project_getters_setters_and_counts() -> None:
                 {"start_ppq": 1920.125, "numerator": 3, "denominator": 4},
             ]
         )
-        assert project.time_signatures() == [
-            {"start_ppq": 0.25, "numerator": 4, "denominator": 4},
-            {"start_ppq": 1920.125, "numerator": 3, "denominator": 4},
+        meters = project.time_signatures()
+        assert meters == [
+            ProjectTimeSignatureSegment(start_ppq=0.25, numerator=4, denominator=4),
+            ProjectTimeSignatureSegment(start_ppq=1920.125, numerator=3, denominator=4),
         ]
+        project.set_time_signatures(meters)
+        assert project.time_signatures() == meters
         project.set_tempo_segments([])
         project.set_time_signatures([])
         assert project.tempo_segments() == []
@@ -1248,7 +1258,7 @@ def test_project_tempo_domain_refusals_preserve_stored_map() -> None:
     try:
         project.set_tempo_segments([{"start_ppq": 0.0, "bpm": PROJECT_TEMPO_MIN, "end_bpm": 0.0}])
         assert project.tempo_segments() == [
-            {"start_ppq": 0.0, "bpm": PROJECT_TEMPO_MIN, "end_bpm": 0.0}
+            ProjectTempoSegment(start_ppq=0.0, bpm=PROJECT_TEMPO_MIN, end_bpm=0.0)
         ]
         before = project.tempo_segments()
         invalid = (
@@ -1380,7 +1390,9 @@ def _accelerando(
     return audio
 
 
-def _segments(audio: np.ndarray, sample_rate: int = 22050, **options: object) -> list[dict]:
+def _segments(
+    audio: np.ndarray, sample_rate: int = 22050, **options: object
+) -> list[ProjectTempoSegment]:
     project = Project()
     try:
         project.auto_tempo(audio, sample_rate, **options)
@@ -1402,7 +1414,7 @@ def test_tempo_options_reach_the_bridge() -> None:
     assert len(adaptive) > len(fixed)
 
     # The reported tempo has to span the sweep, not sit on its average.
-    bpms = [segment["bpm"] for segment in adaptive]
+    bpms = [segment.bpm for segment in adaptive]
     assert max(bpms) - min(bpms) > 20.0
 
     # A coarser ramp threshold merges more of the take into constant stretches,
@@ -1418,8 +1430,8 @@ def test_tempo_options_default_to_the_previous_behaviour() -> None:
 
     candidates = Project().analyze_tempo(audio, 22050)
     assert candidates
-    assert candidates[0]["bpm"] > 0.0
-    assert {c["label"] for c in candidates} <= {"primary", "half", "double"}
+    assert candidates[0].bpm > 0.0
+    assert {c.label for c in candidates} <= {"primary", "half", "double"}
 
 
 def test_octave_candidates_can_be_switched_off() -> None:

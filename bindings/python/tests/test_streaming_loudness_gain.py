@@ -29,7 +29,7 @@ STAGED = {
 def test_mono_gain_equals_the_offline_applied_gain() -> None:
     samples = _program(0.05)
     for config in ({"loudness": {"targetLufs": -14.0}}, STAGED):
-        gain = libsonare.streaming_loudness_gain(samples, SR, config)
+        gain = libsonare.streaming_loudness_gain(samples, SR, config=config)
         offline = libsonare.master_audio(samples, SR, overrides=config)
         assert gain.loudness_static_gain_db == pytest.approx(offline.applied_gain_db, abs=0)
         assert math.isfinite(gain.integrated_lufs)
@@ -38,21 +38,23 @@ def test_mono_gain_equals_the_offline_applied_gain() -> None:
 
 def test_measurement_follows_the_stages_before_loudness() -> None:
     samples = _program(0.05)
-    staged = libsonare.streaming_loudness_gain(samples, SR, STAGED)
-    plain = libsonare.streaming_loudness_gain(samples, SR, {"loudness": {"targetLufs": -14.0}})
+    staged = libsonare.streaming_loudness_gain(samples, SR, config=STAGED)
+    plain = libsonare.streaming_loudness_gain(
+        samples, SR, config={"loudness": {"targetLufs": -14.0}}
+    )
     assert staged.integrated_lufs > plain.integrated_lufs + 1.0
 
 
 def test_stereo_gain_equals_the_offline_applied_gain() -> None:
     left, right = _program(0.04), _program(0.05, 1.3)
-    gain = libsonare.streaming_loudness_gain_stereo(left, right, SR, STAGED)
+    gain = libsonare.streaming_loudness_gain_stereo(left, right, SR, config=STAGED)
     offline = libsonare.master_audio_stereo(left, right, SR, overrides=STAGED)
     assert gain.loudness_static_gain_db == pytest.approx(offline.applied_gain_db, abs=0)
 
 
 def test_silence_leaves_the_gain_unmeasured_and_the_result_feeds_a_chain() -> None:
     silence = np.zeros(SR, dtype=np.float32)
-    gain = libsonare.streaming_loudness_gain(silence, SR, STAGED)
+    gain = libsonare.streaming_loudness_gain(silence, SR, config=STAGED)
     assert gain.loudness_static_gain_db is None
     assert gain.integrated_lufs == -math.inf
     assert gain.true_peak_dbtp == -math.inf
@@ -82,7 +84,7 @@ def test_silence_leaves_the_gain_unmeasured_and_the_result_feeds_a_chain() -> No
 
 def test_streaming_chain_built_from_the_helper_tracks_the_offline_render() -> None:
     samples = _program(0.05)
-    gain = libsonare.streaming_loudness_gain(samples, SR, STAGED)
+    gain = libsonare.streaming_loudness_gain(samples, SR, config=STAGED)
     offline = np.asarray(libsonare.master_audio(samples, SR, overrides=STAGED).samples)
     with libsonare.StreamingMasteringChain(
         STAGED,
@@ -113,5 +115,7 @@ def test_rejects_bad_arguments() -> None:
         libsonare.streaming_loudness_gain_stereo(
             np.zeros(100, dtype=np.float32), np.zeros(99, dtype=np.float32), SR
         )
-    with pytest.raises(libsonare.SonareError):
-        libsonare.streaming_loudness_gain(np.zeros(SR, dtype=np.float32), SR, {"no": {"such": 1.0}})
+    with pytest.raises(TypeError):
+        libsonare.streaming_loudness_gain(
+            np.zeros(SR, dtype=np.float32), SR, config={"no": {"such": 1.0}}
+        )

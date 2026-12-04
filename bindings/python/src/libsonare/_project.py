@@ -97,6 +97,17 @@ if TYPE_CHECKING:
     )
 
 
+def _document_bytes(document: object) -> bytes:
+    """A project document as the bytes the loader reads; any other type is refused by type."""
+    if isinstance(document, str):
+        return _utf8_arg(document, "document")
+    if isinstance(document, bytes):
+        return document
+    if isinstance(document, (bytearray, memoryview)):
+        return bytes(document)
+    raise _refuse_type("document must be a str, bytes, bytearray or memoryview")
+
+
 class ProjectTimeline:
     """Immutable compiled playback snapshot of a :class:`Project`.
 
@@ -287,7 +298,7 @@ class Project(
         """
         lib = _get_lib()
         _check_project_abi(lib)
-        data = _utf8_arg(document, "document") if isinstance(document, str) else bytes(document)
+        data = _document_bytes(document)
         handle = ctypes.c_void_p()
         diag = ctypes.c_char_p()
         rc = lib.sonare_project_deserialize(
@@ -317,7 +328,7 @@ class Project(
         """
         lib = _get_lib()
         _check_project_abi(lib)
-        data = _utf8_arg(document, "document") if isinstance(document, str) else bytes(document)
+        data = _document_bytes(document)
         handle = ctypes.c_void_p()
         diag = ctypes.c_char_p()
         rc = lib.sonare_project_deserialize(

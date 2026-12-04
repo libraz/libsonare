@@ -15,7 +15,12 @@ import numpy as np
 import pytest
 
 import libsonare
-from libsonare import RealtimeVoiceChangerConfig, SonareValueError, StreamingRetune
+from libsonare import (
+    RealtimeVoiceChangerConfig,
+    SonareValueError,
+    StreamingRetune,
+    StreamingRetuneAppliedConfig,
+)
 
 from ._helpers import LIB_AVAILABLE
 
@@ -123,7 +128,9 @@ def test_the_flat_config_takes_harmony_steps_as_one_array() -> None:
 
 def test_streaming_retune_names_its_quantities_with_units() -> None:
     with StreamingRetune(pitch_semitones=3.0, grain_size_samples=512) as retune:
-        assert retune.config() == {"pitch_semitones": 3.0, "mix": 1.0, "grain_size_samples": 512}
+        assert retune.config() == StreamingRetuneAppliedConfig(
+            pitch_semitones=3.0, mix=1.0, grain_size_samples=512
+        )
         assert not hasattr(retune, "grain_size")
     with pytest.raises(TypeError):
         StreamingRetune(semitones=3.0)  # type: ignore[call-arg]

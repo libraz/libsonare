@@ -132,6 +132,10 @@ SKIPS: dict[str, str] = {
         "no integer becomes a C integer here"
     ),
     "_to_c_float_array_owned": "as _to_c_float_array, over a fresh writable copy",
+    "_to_c_byte_array": (
+        "copies a bytes-like buffer and refuses any other type; every byte is in "
+        "domain, and no integer becomes a C integer here"
+    ),
     "_to_c_float_matrix": (
         "coerces a 2-D float32 matrix; every finite element is in domain, and no "
         "integer becomes a C integer here"

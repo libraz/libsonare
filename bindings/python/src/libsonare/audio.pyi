@@ -72,7 +72,7 @@ def downmix(
 class Audio:
     def __init__(self, handle: ctypes.c_void_p, lib: ctypes.CDLL) -> None: ...
     @classmethod
-    def from_file(cls, path: str, channel_index: int | None = None) -> Audio: ...
+    def from_file(cls, path: str, *, channel_index: int | None = None) -> Audio: ...
     @classmethod
     def file_num_channels(cls, path: str) -> int: ...
     @classmethod
@@ -92,6 +92,7 @@ class Audio:
     ) -> float | None: ...
     def detect_key(
         self,
+        *,
         n_fft: int = 2048,
         hop_length: int = 512,
         use_hpss: bool = False,
@@ -104,6 +105,7 @@ class Audio:
     ) -> KeyDetection: ...
     def detect_key_candidates(
         self,
+        *,
         n_fft: int = 2048,
         hop_length: int = 512,
         use_hpss: bool = False,
@@ -124,15 +126,17 @@ class Audio:
         search finds none. The result's ``bpm`` is ``None`` when no tempo is measured."""
     def analyze_bpm(
         self,
+        *,
         bpm_min: float | None = None,
         bpm_max: float | None = None,
         n_fft: int = 2048,
         hop_length: int = 512,
         max_candidates: int = 5,
     ) -> BpmAnalysisResult: ...
-    def analyze_impulse_response(self, n_octave_bands: int = 6) -> AcousticResult: ...
+    def analyze_impulse_response(self, *, n_octave_bands: int = 6) -> AcousticResult: ...
     def detect_acoustic(
         self,
+        *,
         n_octave_bands: int = 6,
         n_third_octave_subbands: int = 24,
         min_decay_db: float = 30.0,
@@ -140,6 +144,7 @@ class Audio:
     ) -> AcousticResult: ...
     def analyze_rhythm(
         self,
+        *,
         bpm_min: float | None = None,
         bpm_max: float | None = None,
         start_bpm: float = 120.0,
@@ -149,10 +154,15 @@ class Audio:
         """``start_bpm`` is a finite, positive BPM prior that seeds beat tracking if the tempo
         search finds none. The result's ``bpm`` is ``None`` when no tempo is measured."""
     def analyze_dynamics(
-        self, window_sec: float = 0.4, hop_length: int = 512, compression_threshold_db: float = 6.0
+        self,
+        *,
+        window_sec: float = 0.4,
+        hop_length: int = 512,
+        compression_threshold_db: float = 6.0,
     ) -> DynamicsResult: ...
     def analyze_timbre(
         self,
+        *,
         n_fft: int = 2048,
         hop_length: int = 512,
         n_mels: int = 128,
@@ -161,6 +171,7 @@ class Audio:
     ) -> TimbreResult: ...
     def detect_chords(
         self,
+        *,
         min_duration_sec: float = 0.3,
         smoothing_window_sec: float = 2.0,
         threshold: float = 0.5,
@@ -179,6 +190,7 @@ class Audio:
     ) -> ChordAnalysisResult: ...
     def hpss(
         self,
+        *,
         kernel_harmonic: int = 31,
         kernel_percussive: int = 31,
         with_residual: bool = False,
@@ -190,19 +202,19 @@ class Audio:
     def pitch_correct_to_midi(self, current_midi: float, target_midi: float) -> np.ndarray: ...
     def note_stretch(
         self,
+        *,
+        stretch_ratio: float,
         onset_sample: int | None = None,
         offset_sample: int | None = None,
-        stretch_ratio: float = 1.0,
-        *,
         onset_sec: float | None = None,
         offset_sec: float | None = None,
     ) -> np.ndarray: ...
     def note_move(
         self,
+        *,
         onset_sample: int | None = None,
         offset_sample: int | None = None,
         target_onset_sample: int | None = None,
-        *,
         onset_sec: float | None = None,
         offset_sec: float | None = None,
         target_onset_sec: float | None = None,
@@ -211,6 +223,7 @@ class Audio:
         ...
     def voice_change(
         self,
+        *,
         pitch_semitones: float = 0.0,
         formant_factor: float = 1.0,
         formant_mode: Literal["relative", "absolute"] = "relative",
@@ -226,8 +239,9 @@ class Audio:
     def normalize(
         self, *, mode: NormalizeMode = "peak", target_db: float | None = None
     ) -> np.ndarray: ...
-    def mastering(
+    def mastering_normalize_loudness(
         self,
+        *,
         target_lufs: float = -14.0,
         ceiling_dbtp: float = -1.0,
         true_peak_oversample: int | None = None,
@@ -237,6 +251,7 @@ class Audio:
     def mastering_apply_processor(
         self,
         processor: SoloProcessor,
+        *,
         params: Mapping[str, float | int | bool | str] | None = None,
     ) -> MasteringResult: ...
     def master_audio(
@@ -247,17 +262,17 @@ class Audio:
         on_progress: Callable[[float, str], None] | None = None,
         cancel: Callable[[], bool] | None = None,
     ) -> MasteringChainResult: ...
-    def trim(self, threshold_db: float = -60.0) -> np.ndarray: ...
+    def trim(self, *, threshold_db: float = -60.0) -> np.ndarray: ...
     def stft(
         self, n_fft: int = 2048, hop_length: int = 512, *, db: bool = False, phase: bool = False
     ) -> StftResult: ...
     def mel_spectrogram(
-        self, n_fft: int = 2048, hop_length: int = 512, n_mels: int = 128
+        self, *, n_fft: int = 2048, hop_length: int = 512, n_mels: int = 128
     ) -> MelSpectrogramResult: ...
     def mfcc(
         self, n_fft: int = 2048, hop_length: int = 512, n_mels: int = 128, n_mfcc: int = 20
     ) -> MfccResult: ...
-    def chroma(self, n_fft: int = 2048, hop_length: int = 512) -> ChromaResult: ...
+    def chroma(self, *, n_fft: int = 2048, hop_length: int = 512) -> ChromaResult: ...
     def nnls_chroma(self) -> np.ndarray: ...
     def onset_strength(
         self, n_fft: int = 2048, hop_length: int = 512, n_mels: int = 128
@@ -274,9 +289,10 @@ class Audio:
     ) -> np.ndarray: ...
     def spectral_flatness(self, n_fft: int = 2048, hop_length: int = 512) -> np.ndarray: ...
     def zero_crossing_rate(self, frame_length: int = 2048, hop_length: int = 512) -> np.ndarray: ...
-    def rms_energy(self, frame_length: int = 2048, hop_length: int = 512) -> np.ndarray: ...
+    def rms_energy(self, *, frame_length: int = 2048, hop_length: int = 512) -> np.ndarray: ...
     def pitch_yin(
         self,
+        *,
         frame_length: int = 2048,
         hop_length: int = 512,
         f0_min_hz: float = 65.0,
@@ -285,6 +301,7 @@ class Audio:
     ) -> PitchResult: ...
     def pitch_pyin(
         self,
+        *,
         frame_length: int = 2048,
         hop_length: int = 512,
         f0_min_hz: float = 65.0,
@@ -299,16 +316,18 @@ class Audio:
     def crest_factor_db(self) -> float: ...
     def silence_ratio(
         self,
+        *,
         threshold_db: float = -45.0,
         frame_length: int = 1024,
         hop_length: int = 256,
     ) -> float: ...
-    def true_peak_dbtp(self, oversample_factor: int | None = None) -> float: ...
+    def true_peak_dbtp(self, *, oversample_factor: int | None = None) -> float: ...
     def detect_clipping(
-        self, threshold_db: float | None = None, min_region_samples: int | None = None
+        self, *, threshold_db: float | None = None, min_region_samples: int | None = None
     ) -> ClippingReport: ...
     def dynamic_range(
         self,
+        *,
         window_sec: float | None = None,
         hop_sec: float | None = None,
         low_percentile: float | None = None,
@@ -316,6 +335,7 @@ class Audio:
     ) -> DynamicRangeReport: ...
     def spectrum(
         self,
+        *,
         n_fft: int | None = None,
         apply_octave_smoothing: bool = False,
         octave_fraction: int | None = None,
@@ -324,6 +344,7 @@ class Audio:
     ) -> SpectrumReport: ...
     def spectrum_frame(
         self,
+        *,
         frame_offset: int = 0,
         n_fft: int | None = None,
         apply_octave_smoothing: bool = False,

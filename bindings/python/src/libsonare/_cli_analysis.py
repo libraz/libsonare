@@ -64,6 +64,11 @@ def cmd_version(args: argparse.Namespace) -> int:
     return 0
 
 
+def _level_db(level: float) -> float:
+    """A linear level in dB; silence, and an empty input, is the infinite low end (null)."""
+    return 20.0 * math.log10(level) if level > 0.0 else -math.inf
+
+
 def cmd_info(args: argparse.Namespace) -> int:
     from .audio import Audio, read_audio_tags
 
@@ -95,8 +100,8 @@ def cmd_info(args: argparse.Namespace) -> int:
                     "sample_rate": sr,
                     "channels": channels,
                     "samples": n,
-                    "peak_db": 20.0 * math.log10(max(peak, 1e-10)),
-                    "rms_db": 20.0 * math.log10(max(rms, 1e-10)),
+                    "peak_db": _level_db(peak),
+                    "rms_db": _level_db(rms),
                     "tags": tags,
                 }
             )

@@ -25,7 +25,7 @@ from libsonare._ffi_types_vocal_project import (
 from libsonare._project import Project
 from libsonare._runtime import SonareValueError
 from libsonare.vocal_edit import (
-    VocalAnalysis,
+    VocalAnalysisInput,
     VocalEditSession,
     VocalNoteEdit,
     VocalSetNoteEdit,
@@ -43,7 +43,7 @@ class _CancelProbeError(Exception):
 def _source_and_render() -> tuple[np.ndarray, int, bytes, np.ndarray, object]:
     sample_rate = 16_000
     source = (0.35 * np.sin(2.0 * np.pi * 440.0 * np.arange(8192) / sample_rate)).astype(np.float32)
-    analysis = VocalAnalysis(
+    analysis = VocalAnalysisInput(
         frame_origin_sample=37.25,
         samples_per_frame=512.0,
         frame_length_samples=2048,
@@ -279,7 +279,7 @@ def test_callback_close_guards_survive_in_isolated_native_process() -> None:
 
         from libsonare._errors import SonareError
         from libsonare._project import Project
-        from libsonare.vocal_edit import VocalAnalysis, VocalEditSession
+        from libsonare.vocal_edit import VocalAnalysisInput, VocalEditSession
         from libsonare.vocal_project import ProjectVocalOriginalSource
 
         source = np.frombuffer(
@@ -294,7 +294,7 @@ def test_callback_close_guards_survive_in_isolated_native_process() -> None:
                 return
             raise AssertionError("closed owner accepted a call")
 
-        analysis = VocalAnalysis(
+        analysis = VocalAnalysisInput(
             frame_origin_sample=37.25,
             samples_per_frame=512.0,
             frame_length_samples=2048,

@@ -91,6 +91,7 @@ def segment_cross_similarity(
 @_entry("segment_recurrence_matrix")
 def segment_recurrence_matrix(
     data: npt.ArrayLike,
+    *,
     k: int | None = None,
     width: int = 1,
     sym: bool = False,
@@ -124,6 +125,7 @@ def segment_recurrence_matrix(
 @_entry("segment_recurrence_to_lag")
 def segment_recurrence_to_lag(
     recurrence: npt.ArrayLike,
+    *,
     pad: bool = True,
 ) -> np.ndarray:
     """Convert a square recurrence matrix to a lag-by-time matrix.

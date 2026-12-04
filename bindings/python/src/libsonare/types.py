@@ -273,6 +273,18 @@ from ._types_capabilities import (
 from ._types_capabilities import (
     SynthPatchParamInfo as SynthPatchParamInfo,
 )
+from ._types_capabilities import (
+    SystemInfo as SystemInfo,
+)
+from ._types_capabilities import (
+    SystemInfoCpu as SystemInfoCpu,
+)
+from ._types_capabilities import (
+    SystemInfoMemory as SystemInfoMemory,
+)
+from ._types_capabilities import (
+    SystemInfoParallel as SystemInfoParallel,
+)
 from ._types_engine import (
     AutomationPoint as AutomationPoint,
 )

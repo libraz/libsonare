@@ -929,7 +929,7 @@ def test_drum_kit_preset_plays_the_gm_map() -> None:
 def test_engine_set_synth_instrument_renders_live_midi() -> None:
     engine = RealtimeEngine(sample_rate=48000)
     try:
-        engine.prepare(48000, 128, 16, 16)
+        engine.prepare(48000, 128, command_capacity=16, telemetry_capacity=16)
         engine.set_synth_instrument("sawLead", destination_id=7)
         engine.push_midi_note_on(7, 0, 0, 60, 100)
         out = np.asarray(engine.process([[0.0] * 128, [0.0] * 128]))
@@ -955,7 +955,7 @@ def test_engine_set_synth_instrument_follows_gm_programs_only_when_enabled() -> 
     def render(use_gm_programs: bool, program: int) -> np.ndarray:
         engine = RealtimeEngine(sample_rate=48000)
         try:
-            engine.prepare(48000, block_size, 16, 16)
+            engine.prepare(48000, block_size, command_capacity=16, telemetry_capacity=16)
             engine.set_synth_instrument(
                 SynthPatch(preset="sawLead", use_gm_programs=use_gm_programs), destination_id=1
             )
@@ -1189,7 +1189,9 @@ def test_engine_params_refusals_are_coded_errors_naming_the_key() -> None:
             ("percussion", {"numModes": 2.5}, rf"{at}numModes must be an integer in \["),
         ]
         for engine_mode, params, text in cases:
-            with pytest.raises(SonareValueError, match=text) as err:
+            # An undeclared key is a shape refusal; an out-of-domain value is a refused argument.
+            error_class = TypeError if text.startswith("unknown key") else SonareError
+            with pytest.raises(error_class, match=text) as err:
                 project.bounce(
                     synth_instruments=[
                         ProjectInstrumentBinding(
@@ -1199,7 +1201,8 @@ def test_engine_params_refusals_are_coded_errors_naming_the_key() -> None:
                     ],
                     total_frames=128,
                 )
-            assert err.value.code == 4
+            if error_class is SonareError:
+                assert err.value.code == 4
     finally:
         project.close()
 
@@ -1318,7 +1321,7 @@ def test_engine_params_reach_the_live_engine_binding() -> None:
             SynthPatch(engine_mode="bowedString", engine_params={"bowForce": 0.5}),
             destination_id=1,
         )
-        with pytest.raises(SonareError, match="noSuchKey"):
+        with pytest.raises(TypeError, match="noSuchKey"):
             engine.set_synth_instrument(
                 SynthPatch(engine_mode="bowedString", engine_params={"noSuchKey": 0.5}),
                 destination_id=1,

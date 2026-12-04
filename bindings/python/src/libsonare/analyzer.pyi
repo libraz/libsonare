@@ -33,9 +33,13 @@ from ._effects_voice import NoteDivision as NoteDivision
 from ._effects_voice import PitchCorrectionMode as PitchCorrectionMode
 from ._effects_voice import RealtimeVoiceChanger as RealtimeVoiceChanger
 from ._effects_voice import RealtimeVoiceChangerConfig as RealtimeVoiceChangerConfig
+from ._effects_voice import (
+    RealtimeVoiceChangerValidatePresetJsonResult as RealtimeVoiceChangerValidatePresetJsonResult,
+)
 from ._effects_voice import ReverbVariation as ReverbVariation
 from ._effects_voice import ScaleKind as ScaleKind
 from ._effects_voice import StreamingRetune as StreamingRetune
+from ._effects_voice import StreamingRetuneAppliedConfig as StreamingRetuneAppliedConfig
 from ._effects_voice import VocoderCarrierSource as VocoderCarrierSource
 from ._effects_voice import VocoderCarrierWave as VocoderCarrierWave
 from ._effects_voice import VoiceEngine as VoiceEngine
@@ -161,6 +165,7 @@ from .types import (
     StftResult,
     StreamingLoudnessGain,
     StreamingPlatform,
+    SystemInfo,
     TempogramMode,
     TimbreResult,
     TrimRange,
@@ -208,6 +213,7 @@ def detect_bpm(
 def detect_key(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     use_hpss: bool = False,
@@ -225,6 +231,7 @@ def detect_key(
 def detect_key_candidates(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     use_hpss: bool = False,
@@ -305,6 +312,7 @@ def estimate_meter(
 def analyze_bpm(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     bpm_min: float | None = None,
     bpm_max: float | None = None,
     n_fft: int = 2048,
@@ -317,22 +325,24 @@ def analyze_bpm(
 def analyze_impulse_response(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_octave_bands: int = 6,
     min_decay_db: float = 30.0,
 ) -> AcousticResult: ...
 def detect_acoustic(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_octave_bands: int = 6,
     n_third_octave_subbands: int = 24,
     min_decay_db: float = 30.0,
     noise_floor_margin_db: float = 10.0,
 ) -> AcousticResult: ...
 def synthesize_rir(
+    *,
     length_m: float = 7.0,
     width_m: float = 5.0,
     height_m: float = 3.0,
-    *,
     source: tuple[float, float, float] | None = None,
     listener: tuple[float, float, float] | None = None,
     absorption: float = 0.2,
@@ -424,6 +434,7 @@ def room_morph_stereo(
 def analyze_rhythm(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     bpm_min: float | None = None,
     bpm_max: float | None = None,
     start_bpm: float = 120.0,
@@ -438,6 +449,7 @@ def analyze_rhythm(
 def analyze_dynamics(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     window_sec: float = 0.4,
     hop_length: int = 512,
     compression_threshold_db: float = 6.0,
@@ -447,6 +459,7 @@ def analyze_dynamics(
 def analyze_timbre(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     n_mels: int = 128,
@@ -459,6 +472,7 @@ def analyze_timbre(
 def detect_chords(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     min_duration_sec: float = 0.3,
     smoothing_window_sec: float = 2.0,
     threshold: float = 0.5,
@@ -481,6 +495,7 @@ def chord_functional_analysis(
     samples: _FloatSamples,
     sample_rate: int,
     key_root: PitchClass,
+    *,
     key_mode: KeyMode = "major",
     min_duration_sec: float = 0.3,
     smoothing_window_sec: float = 2.0,
@@ -503,6 +518,7 @@ def chord_functions(
 def analyze_sections(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     min_section_sec: float = 4.0,
@@ -542,6 +558,7 @@ def detect_boundaries(
 def analyze_melody(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     f0_min_hz: float = 65.0,
     f0_max_hz: float = 2093.0,
     frame_length: int = 2048,
@@ -589,10 +606,11 @@ def vqt(
 ) -> CqtResult: ...
 def version() -> str: ...
 def capabilities() -> Capabilities: ...
-def system_info() -> dict[str, Any]: ...
+def system_info() -> SystemInfo: ...
 def hpss(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     kernel_harmonic: int = 31,
     kernel_percussive: int = 31,
     n_fft: int = 2048,
@@ -606,6 +624,7 @@ def time_stretch(
     samples: _FloatSamples,
     sample_rate: int,
     speed_ratio: float,
+    *,
     n_fft: int = 2048,
     hop_length: int | None = None,
 ) -> np.ndarray[Any, Any]: ...
@@ -613,6 +632,7 @@ def pitch_shift(
     samples: _FloatSamples,
     sample_rate: int,
     pitch_semitones: float,
+    *,
     n_fft: int = 2048,
     hop_length: int | None = None,
 ) -> np.ndarray[Any, Any]: ...
@@ -626,8 +646,8 @@ def pitch_correct_timevarying(
     samples: _FloatSamples,
     sample_rate: int,
     f0_hz: _FloatSamples,
-    hop_length: int = 512,
     *,
+    hop_length: int = 512,
     target_mode: PitchTargetMode = "midi",
     target_midi: float = 69.0,
     scale_root: int = 0,
@@ -643,8 +663,8 @@ def pitch_correct_timevarying(
 def auto_tune(
     samples: _FloatSamples,
     sample_rate: int,
-    key: str | Key | Mapping[str, object] | tuple[PitchClass, KeyMode] = "detect",
     *,
+    key: str | Key | Mapping[str, object] | tuple[PitchClass, KeyMode] = "detect",
     retune_amount: float | None = None,
     retune_speed_ms: float | None = None,
     vibrato_threshold_cents: float | None = None,
@@ -654,20 +674,20 @@ def auto_tune(
 def note_stretch(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
+    stretch_ratio: float,
     onset_sample: int | None = None,
     offset_sample: int | None = None,
-    stretch_ratio: float = 1.0,
-    *,
     onset_sec: float | None = None,
     offset_sec: float | None = None,
 ) -> np.ndarray[Any, Any]: ...
 def note_move(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     onset_sample: int | None = None,
     offset_sample: int | None = None,
     target_onset_sample: int | None = None,
-    *,
     onset_sec: float | None = None,
     offset_sec: float | None = None,
     target_onset_sec: float | None = None,
@@ -675,6 +695,7 @@ def note_move(
 def voice_change(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     pitch_semitones: float = 0.0,
     formant_factor: float = 1.0,
     formant_mode: FormantMode = "relative",
@@ -833,7 +854,9 @@ def realtime_voice_changer_preset_names() -> list[str]: ...
 def realtime_voice_changer_preset_config(preset: VoicePresetId) -> RealtimeVoiceChangerConfig: ...
 def voice_character_preset_id(ordinal: int) -> str | None: ...
 def realtime_voice_changer_preset_json(name: str) -> str: ...
-def validate_realtime_voice_changer_preset_json(document: str) -> dict[str, object]: ...
+def validate_realtime_voice_changer_preset_json(
+    document: str,
+) -> RealtimeVoiceChangerValidatePresetJsonResult: ...
 
 NormalizeMode: TypeAlias = Literal["peak", "rms"]
 
@@ -873,9 +896,10 @@ def normalize_stereo(
     mode: NormalizeMode = "peak",
     target_db: float | None = None,
 ) -> NormalizeStereoResult: ...
-def mastering(
+def mastering_normalize_loudness(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     target_lufs: float = -14.0,
     ceiling_dbtp: float = -1.0,
     true_peak_oversample: int | None = None,
@@ -885,11 +909,13 @@ def mastering(
 def mastering_assistant_suggest(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     params: MasteringAssistantParams | None = None,
 ) -> MasteringAssistantResult: ...
 def mastering_audio_profile(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     params: MasteringParams | None = None,
 ) -> MasteringAudioProfile:
     """``nFft`` and ``hopLength`` in ``params`` are the window length and hop in samples at
@@ -899,12 +925,14 @@ def mastering_assistant_suggest_stereo(
     left: _FloatSamples,
     right: _FloatSamples,
     sample_rate: int,
+    *,
     params: MasteringAssistantParams | None = None,
 ) -> MasteringAssistantResult: ...
 def mastering_audio_profile_stereo(
     left: _FloatSamples,
     right: _FloatSamples,
     sample_rate: int,
+    *,
     params: MasteringParams | None = None,
 ) -> MasteringAudioProfile:
     """``nFft`` and ``hopLength`` in ``params`` are the window length and hop in samples at
@@ -918,6 +946,7 @@ def mastering_apply_processor(
     processor: SoloProcessor,
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     params: Mapping[str, float | int | bool | str] | None = None,
 ) -> MasteringResult: ...
 def mastering_apply_processor_stereo(
@@ -925,6 +954,7 @@ def mastering_apply_processor_stereo(
     left: _FloatSamples,
     right: _FloatSamples,
     sample_rate: int,
+    *,
     params: Mapping[str, float | int | bool | str] | None = None,
 ) -> MasteringStereoResult: ...
 def mastering_preset_names() -> list[MasteringPreset]: ...
@@ -936,14 +966,12 @@ def mastering_insert_param_names(insert: str) -> list[str]: ...
 def mastering_insert_param_info(
     insert: str, sample_rate: int | None = None
 ) -> list[MasteringInsertParamInfo]: ...
-@overload
 def mastering_insert_timing(
     insert: str,
-    params: Mapping[str, float | bool | str | Iterable[float]] | None,
+    *,
+    params: Mapping[str, float | bool | str | Iterable[float]] | None = None,
     sample_rate: int,
 ) -> MasteringInsertTiming: ...
-@overload
-def mastering_insert_timing(insert: str, *, sample_rate: int) -> MasteringInsertTiming: ...
 def mastering_processor_catalog() -> list[MasteringProcessorCatalogEntry]: ...
 def mastering_amp_preset_catalog() -> list[MasteringAmpPresetCatalogEntry]: ...
 def capability_catalog() -> CapabilityCatalog: ...
@@ -952,6 +980,7 @@ def mixing_scene_preset(name: str) -> MixSceneDocument: ...
 def mix_stereo(
     strips: Sequence[tuple[_FloatSamples, _FloatSamples]],
     sample_rate: int,
+    *,
     fader_db: Sequence[float] | None = None,
     pan: Sequence[float] | None = None,
     pan_mode: Sequence[PanMode] | PanMode = "balance",
@@ -998,12 +1027,14 @@ def master_audio_stereo(
 def streaming_loudness_gain(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     config: MasteringChainConfigInput | None = None,
 ) -> StreamingLoudnessGain: ...
 def streaming_loudness_gain_stereo(
     left: _FloatSamples,
     right: _FloatSamples,
     sample_rate: int,
+    *,
     config: MasteringChainConfigInput | None = None,
 ) -> StreamingLoudnessGain: ...
 def mastering_apply_pair_processor(
@@ -1011,8 +1042,8 @@ def mastering_apply_pair_processor(
     source: _FloatSamples,
     reference: _FloatSamples,
     sample_rate: int,
-    params: MasteringParams | None = None,
     *,
+    params: MasteringParams | None = None,
     reference_sample_rate: int | None = None,
 ) -> MasteringResult: ...
 def mastering_apply_pair_processor_stereo(
@@ -1022,8 +1053,8 @@ def mastering_apply_pair_processor_stereo(
     reference_left: _FloatSamples,
     reference_right: _FloatSamples,
     sample_rate: int,
-    params: MasteringParams | None = None,
     *,
+    params: MasteringParams | None = None,
     reference_sample_rate: int | None = None,
 ) -> MasteringStereoResult: ...
 @overload
@@ -1032,8 +1063,8 @@ def mastering_analyze_pair(
     source: _FloatSamples | PlanarChannels,
     reference: _FloatSamples | PlanarChannels,
     sample_rate: int,
-    params: MasteringParams | None = None,
     *,
+    params: MasteringParams | None = None,
     reference_sample_rate: int | None = None,
 ) -> MatchReferenceLoudnessResult: ...
 @overload
@@ -1042,8 +1073,8 @@ def mastering_analyze_pair(
     source: _FloatSamples | PlanarChannels,
     reference: _FloatSamples | PlanarChannels,
     sample_rate: int,
-    params: MasteringParams | None = None,
     *,
+    params: MasteringParams | None = None,
     reference_sample_rate: int | None = None,
 ) -> MatchTonalBalanceResult: ...
 @overload
@@ -1052,8 +1083,8 @@ def mastering_analyze_pair(
     source: _FloatSamples | PlanarChannels,
     reference: _FloatSamples | PlanarChannels,
     sample_rate: int,
-    params: MasteringParams | None = None,
     *,
+    params: MasteringParams | None = None,
     reference_sample_rate: int | None = None,
 ) -> MatchEqCurveResult: ...
 @overload
@@ -1062,8 +1093,8 @@ def mastering_analyze_pair(
     source: _FloatSamples | PlanarChannels,
     reference: _FloatSamples | PlanarChannels,
     sample_rate: int,
-    params: MasteringParams | None = None,
     *,
+    params: MasteringParams | None = None,
     reference_sample_rate: int | None = None,
 ) -> MatchEstimateReferenceDelaySamplesResult: ...
 def mastering_ab_match_loudness(
@@ -1088,6 +1119,7 @@ def mastering_analyze_stereo(
     left: _FloatSamples,
     right: _FloatSamples,
     sample_rate: int,
+    *,
     params: MasteringParams | None = None,
 ) -> StereoMonoCompatCheckResult: ...
 @overload
@@ -1096,22 +1128,26 @@ def mastering_analyze_stereo(
     left: _FloatSamples,
     right: _FloatSamples,
     sample_rate: int,
+    *,
     params: MasteringParams | None = None,
 ) -> StereoMonoCompatCheckLogBandsResult: ...
 def mastering_streaming_preview(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     platforms: Sequence[StreamingPlatform] | None = None,
 ) -> MasteringStreamingPreviewResult: ...
 def mastering_streaming_preview_stereo(
     left: _FloatSamples,
     right: _FloatSamples,
     sample_rate: int,
+    *,
     platforms: Sequence[StreamingPlatform] | None = None,
 ) -> MasteringStreamingPreviewResult: ...
 def trim(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     threshold_db: float = -60.0,
     frame_length: int = 2048,
     hop_length: int = 512,
@@ -1128,6 +1164,7 @@ def stft(
 def mel_spectrogram(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     n_mels: int = 128,
@@ -1149,7 +1186,7 @@ def mfcc(
     lifter: float = 0.0,
 ) -> MfccResult: ...
 def chroma(
-    samples: _FloatSamples, sample_rate: int, n_fft: int = 2048, hop_length: int = 512
+    samples: _FloatSamples, sample_rate: int, *, n_fft: int = 2048, hop_length: int = 512
 ) -> ChromaResult: ...
 def chroma_cens(
     samples: _FloatSamples,
@@ -1166,7 +1203,7 @@ def chroma_cqt(
     bins_per_octave: int = 36,
 ) -> ChromaResult: ...
 def bass_chroma(
-    samples: _FloatSamples, sample_rate: int, hop_length: int = 512, n_chroma: int = 12
+    samples: _FloatSamples, sample_rate: int, *, hop_length: int = 512, n_chroma: int = 12
 ) -> ChromaResult: ...
 def spectral_centroid(
     samples: _FloatSamples, sr: int = 22050, n_fft: int = 2048, hop_length: int = 512
@@ -1202,6 +1239,7 @@ def spectral_bandwidth(
 def spectral_flux(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     lag: int = 1,
@@ -1221,11 +1259,12 @@ def zero_crossing_rate(
     samples: _FloatSamples, sr: int = 22050, frame_length: int = 2048, hop_length: int = 512
 ) -> np.ndarray[Any, Any]: ...
 def rms_energy(
-    samples: _FloatSamples, sample_rate: int, frame_length: int = 2048, hop_length: int = 512
+    samples: _FloatSamples, sample_rate: int, *, frame_length: int = 2048, hop_length: int = 512
 ) -> np.ndarray[Any, Any]: ...
 def pitch_yin(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     frame_length: int = 2048,
     hop_length: int = 512,
     f0_min_hz: float = 65.0,
@@ -1235,6 +1274,7 @@ def pitch_yin(
 def pitch_pyin(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     frame_length: int = 2048,
     hop_length: int = 512,
     f0_min_hz: float = 65.0,
@@ -1268,6 +1308,7 @@ def segment_cross_similarity(
 ) -> np.ndarray[Any, Any]: ...
 def segment_recurrence_matrix(
     data: npt.ArrayLike,
+    *,
     k: int | None = None,
     width: int = 1,
     sym: bool = False,
@@ -1275,7 +1316,7 @@ def segment_recurrence_matrix(
     mode: Literal["connectivity", "affinity"] = "connectivity",
 ) -> np.ndarray[Any, Any]: ...
 def segment_recurrence_to_lag(
-    recurrence: npt.ArrayLike, pad: bool = True
+    recurrence: npt.ArrayLike, *, pad: bool = True
 ) -> np.ndarray[Any, Any]: ...
 def segment_lag_to_recurrence(lag: npt.ArrayLike) -> np.ndarray[Any, Any]: ...
 def segment_subsegment(
@@ -1370,6 +1411,7 @@ def decompose(
 def decompose_stems(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_components: int | None = None,
     n_fft: int | None = None,
     hop_length: int | None = None,
@@ -1381,6 +1423,7 @@ def decompose_stems(
 def decompose_stems_linked(
     channels: PlanarChannels,
     sample_rate: int,
+    *,
     n_components: int | None = None,
     n_fft: int | None = None,
     hop_length: int | None = None,
@@ -1407,12 +1450,14 @@ def remix_aligned_intervals(
     samples: _FloatSamples,
     sample_rate: int,
     intervals: npt.ArrayLike,
+    *,
     align_zeros: bool = True,
 ) -> np.ndarray[Any, Any]: ...
 def phase_vocoder(
     samples: _FloatSamples,
     sample_rate: int,
     speed_ratio: float,
+    *,
     n_fft: int = 2048,
     hop_length: int | None = None,
 ) -> np.ndarray[Any, Any]: ...
@@ -1488,7 +1533,7 @@ def fix_length(
     values: _FloatSamples, target_size: int, pad_value: float = 0.0
 ) -> np.ndarray[Any, Any]: ...
 def fix_frames(
-    frames: IntSamples, x_min: int = 0, x_max: int | None = None, pad: bool = True
+    frames: IntSamples, *, x_min: int = 0, x_max: int | None = None, pad: bool = True
 ) -> np.ndarray[Any, Any]: ...
 def peak_pick(
     values: _FloatSamples,
@@ -1525,6 +1570,7 @@ def tempogram(
 def cyclic_tempogram(
     onset_envelope: _FloatSamples,
     sample_rate: int,
+    *,
     hop_length: int = 512,
     win_length: int = 384,
     bpm_min: float = 60.0,
@@ -1570,6 +1616,7 @@ def nnls_chroma(
 def onset_strength_multi(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     n_mels: int = 128,
@@ -1819,6 +1866,7 @@ def mastering_repair_detect_noise_floor(
 ) -> NoiseDetection: ...
 def mastering_repair_noise_band_bins(
     sample_rate: int,
+    *,
     n_fft: int = 1024,
 ) -> np.ndarray[Any, Any]: ...
 def mastering_repair_detect_clipping(
@@ -1927,17 +1975,20 @@ def metering_vectorscope(
     left: _FloatSamples,
     right: _FloatSamples,
     sample_rate: int,
+    *,
     max_points: int | None = None,
 ) -> VectorscopeReport: ...
 def metering_phase_scope(
     left: _FloatSamples,
     right: _FloatSamples,
     sample_rate: int,
+    *,
     max_points: int | None = None,
 ) -> PhaseScopeReport: ...
 def metering_spectrum(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     n_fft: int | None = None,
     apply_octave_smoothing: bool = False,
     octave_fraction: int | None = None,
@@ -1947,6 +1998,7 @@ def metering_spectrum(
 def metering_spectrum_frame(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     frame_offset: int = 0,
     n_fft: int | None = None,
     apply_octave_smoothing: bool = False,
@@ -1971,6 +2023,7 @@ def metering_rms_db(samples: _FloatSamples, sample_rate: int) -> float: ...
 def metering_silence_ratio(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     threshold_db: float = -45.0,
     frame_length: int = 1024,
     hop_length: int = 256,
@@ -1985,17 +2038,20 @@ def metering_dc_offset(samples: _FloatSamples, sample_rate: int) -> float: ...
 def metering_true_peak_dbtp(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     oversample_factor: int | None = None,
 ) -> float: ...
 def metering_detect_clipping(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     threshold_db: float | None = None,
     min_region_samples: int | None = None,
 ) -> ClippingReport: ...
 def metering_dynamic_range(
     samples: _FloatSamples,
     sample_rate: int,
+    *,
     window_sec: float | None = None,
     hop_sec: float | None = None,
     low_percentile: float | None = None,
@@ -2020,6 +2076,7 @@ def mel_to_stft(
 def cqt_to_audio(
     magnitude: npt.ArrayLike,
     sample_rate: int,
+    *,
     hop_length: int = 512,
     fmin_hz: float = 32.70319566257483,
     bins_per_octave: int = 12,
@@ -2028,6 +2085,7 @@ def cqt_to_audio(
 def vqt_to_audio(
     magnitude: npt.ArrayLike,
     sample_rate: int,
+    *,
     hop_length: int = 512,
     fmin_hz: float = 32.70319566257483,
     bins_per_octave: int = 12,
@@ -2047,6 +2105,7 @@ def mel_to_audio(
 def griffin_lim(
     magnitude: npt.ArrayLike,
     sample_rate: int,
+    *,
     n_fft: int | None = None,
     hop_length: int | None = None,
     n_iter: int = 32,

@@ -113,7 +113,7 @@ def test_audio_profile_result_with_defects(monkeypatch: pytest.MonkeyPatch) -> N
     from libsonare._result_records import _result_to_json_dict
 
     wires = _capture_wire(monkeypatch, "_audio_profile_from_wire")
-    result = libsonare.mastering_audio_profile(SOURCE, SR, {"detectDefects": True})
+    result = libsonare.mastering_audio_profile(SOURCE, SR, params={"detectDefects": True})
     assert isinstance(result.defects, libsonare.AudioDefects)
     # The profile never runs WPE, so the reverb reading has nothing to predict with.
     assert result.defects.reverb.late_predictability is None
@@ -216,7 +216,7 @@ def test_stereo_analysis_results(monkeypatch: pytest.MonkeyPatch, name: str, typ
     wires = _capture_wire(monkeypatch, "_stereo_analysis_from_wire")
     # Only the log-band analysis reads the band ceiling; the plain check refuses it.
     params = {"highHz": 10000.0} if name.endswith("LogBands") else None
-    result = libsonare.mastering_analyze_stereo(name, SOURCE, REFERENCE, SR, params)
+    result = libsonare.mastering_analyze_stereo(name, SOURCE, REFERENCE, SR, params=params)
     assert type(result) is getattr(libsonare, typed)
     (wire,) = wires
     assert _result_to_json_dict(result) == _without_nulls(_cli_view(wire))
@@ -233,7 +233,7 @@ def test_stereo_analysis_takes_the_analysis_keyword() -> None:
 def test_a_silent_band_has_no_correlation() -> None:
     silent = np.zeros_like(SOURCE)
     result = libsonare.mastering_analyze_stereo(
-        "stereo.monoCompatCheckLogBands", SOURCE, silent, SR, {"highHz": 10000.0}
+        "stereo.monoCompatCheckLogBands", SOURCE, silent, SR, params={"highHz": 10000.0}
     )
     assert isinstance(result, libsonare.StereoMonoCompatCheckLogBandsResult)
     assert result.bands

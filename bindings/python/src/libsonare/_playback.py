@@ -14,11 +14,12 @@ import contextlib
 import ctypes
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any, cast
+from dataclasses import dataclass
+from typing import Any, Literal, cast
 
 import numpy as np
 
-from ._errors import _entry, _refuse, _refuse_type, _require_open
+from ._errors import _entry, _malformed_output, _refuse, _refuse_type, _require_open
 from ._field_spelling import surface_spelling
 from ._narrowing import _resolve_zero_default, _Respelling
 from ._runtime import (
@@ -26,17 +27,18 @@ from ._runtime import (
     _as_float32_buffer,
     _check,
     _check_realtime,
+    _finite_json_arg,
     _from_c_float_array,
     _get_lib,
     _max_block_size,
     _measured_level,
     _narrow_int,
     _planar_channel_arrays,
+    _to_c_byte_array,
     _to_c_float,
     _to_c_float_array,
     _to_c_int,
     _to_c_size_t,
-    _utf8_arg,
     _validate_samples,
 )
 
@@ -54,7 +56,7 @@ passing it as a configuration.
 def _playback_config_to_json(config: PlaybackRendererConfig) -> bytes:
     if not isinstance(config, Mapping):
         raise _refuse_type("config must be a mapping (parse JSON text with json.loads first)")
-    return _utf8_arg(json.dumps(dict(config)), "config")
+    return _finite_json_arg(dict(config), "config")
 
 
 def _json_out_result(lib: ctypes.CDLL, out: ctypes.c_char_p) -> dict[str, Any]:
@@ -65,6 +67,115 @@ def _json_out_result(lib: ctypes.CDLL, out: ctypes.c_char_p) -> dict[str, Any]:
     finally:
         if out:
             lib.sonare_free_string(out)
+
+
+PlaybackStageName = Literal[
+    "reorder",
+    "dialogueLevel",
+    "upmix",
+    "loudness",
+    "nightMode",
+    "layoutConvert",
+    "speakerCalibration",
+    "bassManagement",
+    "binaural",
+    "roomEarly",
+    "roomLate",
+    "outputLimiter",
+]
+"""Tokens naming a playback chain stage in :class:`PlaybackDiagnostics`, in chain order."""
+_PLAYBACK_STAGES: tuple[str, ...] = (
+    "reorder",
+    "dialogueLevel",
+    "upmix",
+    "loudness",
+    "nightMode",
+    "layoutConvert",
+    "speakerCalibration",
+    "bassManagement",
+    "binaural",
+    "roomEarly",
+    "roomLate",
+    "outputLimiter",
+)
+PlaybackInputLayout = Literal["mono", "stereo", "5.1", "7.1"]
+"""Channel layout the renderer is reading its input as."""
+_PLAYBACK_INPUT_LAYOUTS: tuple[str, ...] = ("mono", "stereo", "5.1", "7.1")
+
+
+@dataclass(frozen=True, slots=True)
+class PlaybackStageLatency:
+    """Reported latency of one renderer stage."""
+
+    samples: float
+    """Stage latency in samples; fractional where a stage's delay is not a whole sample."""
+
+
+@dataclass(frozen=True, slots=True)
+class PlaybackLatency:
+    """Reported latency of the active signal path."""
+
+    samples: int
+    """Total latency in samples at the renderer's sample rate."""
+    stages: dict[PlaybackStageName, PlaybackStageLatency]
+    """Every stage name reports an entry, whether or not it is currently active."""
+
+
+@dataclass(frozen=True, slots=True)
+class PlaybackDiagnostics:
+    """:meth:`PlaybackRenderer.diagnostics` result."""
+
+    active_input_layout: PlaybackInputLayout
+    """Input layout currently processed; follows the channel count under ``"auto"``."""
+    layout_switches: int
+    """Input layout changes handled since construction."""
+    truncated_drains: int
+    """Layout switches that cut a previous layout's tail short with a fade-out."""
+    inactive_stages: tuple[PlaybackStageName, ...]
+    """Stages this configuration does not exercise."""
+    latency: PlaybackLatency
+    """Reported latency of the active signal path."""
+    loudness_gain_db: float
+    """Alignment gain currently applied by the loudness stage, in dB."""
+    loudness_gain_clamped: bool
+    """True when the loudness alignment gain was limited to its allowed range."""
+    hrtf_ignored: bool
+    """True when a headphones-target ``hrtf`` was ignored (the target is speakers)."""
+    limiter_gain_reduction_db: float
+    """Deepest last-block gain reduction across the main and LFE limiters, in dB (<= 0)."""
+    non_finite_discards: int
+    """NaN/Inf output samples replaced by silence since construction."""
+
+
+def _playback_stage(token: object) -> PlaybackStageName:
+    if token not in _PLAYBACK_STAGES:
+        raise _malformed_output(f"unknown playback stage token: {token}")
+    return cast(PlaybackStageName, token)
+
+
+def _playback_diagnostics(document: dict[str, Any]) -> PlaybackDiagnostics:
+    layout = document["activeInputLayout"]
+    if layout not in _PLAYBACK_INPUT_LAYOUTS:
+        raise _malformed_output(f"unknown playback input layout token: {layout}")
+    latency = document["latency"]
+    return PlaybackDiagnostics(
+        active_input_layout=cast(PlaybackInputLayout, layout),
+        layout_switches=int(document["layoutSwitches"]),
+        truncated_drains=int(document["truncatedDrains"]),
+        inactive_stages=tuple(_playback_stage(stage) for stage in document["inactiveStages"]),
+        latency=PlaybackLatency(
+            samples=int(latency["samples"]),
+            stages={
+                _playback_stage(name): PlaybackStageLatency(samples=float(entry["samples"]))
+                for name, entry in latency["stages"].items()
+            },
+        ),
+        loudness_gain_db=float(document["loudnessGainDb"]),
+        loudness_gain_clamped=bool(document["loudnessGainClamped"]),
+        hrtf_ignored=bool(document["hrtfIgnored"]),
+        limiter_gain_reduction_db=float(document["limiterGainReductionDb"]),
+        non_finite_discards=int(document["nonFiniteDiscards"]),
+    )
 
 
 class HrtfSet:
@@ -91,12 +202,12 @@ class HrtfSet:
     @_entry("HrtfSet.from_bytes")
     def from_bytes(cls, data: bytes) -> HrtfSet:
         """Parse SHRF v1 bytes; malformed data raises :class:`SonareError` with `InvalidFormat`."""
+        buf, size = _to_c_byte_array(data, "data")
         lib = _get_lib()
-        buf = (ctypes.c_uint8 * len(data)).from_buffer_copy(data)
         handle = ctypes.c_void_p()
         _check(
             lib.sonare_hrtf_set_create_from_memory(
-                buf, _to_c_size_t(len(data), "data"), ctypes.byref(handle)
+                buf, _to_c_size_t(size, "data"), ctypes.byref(handle)
             )
         )
         return cls(handle, lib)
@@ -310,12 +421,12 @@ class PlaybackRenderer:
         return int(out.value)
 
     @_entry("PlaybackRenderer.diagnostics")
-    def diagnostics(self) -> dict[str, Any]:
+    def diagnostics(self) -> PlaybackDiagnostics:
         """Inactive stages, per-stage latency, clamps, active input layout and counters."""
         handle = self._require_handle()
         out = ctypes.c_char_p()
         _check(self._lib.sonare_playback_renderer_diagnostics_json(handle, ctypes.byref(out)))
-        return _json_out_result(self._lib, out)
+        return _playback_diagnostics(_json_out_result(self._lib, out))
 
     @_entry("PlaybackRenderer.process_planar")
     def process_planar(self, planes: Sequence[Sequence[float]] | np.ndarray) -> np.ndarray:

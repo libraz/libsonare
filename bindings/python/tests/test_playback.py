@@ -99,7 +99,7 @@ def test_process_silence_renders_without_fixing_the_auto_input_layout() -> None:
         assert renderer.process_silence(0).shape == (6, 0)
         renderer.process_planar([_sine(BLOCK) for _ in range(6)])
         assert renderer.num_input_channels == 6
-        assert renderer.diagnostics()["layoutSwitches"] == 0
+        assert renderer.diagnostics().layout_switches == 0
 
 
 @pytest.mark.parametrize("frames", [-1, BLOCK + 1])
@@ -300,7 +300,9 @@ def test_the_config_writer_omits_unset_values_and_spells_the_ceiling_ceiling_db(
 def test_diagnostics_reports_active_input_layout() -> None:
     with PlaybackRenderer(_speakers_5_1(), max_block_size=BLOCK, sample_rate=48000) as renderer:
         diagnostics = renderer.diagnostics()
-        assert "activeInputLayout" in diagnostics
+        assert diagnostics.active_input_layout in ("mono", "stereo", "5.1", "7.1")
+        assert "binaural" in diagnostics.inactive_stages
+        assert set(diagnostics.latency.stages) >= set(diagnostics.inactive_stages)
 
 
 def test_create_json_rejects_an_unknown_key() -> None:
@@ -528,7 +530,7 @@ def test_render_offline_after_processing_equals_render_playback() -> None:
 def test_render_offline_diagnostics_are_readable() -> None:
     with PlaybackRenderer(_UNEQUAL_DISTANCE_CONFIG, sample_rate=SR, max_block_size=BLOCK) as r:
         r.render_offline(_offline_burst(), 2)
-        assert "latency" in r.diagnostics()
+        assert r.diagnostics().latency.samples == r.latency_samples
 
 
 def test_render_offline_rejects_bad_input() -> None:

@@ -459,7 +459,7 @@ def test_audio_from_file_channel_index_keeps_the_channels_apart(tmp_path) -> Non
     assert Audio.file_num_channels(path) == 2
     with (
         Audio.from_file(path, channel_index=0) as left,
-        Audio.from_file(path, 1) as right,
+        Audio.from_file(path, channel_index=1) as right,
         Audio.from_file(path) as folded,
         Audio.from_file(path, channel_index=None) as explicit_downmix,
     ):
@@ -470,6 +470,6 @@ def test_audio_from_file_channel_index_keeps_the_channels_apart(tmp_path) -> Non
         assert np.allclose(folded.data, 0.125, atol=1e-4)
 
     with pytest.raises(SonareError):
-        Audio.from_file(path, 2)
+        Audio.from_file(path, channel_index=2)
     with pytest.raises(SonareValueError, match="channel_index"):
-        Audio.from_file(path, -1)
+        Audio.from_file(path, channel_index=-1)

@@ -256,6 +256,7 @@ def istft(
 def mel_spectrogram(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     n_mels: int = 128,
@@ -421,6 +422,7 @@ def mel_delta(features: npt.ArrayLike, width: int = 9) -> np.ndarray:
 def chroma(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
 ) -> ChromaResult:
@@ -588,6 +590,7 @@ def chroma_cqt(
 def bass_chroma(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     hop_length: int = 512,
     n_chroma: int = 12,
 ) -> ChromaResult:
@@ -687,6 +690,7 @@ def spectral_bandwidth(
 def spectral_flux(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     lag: int = 1,
@@ -816,6 +820,7 @@ def zero_crossing_rate(
 def rms_energy(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     frame_length: int = 2048,
     hop_length: int = 512,
 ) -> np.ndarray:

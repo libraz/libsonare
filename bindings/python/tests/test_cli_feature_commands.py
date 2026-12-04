@@ -488,10 +488,12 @@ def test_tempo_rhythm_timbre_and_pitch_leave_unmeasured_values_out_over_silence(
 
 
 @pytest.mark.parametrize("command", ["stereo", "phase"])
-def test_reference_is_needed_after_the_input_is_read(command: str, source: Path) -> None:
-    result = _run_cli([command, str(source)])
-    assert result.returncode == EXIT_INVALID_PARAMETER
-    assert "--reference is required" in result.stderr
+def test_reference_is_refused_before_the_input_is_read(command: str, source: Path) -> None:
+    for input_path in (str(source), str(source.parent / "does-not-exist.wav")):
+        result = _run_cli([command, input_path, "--json"])
+        assert result.returncode == EXIT_USAGE
+        assert "--reference" in result.stderr
+        assert result.stdout == ""
 
 
 @pytest.mark.parametrize("command", ["stereo", "phase"])

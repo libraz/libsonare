@@ -661,6 +661,23 @@ def test_configure_capture_applies_the_whole_setup_and_resizes_only_when_disarme
             engine.configure_capture(capacity_frames=128, punch={"start_sample": 0})  # type: ignore[arg-type]
 
 
+def test_configure_capture_bounds_the_buffer_before_allocating_it() -> None:
+    with RealtimeEngine(sample_rate=48000, max_block_size=64) as engine:
+        with pytest.raises(SonareValueError, match=r"num_channels must be an integer in \[1, 64\]"):
+            engine.configure_capture(capacity_frames=128, num_channels=65)
+        with pytest.raises(
+            SonareValueError, match=r"capacity_frames must be an integer in \[1, 500000000\]"
+        ):
+            engine.configure_capture(capacity_frames=500_000_001, num_channels=1)
+        with pytest.raises(
+            SonareValueError,
+            match="num_channels times capacity_frames must be at most 500000000 samples",
+        ):
+            engine.configure_capture(capacity_frames=250_000_001, num_channels=2)
+        engine.configure_capture(capacity_frames=16, num_channels=64)
+        assert len(engine.captured_audio()) == 64
+
+
 def test_configure_capture_checks_a_looped_offset_and_punch_together() -> None:
     loop = 100  # samples: at 60 bpm one quarter note is one second
     with RealtimeEngine(sample_rate=48000, max_block_size=64) as engine:

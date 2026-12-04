@@ -54,6 +54,7 @@ def time_stretch(
     samples: Sequence[float] | list[float],
     sample_rate: int,
     speed_ratio: float,
+    *,
     n_fft: int = _DEFAULT_EFFECT_N_FFT,
     hop_length: int | None = None,
 ) -> np.ndarray:
@@ -95,6 +96,7 @@ def pitch_shift(
     samples: Sequence[float] | list[float],
     sample_rate: int,
     pitch_semitones: float,
+    *,
     n_fft: int = _DEFAULT_EFFECT_N_FFT,
     hop_length: int | None = None,
 ) -> np.ndarray:
@@ -169,8 +171,8 @@ def pitch_correct_timevarying(
     samples: Sequence[float] | list[float],
     sample_rate: int,
     f0_hz: Sequence[float] | list[float],
-    hop_length: int = 512,
     *,
+    hop_length: int = 512,
     target_mode: PitchTargetMode = "midi",
     target_midi: float = 69.0,
     scale_root: int = 0,
@@ -303,8 +305,8 @@ def _auto_tune_key(key: object) -> SonareKey | None:
 def auto_tune(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    key: str | Key | Mapping[str, object] | tuple[PitchClass, KeyMode] = "detect",
     *,
+    key: str | Key | Mapping[str, object] | tuple[PitchClass, KeyMode] = "detect",
     retune_amount: float | None = None,
     retune_speed_ms: float | None = None,
     vibrato_threshold_cents: float | None = None,

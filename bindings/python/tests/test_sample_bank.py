@@ -498,7 +498,7 @@ def _play_live(
     """Bind a sample patch to a prepared engine and render 8 blocks of one note."""
     engine = RealtimeEngine(sample_rate=48000)
     try:
-        engine.prepare(SAMPLE_RATE, BLOCK, 16, 16)
+        engine.prepare(SAMPLE_RATE, BLOCK, command_capacity=16, telemetry_capacity=16)
         engine.set_synth_instrument(patch, destination_id=DESTINATION, sample_bank=sample_bank)
         if close_after_binding is not None:
             close_after_binding.close()
@@ -553,7 +553,7 @@ def test_a_closed_bank_is_rejected_on_both_hosts() -> None:
     bank.close()
     engine = RealtimeEngine(sample_rate=48000)
     try:
-        engine.prepare(SAMPLE_RATE, BLOCK, 16, 16)
+        engine.prepare(SAMPLE_RATE, BLOCK, command_capacity=16, telemetry_capacity=16)
         with raises_coded(ErrorCode.INVALID_STATE, match="SampleBank is closed"):
             engine.set_synth_instrument(_sample_patch(bank), destination_id=DESTINATION)
     finally:

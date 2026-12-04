@@ -61,7 +61,7 @@ def test_mastering_returns_audio_and_loudness_metadata() -> None:
     sr = 22050
     samples = [0.2 * math.sin(2 * math.pi * 440 * i / sr) for i in range(sr)]
 
-    result = libsonare.mastering(samples, sample_rate=sr, target_lufs=-18.0)
+    result = libsonare.mastering_normalize_loudness(samples, sample_rate=sr, target_lufs=-18.0)
     assert isinstance(result.samples, np.ndarray)
     assert len(result.samples) == len(samples)
     assert result.sample_rate == sr
@@ -72,7 +72,7 @@ def test_mastering_returns_audio_and_loudness_metadata() -> None:
 
     audio = libsonare.Audio.from_buffer(samples, sample_rate=sr)
     try:
-        audio_result = audio.mastering(target_lufs=-18.0)
+        audio_result = audio.mastering_normalize_loudness(target_lufs=-18.0)
         assert len(audio_result.samples) == len(samples)
         assert audio_result.sample_rate == sr
     finally:
@@ -86,11 +86,15 @@ def test_the_true_peak_ceiling_keyword_is_ceiling_dbtp() -> None:
     sr = 22050
     samples = [0.2 * math.sin(2 * math.pi * 440 * i / sr) for i in range(sr // 2)]
     with pytest.raises(TypeError, match="ceiling_db"):
-        libsonare.mastering(samples, sample_rate=sr, ceiling_db=-1.0)  # type: ignore[call-arg]
+        libsonare.mastering_normalize_loudness(samples, sample_rate=sr, ceiling_db=-1.0)  # type: ignore[call-arg]
     with pytest.raises(TypeError, match="ceiling_db"):
-        libsonare.Audio.from_buffer(samples, sample_rate=sr).mastering(ceiling_db=-1.0)  # type: ignore[call-arg]
+        libsonare.Audio.from_buffer(samples, sample_rate=sr).mastering_normalize_loudness(
+            ceiling_db=-1.0
+        )  # type: ignore[call-arg]
     # A loud target drives the limiter, so the ceiling given bounds the output peak.
-    result = libsonare.mastering(samples, sample_rate=sr, target_lufs=-6.0, ceiling_dbtp=-3.0)
+    result = libsonare.mastering_normalize_loudness(
+        samples, sample_rate=sr, target_lufs=-6.0, ceiling_dbtp=-3.0
+    )
     assert float(np.max(np.abs(result.samples))) <= 10 ** ((-3.0 + 0.2) / 20)
 
 
@@ -100,19 +104,21 @@ def test_an_omitted_true_peak_oversample_is_the_library_default() -> None:
 
     sr = 22050
     samples = [0.2 * math.sin(2 * math.pi * 440 * i / sr) for i in range(sr // 2)]
-    omitted = libsonare.mastering(samples, sample_rate=sr, target_lufs=-6.0)
-    explicit = libsonare.mastering(
+    omitted = libsonare.mastering_normalize_loudness(samples, sample_rate=sr, target_lufs=-6.0)
+    explicit = libsonare.mastering_normalize_loudness(
         samples, sample_rate=sr, target_lufs=-6.0, true_peak_oversample=4
     )
     np.testing.assert_array_equal(omitted.samples, explicit.samples)
     audio = libsonare.Audio.from_buffer(samples, sample_rate=sr)
-    np.testing.assert_array_equal(audio.mastering(target_lufs=-6.0).samples, omitted.samples)
+    np.testing.assert_array_equal(
+        audio.mastering_normalize_loudness(target_lufs=-6.0).samples, omitted.samples
+    )
     with pytest.raises(libsonare.SonareValueError, match="true_peak_oversample"):
-        libsonare.mastering(samples, sample_rate=sr, true_peak_oversample=0)
+        libsonare.mastering_normalize_loudness(samples, sample_rate=sr, true_peak_oversample=0)
     with pytest.raises(libsonare.SonareValueError, match="true_peak_oversample"):
-        audio.mastering(true_peak_oversample=0)
+        audio.mastering_normalize_loudness(true_peak_oversample=0)
     with pytest.raises(libsonare.SonareValueError, match="1, 2, 4, 8"):
-        libsonare.mastering(samples, sample_rate=sr, true_peak_oversample=3)
+        libsonare.mastering_normalize_loudness(samples, sample_rate=sr, true_peak_oversample=3)
 
 
 def test_mastering_accepts_release_and_input_rate_knobs() -> None:
@@ -122,7 +128,7 @@ def test_mastering_accepts_release_and_input_rate_knobs() -> None:
     sr = 22050
     samples = [0.2 * math.sin(2 * math.pi * 440 * i / sr) for i in range(sr // 2)]
 
-    tuned = libsonare.mastering(
+    tuned = libsonare.mastering_normalize_loudness(
         samples,
         sample_rate=sr,
         target_lufs=-14.0,
@@ -133,21 +139,25 @@ def test_mastering_accepts_release_and_input_rate_knobs() -> None:
     assert all(math.isfinite(v) for v in tuned.samples)
 
     # An omitted release_ms is the library default (50 ms); an explicit 0 is refused.
-    omitted = libsonare.mastering(samples, sample_rate=sr, target_lufs=-14.0)
-    explicit = libsonare.mastering(samples, sample_rate=sr, target_lufs=-14.0, release_ms=50.0)
+    omitted = libsonare.mastering_normalize_loudness(samples, sample_rate=sr, target_lufs=-14.0)
+    explicit = libsonare.mastering_normalize_loudness(
+        samples, sample_rate=sr, target_lufs=-14.0, release_ms=50.0
+    )
     np.testing.assert_array_equal(omitted.samples, explicit.samples)
     for refused in (0.0, -1.0):
         with pytest.raises(libsonare.SonareValueError, match="release_ms"):
-            libsonare.mastering(samples, sample_rate=sr, release_ms=refused)
+            libsonare.mastering_normalize_loudness(samples, sample_rate=sr, release_ms=refused)
 
     with pytest.raises(libsonare.SonareError):
-        libsonare.mastering(samples, sample_rate=sr, target_lufs=float("nan"))
+        libsonare.mastering_normalize_loudness(samples, sample_rate=sr, target_lufs=float("nan"))
     with pytest.raises(libsonare.SonareError):
-        libsonare.mastering(samples, sample_rate=sr, ceiling_dbtp=float("inf"))
-    recovered = libsonare.mastering(samples, sample_rate=sr, target_lufs=-14.0, ceiling_dbtp=-1.0)
+        libsonare.mastering_normalize_loudness(samples, sample_rate=sr, ceiling_dbtp=float("inf"))
+    recovered = libsonare.mastering_normalize_loudness(
+        samples, sample_rate=sr, target_lufs=-14.0, ceiling_dbtp=-1.0
+    )
     assert all(math.isfinite(value) for value in recovered.samples)
     assert isinstance(recovered.loudness_target_limited, bool)
-    ceiling_limited = libsonare.mastering(
+    ceiling_limited = libsonare.mastering_normalize_loudness(
         samples, sample_rate=sr, target_lufs=-2.0, ceiling_dbtp=-1.0
     )
     assert ceiling_limited.loudness_target_limited
@@ -290,17 +300,19 @@ def test_a_renamed_insert_key_is_refused_with_the_keys_the_insert_reads(
     import libsonare
 
     listed = rf"unknown key params\.{re.escape(old)} \(expected [^)]*\b{re.escape(new)}\b"
-    with pytest.raises(libsonare.SonareValueError, match=listed) as caught:
-        libsonare.mastering_apply_processor(processor, np.zeros(4800, np.float32), 48000, {old: 1})
+    with pytest.raises(TypeError, match=listed) as caught:
+        libsonare.mastering_apply_processor(
+            processor, np.zeros(4800, np.float32), 48000, params={old: 1}
+        )
     assert "renamed" not in str(caught.value)
 
 
 def test_a_key_renamed_only_on_another_insert_lists_that_inserts_keys() -> None:
     import libsonare
 
-    with pytest.raises(libsonare.SonareValueError) as caught:
+    with pytest.raises(TypeError) as caught:
         libsonare.mastering_apply_processor(
-            "effects.reverb.velvet", np.zeros(4800, np.float32), 48000, {"semitones": 1.0}
+            "effects.reverb.velvet", np.zeros(4800, np.float32), 48000, params={"semitones": 1.0}
         )
     assert str(caught.value) == (
         "mastering_apply_processor: unknown key params.semitones "
@@ -434,7 +446,7 @@ def test_named_mastering_refuses_an_undeclared_parameter_under_params(
         audio = ([samples, samples], [samples, samples])
     else:
         audio = (samples, samples)
-    with pytest.raises(libsonare.SonareValueError) as exc:
+    with pytest.raises(TypeError) as exc:
         getattr(libsonare, entry)(operation, *audio, sample_rate=48000, params={"undeclared": 0})
     assert str(exc.value) == (f"{entry}: unknown key params.undeclared (expected {expected_key})")
 
@@ -511,7 +523,7 @@ def test_a_streaming_platform_takes_exactly_its_snake_case_keys(
     import libsonare
 
     pinned = f"^mastering_streaming_preview: {re.escape(message)}$"
-    with pytest.raises(libsonare.SonareValueError, match=pinned):
+    with pytest.raises(TypeError, match=pinned):
         libsonare.mastering_streaming_preview([0.1] * 4800, 48000, platforms=[platform])  # type: ignore[list-item]
 
 
@@ -819,7 +831,7 @@ def test_loudness_target_limited_agrees_across_entry_points() -> None:
     samples = [0.5 * math.sin(2 * math.pi * 440 * i / sr) for i in range(sr)]
 
     def run_all(target_lufs: float, ceiling_db: float) -> list[bool]:
-        simple = libsonare.mastering(
+        simple = libsonare.mastering_normalize_loudness(
             samples, sample_rate=sr, target_lufs=target_lufs, ceiling_dbtp=ceiling_db
         )
         named = libsonare.mastering_apply_processor(
@@ -881,13 +893,12 @@ def test_loudness_target_limited_matches_on_the_stereo_named_processor() -> None
 def test_mastering_assistant_refuses_snake_case_param_names() -> None:
     """An earlier snake_case param name is refused naming the lowerCamel one."""
     import libsonare
-    from libsonare import SonareValueError
 
     samples = [0.2 * math.sin(2 * math.pi * 220 * i / 48000) for i in range(4800)]
     for earlier, current in (("target_lufs", "targetLufs"), ("target_platform", "targetPlatform")):
-        with pytest.raises(SonareValueError, match=current) as raised:
-            libsonare.mastering_assistant_suggest(samples, 48000, {earlier: 3.0})
-        assert raised.value.code == int(libsonare.ErrorCode.INVALID_PARAMETER)
+        with pytest.raises(TypeError, match=current) as raised:
+            libsonare.mastering_assistant_suggest(samples, 48000, params={earlier: 3.0})
+        assert type(raised.value) is TypeError
 
 
 def test_mastering_assistant_suggest_follows_target_platform() -> None:
@@ -977,7 +988,7 @@ def test_clean_input_reports_no_non_finite_substitution() -> None:
     }
 
     results = [
-        libsonare.mastering(samples, sample_rate=sr, target_lufs=-14.0),
+        libsonare.mastering_normalize_loudness(samples, sample_rate=sr, target_lufs=-14.0),
         libsonare.mastering_apply_processor(
             "dynamics.compressor", samples, sample_rate=sr, params={"thresholdDb": -24.0}
         ),

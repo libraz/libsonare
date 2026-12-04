@@ -462,6 +462,85 @@ def test_a_streamed_chord_quality_outside_the_mirror_is_refused() -> None:
         _chord_change(0, 99, 0.0, 0.5)
 
 
+@pytest.mark.parametrize("ordinal", [-1, 99])
+def test_library_ordinals_outside_their_mirror_are_malformed_output(
+    ordinal: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import ctypes
+
+    from libsonare import _acoustic
+    from libsonare._analysis_music import _chords_from_c
+    from libsonare._engine_conversions import _capture_source_name, _marker_kind_name
+    from libsonare._ffi_types_streaming import SonareChord, SonareChordAnalysisResult
+
+    chords = (SonareChord * 1)(SonareChord(root=0, quality=ordinal, bass=0))
+    result = SonareChordAnalysisResult(
+        chords=ctypes.cast(chords, ctypes.POINTER(SonareChord)), chord_count=1
+    )
+    with _raises_malformed(f"unknown chord quality ordinal: {ordinal}$"):
+        _chords_from_c(result)
+    with _raises_malformed(f"unknown marker kind ordinal: {ordinal}$"):
+        _marker_kind_name(ordinal)
+    with _raises_malformed(f"unknown capture source ordinal: {ordinal}$"):
+        _capture_source_name(ordinal)
+    monkeypatch.setattr(_acoustic, "_last_diagnostics", lambda: [(1, "late", ordinal)])
+    with _raises_malformed(f"unknown diagnostic severity ordinal: {ordinal}$"):
+        _acoustic._read_diagnostics()
+    monkeypatch.setattr(_acoustic, "_last_diagnostics", lambda: [(1, "late", 1)])
+    assert _acoustic._read_diagnostics()[0].severity == "warning"
+    assert _marker_kind_name(0) == "marker"
+    assert _capture_source_name(1) == "input"
+
+
+@pytest.mark.parametrize("ordinal", [3, 99])
+def test_a_tempo_candidate_kind_outside_the_mirror_is_malformed_output(
+    ordinal: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from libsonare import Project, _project_inspection
+    from libsonare._project_model import _TEMPO_LABELS
+
+    def fake_analyze_tempo(_handle, _audio, _length, _rate, _options, candidates, _cap, count):
+        candidates[0].kind = kind
+        count._obj.value = 1
+        return 0
+
+    fake_lib = SimpleNamespace(sonare_project_analyze_tempo=fake_analyze_tempo)
+    monkeypatch.setattr(_project_inspection, "_get_lib", lambda: fake_lib)
+    with Project() as project:
+        kind = len(_TEMPO_LABELS) - 1
+        assert project.analyze_tempo([0.0] * 8, 22050)[0].label == _TEMPO_LABELS[kind]
+        kind = ordinal
+        with _raises_malformed(f"unknown tempo candidate kind ordinal: {ordinal}$"):
+            project.analyze_tempo([0.0] * 8, 22050)
+
+
+@pytest.mark.parametrize("ordinal", [-1, 3, 99])
+def test_a_groove_type_outside_the_mirror_is_malformed_output(
+    ordinal: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from libsonare import _analysis_reports
+    from libsonare._analysis_reports import _GROOVE_TYPES, analyze_rhythm
+
+    def fake_analyze_rhythm(_samples, _length, _rate, _bpm_min, _bpm_max, _start, _fft, _hop, out):
+        out._obj.groove_type = groove
+        return 0
+
+    fake_lib = SimpleNamespace(
+        sonare_analyze_rhythm=fake_analyze_rhythm,
+        sonare_free_rhythm_result=lambda _out: None,
+    )
+    monkeypatch.setattr(_analysis_reports, "_get_lib", lambda: fake_lib)
+    groove = len(_GROOVE_TYPES) - 1
+    assert analyze_rhythm([0.0] * 8, 22050).groove_type == _GROOVE_TYPES[groove]
+    groove = ordinal
+    with _raises_malformed(f"unknown groove type ordinal: {ordinal}$"):
+        analyze_rhythm([0.0] * 8, 22050)
+
+
 def test_a_library_pitch_class_outside_the_twelve_is_malformed_output() -> None:
     from libsonare import _ffi_types_streaming as ffi
     from libsonare._runtime import _pitch_class, _pitch_class_or_unknown

@@ -114,13 +114,41 @@ def test_info_reports_the_real_channel_probe_failure_without_a_wav_fallback(
         _cli_analysis.cmd_info(SimpleNamespace(file=str(source), json=True))
 
 
-def test_info_preserves_minus_200_db_silence_floor(monkeypatch, capsys):
+def test_info_reports_silence_as_the_infinite_low_end(monkeypatch, capsys):
     monkeypatch.setattr(_cli_analysis, "_load_audio", lambda path: (np.zeros(4), 10))
     monkeypatch.setattr(Audio, "file_num_channels", lambda path: 1)
     _patch_info_tags(monkeypatch, {})
 
     assert _cli_analysis.cmd_info(SimpleNamespace(file="silence.wav", json=True)) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["peak_db"] == -200.0
-    assert payload["rms_db"] == -200.0
+    assert payload["peak_db"] is None
+    assert payload["rms_db"] is None
     assert payload["tags"] == {}
+
+
+def test_meter_reports_silence_as_null_levels_and_leaves_crest_out(monkeypatch, capsys):
+    """Silence is the -inf end of each level (null); the 0/0 crest is not measured (absent)."""
+    import libsonare
+    from libsonare import _cli_features
+
+    monkeypatch.setattr(_cli_features, "_load_audio", lambda path: (np.zeros(4), 10))
+    for name in ("metering_peak_db", "metering_rms_db"):
+        monkeypatch.setattr(libsonare, name, lambda samples, sr: -math.inf)
+    monkeypatch.setattr(libsonare, "metering_true_peak_dbtp", lambda samples, sr, **kw: -math.inf)
+    monkeypatch.setattr(libsonare, "metering_crest_factor_db", lambda samples, sr: None)
+    monkeypatch.setattr(
+        libsonare,
+        "metering_detect_clipping",
+        lambda samples, sr, **kw: SimpleNamespace(clipping_ratio=0.0),
+    )
+    monkeypatch.setattr(libsonare, "metering_silence_ratio", lambda samples, sr: 1.0)
+    monkeypatch.setattr(libsonare, "metering_dc_offset", lambda samples, sr: 0.0)
+
+    args = SimpleNamespace(file="silence.wav", json=True, clip_threshold_db=None, oversample=None)
+    assert _cli_features.cmd_meter(args) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["peak_db"] is None
+    assert payload["rms_db"] is None
+    assert payload["true_peak_db"] is None
+    assert "crest_factor_db" not in payload
+    assert payload["silence_ratio"] == 1.0

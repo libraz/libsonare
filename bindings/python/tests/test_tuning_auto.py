@@ -74,7 +74,9 @@ def test_default_tuning_is_measured_on_every_entry_point(loop: list[float]) -> N
     assert progressed.tuning_cents == pytest.approx(_DETUNE_CENTS, abs=5.0)
     names = {c.name for c in libsonare.detect_chords(loop, _SR).chords}
     assert {"C", "G", "Am", "F"} <= names
-    functional = libsonare.chord_functional_analysis(loop, _SR, libsonare.PitchClass.C, "major")
+    functional = libsonare.chord_functional_analysis(
+        loop, _SR, libsonare.PitchClass.C, key_mode="major"
+    )
     assert {"C", "G", "Am", "F"} <= {c.name for c in functional}
 
 
@@ -184,7 +186,16 @@ _MEL_SAMPLES = [0.5 * math.sin(2.0 * math.pi * 440.0 * i / _SR) for i in range(_
 
 
 def test_mel_result_carries_the_forward_parameters() -> None:
-    mel = libsonare.mel_spectrogram(_MEL_SAMPLES, _SR, 1024, 256, 40, 100.0, None, True)
+    mel = libsonare.mel_spectrogram(
+        _MEL_SAMPLES,
+        _SR,
+        n_fft=1024,
+        hop_length=256,
+        n_mels=40,
+        fmin_hz=100.0,
+        fmax_hz=None,
+        htk=True,
+    )
     assert (mel.power.shape[0], mel.sample_rate, mel.hop_length, mel.n_fft) == (40, _SR, 256, 1024)
     assert mel.fmin_hz == 100.0
     assert mel.fmax_hz == _SR / 2
@@ -213,7 +224,16 @@ def test_the_lifter_is_part_of_the_mfcc_inverse() -> None:
 
 
 def test_a_mel_result_inverts_with_the_parameters_it_carries() -> None:
-    mel = libsonare.mel_spectrogram(_MEL_SAMPLES, _SR, 1024, 256, 40, 100.0, 4000.0, True)
+    mel = libsonare.mel_spectrogram(
+        _MEL_SAMPLES,
+        _SR,
+        n_fft=1024,
+        hop_length=256,
+        n_mels=40,
+        fmin_hz=100.0,
+        fmax_hz=4000.0,
+        htk=True,
+    )
     stft = libsonare.mel_to_stft(mel.power, _SR, mel.n_fft, mel.fmin_hz, mel.fmax_hz, mel.htk)
     assert stft.shape == (1024 // 2 + 1, mel.power.shape[1])
     # The Mel range is part of the answer: the default range inverts differently.

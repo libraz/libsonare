@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
-import json
 import math
 import numbers
 import operator
@@ -29,6 +28,7 @@ from ._runtime import (
     _C_INT_MIN,
     _check,
     _check_realtime,
+    _finite_json_arg,
     _from_c_float_array,
     _get_lib,
     _guard_buffer,
@@ -107,6 +107,7 @@ def _streaming_loudness_gain_result(out: SonareStreamingLoudnessGain) -> Streami
 def streaming_loudness_gain(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     config: MasteringChainConfigInput | None = None,
 ) -> StreamingLoudnessGain:
     """Measure the loudness numbers a :class:`StreamingMasteringChain` needs.
@@ -158,6 +159,7 @@ def streaming_loudness_gain_stereo(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     config: MasteringChainConfigInput | None = None,
 ) -> StreamingLoudnessGain:
     """Stereo counterpart of :func:`streaming_loudness_gain`.
@@ -620,9 +622,8 @@ class StreamingEqualizer:
         self._ensure_open()
         if not isinstance(band, Mapping):
             raise _refuse_type("band must be a mapping (parse JSON text with json.loads first)")
-        payload = json.dumps(dict(band), separators=(",", ":"))
         rc = self._lib.sonare_eq_set_band(
-            self._handle, _to_c_int(index, "index"), _utf8_arg(payload, "payload")
+            self._handle, _to_c_int(index, "index"), _finite_json_arg(dict(band), "band")
         )
         _check(rc)
 

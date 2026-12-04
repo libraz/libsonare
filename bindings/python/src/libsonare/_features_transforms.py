@@ -187,6 +187,7 @@ def hybrid_cqt(
 def cqt_to_audio(
     magnitude: npt.ArrayLike,
     sample_rate: int,
+    *,
     hop_length: int = 512,
     fmin_hz: float = 32.70319566257483,
     bins_per_octave: int = 12,
@@ -354,6 +355,7 @@ def mel_to_audio(
 def griffin_lim(
     magnitude: npt.ArrayLike,
     sample_rate: int,
+    *,
     n_fft: int | None = None,
     hop_length: int | None = None,
     n_iter: int = 32,
@@ -548,6 +550,7 @@ def vqt(
 def vqt_to_audio(
     magnitude: npt.ArrayLike,
     sample_rate: int,
+    *,
     hop_length: int = 512,
     fmin_hz: float = 32.70319566257483,
     bins_per_octave: int = 12,

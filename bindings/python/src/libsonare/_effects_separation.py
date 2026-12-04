@@ -203,6 +203,7 @@ def _stems_config(
 def decompose_stems(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     n_components: int | None = None,
     n_fft: int | None = None,
     hop_length: int | None = None,
@@ -295,6 +296,7 @@ def decompose_stems(
 def decompose_stems_linked(
     channels: Sequence[Sequence[float] | np.ndarray] | np.ndarray,
     sample_rate: int,
+    *,
     n_components: int | None = None,
     n_fft: int | None = None,
     hop_length: int | None = None,
@@ -509,6 +511,7 @@ def remix_aligned_intervals(
     samples: Sequence[float] | list[float],
     sample_rate: int,
     intervals: npt.ArrayLike,
+    *,
     align_zeros: bool = True,
 ) -> np.ndarray:
     """Resolve the cut points :func:`remix` would use, without cutting.
@@ -556,6 +559,7 @@ def remix_aligned_intervals(
 def hpss(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     kernel_harmonic: int = 31,
     kernel_percussive: int = 31,
     n_fft: int = _DEFAULT_EFFECT_N_FFT,
@@ -684,6 +688,7 @@ def phase_vocoder(
     samples: Sequence[float] | list[float],
     sample_rate: int,
     speed_ratio: float,
+    *,
     n_fft: int = 2048,
     hop_length: int | None = None,
 ) -> np.ndarray:

@@ -6,6 +6,7 @@ exactly; the validators are asserted by their native wording and the usage exit.
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import os
@@ -230,6 +231,37 @@ def test_system_info_json_has_the_three_sections() -> None:
     payload = _json(_run_cli(["system-info", "--json"]))
     assert {"cpu", "memory", "parallel"} <= set(payload)
     assert isinstance(payload["cpu"], dict)
+
+
+def test_system_info_json_matches_the_native_key_shape() -> None:
+    payload = _json(_run_cli(["system-info", "--json"]))
+    assert set(payload) == {"cpu", "memory", "parallel"}
+    assert set(payload["cpu"]) <= {"logical_cores", "physical_cores"}
+    assert set(payload["memory"]) <= {"total_gb", "available_gb"}
+    assert set(payload["parallel"]) == {"enabled", "workers", "strategy"}
+
+
+def test_system_info_leaves_out_a_fact_the_platform_cannot_report(monkeypatch, capsys) -> None:
+    import libsonare
+    from libsonare import SystemInfo, SystemInfoCpu, SystemInfoMemory, SystemInfoParallel
+    from libsonare._cli_utilities import cmd_system_info
+
+    info = SystemInfo(
+        cpu=SystemInfoCpu(logical_cores=8, physical_cores=None),
+        memory=SystemInfoMemory(total_gb=None, available_gb=None),
+        parallel=SystemInfoParallel(enabled=True, workers=4, strategy="auto"),
+    )
+    monkeypatch.setattr(libsonare, "system_info", lambda: info)
+    assert cmd_system_info(argparse.Namespace(json=True)) == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "cpu": {"logical_cores": 8},
+        "memory": {},
+        "parallel": {"enabled": True, "workers": 4, "strategy": "auto"},
+    }
+    assert cmd_system_info(argparse.Namespace(json=False)) == 0
+    text = capsys.readouterr().out
+    assert "  CPU Cores: 8 logical, unknown physical" in text
+    assert "  Memory: unknown total, unknown available" in text
 
 
 def test_system_info_text_form() -> None:

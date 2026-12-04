@@ -8,6 +8,7 @@ accepted by ``annotate_chords`` and survives serialization.
 
 from __future__ import annotations
 
+import dataclasses
 from types import MappingProxyType
 from typing import get_args
 
@@ -16,6 +17,7 @@ import pytest
 from libsonare import (
     CHORD_QUALITIES,
     Chord,
+    ChordSymbolFields,
     KeyMode,
     PitchClass,
     Project,
@@ -52,17 +54,21 @@ def test_named_qualities_map_to_their_family_and_degrees(
     quality: str, annotation_quality: str, extensions: list[int]
 ) -> None:
     result = chord_symbol_from_analysis(chord(quality, root=7))
-    assert result == {
-        "root_pc": 7,
-        "quality": annotation_quality,
-        "extensions": extensions,
-    }
+    assert result == ChordSymbolFields(
+        root_pc=7, quality=annotation_quality, extensions=tuple(extensions), slash_bass_pc=None
+    )
 
 
 def test_a_bass_below_the_root_is_a_slash_and_bass_equal_to_root_is_not() -> None:
-    assert chord_symbol_from_analysis(chord("major", root=0, bass=4))["slash_bass_pc"] == 4
-    assert "slash_bass_pc" not in chord_symbol_from_analysis(chord("major", root=0, bass=0))
-    assert "slash_bass_pc" not in chord_symbol_from_analysis(chord("major", root=0, bass=None))
+    assert chord_symbol_from_analysis(chord("major", root=0, bass=4)).slash_bass_pc == 4
+    assert chord_symbol_from_analysis(chord("major", root=0, bass=0)).slash_bass_pc is None
+    assert chord_symbol_from_analysis(chord("major", root=0, bass=None)).slash_bass_pc is None
+
+
+def test_the_conversion_is_a_frozen_record() -> None:
+    result = chord_symbol_from_analysis(chord("major", root=0))
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        result.root_pc = 1  # type: ignore[misc]
 
 
 def test_every_quality_is_accepted_by_annotate_chords_and_survives_serialization() -> None:
@@ -74,7 +80,7 @@ def test_every_quality_is_accepted_by_annotate_chords_and_survives_serialization
             {
                 "start_ppq": float(ordinal),
                 "end_ppq": float(ordinal) + 1.0,
-                **chord_symbol_from_analysis(
+                "symbol": chord_symbol_from_analysis(
                     chord(name, root=ordinal % 12, bass=(ordinal + 3) % 12)
                 ),
             }
@@ -82,6 +88,45 @@ def test_every_quality_is_accepted_by_annotate_chords_and_survives_serialization
     project.annotate_chords(entries)
     serialized = project.to_json()
     assert Project.from_json(serialized).to_json() == serialized
+
+
+def test_a_symbol_record_annotates_as_its_four_keys() -> None:
+    symbol = chord_symbol_from_analysis(chord("dominant13", root=7, bass=11))
+    by_record = Project()
+    by_keys = Project()
+    by_record.annotate_chords([{"start_ppq": 0.0, "end_ppq": 4.0, "symbol": symbol}])
+    by_keys.annotate_chords(
+        [
+            {
+                "start_ppq": 0.0,
+                "end_ppq": 4.0,
+                "root_pc": symbol.root_pc,
+                "quality": symbol.quality,
+                "extensions": list(symbol.extensions),
+                "slash_bass_pc": symbol.slash_bass_pc,
+            }
+        ]
+    )
+    assert by_record.chord_annotations() == by_keys.chord_annotations()
+    assert by_record.chord_annotations()[0]["slash_bass_pc"] == 11
+
+
+@pytest.mark.parametrize("key", ["root_pc", "quality", "extensions", "slash_bass_pc"])
+def test_a_symbol_beside_one_of_its_keys_is_a_shape_refusal(key: str) -> None:
+    symbol = chord_symbol_from_analysis(chord("major", root=0))
+    entry = {"start_ppq": 0.0, "end_ppq": 4.0, "symbol": symbol, key: None}
+    message = (
+        rf"^Project\.annotate_chords: chords\[0\]\.symbol and chords\[0\]\.{key}"
+        r" cannot both be given$"
+    )
+    with pytest.raises(TypeError, match=message):
+        Project().annotate_chords([entry])
+
+
+def test_a_symbol_that_is_not_the_record_is_a_type_error() -> None:
+    entry = {"start_ppq": 0.0, "end_ppq": 4.0, "symbol": {"root_pc": 0}}
+    with pytest.raises(TypeError, match=r"chords\[0\]\.symbol must be a ChordSymbolFields"):
+        Project().annotate_chords([entry])
 
 
 @pytest.mark.parametrize("mode", get_args(KeyMode))

@@ -208,8 +208,7 @@ def test_decompose_stems_linked_refuses_past_the_work_size_limit():
 
 def test_phase_vocoder_refuses_past_the_work_size_limit():
     with _refused(
-        "phase_vocoder: speed_ratio must keep the stretched spectrogram within "
-        f"{_ELEMENT_LIMIT} elements"
+        "phase_vocoder: speed_ratio must keep the output inside the offline buffer limit"
     ):
         libsonare.phase_vocoder(_sine(8192), _SR, 1e-6)
 
@@ -218,7 +217,9 @@ def test_note_stretch_refuses_past_the_work_size_limit():
     with _refused(
         "note_stretch: stretch_ratio must keep the stretched note within 2147483647 elements"
     ):
-        libsonare.note_stretch(_sine(8192), _SR, 1000, 6000, 1e6)
+        libsonare.note_stretch(
+            _sine(8192), _SR, stretch_ratio=1e6, onset_sample=1000, offset_sample=6000
+        )
 
 
 # 12288 is the widest tempogram window; 81400 onset frames of its 6145 bins pass 5e8 cells.
@@ -236,11 +237,20 @@ def test_cyclic_tempogram_refuses_past_the_work_size_limit():
     with _refused(
         f"cyclic_tempogram: win_length must keep the tempogram within {_ELEMENT_LIMIT} elements"
     ):
-        libsonare.cyclic_tempogram(np.ones(81400, dtype=np.float32), _SR, 512, _TEMPOGRAM_WINDOW)
+        libsonare.cyclic_tempogram(
+            np.ones(81400, dtype=np.float32), _SR, hop_length=512, win_length=_TEMPOGRAM_WINDOW
+        )
     with _refused(
         f"cyclic_tempogram: n_bins must keep the cyclic tempogram within {_ELEMENT_LIMIT} elements"
     ):
-        libsonare.cyclic_tempogram(np.ones(1000, dtype=np.float32), _SR, 512, 8, 60.0, 500001)
+        libsonare.cyclic_tempogram(
+            np.ones(1000, dtype=np.float32),
+            _SR,
+            hop_length=512,
+            win_length=8,
+            bpm_min=60.0,
+            n_bins=500001,
+        )
 
 
 def test_plp_refuses_past_the_work_size_limit():
@@ -256,10 +266,10 @@ def test_tempogram_refuses_past_the_work_size_limit():
 
 
 def test_segment_cross_similarity_refuses_past_the_work_size_limit():
-    # 46341 * 46341 is the first square past a 32-bit index.
+    # 46341 * 46341 is past the offline element limit.
     with _refused(
         "segment_cross_similarity: x length must keep the similarity matrix within "
-        "2147483647 elements"
+        f"{_ELEMENT_LIMIT} elements"
     ):
         libsonare.segment_cross_similarity(_ones(1, 46341), _ones(1, 46341))
 

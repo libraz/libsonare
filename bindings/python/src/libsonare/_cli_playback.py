@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import math
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -13,11 +13,12 @@ import numpy as np
 from ._cli_common import (
     _cli_load_json_document,
     _cli_token,
-    _json_key_to_snake_case,
     _library_token,
     _load_audio_channels,
     _note_output_fit,
     _OutputFit,
+    _read_cli_input_bytes,
+    _read_cli_input_text,
     _set_nested_value,
     _strict_json_dumps,
     _write_frame_major_wav,
@@ -127,15 +128,9 @@ def _interleave_planes(planes: Sequence[Sequence[float]]) -> np.ndarray:
 def _load_playback_config_document(path: str) -> dict[str, Any]:
     """Load --config's JSON document.
 
-    A missing file is refused as a caller argument error, matching --hrtf's own
-    behavior on this CLI and the native CLI's --config path, rather than the
-    shared _load_json_object's generic file-not-found exit code.
+    A file that cannot be opened is file-not-found, as every CLI input path is.
     """
-    try:
-        with open(path, encoding="utf-8") as fh:
-            loaded = _cli_load_json_document(fh.read())
-    except OSError as exc:
-        raise SonareValueError(f"cannot open --config file: {path}") from exc
+    loaded = _cli_load_json_document(_read_cli_input_text(path))
     if not isinstance(loaded, dict):
         raise SonareValueError(f"--config JSON root must be an object: {path}")
     return loaded
@@ -221,11 +216,7 @@ def cmd_playback(args: argparse.Namespace) -> int:
 
     hrtf: HrtfSet | None = None
     if args.hrtf:
-        try:
-            hrtf_bytes = Path(args.hrtf).read_bytes()
-        except OSError as exc:
-            raise SonareValueError(f"cannot open --hrtf file: {args.hrtf}") from exc
-        hrtf = HrtfSet.from_bytes(hrtf_bytes)
+        hrtf = HrtfSet.from_bytes(_read_cli_input_bytes(args.hrtf))
 
     renderer: PlaybackRenderer | None = None
     try:
@@ -246,19 +237,9 @@ def cmd_playback(args: argparse.Namespace) -> int:
     _note_output_fit(fit)
 
     if args.json:
-        # Field names follow CLI stdout; the stage tokens keyed under latency.stages
-        # are values, the same ones inactive_stages lists, so only the top level moves.
-        print(
-            _strict_json_dumps(
-                {
-                    **{
-                        _json_key_to_snake_case(key): value
-                        for key, value in (diagnostics or {}).items()
-                    },
-                    "output_gain_db": fit.gain_db,
-                }
-            )
-        )
+        # The stage tokens keyed under latency.stages stay values, as in inactive_stages.
+        report = dataclasses.asdict(diagnostics) if diagnostics is not None else {}
+        print(_strict_json_dumps({**report, "output_gain_db": fit.gain_db}))
     else:
         print(f"  Rendered {frames} frames ({out_channels} ch @ {sample_rate} Hz) to {args.output}")
     return 0

@@ -71,7 +71,7 @@ def test_chain_round_trip():
 
 def test_params_json_string_is_refused():
     with _project() as project:
-        with pytest.raises(SonareValueError, match=r"inserts\[0\]\.params must be an object"):
+        with pytest.raises(TypeError, match=r"inserts\[0\]\.params must be an object"):
             project.set_part_rig(
                 DESTINATION,
                 1,
@@ -100,7 +100,7 @@ def test_invalid_input_is_refused():
         with pytest.raises(TypeError, match="mode"):
             project.set_part_rig(DESTINATION, 0, mode=1)  # type: ignore[arg-type]
         # Refused by the facade before any document reaches the library.
-        with pytest.raises(SonareValueError, match="processor"):
+        with pytest.raises(TypeError, match="processor"):
             project.set_part_rig(DESTINATION, 0, mode="chain", inserts=[{"params": {}}])
         with pytest.raises(SonareValueError, match="part"):
             project.set_part_rig(DESTINATION, 256, mode="none")
@@ -113,14 +113,13 @@ def test_invalid_input_is_refused():
             project.set_part_rig(DESTINATION, 0, mode="chain", inserts=[])
         assert empty.value.code == int(ErrorCode.INVALID_PARAMETER)
 
-        with pytest.raises(SonareValueError, match=r"inserts\[0\]\.params") as bad_params:
+        with pytest.raises(TypeError, match=r"inserts\[0\]\.params must be an object"):
             project.set_part_rig(
                 DESTINATION,
                 0,
                 mode="chain",
                 inserts=[{"processor": "saturation.softClipper", "params": "{not json"}],
             )
-        assert bad_params.value.code == int(ErrorCode.INVALID_PARAMETER)
         assert project.part_rig(DESTINATION, 0) is None
 
 
@@ -133,7 +132,7 @@ def test_invalid_input_is_refused():
 )
 def test_inserts_presence_refusal_says_none(mode, inserts, predicate):
     with _project() as project:
-        with pytest.raises(SonareValueError) as exc:
+        with pytest.raises(TypeError) as exc:
             project.set_part_rig(DESTINATION, 0, mode=mode, inserts=inserts)
         assert predicate in str(exc.value)
         assert "NULL" not in str(exc.value)
@@ -141,7 +140,7 @@ def test_inserts_presence_refusal_says_none(mode, inserts, predicate):
 
 def test_engine_refuses_builtin_instrument():
     with RealtimeEngine(sample_rate=48000) as engine:
-        engine.prepare(48000, 128, 16, 16)
+        engine.prepare(48000, 128, command_capacity=16, telemetry_capacity=16)
         engine.set_builtin_instrument(BuiltinSynthConfig(), DESTINATION)
         with pytest.raises(SonareError) as refusal:
             engine.set_part_rig(DESTINATION, 0, mode="none")
@@ -150,7 +149,7 @@ def test_engine_refuses_builtin_instrument():
 
 def test_engine_refuses_unbound_destination():
     with RealtimeEngine(sample_rate=48000) as engine:
-        engine.prepare(48000, 128, 16, 16)
+        engine.prepare(48000, 128, command_capacity=16, telemetry_capacity=16)
         with pytest.raises(SonareValueError) as refusal:
             engine.set_part_rig(DESTINATION, 0, mode="none")
         assert refusal.value.code == int(ErrorCode.INVALID_PARAMETER)

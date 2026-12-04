@@ -23,7 +23,7 @@ from libsonare._ffi_types_vocal import (
 )
 from libsonare._runtime import _get_lib
 from libsonare.vocal_edit import (
-    VocalAnalysis,
+    VocalAnalysisInput,
     VocalEditError,
     VocalEditSession,
     VocalHistory,
@@ -57,12 +57,12 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _source_and_analysis() -> tuple[np.ndarray, VocalAnalysis]:
+def _source_and_analysis() -> tuple[np.ndarray, VocalAnalysisInput]:
     sr = 16_000
     count = 8192
     source = (0.4 * np.sin(2.0 * np.pi * 440.0 * np.arange(count) / sr)).astype(np.float32)
     frames = 16
-    analysis = VocalAnalysis(
+    analysis = VocalAnalysisInput(
         frame_origin_sample=37.25,
         samples_per_frame=512.0,
         frame_length_samples=2048,
@@ -95,7 +95,7 @@ def test_create_rejects_stereo_without_touching_output() -> None:
 
 def test_supplied_analysis_rejects_non_binary_voiced_mask() -> None:
     source, analysis = _source_and_analysis()
-    invalid = VocalAnalysis(
+    invalid = VocalAnalysisInput(
         frame_origin_sample=analysis.frame_origin_sample,
         samples_per_frame=analysis.samples_per_frame,
         frame_length_samples=analysis.frame_length_samples,
@@ -106,6 +106,23 @@ def test_supplied_analysis_rejects_non_binary_voiced_mask() -> None:
     )
     with pytest.raises(ValueError, match="0/1 mask"):
         VocalEditSession(source, 16_000, analysis=invalid)
+
+
+def test_a_supplied_analysis_inherits_each_omitted_setting_from_the_session() -> None:
+    source, analysis = _source_and_analysis()
+    bare = replace(analysis, algorithm_id=None, algorithm_version=None)
+    with VocalEditSession(source, 16_000, analysis=bare, fmax_hz=1000.0) as inherited:
+        result = inherited.analysis()
+    with VocalEditSession(source, 16_000, analysis=replace(analysis, fmax_hz=1000.0)) as given:
+        expected = given.analysis()
+    assert result.analysis.fmax_hz == 1000.0
+    assert result.analysis.algorithm_id == "host"
+    assert result.analysis.algorithm_version == 1
+    assert result.analysis_sha256 == expected.analysis_sha256
+    with VocalEditSession(source, 16_000, analysis=bare) as defaulted:
+        assert defaulted.analysis().analysis.fmax_hz != 1000.0
+    with pytest.raises(TypeError, match="analysis must be a VocalAnalysis or VocalAnalysisInput"):
+        VocalEditSession(source, 16_000, analysis={"f0_hz": analysis.f0_hz})  # type: ignore[arg-type]
 
 
 def test_supplied_analysis_rejects_nul_algorithm_id() -> None:
@@ -250,6 +267,29 @@ def test_draft_edit_evaluate_commit_and_restore() -> None:
         assert restored.token().revision == revision
         assert restored_notes[0].edit.target_mode == "center"
         assert restored_notes[0].edit.formant_mode == "preserve"
+
+
+def test_apply_without_a_generation_acts_on_the_drafts_current_one() -> None:
+    source, analysis = _source_and_analysis()
+    with VocalEditSession(source, 16_000, analysis=analysis) as session:
+        note = session.notes().notes[0]
+        edit = VocalNoteEdit(
+            target_mode="center",
+            target_midi=69.0,
+            amount=1.0,
+            destination_start_sample=note.source_start_sample,
+            destination_length_samples=note.source_end_sample - note.source_start_sample,
+        )
+        operation = VocalSetNoteEdit(note.id, edit)
+        with session.begin_edit() as draft:
+            stale = draft.token().generation
+            first = draft.apply([operation])
+            assert first.token.generation > stale
+            second = draft.apply([operation])
+            assert second.token.generation > first.token.generation
+            with pytest.raises(VocalEditError):
+                draft.apply([operation], expected_generation=stale)
+            assert draft.token().generation == second.token.generation
 
 
 @pytest.mark.parametrize(
@@ -519,6 +559,51 @@ def test_restore_refuses_a_malformed_or_empty_state_as_an_invalid_format() -> No
         assert caught.value.detail.reason == "invalidInput"
 
 
+def _analysis_offsets(state: bytes, frames: int) -> tuple[int, int]:
+    """Offsets of the analysis digest and the amplitude block inside persisted state bytes.
+
+    The digest (32 bytes) and a u64 frame count precede the f0 plane, and the amplitude
+    plane follows it.
+    """
+    f0 = np.full(frames, 440.0, dtype=np.float32).tobytes()
+    at = state.find(f0)
+    assert at > 40
+    return at - 8 - 32, at + len(f0)
+
+
+def test_restore_refuses_an_amplitude_block_of_the_wrong_length_as_invalid_format() -> None:
+    source, analysis = _source_and_analysis()
+    with VocalEditSession(source, 16_000, analysis=analysis) as session:
+        state = bytes(session.export_state())
+    _, amplitude_at = _analysis_offsets(state, len(analysis.f0_hz))
+    shortened = state[:amplitude_at] + state[amplitude_at + 4 :]
+    with raises_coded(ErrorCode.INVALID_FORMAT):
+        VocalEditSession.restore(source, 16_000, shortened)
+
+
+def test_restore_refuses_an_altered_analysis_digest_as_invalid_format() -> None:
+    source, analysis = _source_and_analysis()
+    with VocalEditSession(source, 16_000, analysis=analysis) as session:
+        state = bytearray(session.export_state())
+    digest_at, _ = _analysis_offsets(bytes(state), len(analysis.f0_hz))
+    state[digest_at] ^= 0xFF
+    with raises_coded(ErrorCode.INVALID_FORMAT):
+        VocalEditSession.restore(source, 16_000, bytes(state))
+
+
+def test_an_unknown_note_id_is_a_refused_argument() -> None:
+    source, analysis = _source_and_analysis()
+    with VocalEditSession(source, 16_000, analysis=analysis) as session:
+        unknown = max(note.id for note in session.notes().notes) + 1000
+        with raises_coded(ErrorCode.INVALID_PARAMETER):
+            session.evaluate_pitch(unknown)
+        # Still the structured vocal-edit failure, and its text carries no code prefix.
+        with pytest.raises(VocalEditError) as caught:
+            session.evaluate_pitch(unknown)
+        assert isinstance(caught.value, SonareValueError)
+        assert not str(caught.value).startswith("[")
+
+
 def test_a_native_token_conflict_names_the_callers_keyword() -> None:
     source, analysis = _source_and_analysis()
     with VocalEditSession(source, 16_000, analysis=analysis) as session:
@@ -534,16 +619,6 @@ def test_a_native_token_conflict_names_the_callers_keyword() -> None:
                 draft.apply([], expected_generation=stale)
             assert caught.value.detail.reason == "revisionConflict"
             assert caught.value.detail.field == "expected_generation"
-
-
-def test_draft_apply_requires_expected_generation() -> None:
-    source, analysis = _source_and_analysis()
-    with (
-        VocalEditSession(source, 16_000, analysis=analysis) as session,
-        session.begin_edit() as draft,
-        pytest.raises(TypeError),
-    ):
-        draft.apply([])  # type: ignore[call-arg]
 
 
 def test_truthy_cancel_return_cancels_the_render() -> None:

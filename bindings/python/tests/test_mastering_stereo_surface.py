@@ -79,7 +79,7 @@ def test_stereo_pair_uses_independent_lengths_and_shared_crossfade() -> None:
         reference_left,
         reference_right,
         48000,
-        {"mix": 0.0},
+        params={"mix": 0.0},
     )
     at_reference = libsonare.mastering_apply_pair_processor_stereo(
         "match.abCrossfade",
@@ -405,7 +405,7 @@ def test_streaming_rejected_structural_update_preserves_processing_state() -> No
         assert chain.stage_names() == control.stage_names()
         with pytest.raises(SonareError):
             chain.set_parameter("maximizer.truePeakLimiter.enabled", 0.0)
-        with pytest.raises(SonareError):
+        with pytest.raises(TypeError):
             chain.set_parameter("maximizer.truePeakLimiter.noSuchParameter", 0.0)
         block = [0.8] * 128
         assert chain.process_mono(block) == pytest.approx(control.process_mono(block), abs=1e-6)
@@ -428,7 +428,7 @@ def test_stereo_log_band_params_name_the_caller_keys_and_keep_their_defaults() -
         left,
         right,
         sample_rate,
-        {"bandsPerOctave": 3, "lowHz": 20.0, "highHz": 20000.0},
+        params={"bandsPerOctave": 3, "lowHz": 20.0, "highHz": 20000.0},
     )
     assert len(defaults.bands) == len(spelled_defaults.bands)
     for actual, expected in zip(defaults.bands, spelled_defaults.bands, strict=True):
@@ -445,15 +445,19 @@ def test_stereo_log_band_params_name_the_caller_keys_and_keep_their_defaults() -
         left,
         right,
         sample_rate,
-        {"bandsPerOctave": 1, "lowHz": 1.0, "highHz": sample_rate / 2},
+        params={"bandsPerOctave": 1, "lowHz": 1.0, "highHz": sample_rate / 2},
     )
     assert near_boundary.bands
 
     with raises_coded(match=r"params\.bandsPerOctave"):
         libsonare.mastering_analyze_stereo(
-            analysis, left, right, sample_rate, {"bandsPerOctave": 0}
+            analysis, left, right, sample_rate, params={"bandsPerOctave": 0}
         )
     with raises_coded(match=r"params\.lowHz"):
-        libsonare.mastering_analyze_stereo(analysis, left, right, sample_rate, {"lowHz": 0.0})
+        libsonare.mastering_analyze_stereo(
+            analysis, left, right, sample_rate, params={"lowHz": 0.0}
+        )
     with raises_coded(match=r"params\.highHz"):
-        libsonare.mastering_analyze_stereo(analysis, left, right, sample_rate, {"highHz": 0.0})
+        libsonare.mastering_analyze_stereo(
+            analysis, left, right, sample_rate, params={"highHz": 0.0}
+        )

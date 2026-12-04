@@ -164,6 +164,7 @@ def _detect_key_options(
 def detect_key(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     use_hpss: bool = False,
@@ -249,6 +250,7 @@ def detect_key(
 def detect_key_candidates(
     samples: Sequence[float] | list[float],
     sample_rate: int,
+    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     use_hpss: bool = False,

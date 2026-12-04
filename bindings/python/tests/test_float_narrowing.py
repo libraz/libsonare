@@ -165,9 +165,9 @@ def test_a_saturating_retune_control_is_refused_on_the_argument_that_carried_it(
     """The streaming path, whose native refusal cannot say which control was wrong."""
     with ls.StreamingRetune(pitch_semitones=2.0, mix=1.0) as retune:
         retune.prepare(SAMPLE_RATE, 256)
-        assert retune.config()["pitch_semitones"] == pytest.approx(2.0)  # positive control
+        assert retune.config().pitch_semitones == pytest.approx(2.0)  # positive control
         retune.set_config(pitch_semitones=-4.5)
-        assert retune.config()["pitch_semitones"] == pytest.approx(-4.5)  # positive control
+        assert retune.config().pitch_semitones == pytest.approx(-4.5)  # positive control
         for value in REFUSED:
             _refuses("pitch_semitones", ("mix",), retune.set_config, pitch_semitones=value)
             _refuses("mix", ("pitch_semitones",), retune.set_config, mix=value)

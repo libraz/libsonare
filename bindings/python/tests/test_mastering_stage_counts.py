@@ -114,9 +114,9 @@ def test_the_repair_cli_reports_unreconstructed_runs(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("processor", ["final.bitDepth", "final.outputChain"])
 def test_the_final_quantizing_processors_refuse_a_clamp_key(processor: str) -> None:
-    from libsonare import SonareValueError, mastering_apply_processor
+    from libsonare import mastering_apply_processor
 
-    with pytest.raises(SonareValueError, match="unknown key params.clamp"):
+    with pytest.raises(TypeError, match="unknown key params.clamp"):
         mastering_apply_processor(
             processor, [0.0] * 64, sample_rate=_SAMPLE_RATE, params={"clamp": 1}
         )

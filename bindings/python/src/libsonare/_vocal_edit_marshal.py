@@ -10,7 +10,14 @@ from typing import Any, SupportsFloat, cast
 
 import numpy as np
 
-from ._errors import SonareError, _entry, _malformed_output, _refuse, _refuse_type
+from ._errors import (
+    SonareError,
+    SonareValueError,
+    _entry,
+    _malformed_output,
+    _refuse,
+    _refuse_type,
+)
 from ._ffi_types_vocal import (
     VOCAL_MAX_SAMPLE_RATE,
     VOCAL_MIN_SAMPLE_RATE,
@@ -54,6 +61,7 @@ from ._vocal_edit_model import (
     _VOCAL_REASONS,
     _VOCAL_TARGET_MODES,
     VocalAnalysis,
+    VocalAnalysisInput,
     VocalAnalysisResult,
     VocalEditResult,
     VocalFormantMode,
@@ -188,7 +196,7 @@ class VocalEditError(SonareError):
         expected_text: str = "",
         actual_text: str = "",
     ) -> None:
-        super().__init__(code, message)
+        SonareError.__init__(self, code, message)
         self.detail = VocalErrorDetail(
             reason=reason,
             field=field,
@@ -197,6 +205,14 @@ class VocalEditError(SonareError):
             expected_text=expected_text,
             actual_text=actual_text,
         )
+
+
+class _VocalEditValueError(VocalEditError, SonareValueError):
+    """A refused vocal-edit argument: the plain refusal text, with the structured detail."""
+
+    def __init__(self, code: int, message: str, **detail: Any) -> None:
+        VocalEditError.__init__(self, code, message, **detail)
+        SonareValueError.__init__(self, message, code)
 
 
 def _vocal_check(
@@ -218,7 +234,8 @@ def _vocal_check(
         prefix = f"[{exc.code}] "
         if message.startswith(prefix):
             message = message[len(prefix) :]
-        error = VocalEditError(
+        error_class = _VocalEditValueError if isinstance(exc, SonareValueError) else VocalEditError
+        error = error_class(
             exc.code,
             message,
             reason=cast(
@@ -322,9 +339,30 @@ def _range(
     return SonareVocalRange(start, end), respelled
 
 
+# Real-valued analysis settings an input may leave out, inheriting the create option's value.
+_INHERITED_ANALYSIS_SETTINGS = (
+    "fmin_hz",
+    "fmax_hz",
+    "yin_threshold",
+    "voiced_threshold",
+    "segmentation_threshold_cents",
+    "min_note_ms",
+    "reference_hz",
+)
+
+
 def _analysis_to_c(
-    lib: ctypes.CDLL, analysis: VocalAnalysis
+    lib: ctypes.CDLL,
+    analysis: VocalAnalysis | VocalAnalysisInput,
+    options: SonareVocalCreateOptions,
 ) -> tuple[SonareVocalAnalysis, list[Any]]:
+    """Marshal an analysis; each setting it leaves as None takes the create option's value."""
+    if not isinstance(analysis, (VocalAnalysis, VocalAnalysisInput)):
+        raise _refuse_type("analysis must be a VocalAnalysis or VocalAnalysisInput")
+    settings = {
+        name: getattr(options, name) if getattr(analysis, name) is None else getattr(analysis, name)
+        for name in _INHERITED_ANALYSIS_SETTINGS
+    }
     f0 = np.ascontiguousarray(np.asarray(analysis.f0_hz, dtype=np.float32))
     voiced_input = np.asarray(analysis.voiced)
     if voiced_input.ndim != 1 or not np.isin(voiced_input, (0, 1)).all():
@@ -341,19 +379,26 @@ def _analysis_to_c(
     raw.f0_hz = f0.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
     raw.voiced = voiced.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
     raw.frame_count = int(f0.size)
-    name = _utf8_arg(analysis.algorithm_id, "algorithm_id")
+    algorithm_id = "host" if analysis.algorithm_id is None else analysis.algorithm_id
+    name = _utf8_arg(algorithm_id, "algorithm_id")
     raw.algorithm_id = name
-    raw.algorithm_version = _uint32(analysis.algorithm_version, "algorithm_version")
-    raw.fmin_hz = _finite_float(analysis.fmin_hz, "fmin_hz")
-    raw.fmax_hz = _finite_float(analysis.fmax_hz, "fmax_hz")
-    raw.yin_threshold = _finite_float(analysis.yin_threshold, "yin_threshold")
-    raw.voiced_threshold = _finite_float(analysis.voiced_threshold, "voiced_threshold")
-    raw.centered = _bool_flag(analysis.centered, "centered")
-    raw.segmentation_threshold_cents = _finite_float(
-        analysis.segmentation_threshold_cents, "segmentation_threshold_cents"
+    raw.algorithm_version = (
+        1
+        if analysis.algorithm_version is None
+        else _uint32(analysis.algorithm_version, "algorithm_version")
     )
-    raw.min_note_ms = _finite_float(analysis.min_note_ms, "min_note_ms")
-    raw.reference_hz = _finite_float(analysis.reference_hz, "reference_hz")
+    raw.fmin_hz = _finite_float(settings["fmin_hz"], "fmin_hz")
+    raw.fmax_hz = _finite_float(settings["fmax_hz"], "fmax_hz")
+    raw.yin_threshold = _finite_float(settings["yin_threshold"], "yin_threshold")
+    raw.voiced_threshold = _finite_float(settings["voiced_threshold"], "voiced_threshold")
+    raw.centered = (
+        options.centered if analysis.centered is None else _bool_flag(analysis.centered, "centered")
+    )
+    raw.segmentation_threshold_cents = _finite_float(
+        settings["segmentation_threshold_cents"], "segmentation_threshold_cents"
+    )
+    raw.min_note_ms = _finite_float(settings["min_note_ms"], "min_note_ms")
+    raw.reference_hz = _finite_float(settings["reference_hz"], "reference_hz")
     return raw, [f0, voiced, name]
 
 
@@ -383,7 +428,7 @@ def _restore_options_to_c(
 def _create_options_to_c(
     lib: ctypes.CDLL,
     *,
-    analysis: VocalAnalysis | None,
+    analysis: VocalAnalysis | VocalAnalysisInput | None,
     output_length_samples: int | None,
     edge_fade_ms: float | None,
     vibrato_cutoff_hz: float | None,
@@ -442,7 +487,7 @@ def _create_options_to_c(
     if max_render_jobs is not None:
         raw.max_render_jobs = _uint32(max_render_jobs, "max_render_jobs")
     if analysis is not None:
-        c_analysis, buffers = _analysis_to_c(lib, analysis)
+        c_analysis, buffers = _analysis_to_c(lib, analysis, raw)
         raw.analysis = ctypes.pointer(c_analysis)
         keepalive.extend((c_analysis, *buffers))
     return raw, keepalive

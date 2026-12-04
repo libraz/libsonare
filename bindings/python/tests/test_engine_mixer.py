@@ -22,7 +22,7 @@ from libsonare import (
 )
 from libsonare._engine_conversions import _track_monitor_mode_value
 
-from ._helpers import raises_coded, scene_bus, scene_strip
+from ._helpers import scene_bus, scene_strip
 
 _PAN_LAW_CORPUS = json.loads(
     (Path(__file__).resolve().parents[3] / "tests/conformance/pan_law_names.json").read_text(
@@ -289,7 +289,7 @@ def test_engine_set_strip_routes_a_track_strip() -> None:
                 ),
             )
         assert bad_processor_error.value.code == 4
-        with pytest.raises(SonareValueError) as bad_param_error:
+        with pytest.raises(TypeError, match="band0.gainDb"):
             engine.set_strip(
                 10,
                 scene_strip(
@@ -298,7 +298,6 @@ def test_engine_set_strip_routes_a_track_strip() -> None:
                     '"buses":[],"connections":[]}'
                 ),
             )
-        assert bad_param_error.value.code == 4
 
         engine.play()
         processed = engine.process([[0.0] * 256])
@@ -309,20 +308,27 @@ _STRIP = '{"version":1,"strips":[{"id":"track-10",%s}],"buses":[],"connections":
 
 
 @pytest.mark.parametrize(
-    ("strip_fields", "current"),
+    ("strip_fields", "current", "error_class"),
     [
-        ('"inserts":[{"slot":"pre","processor":"eq.parametric","params":"{}"}]', "params"),
-        ('"fader_db":-3', "faderDb"),
-        ('"panLaw":1', "const3Db"),
-        ('"sends":[{"destinationBusId":"1","timing":"pre"}]', "preFader"),
+        (
+            '"inserts":[{"slot":"pre","processor":"eq.parametric","params":"{}"}]',
+            "params",
+            TypeError,
+        ),
+        ('"fader_db":-3', "faderDb", TypeError),
+        ('"panLaw":1', "const3Db", TypeError),
+        ('"sends":[{"destinationBusId":"1","timing":"pre"}]', "preFader", SonareValueError),
     ],
 )
-def test_strip_scene_refuses_earlier_spellings(strip_fields: str, current: str) -> None:
-    """Earlier spellings inside the strip settings are refused as a refused argument."""
+def test_strip_scene_refuses_earlier_spellings(
+    strip_fields: str, current: str, error_class: type[Exception]
+) -> None:
+    """A wrong shape in the strip settings is a TypeError; an unknown token is a refused value."""
     with RealtimeEngine(sample_rate=48000, max_block_size=256) as engine:
         engine.set_track_lanes([{"track_id": 10}])
-        with raises_coded(int(ErrorCode.INVALID_PARAMETER), match=current):
+        with pytest.raises(error_class, match=current) as caught:
             engine.set_strip(10, scene_strip(_STRIP % strip_fields))
+        assert type(caught.value) is error_class
 
 
 def test_engine_track_strip_eq_insert_is_bounded_by_the_engine_rate_nyquist() -> None:
@@ -464,7 +470,7 @@ def test_engine_set_strip_routes_the_master_strip() -> None:
         engine.set_strip("master", scene_strip(scene_json))
         with pytest.raises(TypeError, match="json.loads"):
             engine.set_strip("master", "{bad json")  # type: ignore[arg-type]
-        with pytest.raises(SonareValueError) as bad_param_error:
+        with pytest.raises(TypeError, match="band0.gainDb"):
             engine.set_strip(
                 "master",
                 scene_strip(
@@ -473,7 +479,6 @@ def test_engine_set_strip_routes_the_master_strip() -> None:
                     '"buses":[],"connections":[]}'
                 ),
             )
-        assert bad_param_error.value.code == 4
         with pytest.raises(SonareValueError) as bad_bypass_error:
             engine.set_strip_insert_bypassed("master", 0, True)
         assert bad_bypass_error.value.code == 4

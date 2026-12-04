@@ -73,8 +73,8 @@ def test_non_finite_outside_the_frame_is_neither_refused_nor_read(bad: float) ->
     """
     clean = _tone()
     dirty = _with(4000, bad)
-    expected = libsonare.metering_spectrum_frame(clean, SR, FRAME_OFFSET, N_FFT)
-    actual = libsonare.metering_spectrum_frame(dirty, SR, FRAME_OFFSET, N_FFT)
+    expected = libsonare.metering_spectrum_frame(clean, SR, frame_offset=FRAME_OFFSET, n_fft=N_FFT)
+    actual = libsonare.metering_spectrum_frame(dirty, SR, frame_offset=FRAME_OFFSET, n_fft=N_FFT)
     _assert_same_spectrum(actual, expected)
     assert float(np.max(actual.magnitude)) > 0.0
 
@@ -94,7 +94,9 @@ def test_non_finite_inside_the_frame_is_refused_by_absolute_index(bad: float) ->
             rf"^metering_spectrum_frame: samples contains a non-finite sample at index {bad_index}$"
         ),
     ):
-        libsonare.metering_spectrum_frame(_with(bad_index, bad), SR, FRAME_OFFSET, N_FFT)
+        libsonare.metering_spectrum_frame(
+            _with(bad_index, bad), SR, frame_offset=FRAME_OFFSET, n_fft=N_FFT
+        )
 
 
 def test_frame_boundaries_are_half_open() -> None:
@@ -106,11 +108,13 @@ def test_frame_boundaries_are_half_open() -> None:
     """
     for inside in (FRAME_OFFSET, FRAME_END - 1):
         with pytest.raises(SonareValueError, match=rf"at index {inside}$"):
-            libsonare.metering_spectrum_frame(_with(inside, math.nan), SR, FRAME_OFFSET, N_FFT)
+            libsonare.metering_spectrum_frame(
+                _with(inside, math.nan), SR, frame_offset=FRAME_OFFSET, n_fft=N_FFT
+            )
 
     for outside in (FRAME_OFFSET - 1, FRAME_END):
         report = libsonare.metering_spectrum_frame(
-            _with(outside, math.nan), SR, FRAME_OFFSET, N_FFT
+            _with(outside, math.nan), SR, frame_offset=FRAME_OFFSET, n_fft=N_FFT
         )
         assert np.all(np.isfinite(report.magnitude))
 
@@ -123,7 +127,7 @@ def test_frame_offset_at_or_past_the_end_yields_a_silent_frame() -> None:
     non-finite value anywhere in the buffer is outside it.
     """
     for offset in (LENGTH, LENGTH + 1, LENGTH * 4):
-        report = libsonare.metering_spectrum_frame(_tone(), SR, offset, N_FFT)
+        report = libsonare.metering_spectrum_frame(_tone(), SR, frame_offset=offset, n_fft=N_FFT)
         assert report.n_fft == N_FFT
         assert report.sample_rate == SR
         assert report.frequencies.shape == (N_FFT // 2 + 1,)
@@ -132,7 +136,9 @@ def test_frame_offset_at_or_past_the_end_yields_a_silent_frame() -> None:
         # Silence lands on the db_amin clamp (20 * log10(1e-10) by default), not on -inf.
         assert np.allclose(report.db, -200.0)
 
-    past_end = libsonare.metering_spectrum_frame(_with(8000, math.nan), SR, LENGTH, N_FFT)
+    past_end = libsonare.metering_spectrum_frame(
+        _with(8000, math.nan), SR, frame_offset=LENGTH, n_fft=N_FFT
+    )
     assert float(np.max(past_end.magnitude)) == 0.0
 
 
@@ -143,7 +149,7 @@ def test_a_fractional_frame_offset_is_refused_as_an_offset() -> None:
     would slice the buffer with it and refuse the call at the wrong layer.
     """
     with pytest.raises(Exception) as excinfo:  # noqa: PT011 - the class is the assertion
-        libsonare.metering_spectrum_frame(_tone(), SR, 100.5, N_FFT)  # type: ignore[arg-type]
+        libsonare.metering_spectrum_frame(_tone(), SR, frame_offset=100.5, n_fft=N_FFT)  # type: ignore[arg-type]
     assert "non-finite sample" not in str(excinfo.value)
     assert "frame_offset" in str(excinfo.value)
 
@@ -151,7 +157,9 @@ def test_a_fractional_frame_offset_is_refused_as_an_offset() -> None:
 def test_empty_buffer_is_refused_whatever_the_frame() -> None:
     """The emptiness check covers the whole buffer and is not narrowed by the window."""
     with pytest.raises(SonareValueError, match=r"metering_spectrum_frame: samples must not be"):
-        libsonare.metering_spectrum_frame(np.empty(0, dtype=np.float32), SR, 99999, N_FFT)
+        libsonare.metering_spectrum_frame(
+            np.empty(0, dtype=np.float32), SR, frame_offset=99999, n_fft=N_FFT
+        )
 
 
 def test_an_omitted_n_fft_scans_the_span_the_library_actually_reads() -> None:
@@ -162,7 +170,7 @@ def test_an_omitted_n_fft_scans_the_span_the_library_actually_reads() -> None:
     behaviourally -- a mirror that drifted would scan a span the call does not
     read, which neither the constant comparison alone nor the scan alone can see.
     """
-    assert libsonare.metering_spectrum_frame(_tone(), SR, FRAME_OFFSET).n_fft == (
+    assert libsonare.metering_spectrum_frame(_tone(), SR, frame_offset=FRAME_OFFSET).n_fft == (
         _DEFAULT_SPECTRUM_N_FFT
     )
 
@@ -170,20 +178,32 @@ def test_an_omitted_n_fft_scans_the_span_the_library_actually_reads() -> None:
     first_outside = FRAME_OFFSET + _DEFAULT_SPECTRUM_N_FFT
     assert first_outside < LENGTH
     with pytest.raises(SonareValueError, match=rf"at index {last_inside}$"):
-        libsonare.metering_spectrum_frame(_with(last_inside, math.nan), SR, FRAME_OFFSET)
+        libsonare.metering_spectrum_frame(
+            _with(last_inside, math.nan), SR, frame_offset=FRAME_OFFSET
+        )
 
-    report = libsonare.metering_spectrum_frame(_with(first_outside, math.nan), SR, FRAME_OFFSET)
+    report = libsonare.metering_spectrum_frame(
+        _with(first_outside, math.nan), SR, frame_offset=FRAME_OFFSET
+    )
     assert report.n_fft == _DEFAULT_SPECTRUM_N_FFT
     assert np.all(np.isfinite(report.magnitude))
 
 
 def _spectrum(samples: NDArray[np.float32], **kwargs: float) -> libsonare.SpectrumReport:
-    return libsonare.metering_spectrum(samples, SR, N_FFT, False, None, **kwargs)
+    return libsonare.metering_spectrum(
+        samples, SR, n_fft=N_FFT, apply_octave_smoothing=False, octave_fraction=None, **kwargs
+    )
 
 
 def _spectrum_frame(samples: NDArray[np.float32], **kwargs: float) -> libsonare.SpectrumReport:
     return libsonare.metering_spectrum_frame(
-        samples, SR, FRAME_OFFSET, N_FFT, False, None, **kwargs
+        samples,
+        SR,
+        frame_offset=FRAME_OFFSET,
+        n_fft=N_FFT,
+        apply_octave_smoothing=False,
+        octave_fraction=None,
+        **kwargs,
     )
 
 

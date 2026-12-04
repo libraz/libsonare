@@ -65,6 +65,7 @@ def test_known_channel_decode_is_one_ordered_shared_decode(
 def test_mono_and_unknown_channel_paths_keep_audio_from_file(monkeypatch, capsys, tmp_path) -> None:
     """Mono and an advisory probe failure use the mono decoder path."""
     path = str(tmp_path / "input.wav")
+    (tmp_path / "input.wav").write_bytes(b"")
     from_file_calls: list[str] = []
 
     monkeypatch.setattr(audio.Audio, "file_num_channels", classmethod(lambda _cls, _path: 1))
@@ -123,6 +124,7 @@ def test_downmix_known_nonstereo_reuses_probe_and_keeps_warning(
 def test_wrapping_the_facade_loader_does_not_recurse(monkeypatch, tmp_path) -> None:
     """A spy that calls the real loader runs it once; no loader dispatches on patches."""
     path = str(tmp_path / "input.wav")
+    (tmp_path / "input.wav").write_bytes(b"")
     monkeypatch.setattr(common, "_source_channel_count", lambda _path: 1)
     monkeypatch.setattr(
         audio.Audio,
@@ -164,7 +166,7 @@ def test_stereo_planes_from_a_real_wav_equal_the_per_channel_decode(tmp_path) ->
     assert sample_rate == 44_100
     assert decoded.shape == (2, frames)
     for index in range(2):
-        with audio.Audio.from_file(str(path), index) as plane:
+        with audio.Audio.from_file(str(path), channel_index=index) as plane:
             np.testing.assert_array_equal(decoded[index], plane.data)
 
     planes, cli_rate = common._load_audio_channels(str(path))
@@ -255,17 +257,15 @@ def test_open_oserrors_keep_native_open_error(monkeypatch, tmp_path, open_error:
     assert str(caught.value) == f"[{caught.value.code}] Cannot open file: {path}"
 
 
-def test_directory_path_matches_native_read_error(tmp_path) -> None:
-    """A directory is the same read failure in the CLI reader and the native loaders."""
+def test_cli_readers_refuse_a_directory_as_a_file_they_cannot_open(tmp_path) -> None:
+    """Every CLI input reader refuses a directory as file-not-found, naming it, before decoding."""
     path = str(tmp_path)
-    refusals = []
-    for read in (common._read_audio_bounded, audio.Audio.from_file, audio.Audio.file_num_channels):
+    for read in (common._read_audio_bounded, common._decode_mono, common._read_cli_input_text):
         with pytest.raises(SonareError) as caught:
             read(path)
-        refusals.append((caught.value.code, str(caught.value)))
-
-    assert [code for code, _ in refusals] == [common.SONARE_ERROR_DECODE_FAILED] * 3
-    assert all(text.endswith(f"Failed to read file: {path}") for _, text in refusals)
+        assert caught.value.code == common.SONARE_ERROR_FILE_NOT_FOUND
+        assert str(caught.value).endswith(f"Cannot open file: {path} (is a directory)")
+        assert cli._exit_code_for(caught.value) == common.EXIT_FILE_NOT_FOUND
 
 
 def test_read_oserror_keeps_native_read_error(monkeypatch, tmp_path) -> None:

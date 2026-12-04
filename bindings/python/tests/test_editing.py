@@ -165,9 +165,7 @@ def test_pitch_correction_refuses_voiced_and_voiced_prob_together() -> None:
     f0 = [220.0] * n_frames
     voiced = [1] * n_frames
 
-    with pytest.raises(
-        libsonare.SonareValueError, match="voiced must be None when voiced_prob is not None$"
-    ):
+    with pytest.raises(TypeError, match="voiced must be None when voiced_prob is not None$"):
         libsonare.pitch_correct_timevarying(
             samples,
             f0_hz=f0,
@@ -303,10 +301,19 @@ def test_note_move_function() -> None:
 def test_note_editing_defaults_offset_to_input_length() -> None:
     sr = 22050
     samples = _tone(sr)
-    stretched = libsonare.note_stretch(samples, sample_rate=sr)
+    stretched = libsonare.note_stretch(samples, sample_rate=sr, stretch_ratio=1.25)
     moved = libsonare.note_move(samples, sample_rate=sr, target_onset_sample=0)
     assert len(stretched) > 0
     assert len(moved) == len(samples)
+
+
+def test_note_stretch_requires_a_ratio() -> None:
+    samples = _tone(22050)
+    audio = Audio.from_buffer(samples, 22050)
+    with pytest.raises(TypeError, match="stretch_ratio"):
+        libsonare.note_stretch(samples, 22050, onset_sample=100, offset_sample=5000)  # type: ignore[call-arg]
+    with pytest.raises(TypeError, match="stretch_ratio"):
+        audio.note_stretch(onset_sample=100, offset_sample=5000)  # type: ignore[call-arg]
 
 
 def test_note_move_requires_a_target() -> None:
@@ -321,9 +328,15 @@ def test_note_move_requires_a_target() -> None:
         TypeError, match=r"^Audio.note_move: give target_onset_sample or target_onset_sec$"
     ):
         audio.note_move(onset_sample=2000, offset_sample=6000)
-    placed = libsonare.note_move(samples, sr, 2000, 6000, 0)
+    placed = libsonare.note_move(
+        samples, sr, onset_sample=2000, offset_sample=6000, target_onset_sample=0
+    )
     assert abs(float(placed[1000]) - (samples[1000] + samples[3000])) < 1e-6
-    np.testing.assert_allclose(audio.note_move(2000, 6000, 0), placed, atol=1e-6)
+    np.testing.assert_allclose(
+        audio.note_move(onset_sample=2000, offset_sample=6000, target_onset_sample=0),
+        placed,
+        atol=1e-6,
+    )
 
 
 def test_voice_change_function() -> None:
@@ -427,9 +440,9 @@ def test_realtime_voice_changer_function_and_class() -> None:
     assert "robotMascot" in names
     preset_json = libsonare.realtime_voice_changer_preset_json("brightIdol")
     assert "brightIdol" in preset_json
-    assert libsonare.validate_realtime_voice_changer_preset_json(preset_json)["ok"] is True
+    assert libsonare.validate_realtime_voice_changer_preset_json(preset_json).ok is True
     # Empty object lacks required schemaVersion/id/name/dsp — must be rejected.
-    assert libsonare.validate_realtime_voice_changer_preset_json("{}")["ok"] is False
+    assert libsonare.validate_realtime_voice_changer_preset_json("{}").ok is False
 
 
 def test_voice_character_preset_id_round_trips() -> None:
@@ -564,19 +577,19 @@ def test_a_voice_changer_config_string_is_a_preset_id_and_a_mapping_is_a_documen
 def test_realtime_voice_changer_invalid_json_config() -> None:
     """The validator and the constructor read a preset document with one strict reader."""
     result = libsonare.validate_realtime_voice_changer_preset_json('{"malformed":"json structure"}')
-    assert result["ok"] is False
+    assert result.ok is False
     unknown = (
         "unknown key malformed "
         "(expected category, description, dsp, id, macros, name, schemaVersion)"
     )
-    assert result["error"] == unknown
+    assert result.error == unknown
     with raises_coded(ErrorCode.INVALID_FORMAT, match=re.escape(unknown)):
         libsonare.RealtimeVoiceChanger(
             48000, num_channels=1, config={"malformed": "json structure"}
         )
     # Non-JSON input must also be rejected.
     result_garbage = libsonare.validate_realtime_voice_changer_preset_json("not even json")
-    assert result_garbage["ok"] is False
+    assert result_garbage.ok is False
 
 
 def test_realtime_voice_changer_close_then_process() -> None:

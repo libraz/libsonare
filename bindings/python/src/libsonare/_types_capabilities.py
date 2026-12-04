@@ -153,6 +153,50 @@ class Capabilities:
 
 
 @dataclass(frozen=True)
+class SystemInfoCpu:
+    """Processor core counts; a count the platform cannot report is None."""
+
+    logical_cores: int | None
+    """Logical cores."""
+    physical_cores: int | None
+    """Physical cores."""
+
+
+@dataclass(frozen=True)
+class SystemInfoMemory:
+    """Memory sizes in GiB; a size the platform cannot report is None."""
+
+    total_gb: float | None
+    """Total installed memory."""
+    available_gb: float | None
+    """Memory available to new allocations."""
+
+
+@dataclass(frozen=True)
+class SystemInfoParallel:
+    """How the library parallelizes its work on this host."""
+
+    enabled: bool
+    """True when work may run on more than one worker."""
+    workers: int
+    """Worker count, at least 1."""
+    strategy: str
+    """Name of the parallelization strategy."""
+
+
+@dataclass(frozen=True)
+class SystemInfo:
+    """Host CPU, memory and parallelism facts returned by :func:`libsonare.system_info`."""
+
+    cpu: SystemInfoCpu
+    """Processor core counts."""
+    memory: SystemInfoMemory
+    """Memory sizes in GiB."""
+    parallel: SystemInfoParallel
+    """Parallelization on this host."""
+
+
+@dataclass(frozen=True)
 class MasteringInsertParamChoice:
     """One accepted value of a closed-set insert parameter.
 
