@@ -88,9 +88,10 @@ void sonare_mastering_config_init(SonareMasteringConfig* config) {
   sonare_c_mastering_defaults::initialize(config);
 }
 
-SonareError sonare_mastering_process(const float* samples, size_t length, int sample_rate,
-                                     const SonareMasteringConfig* config,
-                                     SonareMasteringResult* out) {
+SonareError sonare_mastering_normalize_loudness(const float* samples, size_t length,
+                                                int sample_rate,
+                                                const SonareMasteringConfig* config,
+                                                SonareMasteringResult* out) {
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
   if (out != nullptr) out->sample_rate = sample_rate;

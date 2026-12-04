@@ -1937,6 +1937,7 @@ TEST_CASE("sonare_analyze_json", "[.][slow][c_api]") {
     defaults.cancel_user_data = &state;
     REQUIRE(sonare_analyze_json(samples.data(), samples.size(), 22050, &defaults, &json) ==
             SONARE_ERROR_CANCELLED);
+    CHECK(std::string(sonare_last_error_message()) == "analysis was cancelled");
     REQUIRE(state.progress_calls > 0);
     REQUIRE(state.last_progress > 0.5f);
     REQUIRE(json == nullptr);
@@ -2327,7 +2328,7 @@ TEST_CASE("sonare_estimate_meter_json", "[c_api]") {
     sonare_free_string(json);
   }
 
-  SECTION("rejects null records, required fields, and options") {
+  SECTION("rejects null records and required fields") {
     char* json = sentinel();
     REQUIRE(sonare_estimate_meter_json(nullptr, &defaults, &json) ==
             SONARE_ERROR_INVALID_PARAMETER);
@@ -2341,11 +2342,7 @@ TEST_CASE("sonare_estimate_meter_json", "[c_api]") {
     REQUIRE(std::string(sonare_last_error_message()).find("beats.accent") != std::string::npos);
     REQUIRE(json == nullptr);
 
-    json = sentinel();
     const SonareMeterBeats c_series = to_c_meter_beats(series);
-    REQUIRE(sonare_estimate_meter_json(&c_series, nullptr, &json) ==
-            SONARE_ERROR_INVALID_PARAMETER);
-    REQUIRE(json == nullptr);
 
     // A null out pointer has nothing to clear and must not be written through.
     REQUIRE(sonare_estimate_meter_json(&c_series, &defaults, nullptr) ==

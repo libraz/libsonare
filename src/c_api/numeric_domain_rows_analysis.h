@@ -23,6 +23,8 @@
 #include "core/convert.h"
 #include "core/spectrum.h"
 #include "core/synthesis.h"
+#include "editing/polyphony/multi_f0.h"
+#include "editing/polyphony/shared_bins.h"
 #include "feature/chroma.h"
 #include "feature/cqt.h"
 #include "feature/mel_spectrogram.h"
@@ -50,6 +52,8 @@ inline const NumericDomainRow kAnalysisDomainRows[] = {
     {"analyze_json", "options.chord_hmm_beam_width", sonare::kMusicChordBeamWidthDomain, nullptr},
     {"analyze_json", "options.chroma_hop_multiplier", sonare::kMusicCountDomain, nullptr},
     {"analyze_json", "options.hop_length", sonare::kMusicCountDomain, nullptr},
+    {"analyze_json", "options.meter_candidate_numerators[]", sonare::kMeterCandidateNumeratorDomain,
+     nullptr},
     {"analyze_json", "options.meter_denominator", sonare::kMeterDenominatorDomain, "power_of_two"},
     {"analyze_json", "options.n_fft", sonare::kStftNFftDomain, "even"},
     {"analyze_json", "options.tempo_update_interval_beats", sonare::kMusicCountDomain, nullptr},
@@ -118,6 +122,8 @@ inline const NumericDomainRow kAnalysisDomainRows[] = {
     {"detect_key_candidates", "options.n_fft", sonare::kStftNFftDomain, "even"},
     {"downmix", "frames", sonare_c_detail::kDownmixFramesDomain, nullptr},
     {"downmix", "num_channels", sonare_c_detail::kDownmixChannelCountDomain, nullptr},
+    {"estimate_meter_json", "options.candidate_numerators[]",
+     sonare::kMeterCandidateNumeratorDomain, nullptr},
     {"estimate_meter_json", "options.denominator", sonare::kMeterDenominatorDomain, "power_of_two"},
     {"estimate_tuning", "bins_per_octave", sonare::kPitchCountDomain, nullptr},
     {"estimate_tuning", "hop_length", sonare::kStftHopDomain, nullptr},
@@ -180,10 +186,14 @@ inline const NumericDomainRow kAnalysisDomainRows[] = {
     {"poly_features", "hop_length", sonare::kStftHopDomain, nullptr},
     {"poly_features", "n_fft", sonare::kStftNFftDomain, "even"},
     {"poly_features", "order", sonare::kSpectralOrderDomain, "at_most_half_n_fft"},
+    {"polyphonic_analyze", "config.max_polyphony", sonare::editing::polyphony::kMaxPolyphonyDomain,
+     nullptr},
     {"polyphonic_analyze", "config.max_refine_hz", kPolyphonicMaxRefineHzDomain, nullptr},
     {"polyphonic_analyze", "config.reattack_ratio", kReattackRatioDomain, nullptr},
     {"polyphonic_analyze", "config.win_length",
      sonare::util::check::with_sentinel(sonare::kColaWinLengthDomain, 0), nullptr},
+    {"polyphonic_analyze", "config.window_frames",
+     sonare::editing::polyphony::kSharedBinWindowFramesDomain, nullptr},
     {"project_analyze_tempo", "options.tempo_update_interval_beats", sonare::kMusicCountDomain,
      nullptr},
     {"project_auto_tempo", "options.tempo_update_interval_beats", sonare::kMusicCountDomain,

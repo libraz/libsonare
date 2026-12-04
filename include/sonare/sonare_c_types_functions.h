@@ -536,7 +536,7 @@ void sonare_meter_beats_init(SonareMeterBeats* beats);
 ///   margin over the runner-up. Each candidate's confidence is its share of the summed support.
 ///   unobservedBeats lists zero-based masked beat indices in ascending order. It is an empty
 ///   array when no per-beat energy was supplied.
-/// @param options Required scoring options, initialized by sonare_meter_options_init.
+/// @param options Scoring options, NULL for the defaults; start from sonare_meter_options_init.
 /// @param[out] out_json Receives JSON on success or NULL on error. Free with sonare_free_string.
 SonareError sonare_estimate_meter_json(const SonareMeterBeats* beats,
                                        const SonareMeterOptions* options, char** out_json);

@@ -430,11 +430,14 @@ SonareError to_core_edit_checked(const SonareNoteEdit& edit, const std::string& 
                                  editing::note_model::NoteEdit& out) {
   const SonareError error = to_core_edit(edit, edit_subject, envelopes, envelope_count, out);
   if (error != SONARE_OK) return error;
-  if (editing::note_model::is_valid_note_edit(out)) return SONARE_OK;
   return run_validation([&] {
-    util::check::refuse(edit_subject.substr(0, edit_subject.size() - 1).c_str(),
-                        "must hold finite values, a positive time-stretch ratio and a "
-                        "non-negative envelope whose product with the gain stays finite");
+    try {
+      editing::note_model::validate_note_edit(out, "");
+    } catch (const SonareParameterRefusal&) {
+      util::check::refuse(edit_subject.substr(0, edit_subject.size() - 1).c_str(),
+                          "must hold finite values, a positive time-stretch ratio and a "
+                          "non-negative envelope whose product with the gain stays finite");
+    }
   });
 }
 

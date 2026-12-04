@@ -1088,6 +1088,37 @@ TEST_CASE("note render validation names note and config fields", "[note_model]")
                       Catch::Matchers::ContainsSubstring("config.fade_ms"));
 }
 
+TEST_CASE("validate_note_edit is the edit rule render applies", "[note_model][validation]") {
+  // The identity edit, as a default-constructed NoteEdit, passes both.
+  REQUIRE_NOTHROW(validate_note_edit(NoteEdit{}, ""));
+  REQUIRE_NOTHROW(validate_note_for_render(synthetic_note(0, 1600, 440.0f)));
+
+  const auto code_of = [](auto&& call) {
+    try {
+      call();
+    } catch (const sonare::SonareException& e) {
+      return e.code();
+    }
+    return sonare::ErrorCode::Ok;
+  };
+  std::vector<NoteEdit> refused(5);
+  refused[0].gain_db = kNaN;
+  refused[1].time_stretch_ratio = 0.0f;
+  refused[2].pitch_shift_semitones = kInf;
+  refused[3].amplitude_envelope = {1.0f, -0.5f};
+  refused[4].gain_db = 300.0f;
+  refused[4].amplitude_envelope = {std::numeric_limits<float>::max()};
+  for (std::size_t i = 0; i < refused.size(); ++i) {
+    INFO("edit " << i);
+    NoteObject note = synthetic_note(0, 1600, 440.0f);
+    note.edit = refused[i];
+    // An edit render refuses is refused by the set-time predicate, with the same code.
+    const sonare::ErrorCode at_render = code_of([&] { validate_note_for_render(note); });
+    CHECK(at_render == sonare::ErrorCode::InvalidParameter);
+    CHECK(code_of([&] { validate_note_edit(refused[i], ""); }) == at_render);
+  }
+}
+
 TEST_CASE("render_notes rejects source bounds outside the audio and at int64 extremes",
           "[note_model]") {
   const sonare::Audio audio =

@@ -409,7 +409,8 @@ inline SonareError process_mastering_chain_mono(sonare::mastering::api::Masterin
                                                 SonareMasteringChainResult* out) {
   if (cancel_cb) {
     auto result = chain.process_mono_cancellable(samples, length, sample_rate);
-    if (!result) return SONARE_ERROR_CANCELLED;
+    if (!result)
+      return sonare_c_detail::refuse_with(SONARE_ERROR_CANCELLED, "mastering was cancelled");
     fill_mono_chain_result(*result, out);
     return SONARE_OK;
   }
@@ -425,7 +426,8 @@ inline SonareError process_mastering_chain_stereo(sonare::mastering::api::Master
                                                   SonareMasteringChainStereoResult* out) {
   if (cancel_cb) {
     auto result = chain.process_stereo_cancellable(left, right, length, sample_rate);
-    if (!result) return SONARE_ERROR_CANCELLED;
+    if (!result)
+      return sonare_c_detail::refuse_with(SONARE_ERROR_CANCELLED, "mastering was cancelled");
     fill_stereo_chain_result(*result, out);
     return SONARE_OK;
   }

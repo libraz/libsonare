@@ -91,8 +91,14 @@
 #include "core/spectrum.h"
 #include "editing/polyphony/multi_f0.h"
 #include "editing/polyphony/note_mask.h"
+#include "util/parameter_checks.h"
 
 namespace sonare::editing::polyphony {
+
+/// What @ref SharedBinConfig::window_frames accepts. Below 4 frames an order-2 fit has no shift
+/// rows left to solve; past 64 a note's own decay and drift have stopped reading as fixed poles.
+inline constexpr util::check::NumericDomain kSharedBinWindowFramesDomain =
+    util::check::integer_domain(4, 64);
 
 /// @brief Thresholds for when a bin may be solved and when it falls back.
 struct SharedBinConfig {

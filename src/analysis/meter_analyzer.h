@@ -23,6 +23,11 @@ constexpr int kMinMeterCandidateNumerator = 2;
 /// @brief Largest meter numerator the estimator can score.
 constexpr int kMaxMeterCandidateNumerator = 32;
 
+/// @brief Domain of one meter candidate numerator, an integer in
+///        [kMinMeterCandidateNumerator, kMaxMeterCandidateNumerator].
+inline constexpr util::check::NumericDomain kMeterCandidateNumeratorDomain =
+    util::check::integer_domain(kMinMeterCandidateNumerator, kMaxMeterCandidateNumerator);
+
 /// @brief Largest meter denominator (beat unit) that can be requested.
 /// @details A cap rather than a limit of the estimator, which carries the
 ///          denominator into the reported signature rather than scoring it: 64

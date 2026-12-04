@@ -7,6 +7,10 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <string>
 
+#if defined(SONARE_WITH_MIXING)
+#include "mixing/api/scene.h"
+#endif
+
 namespace {
 
 std::string last_message() {
@@ -158,3 +162,31 @@ TEST_CASE("an enabled empty capture punch window is refused by name", "[c_api][e
         SONARE_ERROR_INVALID_PARAMETER);
   CHECK_THAT(last_message(), Catch::Matchers::Equals("end_sample must not equal start_sample"));
 }
+
+#if defined(SONARE_WITH_MIXING)
+TEST_CASE("insert automation names a parameter the audio thread cannot automate",
+          "[c_api][mixing][refusal]") {
+  sonare::mixing::api::Scene scene;
+  sonare::mixing::api::Strip strip;
+  strip.id = "inserts";
+  sonare::mixing::api::Insert insert;
+  insert.slot = sonare::mixing::api::InsertSlot::PreFader;
+  insert.processor_name = "stereo.haasEnhancer";
+  insert.params_json = "{}";
+  strip.inserts.push_back(insert);
+  scene.strips.push_back(strip);
+  scene.buses.push_back({"master", "master"});
+  scene.connections.push_back({"inserts", "master"});
+  const std::string json = sonare::mixing::api::scene_to_json(scene);
+  SonareMixer* mixer = sonare_mixer_from_scene_json(json.c_str(), 48000, 256);
+  REQUIRE(mixer != nullptr);
+  SonareStrip* handle = sonare_mixer_strip_by_id(mixer, "inserts");
+  REQUIRE(handle != nullptr);
+  // delayMs (id 0) reallocates the delay line, so it is known but not realtime-safe.
+  CHECK(sonare_strip_schedule_insert_automation(handle, 0, 0, 0, 10.0f, 0) ==
+        SONARE_ERROR_NOT_SUPPORTED);
+  CHECK_THAT(last_message(),
+             Catch::Matchers::Equals("param_id names a parameter that is not realtime-safe"));
+  sonare_mixer_destroy(mixer);
+}
+#endif  // defined(SONARE_WITH_MIXING)

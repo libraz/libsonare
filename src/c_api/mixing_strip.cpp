@@ -539,11 +539,13 @@ SonareError sonare_strip_schedule_insert_automation(SonareStrip* strip, unsigned
     case sonare::mixing::InsertAutomationScheduleResult::InvalidParameter:
       return refuse_sample_pos_order();
     case sonare::mixing::InsertAutomationScheduleResult::NotSupported:
-      return SONARE_ERROR_NOT_SUPPORTED;
+      return sonare_c_detail::refuse_with(SONARE_ERROR_NOT_SUPPORTED,
+                                          "param_id names a parameter that is not realtime-safe");
     case sonare::mixing::InsertAutomationScheduleResult::OutOfMemory:
-      return SONARE_ERROR_OUT_OF_MEMORY;
+      return refuse_automation_lane_full();
   }
-  return SONARE_ERROR_UNKNOWN;
+  return sonare_c_detail::refuse_with(SONARE_ERROR_UNKNOWN,
+                                      "insert automation returned an unknown schedule result");
   SONARE_C_CATCH
 }
 

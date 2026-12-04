@@ -31,13 +31,6 @@ using sonare::constants::kTwoPiD;
 
 using Complexd = std::complex<double>;
 
-/// Below 4 frames an order-2 fit has no shift rows left to solve; past 64 a
-/// note's own decay and drift have stopped reading as a fixed set of poles.
-constexpr int kMinWindowFrames = 4;
-constexpr int kMaxWindowFrames = 64;
-constexpr check::NumericDomain kSharedBinWindowFramesDomain =
-    check::integer_domain(kMinWindowFrames, kMaxWindowFrames);
-
 /// The assignment enumerates the orders, so one claimant past this is a hang and
 /// not a slower answer. The default window admits 4, so this is unreachable there.
 constexpr int kMaxAssignmentOrder = 8;

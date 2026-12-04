@@ -279,7 +279,11 @@ void validate_note_span_and_edit(const NoteObject& note, int64_t audio_samples,
                                   subject("offset_sample").c_str());
   }
 
-  const NoteEdit& edit = note.edit;
+  validate_note_edit(note.edit, subject_prefix);
+}
+
+void validate_note_edit(const NoteEdit& edit, const std::string& subject_prefix) {
+  const auto subject = [&subject_prefix](const char* field) { return subject_prefix + field; };
   if (!std::isfinite(edit.pitch_shift_semitones)) {
     util::check::finite_float(edit.pitch_shift_semitones, subject("edit.pitch_semitones").c_str());
   }
@@ -321,26 +325,6 @@ void validate_note_span_and_edit(const NoteObject& note, int64_t audio_samples,
 void erase_span(std::vector<float>& output, const Audio& source, int64_t begin, int64_t end,
                 int64_t fade) {
   vacate(output, source, begin, end, fade, false, false);
-}
-
-bool is_valid_note_edit(const NoteEdit& edit) noexcept {
-  if (!std::isfinite(edit.pitch_shift_semitones) || !std::isfinite(edit.gain_db) ||
-      !std::isfinite(edit.time_stretch_ratio) || edit.time_stretch_ratio <= 0.0f ||
-      !std::isfinite(edit.formant_shift_semitones) || !std::isfinite(edit.vibrato_depth_change) ||
-      !std::isfinite(edit.drift_change)) {
-    return false;
-  }
-
-  const float linear_gain = db_to_linear(edit.gain_db);
-  if (!std::isfinite(linear_gain)) return false;
-  const double gain = static_cast<double>(linear_gain);
-  const double max_float = static_cast<double>(std::numeric_limits<float>::max());
-  for (const float value : edit.amplitude_envelope) {
-    if (!std::isfinite(value) || value < 0.0f) return false;
-    const double combined_gain = gain * static_cast<double>(value);
-    if (!std::isfinite(combined_gain) || combined_gain > max_float) return false;
-  }
-  return true;
 }
 
 bool is_valid_note_span(const NoteObject& note, int64_t audio_samples) noexcept {

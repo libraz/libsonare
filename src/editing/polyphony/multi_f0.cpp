@@ -212,8 +212,6 @@ MultiF0Estimator::MultiF0Estimator(const CentAxis& spectrum_axis, const MultiF0C
     : kernel_(spectrum_axis, search_range(config.salience)), config_(config) {
   // Bounded above as well as below because the iteration count is derived from
   // it; what 64 refuses is on MultiF0Config::max_polyphony.
-  constexpr util::check::NumericDomain kMaxPolyphonyDomain =
-      util::check::integer_domain(1, kMaxPolyphonyVoices);
   util::check::integer_within(config.max_polyphony, kMaxPolyphonyDomain, "max_polyphony");
   // The last bin an axis ending at the configured ceiling would have carried.
   report_max_hz_ =

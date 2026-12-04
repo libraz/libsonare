@@ -240,7 +240,9 @@ std::vector<NoteSetEntry> noteSetFromVal(const val& notes, std::size_t* cumulati
     entry.frame_end = noteFrameArg(requireNumberProperty(row, "frameEnd", at.c_str(), true),
                                    (at + ".frameEnd").c_str());
     entry.edit = noteRowEditFromVal(row, at, cumulative_count);
-    if (!editing::note_model::is_valid_note_edit(entry.edit)) {
+    try {
+      editing::note_model::validate_note_edit(entry.edit, "");
+    } catch (const sonare::SonareParameterRefusal&) {
       // Worded as the C ABI's to_core_edit_checked words it.
       sonare::util::check::refuse((at + ".edit").c_str(),
                                   "must hold finite values, a positive time-stretch ratio and a "
@@ -283,7 +285,7 @@ std::vector<editing::note_model::NoteObject> deriveNoteSet(
 // calls that reshape the set itself.
 val js_extract_notes(val samples, const val& sample_rate_val, val f0_hz, val voiced_prob,
                      val voiced, const val& frame_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const float frame_rate = checkedFloatFromVal(frame_rate_val, "frameRate");
   const editing::note_model::NoteExtractorConfig config = noteExtractorConfigFromVal(options);
   std::size_t cumulative_count = 0;
@@ -296,7 +298,7 @@ val js_extract_notes(val samples, const val& sample_rate_val, val f0_hz, val voi
 }
 
 val js_render_notes(val samples, const val& sample_rate, val notes, val options) {
-  const int rate = checkedIntFromVal(sample_rate, "sampleRate");
+  const int rate = sampleRateFromVal(sample_rate);
   editing::note_model::NoteRenderConfig config;
   config.fade_ms = domainFloatProperty(options, "fadeMs", config.fade_ms);
   config.decomposition.vibrato_cutoff_hz =
@@ -374,7 +376,7 @@ val js_decompose_note_pitch(val f0_hz, const val& voiced, const val& frame_rate_
 
 val js_split_note(val samples, const val& sample_rate_val, val f0_hz, val voiced_prob, val voiced,
                   const val& frame_rate_val, val notes, double index, double frame, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const float frame_rate = checkedFloatFromVal(frame_rate_val, "frameRate");
   const std::size_t note_index = wasmIndexArg(index, "index");
   const int cut_frame = noteFrameArg(frame, "frame");
@@ -397,7 +399,7 @@ val js_split_note(val samples, const val& sample_rate_val, val f0_hz, val voiced
 
 val js_merge_notes(val samples, const val& sample_rate_val, val f0_hz, val voiced_prob, val voiced,
                    const val& frame_rate_val, val notes, double first, double last, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const float frame_rate = checkedFloatFromVal(frame_rate_val, "frameRate");
   const std::size_t first_index = wasmIndexArg(first, "first");
   const std::size_t last_index = wasmIndexArg(last, "last");

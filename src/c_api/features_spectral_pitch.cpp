@@ -483,7 +483,10 @@ SonareError sonare_piptrack(const float* samples, size_t length, int sample_rate
               return piptrack(audio, n_fft, core_length(hop_length), fmin_hz, fmax_hz, threshold);
             });
         const size_t total = result.pitches.size();
-        if (result.magnitudes.size() != total) return SONARE_ERROR_UNKNOWN;
+        if (result.magnitudes.size() != total) {
+          return sonare_c_detail::refuse_with(SONARE_ERROR_UNKNOWN,
+                                              "piptrack magnitudes do not match the pitch count");
+        }
         std::unique_ptr<float[]> pitches(total ? new float[total] : nullptr);
         std::unique_ptr<float[]> magnitudes(total ? new float[total] : nullptr);
         if (total) {
@@ -530,11 +533,14 @@ SonareError sonare_reassigned_spectrogram(const float* samples, size_t length, i
             reassigned_spectrogram(audio, config, ref_power, fill_nan != 0);
         if (result.times.size() != result.magnitude.size() ||
             result.frequencies.size() != result.magnitude.size()) {
-          return SONARE_ERROR_UNKNOWN;
+          return sonare_c_detail::refuse_with(
+              SONARE_ERROR_UNKNOWN,
+              "reassigned times and frequencies do not match the magnitude count");
         }
         const int n_bins = n_fft / 2 + 1;
         if (n_bins <= 0 || result.magnitude.size() % static_cast<size_t>(n_bins) != 0) {
-          return SONARE_ERROR_UNKNOWN;
+          return sonare_c_detail::refuse_with(
+              SONARE_ERROR_UNKNOWN, "reassigned magnitudes are not a whole number of frames");
         }
         const int n_frames =
             static_cast<int>(result.magnitude.size() / static_cast<size_t>(n_bins));

@@ -5,6 +5,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -361,6 +362,35 @@ TEST_CASE("vocal C restore classifies malformed SVE1 as a document refusal",
   CHECK(sonare_vocal_session_restore(f.samples.data(), 3200, 1, 16000, nullptr, size, nullptr,
                                      &restored) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(restored == nullptr);
+}
+
+TEST_CASE("vocal C restore refuses a persisted amplitude block of the wrong length as a document",
+          "[vocal_c_api][vocal_state_format]") {
+  namespace vocal = sonare::editing::vocal_edit;
+  VocalFixture f;
+  auto session = f.create();
+  SonareVocalStateBytes state;
+  sonare_vocal_state_bytes_init(&state);
+  REQUIRE(sonare_vocal_session_export_state(session.get(), &state) == SONARE_OK);
+  std::vector<uint8_t> bytes(state.data, state.data + state.size);
+  sonare_free_vocal_state_bytes(&state);
+
+  // SVE1 writes the analysis digest, a u64 frame count, then the f0 and amplitude blocks.
+  const auto persisted = vocal::decode_vocal_state(bytes);
+  const auto& digest = persisted.analysis.digest;
+  const auto at = std::search(bytes.begin(), bytes.end(), digest.begin(), digest.end());
+  REQUIRE(at != bytes.end());
+  const auto amplitude_at = static_cast<std::size_t>(at - bytes.begin()) + digest.size() + 8 +
+                            persisted.analysis.f0_hz.size() * sizeof(float);
+  REQUIRE(amplitude_at + sizeof(float) <= bytes.size());
+  const auto first = bytes.begin() + static_cast<std::ptrdiff_t>(amplitude_at);
+  bytes.erase(first, first + static_cast<std::ptrdiff_t>(sizeof(float)));
+
+  auto* restored = reinterpret_cast<SonareVocalSession*>(static_cast<uintptr_t>(1));
+  CHECK(sonare_vocal_session_restore(f.samples.data(), 3200, 1, 16000, bytes.data(), bytes.size(),
+                                     nullptr, &restored) == SONARE_ERROR_INVALID_FORMAT);
+  CHECK(restored == nullptr);
+  CHECK(sonare_last_error_code() == SONARE_ERROR_INVALID_FORMAT);
 }
 
 TEST_CASE("vocal C mutations publish only after result allocations succeed",

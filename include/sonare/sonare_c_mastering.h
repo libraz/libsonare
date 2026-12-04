@@ -14,7 +14,7 @@ extern "C" {
 // Mastering
 // ============================================================================
 
-/// @brief Settings of the one-shot @ref sonare_mastering_process loudness helper.
+/// @brief Settings of the one-shot @ref sonare_mastering_normalize_loudness loudness helper.
 /// @details To combine loudness optimization with other processors use
 ///   @ref sonare_mastering_apply_processor with "maximizer.loudnessOptimize" or the full chain API.
 ///   Start from @ref sonare_mastering_config_init. The ceiling is held on the true peak read at the
@@ -249,9 +249,10 @@ typedef struct {
 ///   @ref SonareMasteringResult::non_finite_substitution_count is non-zero
 ///   only when that limiter had a non-finite sample to replace.
 /// @param out Receives heap-owned buffers; free with sonare_free_mastering_result.
-SonareError sonare_mastering_process(const float* samples, size_t length, int sample_rate,
-                                     const SonareMasteringConfig* config,
-                                     SonareMasteringResult* out);
+SonareError sonare_mastering_normalize_loudness(const float* samples, size_t length,
+                                                int sample_rate,
+                                                const SonareMasteringConfig* config,
+                                                SonareMasteringResult* out);
 /// @details @ref SonareMasteringResult::non_finite_substitution_count here:
 ///   whether this can be non-zero depends on which processor was named. One
 ///   that does not substitute reports zero because it has nothing to replace
@@ -2354,7 +2355,7 @@ SonareError sonare_mastering_repair_apply(const float* const* channels, size_t n
 // They run the streaming processor (prepare + single-block process) over the
 // full input buffer and return a heap-allocated mono output buffer. For
 // other dynamics flavours (deesser, expander, parallel_comp, etc.) use
-// sonare_mastering_process / apply_named_processor with the canonical name.
+// sonare_mastering_normalize_loudness / apply_named_processor with the canonical name.
 // ============================================================================
 
 // Detector modes for sonare_mastering_dynamics_compressor.

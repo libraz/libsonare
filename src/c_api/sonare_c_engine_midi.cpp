@@ -59,7 +59,7 @@ SonareError midi_cc_bind_error(const sonare::engine::RealtimeEngine& engine) noe
     set_last_error(SONARE_ERROR_INVALID_STATE, "MIDI CC binding table is full");
     return SONARE_ERROR_INVALID_STATE;
   }
-  return SONARE_ERROR_OUT_OF_MEMORY;
+  return refuse_with(SONARE_ERROR_OUT_OF_MEMORY, "out of memory while binding the MIDI CC");
 }
 
 // Binds (or replaces) an engine-owned instrument on a destination, keeping the
@@ -130,7 +130,8 @@ SonareError push_midi_input_event(SonareEngine* engine, const midi::Ump& ump,
     set_last_error(SONARE_ERROR_INVALID_STATE, "the MIDI input source is not enabled");
     return SONARE_ERROR_INVALID_STATE;
   }
-  return source->push_event(ump, offset_in_block_samples) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  if (source->push_event(ump, offset_in_block_samples)) return SONARE_OK;
+  return refuse_with(SONARE_ERROR_OUT_OF_MEMORY, "the MIDI input queue is full");
 }
 
 // Queues one single-word MIDI 1.0 channel-voice UMP to a destination. The three
@@ -144,7 +145,7 @@ SonareError push_ump_command(SonareEngine* engine, uint32_t destination_id, cons
   command.target_id = destination_id;
   command.sample_time = render_frame;
   command.arg.i = static_cast<int64_t>(ump.words[0]);
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return sonare_c_engine_detail::push_engine_command(engine->engine, command);
 }
 
 uint8_t infer_ump_word_count(const SonareEngineMidiEvent& event) noexcept {
@@ -722,7 +723,8 @@ SonareError sonare_engine_set_midi_fx(SonareEngine* engine, uint32_t destination
   SONARE_C_TRY
   sonare::midi::MidiFxChain chain;
   midi_fx_chain_from_json(config_json, &chain);
-  return engine->engine.set_midi_fx(destination_id, chain) ? SONARE_OK : SONARE_ERROR_INVALID_STATE;
+  if (engine->engine.set_midi_fx(destination_id, chain)) return SONARE_OK;
+  return refuse_with(SONARE_ERROR_INVALID_STATE, "MIDI FX destination table is full");
   SONARE_C_CATCH
 #endif
 }
@@ -925,7 +927,7 @@ SonareError sonare_engine_push_midi_note_on(SonareEngine* engine, uint32_t desti
   command.target_id = destination_id;
   command.sample_time = render_frame;
   command.arg.i = static_cast<int64_t>(pack_midi_note(group, channel, note, velocity));
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return sonare_c_engine_detail::push_engine_command(engine->engine, command);
 #endif
 }
 
@@ -953,7 +955,7 @@ SonareError sonare_engine_push_midi_note_off(SonareEngine* engine, uint32_t dest
   command.target_id = destination_id;
   command.sample_time = render_frame;
   command.arg.i = static_cast<int64_t>(pack_midi_note(group, channel, note, velocity));
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return sonare_c_engine_detail::push_engine_command(engine->engine, command);
 #endif
 }
 
@@ -986,7 +988,7 @@ SonareError sonare_engine_push_midi_cc(SonareEngine* engine, uint32_t destinatio
   command.target_id = destination_id;
   command.sample_time = render_frame;
   command.arg.i = static_cast<int64_t>(packed);
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return sonare_c_engine_detail::push_engine_command(engine->engine, command);
 #endif
 }
 
@@ -1079,7 +1081,7 @@ SonareError sonare_engine_push_midi_panic(SonareEngine* engine, int64_t render_f
   command.type = rt::CommandType::kMidiAllNotesOff;
   command.target_id = 0;
   command.sample_time = render_frame;
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return sonare_c_engine_detail::push_engine_command(engine->engine, command);
 #endif
 }
 

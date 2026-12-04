@@ -43,13 +43,18 @@ struct NoteRenderConfig {
 void erase_span(std::vector<float>& output, const Audio& source, int64_t begin, int64_t end,
                 int64_t fade);
 
-/// @brief Checks the edit fields shared by render, split/merge and bindings.
-/// @details The predicate includes the derived linear gain and every
-///          envelope-times-gain multiplier, so a finite dB/envelope pair that
-///          cannot be represented by the renderer is refused before it reaches
-///          an operation-specific path. A C or JavaScript zero stretch sentinel
-///          must be normalized to 1.0 before calling this function.
-bool is_valid_note_edit(const NoteEdit& edit) noexcept;
+/// @brief Refuses an edit whose fields render cannot apply, naming each field as
+///        @p subject_prefix followed by `edit.<field>`.
+/// @details The one edit-field rule shared by render, split/merge and the
+///          bindings' set-time checks. It includes the derived linear gain and
+///          every envelope-times-gain multiplier, so a finite dB/envelope pair
+///          the renderer cannot represent is refused before it reaches an
+///          operation-specific path. A C or JavaScript zero stretch sentinel must
+///          be normalized to 1.0 before calling this function.
+/// @throws SonareParameterRefusal(InvalidParameter) on a non-finite field, a
+///         non-positive time-stretch ratio, a negative or non-finite envelope
+///         value, or a gain or gain-times-envelope product that is not finite.
+void validate_note_edit(const NoteEdit& edit, const std::string& subject_prefix);
 
 /// @brief Refuses a non-finite or negative gain point under its indexed subject.
 /// @param values Gain points (may be null when @p count is zero).
@@ -65,7 +70,7 @@ void validate_amplitude_envelope(const float* values, std::size_t count, const c
 bool is_valid_note_span(const NoteObject& note, int64_t audio_samples) noexcept;
 
 /// @brief Refuses a note whose span or edit fields @ref is_valid_note_span and
-///        @ref is_valid_note_edit reject, naming each field under @p subject_prefix
+///        @ref validate_note_edit reject, naming each field under @p subject_prefix
 ///        (the span bound is skipped when @p audio_samples is negative).
 void validate_note_span_and_edit(const NoteObject& note, int64_t audio_samples,
                                  const std::string& subject_prefix);

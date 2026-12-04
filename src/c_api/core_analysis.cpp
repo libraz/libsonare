@@ -464,9 +464,13 @@ SonareError sonare_chord_functional_analysis(const float* samples, size_t length
     functions->items = nullptr;
     functions->count = 0;
   }
-  SONARE_C_REQUIRE_NONNULL(options);
-  if (const SonareError err = check_chord_detection_options(*options); err != SONARE_OK) {
-    return err;
+  SonareChordDetectionOptions resolved;
+  sonare_chord_detection_options_init(&resolved);
+  if (options != nullptr) {
+    if (const SonareError err = check_chord_detection_options(*options); err != SONARE_OK) {
+      return err;
+    }
+    resolved = *options;
   }
   // The analysis key drives the Roman-numeral labelling.
   if (const SonareError err = run_validation([&] {
@@ -488,7 +492,7 @@ SonareError sonare_chord_functional_analysis(const float* samples, size_t length
                        Mode label_mode = Mode::Major;
                        (void)from_c_pitch_class(key_root, &label_root);
                        (void)from_c_mode(key_mode, &label_mode);
-                       const ChordConfig config = chord_config_from_options(*options);
+                       const ChordConfig config = chord_config_from_options(resolved);
 
                        ChordAnalyzer analyzer(audio, config);
                        fill_chord_result(analyzer.chords(), analyzer.tuning(), chords);
@@ -590,14 +594,16 @@ SonareError sonare_analyze_sections(const float* samples, size_t length, int sam
                                     const SonareSectionOptions* options, SonareSectionResult* out) {
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
-  SONARE_C_REQUIRE_NONNULL(options);
+  SonareSectionOptions defaults;
+  sonare_section_options_init(&defaults);
+  const SonareSectionOptions& opts = options != nullptr ? *options : defaults;
   SectionConfig config;
-  config.n_fft = options->n_fft;
-  config.hop_length = core_length(options->hop_length);
-  config.min_section_sec = options->min_section_sec;
-  config.boundary_threshold = options->threshold;
+  config.n_fft = opts.n_fft;
+  config.hop_length = core_length(opts.hop_length);
+  config.min_section_sec = opts.min_section_sec;
+  config.boundary_threshold = opts.threshold;
   if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(options->struct_size, sizeof(SonareSectionOptions),
+        sonare_c_detail::require_struct_size(opts.struct_size, sizeof(SonareSectionOptions),
                                              "options", "sonare_section_options_init");
         with_c_names(kSectionOptionNames, [&] { validate_section_config(config); });
       });
@@ -653,21 +659,23 @@ SonareError sonare_detect_boundaries(const float* samples, size_t length, int sa
                                      SonareBoundaryResult* out) {
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
-  SONARE_C_REQUIRE_NONNULL(options);
+  SonareBoundaryOptions defaults;
+  sonare_boundary_options_init(&defaults);
+  const SonareBoundaryOptions& opts = options != nullptr ? *options : defaults;
   BoundaryConfig config;
-  config.n_fft = options->n_fft;
-  config.hop_length = core_length(options->hop_length);
-  config.kernel_size = options->kernel_size;
-  config.threshold = options->threshold;
-  config.absolute_threshold = options->absolute_threshold;
-  config.n_mfcc = options->n_mfcc;
-  config.n_chroma = options->n_chroma;
-  config.peak_distance = options->peak_distance_sec;
-  config.use_mfcc = options->use_mfcc != 0;
-  config.use_chroma = options->use_chroma != 0;
-  config.reference_window = options->reference_window_sec;
+  config.n_fft = opts.n_fft;
+  config.hop_length = core_length(opts.hop_length);
+  config.kernel_size = opts.kernel_size;
+  config.threshold = opts.threshold;
+  config.absolute_threshold = opts.absolute_threshold;
+  config.n_mfcc = opts.n_mfcc;
+  config.n_chroma = opts.n_chroma;
+  config.peak_distance = opts.peak_distance_sec;
+  config.use_mfcc = opts.use_mfcc != 0;
+  config.use_chroma = opts.use_chroma != 0;
+  config.reference_window = opts.reference_window_sec;
   if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(options->struct_size, sizeof(SonareBoundaryOptions),
+        sonare_c_detail::require_struct_size(opts.struct_size, sizeof(SonareBoundaryOptions),
                                              "options", "sonare_boundary_options_init");
         with_c_names(kBoundaryOptionNames, [&] { validate_boundary_config(config); });
       });

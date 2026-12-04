@@ -11,6 +11,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <cmath>
 #include <complex>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -641,6 +642,28 @@ TEST_CASE("phase vocoder names its spectrogram and synthesizer inputs",
 
   CHECK_THROWS_WITH(PhaseVocoderSynthesizer(16, 4, 0, WindowType::Hann, 16, false),
                     Catch::Matchers::ContainsSubstring("sample_rate"));
+}
+
+TEST_CASE("stretched_output_length is exact past float integer precision",
+          "[phase_vocoder][validation]") {
+  // Both lengths are ones a float ceil(N / rate) gets wrong: 16777217 rounds down to 2^24, and
+  // 16777219 rounds up to 16777220 before halving.
+  CHECK(stretched_output_length(std::size_t{16777217}, 1.0f) == std::size_t{16777217});
+  CHECK(stretched_output_length(std::size_t{16777219}, 0.5f) == std::size_t{33554438});
+  CHECK(stretched_output_length(std::size_t{0}, 0.5f) == std::size_t{0});
+}
+
+TEST_CASE("stretched_output_length refuses an output past the buffer limit",
+          "[phase_vocoder][validation]") {
+  CHECK_THROWS_WITH(stretched_output_length(std::size_t{8192}, 1e-6f),
+                    Catch::Matchers::ContainsSubstring(
+                        "rate must keep the output inside the offline buffer limit"));
+  try {
+    stretched_output_length(std::numeric_limits<std::size_t>::max(), 1.0f);
+    FAIL("expected a refusal for a length past INT_MAX");
+  } catch (const SonareException& e) {
+    CHECK(e.code() == ErrorCode::InvalidParameter);
+  }
 }
 
 TEST_CASE("phase_vocoder short-signal rate change still produces finite output",

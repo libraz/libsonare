@@ -16,7 +16,7 @@
 #ifdef SONARE_WITH_MASTERING
 using Catch::Matchers::ContainsSubstring;
 
-// NOTE: sonare_mastering_process runs the full maximizer (LUFS measurement plus
+// NOTE: sonare_mastering_normalize_loudness runs the full maximizer (LUFS measurement plus
 // an oversampling true-peak limiter). It is kept short (0.25 s mono) so this
 // stays a default-tier test rather than a slow one.
 TEST_CASE("mastering config init supplies the loudness defaults", "[c_api][mastering]") {
@@ -35,8 +35,8 @@ TEST_CASE("mastering config init supplies the loudness defaults", "[c_api][maste
 
   config.target_lufs = -18.0f;
   SonareMasteringResult result{};
-  REQUIRE(sonare_mastering_process(samples.data(), samples.size(), sample_rate, &config, &result) ==
-          SONARE_OK);
+  REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), sample_rate, &config,
+                                              &result) == SONARE_OK);
   REQUIRE(result.samples != nullptr);
   REQUIRE(result.length == samples.size());
   REQUIRE(std::isfinite(result.output_lufs));
@@ -51,22 +51,22 @@ TEST_CASE("mastering config refuses an unset struct_size and a zero oversample o
 
   SonareMasteringResult result{};
   SonareMasteringConfig zeroed{};
-  REQUIRE(sonare_mastering_process(samples.data(), samples.size(), sample_rate, &zeroed, &result) ==
-          SONARE_ERROR_INVALID_PARAMETER);
+  REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), sample_rate, &zeroed,
+                                              &result) == SONARE_ERROR_INVALID_PARAMETER);
   REQUIRE_THAT(sonare_last_error_message(),
                ContainsSubstring("config.struct_size must be set by sonare_mastering_config_init"));
 
   SonareMasteringConfig config;
   sonare_mastering_config_init(&config);
   config.true_peak_oversample = 0;
-  REQUIRE(sonare_mastering_process(samples.data(), samples.size(), sample_rate, &config, &result) ==
-          SONARE_ERROR_INVALID_PARAMETER);
+  REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), sample_rate, &config,
+                                              &result) == SONARE_ERROR_INVALID_PARAMETER);
   REQUIRE_THAT(sonare_last_error_message(), ContainsSubstring("true_peak_oversample"));
 
   sonare_mastering_config_init(&config);
   config.release_ms = 0.0f;
-  REQUIRE(sonare_mastering_process(samples.data(), samples.size(), sample_rate, &config, &result) ==
-          SONARE_ERROR_INVALID_PARAMETER);
+  REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), sample_rate, &config,
+                                              &result) == SONARE_ERROR_INVALID_PARAMETER);
   REQUIRE_THAT(sonare_last_error_message(), ContainsSubstring("release_ms"));
 }
 #endif  // SONARE_WITH_MASTERING

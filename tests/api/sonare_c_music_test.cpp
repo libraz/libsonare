@@ -482,6 +482,42 @@ TEST_CASE("sonare_chord_functional_analysis", "[c_api]") {
     CHECK(std::string(sonare_last_refusal_subject(0)) == "options.n_fft");
   }
 
+  SECTION("NULL options analyse with the defaults") {
+    auto samples = generate_chord({261.63f, 329.63f, 392.00f}, 22050, 1.0f);
+    SonareChordDetectionOptions defaults;
+    sonare_chord_detection_options_init(&defaults);
+    SonareChordAnalysisResult by_init{};
+    SonareStringArray roman_init{};
+    SonareStringArray functions_init{};
+    REQUIRE(sonare_chord_functional_analysis(samples.data(), samples.size(), 22050, &defaults,
+                                             SONARE_PITCH_C, SONARE_MODE_MAJOR, &by_init,
+                                             &roman_init, &functions_init) == SONARE_OK);
+    SonareChordAnalysisResult by_null{};
+    SonareStringArray roman_null{};
+    SonareStringArray functions_null{};
+    REQUIRE(sonare_chord_functional_analysis(samples.data(), samples.size(), 22050, nullptr,
+                                             SONARE_PITCH_C, SONARE_MODE_MAJOR, &by_null,
+                                             &roman_null, &functions_null) == SONARE_OK);
+    REQUIRE(by_null.chord_count == by_init.chord_count);
+    REQUIRE(roman_null.count == roman_init.count);
+    REQUIRE(functions_null.count == functions_init.count);
+    CHECK(by_null.tuning_cents == by_init.tuning_cents);
+    for (size_t i = 0; i < by_init.chord_count; ++i) {
+      CHECK(by_null.chords[i].root == by_init.chords[i].root);
+      CHECK(by_null.chords[i].quality == by_init.chords[i].quality);
+      CHECK(by_null.chords[i].start_sec == by_init.chords[i].start_sec);
+      CHECK(by_null.chords[i].end_sec == by_init.chords[i].end_sec);
+      CHECK(std::string(roman_null.items[i]) == roman_init.items[i]);
+      CHECK(std::string(functions_null.items[i]) == functions_init.items[i]);
+    }
+    sonare_free_chord_analysis_result(&by_init);
+    sonare_free_string_array(&roman_init);
+    sonare_free_string_array(&functions_init);
+    sonare_free_chord_analysis_result(&by_null);
+    sonare_free_string_array(&roman_null);
+    sonare_free_string_array(&functions_null);
+  }
+
   SECTION("accepts nonempty silence") {
     const std::vector<float> silence(22050, 0.0f);
     SonareChordAnalysisResult detected{};
@@ -504,9 +540,6 @@ TEST_CASE("sonare_chord_functional_analysis", "[c_api]") {
     SonareStringArray functions = {};
 
     REQUIRE(sonare_chord_functional_analysis(nullptr, samples.size(), 22050, &options,
-                                             SONARE_PITCH_C, SONARE_MODE_MAJOR, &detected, &roman,
-                                             &functions) == SONARE_ERROR_INVALID_PARAMETER);
-    REQUIRE(sonare_chord_functional_analysis(samples.data(), samples.size(), 22050, nullptr,
                                              SONARE_PITCH_C, SONARE_MODE_MAJOR, &detected, &roman,
                                              &functions) == SONARE_ERROR_INVALID_PARAMETER);
     REQUIRE(sonare_chord_functional_analysis(samples.data(), samples.size(), 22050, &options,
@@ -903,14 +936,52 @@ TEST_CASE("sonare_analyze_sections threshold reaches the boundary picker", "[c_a
   CHECK(counts[1] < counts[0]);
 }
 
-TEST_CASE("sonare_analyze_sections refuses NULL options and a bad threshold", "[c_api][sections]") {
+TEST_CASE("sonare_analyze_sections reads NULL options as the defaults", "[c_api][sections]") {
+  const auto samples = generate_sine(440.0f, 22050, 1.0f);
+  SonareSectionOptions defaults;
+  sonare_section_options_init(&defaults);
+  SonareSectionResult by_init{};
+  SonareSectionResult by_null{};
+  REQUIRE(sonare_analyze_sections(samples.data(), samples.size(), 22050, &defaults, &by_init) ==
+          SONARE_OK);
+  REQUIRE(sonare_analyze_sections(samples.data(), samples.size(), 22050, nullptr, &by_null) ==
+          SONARE_OK);
+  REQUIRE(by_null.section_count == by_init.section_count);
+  for (size_t i = 0; i < by_init.section_count; ++i) {
+    CHECK(by_null.sections[i].type == by_init.sections[i].type);
+    CHECK(by_null.sections[i].start_sec == by_init.sections[i].start_sec);
+    CHECK(by_null.sections[i].end_sec == by_init.sections[i].end_sec);
+  }
+  CHECK(std::string(by_null.form) == by_init.form);
+  sonare_free_section_result(&by_init);
+  sonare_free_section_result(&by_null);
+}
+
+TEST_CASE("sonare_detect_boundaries reads NULL options as the defaults", "[c_api][sections]") {
+  const auto samples = generate_sine(440.0f, 22050, 1.0f);
+  SonareBoundaryOptions defaults;
+  sonare_boundary_options_init(&defaults);
+  SonareBoundaryResult by_init{};
+  SonareBoundaryResult by_null{};
+  REQUIRE(sonare_detect_boundaries(samples.data(), samples.size(), 22050, &defaults, &by_init) ==
+          SONARE_OK);
+  REQUIRE(sonare_detect_boundaries(samples.data(), samples.size(), 22050, nullptr, &by_null) ==
+          SONARE_OK);
+  REQUIRE(by_null.boundary_count == by_init.boundary_count);
+  for (size_t i = 0; i < by_init.boundary_count; ++i) {
+    CHECK(by_null.boundaries[i].time_sec == by_init.boundaries[i].time_sec);
+  }
+  REQUIRE(by_null.novelty_length == by_init.novelty_length);
+  for (size_t i = 0; i < by_init.novelty_length; ++i) {
+    CHECK(by_null.novelty_curve[i] == by_init.novelty_curve[i]);
+  }
+  sonare_free_boundary_result(&by_init);
+  sonare_free_boundary_result(&by_null);
+}
+
+TEST_CASE("sonare_analyze_sections refuses a bad threshold", "[c_api][sections]") {
   const auto samples = generate_sine(440.0f, 22050, 1.0f);
   SonareSectionResult result;
-  std::memset(&result, 0xAA, sizeof(result));
-  CHECK(sonare_analyze_sections(samples.data(), samples.size(), 22050, nullptr, &result) ==
-        SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(result.sections == nullptr);
-  CHECK(result.section_count == 0);
 
   for (const float threshold :
        {-0.1f, std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
@@ -1182,9 +1253,13 @@ TEST_CASE("onset, analysis JSON and meter entries name the refused argument",
   no_accent.accent = nullptr;
   CHECK(sonare_estimate_meter_json(&no_accent, &meter, &json) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(message() == "beats.accent must not be NULL when beats.beat_count is not 0");
-  CHECK(sonare_estimate_meter_json(&observations, nullptr, &json) ==
-        SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(message() == "options must not be NULL");
+  char* by_null = nullptr;
+  char* by_init = nullptr;
+  REQUIRE(sonare_estimate_meter_json(&observations, nullptr, &by_null) == SONARE_OK);
+  REQUIRE(sonare_estimate_meter_json(&observations, &meter, &by_init) == SONARE_OK);
+  CHECK(std::string(by_null) == by_init);
+  sonare_free_string(by_null);
+  sonare_free_string(by_init);
   meter.candidate_numerator_count = std::numeric_limits<size_t>::max();
   CHECK(sonare_estimate_meter_json(&observations, &meter, &json) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(message() == "options.candidate_numerator_count must be an integer in [0, " +
@@ -1193,7 +1268,7 @@ TEST_CASE("onset, analysis JSON and meter entries name the refused argument",
   CHECK(sonare_estimate_meter_json(&observations, &meter, nullptr) ==
         SONARE_ERROR_INVALID_PARAMETER);
   CHECK(message() == "out_json must not be NULL");
-  // Two NULLs name the required record before the options struct.
+  // With every pointer NULL the required record is named first.
   CHECK(sonare_estimate_meter_json(nullptr, nullptr, nullptr) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(message() == "beats must not be NULL");
 }

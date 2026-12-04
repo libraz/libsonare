@@ -998,6 +998,34 @@ TEST_CASE("sonare_engine exposes live non-destructive MIDI FX inserts", "[c_api]
   sonare_engine_destroy(engine);
 }
 
+TEST_CASE("sonare_engine names a full command queue when it refuses a command",
+          "[c_api][engine][refusal]") {
+  SonareEngine* engine = nullptr;
+  REQUIRE(sonare_engine_create(&engine) == SONARE_OK);
+  REQUIRE(sonare_engine_prepare(engine, 48000, 64, 8, 8, 2) == SONARE_OK);
+  SonareError status = SONARE_OK;
+  for (int i = 0; i < 4096 && status == SONARE_OK; ++i) status = sonare_engine_play(engine, -1);
+  REQUIRE(status == SONARE_ERROR_OUT_OF_MEMORY);
+  CHECK(std::string(sonare_last_error_message()) == "the engine command queue is full");
+  sonare_engine_destroy(engine);
+}
+
+#if defined(SONARE_WITH_ARRANGEMENT)
+TEST_CASE("sonare_engine names a full MIDI FX destination table", "[c_api][engine][refusal]") {
+  SonareEngine* engine = nullptr;
+  REQUIRE(sonare_engine_create(&engine) == SONARE_OK);
+  SonareError status = SONARE_OK;
+  for (uint32_t destination = 1; destination <= 4096 && status == SONARE_OK; ++destination) {
+    status = sonare_engine_set_midi_fx(engine, destination, "{\"transposeSemitones\":1}");
+  }
+  REQUIRE(status == SONARE_ERROR_INVALID_STATE);
+  CHECK(std::string(sonare_last_error_message()) == "MIDI FX destination table is full");
+  // Replacing an installed destination still fits the full table.
+  CHECK(sonare_engine_set_midi_fx(engine, 1, "{\"transposeSemitones\":2}") == SONARE_OK);
+  sonare_engine_destroy(engine);
+}
+#endif
+
 #if defined(SONARE_WITH_ARRANGEMENT)
 TEST_CASE("config_json exceeding the JSON byte budget is refused, not parsed",
           "[c_api][engine][resource]") {

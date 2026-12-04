@@ -1181,7 +1181,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -1740,7 +1740,7 @@
           "default": 0,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -2152,7 +2152,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -2512,7 +2512,7 @@
           "default": 0,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -2772,7 +2772,7 @@
           "default": 0,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -24626,7 +24626,88 @@
           "unit": null
         },
         {
-          "choices": null,
+          "choices": [
+            {
+              "name": "1",
+              "value": 1
+            },
+            {
+              "name": "2",
+              "value": 2
+            },
+            {
+              "name": "4",
+              "value": 4
+            },
+            {
+              "name": "8",
+              "value": 8
+            },
+            {
+              "name": "16",
+              "value": 16
+            },
+            {
+              "name": "32",
+              "value": 32
+            },
+            {
+              "name": "64",
+              "value": 64
+            },
+            {
+              "name": "128",
+              "value": 128
+            },
+            {
+              "name": "256",
+              "value": 256
+            },
+            {
+              "name": "512",
+              "value": 512
+            },
+            {
+              "name": "1024",
+              "value": 1024
+            },
+            {
+              "name": "2048",
+              "value": 2048
+            },
+            {
+              "name": "4096",
+              "value": 4096
+            },
+            {
+              "name": "8192",
+              "value": 8192
+            },
+            {
+              "name": "16384",
+              "value": 16384
+            },
+            {
+              "name": "32768",
+              "value": 32768
+            },
+            {
+              "name": "65536",
+              "value": 65536
+            },
+            {
+              "name": "131072",
+              "value": 131072
+            },
+            {
+              "name": "262144",
+              "value": 262144
+            },
+            {
+              "name": "524288",
+              "value": 524288
+            }
+          ],
           "coupledWith": [
             "resolution"
           ],
@@ -24638,10 +24719,6 @@
               "relation": "ge"
             }
           ],
-          "domainMax": null,
-          "domainMaxExclusive": false,
-          "domainMin": null,
-          "domainMinExclusive": false,
           "id": null,
           "max": null,
           "maxExclusive": false,
@@ -24755,7 +24832,7 @@
           "default": 0,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 262144,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -38557,7 +38634,88 @@
           "unit": null
         },
         {
-          "choices": null,
+          "choices": [
+            {
+              "name": "1",
+              "value": 1
+            },
+            {
+              "name": "2",
+              "value": 2
+            },
+            {
+              "name": "4",
+              "value": 4
+            },
+            {
+              "name": "8",
+              "value": 8
+            },
+            {
+              "name": "16",
+              "value": 16
+            },
+            {
+              "name": "32",
+              "value": 32
+            },
+            {
+              "name": "64",
+              "value": 64
+            },
+            {
+              "name": "128",
+              "value": 128
+            },
+            {
+              "name": "256",
+              "value": 256
+            },
+            {
+              "name": "512",
+              "value": 512
+            },
+            {
+              "name": "1024",
+              "value": 1024
+            },
+            {
+              "name": "2048",
+              "value": 2048
+            },
+            {
+              "name": "4096",
+              "value": 4096
+            },
+            {
+              "name": "8192",
+              "value": 8192
+            },
+            {
+              "name": "16384",
+              "value": 16384
+            },
+            {
+              "name": "32768",
+              "value": 32768
+            },
+            {
+              "name": "65536",
+              "value": 65536
+            },
+            {
+              "name": "131072",
+              "value": 131072
+            },
+            {
+              "name": "262144",
+              "value": 262144
+            },
+            {
+              "name": "524288",
+              "value": 524288
+            }
+          ],
           "coupledWith": [
             "resolution"
           ],
@@ -38569,10 +38727,6 @@
               "relation": "ge"
             }
           ],
-          "domainMax": null,
-          "domainMaxExclusive": false,
-          "domainMin": null,
-          "domainMinExclusive": false,
           "id": null,
           "max": null,
           "maxExclusive": false,
@@ -38626,7 +38780,7 @@
           "default": 0,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 262144,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -92318,7 +92472,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -92436,7 +92590,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -92636,7 +92790,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -118709,7 +118863,7 @@
           "default": 0,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -118729,7 +118883,7 @@
           "default": 0,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -118749,7 +118903,7 @@
           "default": 0,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -118769,7 +118923,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -118829,7 +118983,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -118889,7 +119043,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -118949,7 +119103,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -119009,7 +119163,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -119069,7 +119223,7 @@
           "default": 1,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 5000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,
@@ -128384,7 +128538,7 @@
           "default": 0,
           "dependsOn": [],
           "id": null,
-          "max": null,
+          "max": 192000,
           "maxExclusive": false,
           "maxRelativeTo": null,
           "min": 0,

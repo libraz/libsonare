@@ -169,7 +169,7 @@ typedef struct {
 ///   @c amplitude and the edit's arrays are library-allocated; release them through
 ///   sonare_free_vocal_notes_result on the owning @ref SonareVocalNotesResult.
 typedef struct {
-  uint32_t struct_size;           ///< sizeof of this struct; set by the matching init function.
+  uint32_t struct_size;           ///< sizeof of this struct; set by the library.
   uint32_t id;                    ///< Note id; never 0.
   int64_t source_start_sample;    ///< First source sample of the note.
   int64_t source_end_sample;      ///< One past the last source sample of the note.
@@ -186,7 +186,7 @@ typedef struct {
 
 /// @brief Pitch blend across the boundary between two adjacent notes.
 typedef struct {
-  uint32_t struct_size;          ///< sizeof of this struct; set by the matching init function.
+  uint32_t struct_size;          ///< sizeof; set by sonare_vocal_operation_init or the library.
   uint32_t left_note_id;         ///< Id of the earlier note.
   uint32_t right_note_id;        ///< Id of the later note.
   int64_t left_window_samples;   ///< Blend length inside the left note, in samples; positive.

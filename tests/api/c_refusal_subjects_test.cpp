@@ -1779,14 +1779,18 @@ TEST_CASE("sonare_decompose_stems_linked refuses an n_components past the work s
       element_limit("config.n_components", "the component activations"));
 }
 
-TEST_CASE("sonare_phase_vocoder refuses a speed_ratio past the work size limit",
+TEST_CASE("sonare_phase_vocoder refuses a speed_ratio whose output passes the buffer limit",
           "[c_api][work_size_limit]") {
+  // 8192 samples at 1e-6 project to 8.192e9 output samples, past INT_MAX; refused before the
+  // vocoder allocates a frame.
   const std::vector<float> samples = sine(8192);
   float* out = nullptr;
   size_t out_length = 0;
   check_refused(sonare_phase_vocoder(samples.data(), samples.size(), kSr, 1e-6f, 2048, 512, &out,
                                      &out_length),
-                element_limit("speed_ratio", "the stretched spectrogram"));
+                "speed_ratio must keep the output inside the offline buffer limit");
+  CHECK(out == nullptr);
+  CHECK(out_length == 0);
 }
 
 #if defined(SONARE_WITH_PITCH_EDITOR)

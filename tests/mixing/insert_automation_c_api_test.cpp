@@ -179,6 +179,8 @@ TEST_CASE("C-API insert-automation distinguishes non-RT parameters and full lane
   // but deliberately unavailable to audio-thread automation.
   REQUIRE(sonare_strip_schedule_insert_automation(haas_strip, 0, 0, 0, 10.0f, 0) ==
           SONARE_ERROR_NOT_SUPPORTED);
+  CHECK(std::string(sonare_last_error_message()) ==
+        "param_id names a parameter that is not realtime-safe");
   sonare_mixer_destroy(haas);
 
   const std::string compressors_json = make_repeated_insert_scene("dynamics.compressor", 6);

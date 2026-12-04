@@ -12,7 +12,7 @@
 ///        versioning pattern. Exposed at runtime through
 ///        the aggregate sonare_abi_version() so a prebuilt binding can detect a
 ///        layout or function-contract mismatch before calling into the library.
-#define SONARE_FEATURE_ABI_VERSION 8u
+#define SONARE_FEATURE_ABI_VERSION 9u
 
 /// @brief ABI version of the realtime command-queue record layout, as returned
 ///        by sonare_engine_abi_version(). Not folded into SONARE_ABI_VERSION.

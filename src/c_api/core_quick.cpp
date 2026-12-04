@@ -506,7 +506,8 @@ SonareError sonare_analyze_json(const float* samples, size_t length, int sample_
           analyzer.set_cancel_callback(
               [cancel_cb, cancel_user_data]() { return cancel_cb(cancel_user_data) != 0; });
           auto result = analyzer.analyze_cancellable();
-          if (!result) return SONARE_ERROR_CANCELLED;
+          if (!result)
+            return sonare_c_detail::refuse_with(SONARE_ERROR_CANCELLED, "analysis was cancelled");
           *out_json = copy_string(analysis_result_to_json(*result));
         } else {
           AnalysisResult result = analyzer.analyze();
@@ -555,11 +556,13 @@ SonareError sonare_estimate_meter_json(const SonareMeterBeats* beats,
   if (beats->accent == nullptr && beats->beat_count != 0) {
     return sonare_c_detail::refuse_null_when_count("beats.accent", "beats.beat_count");
   }
-  SONARE_C_REQUIRE_NONNULL(options);
+  SonareMeterOptions defaults;
+  sonare_meter_options_init(&defaults);
+  const SonareMeterOptions& opts = options != nullptr ? *options : defaults;
   if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(options->struct_size, sizeof(SonareMeterOptions),
+        sonare_c_detail::require_struct_size(opts.struct_size, sizeof(SonareMeterOptions),
                                              "options", "sonare_meter_options_init");
-        util::check::integer_in_range(static_cast<long long>(options->candidate_numerator_count), 0,
+        util::check::integer_in_range(static_cast<long long>(opts.candidate_numerator_count), 0,
                                       SONARE_MAX_METER_CANDIDATE_NUMERATORS,
                                       "options.candidate_numerator_count");
       });
@@ -580,14 +583,13 @@ SonareError sonare_estimate_meter_json(const SonareMeterBeats* beats,
   }
 
   MeterConfig config;
-  config.candidate_numerators.assign(
-      options->candidate_numerators,
-      options->candidate_numerators + options->candidate_numerator_count);
-  config.denominator = options->denominator;
-  config.downbeat_weight = options->downbeat_weight;
-  config.measure_weight = options->measure_weight;
-  config.subdivision_weight = options->subdivision_weight;
-  config.compound_subdivision_threshold = options->compound_subdivision_threshold;
+  config.candidate_numerators.assign(opts.candidate_numerators,
+                                     opts.candidate_numerators + opts.candidate_numerator_count);
+  config.denominator = opts.denominator;
+  config.downbeat_weight = opts.downbeat_weight;
+  config.measure_weight = opts.measure_weight;
+  config.subdivision_weight = opts.subdivision_weight;
+  config.compound_subdivision_threshold = opts.compound_subdivision_threshold;
 
   if (beats->beat_count > 0 && beats->accent != nullptr) {
     observations.accent.assign(beats->accent, beats->accent + beats->beat_count);

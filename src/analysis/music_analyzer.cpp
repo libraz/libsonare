@@ -54,13 +54,10 @@ void validate_config(const MusicAnalyzerConfig& config) {
         ErrorCode::InvalidParameter, "meter_candidate_numerators",
         "must hold at most " + std::to_string(kMaxMeterCandidateNumerators) + " entries");
   }
-  for (int numerator : config.meter_candidate_numerators) {
-    if (numerator < kMinMeterCandidateNumerator || numerator > kMaxMeterCandidateNumerator) {
-      throw SonareParameterRefusal::predicate(
-          ErrorCode::InvalidParameter, "meter_candidate_numerators",
-          "must hold only integers in [" + std::to_string(kMinMeterCandidateNumerator) + ", " +
-              std::to_string(kMaxMeterCandidateNumerator) + "]");
-    }
+  for (std::size_t i = 0; i < config.meter_candidate_numerators.size(); ++i) {
+    util::check::integer_within(
+        config.meter_candidate_numerators[i], kMeterCandidateNumeratorDomain,
+        util::check::indexed_subject("meter_candidate_numerators", i).c_str());
   }
   // Only a power of two is a note value, and the estimator reports 8 itself
   // when it resolves a compound meter, so a non-power-of-two could never

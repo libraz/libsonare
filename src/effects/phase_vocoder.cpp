@@ -13,6 +13,7 @@
 #include "core/window.h"
 #include "util/constants.h"
 #include "util/exception.h"
+#include "util/numeric_validation.h"
 #include "util/parameter_checks.h"
 #include "util/phase.h"
 #include "util/resource_limits.h"
@@ -565,6 +566,16 @@ Spectrogram phase_vocoder_analysis(const Audio& audio, int n_fft, int hop_length
 }
 
 void validate_stretch_rate(float rate) { util::check::greater_than(rate, 0.0, "rate"); }
+
+std::size_t stretched_output_length(std::size_t input_count, float rate) {
+  constexpr std::size_t kMaxOutputSamples =
+      std::min<std::size_t>(kMaxAudioBufferSize, static_cast<std::size_t>(INT_MAX));
+  std::size_t length = 0;
+  if (!numeric::checked_projected_count(input_count, rate, kMaxOutputSamples, &length)) {
+    util::check::refuse("rate", "must keep the output inside the offline buffer limit");
+  }
+  return length;
+}
 
 Spectrogram phase_vocoder(const Spectrogram& spec, float rate, const PhaseVocoderConfig& config) {
   return stretch_spectrogram(spec, rate, config, /*phase_lock=*/false);

@@ -60,7 +60,7 @@ typedef struct {
 
 /// @brief The recorded envelope of one vocal-edit sidecar and whether its PCM is present.
 typedef struct {
-  uint32_t struct_size;         ///< sizeof of this struct; set by the init function.
+  uint32_t struct_size;         ///< sizeof of this struct; set by the library.
   uint32_t clip_id;             ///< Clip the sidecar belongs to.
   uint32_t take_id;             ///< Take the sidecar belongs to; 0 for the clip's base source.
   uint32_t original_source_id;  ///< Root original source id.
@@ -99,7 +99,7 @@ typedef struct {
 
 /// @brief Outcome of rehydrating one vocal-edit sidecar.
 typedef struct {
-  uint32_t struct_size;        ///< sizeof of this struct; set by the init function.
+  uint32_t struct_size;        ///< sizeof of this struct; set by the library.
   uint32_t clip_id;            ///< Clip the sidecar belongs to.
   uint32_t take_id;            ///< Take the sidecar belongs to; 0 for the clip's base source.
   uint32_t derived_source_id;  ///< Derived source id the entry restores.

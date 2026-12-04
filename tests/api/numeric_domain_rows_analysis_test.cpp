@@ -266,6 +266,9 @@ SonareMusicAnalyzeOptions music_options(const std::string& param, double value) 
     options.tempo_update_interval_beats = v;
   }
   if (is_param(param, "options.meter_denominator")) options.meter_denominator = v;
+  if (is_param(param, "options.meter_candidate_numerators[]")) {
+    options.meter_candidate_numerators[0] = v;
+  }
   return options;
 }
 
@@ -281,6 +284,9 @@ SonareError probe_estimate_meter_json(const std::string& param, double value) {
   SonareMeterOptions options{};
   sonare_meter_options_init(&options);
   if (is_param(param, "options.denominator")) options.denominator = static_cast<int>(value);
+  if (is_param(param, "options.candidate_numerators[]")) {
+    options.candidate_numerators[0] = static_cast<int>(value);
+  }
   const float accent[8] = {1.0f, 0.4f, 0.6f, 0.4f, 1.0f, 0.4f, 0.6f, 0.4f};
   SonareMeterBeats beats{};
   sonare_meter_beats_init(&beats);
@@ -1010,6 +1016,8 @@ SonareError probe_polyphonic_analyze(const std::string& param, double value) {
   if (is_param(param, "config.win_length")) config.win_length = as_size(value);
   if (is_param(param, "config.max_refine_hz")) config.max_refine_hz = static_cast<float>(value);
   if (is_param(param, "config.reattack_ratio")) config.reattack_ratio = static_cast<float>(value);
+  if (is_param(param, "config.max_polyphony")) config.max_polyphony = static_cast<int32_t>(value);
+  if (is_param(param, "config.window_frames")) config.window_frames = static_cast<int32_t>(value);
   SonarePolyphonicAnalysis* out = nullptr;
   const SonareError err =
       sonare_polyphonic_analyze(pcm(), pcm_length(), kAnalysisRate, &config, &out);

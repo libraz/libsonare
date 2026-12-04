@@ -202,7 +202,7 @@ SonareError sonare_engine_play(SonareEngine* engine, int64_t render_frame) {
   rt::Command command{};
   command.type = rt::CommandType::kTransportPlay;
   command.sample_time = render_frame;
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return push_engine_command(engine->engine, command);
 }
 
 SonareError sonare_engine_stop(SonareEngine* engine, int64_t render_frame) {
@@ -214,7 +214,7 @@ SonareError sonare_engine_stop(SonareEngine* engine, int64_t render_frame) {
   rt::Command command{};
   command.type = rt::CommandType::kTransportStop;
   command.sample_time = render_frame;
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return push_engine_command(engine->engine, command);
 }
 
 SonareError sonare_engine_seek_sample(SonareEngine* engine, int64_t timeline_sample,
@@ -236,7 +236,7 @@ SonareError sonare_engine_seek_sample(SonareEngine* engine, int64_t timeline_sam
   command.type = rt::CommandType::kTransportSeekSample;
   command.sample_time = render_frame;
   command.arg.i = timeline_sample;
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return push_engine_command(engine->engine, command);
 }
 
 SonareError sonare_engine_seek_ppq(SonareEngine* engine, double ppq, int64_t render_frame) {
@@ -254,7 +254,7 @@ SonareError sonare_engine_seek_ppq(SonareEngine* engine, double ppq, int64_t ren
   command.type = rt::CommandType::kTransportSeekPpq;
   command.sample_time = render_frame;
   command.arg.d = ppq;  // full double precision; engine applies without truncation
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return push_engine_command(engine->engine, command);
 }
 
 SonareError sonare_engine_reset_master_loudness_meter(SonareEngine* engine, int64_t render_frame) {
@@ -264,8 +264,7 @@ SonareError sonare_engine_reset_master_loudness_meter(SonareEngine* engine, int6
   if (const SonareError err = check_scheduled_render_frame(render_frame); err != SONARE_OK) {
     return err;
   }
-  return engine->engine.reset_master_meter_integrated(render_frame) ? SONARE_OK
-                                                                    : SONARE_ERROR_OUT_OF_MEMORY;
+  return engine_command_queued(engine->engine.reset_master_meter_integrated(render_frame));
 #else
   return refuse_not_compiled_in(Feature::kMixing, render_frame);
 #endif
@@ -699,7 +698,7 @@ SonareError sonare_engine_seek_marker(SonareEngine* engine, uint32_t marker_id,
   command.type = rt::CommandType::kSeekMarker;
   command.target_id = marker_id;
   command.sample_time = render_frame;
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return push_engine_command(engine->engine, command);
 }
 
 SonareError sonare_engine_set_loop_from_markers(SonareEngine* engine, uint32_t start_marker_id,
@@ -802,7 +801,7 @@ SonareError sonare_engine_set_parameter(SonareEngine* engine, uint32_t param_id,
   command.target_id = param_id;
   command.sample_time = render_frame;
   command.arg.f = value;
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return push_engine_command(engine->engine, command);
 }
 
 SonareError sonare_engine_set_param_smoothing_ms(SonareEngine* engine, float smoothing_ms) {
@@ -832,7 +831,7 @@ SonareError sonare_engine_set_solo_mute(SonareEngine* engine, uint32_t lane_inde
   command.target_id = lane_index;
   command.sample_time = render_frame;
   command.arg.i = (mute ? 0x1 : 0x0) | (solo ? 0x2 : 0x0);
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return push_engine_command(engine->engine, command);
 #endif
 }
 
@@ -862,7 +861,7 @@ SonareError sonare_engine_set_track_monitor_mode(SonareEngine* engine, uint32_t 
   command.target_id = lane_index;
   command.sample_time = render_frame;
   command.arg.i = static_cast<int64_t>(mode);
-  return engine->engine.push_command(command) ? SONARE_OK : SONARE_ERROR_OUT_OF_MEMORY;
+  return push_engine_command(engine->engine, command);
 #endif
 }
 
@@ -896,8 +895,7 @@ SonareError sonare_engine_reset_processor_state(SonareEngine* engine, int64_t re
   if (const SonareError err = check_scheduled_render_frame(render_frame); err != SONARE_OK) {
     return err;
   }
-  return engine->engine.reset_processor_state(render_frame) ? SONARE_OK
-                                                            : SONARE_ERROR_OUT_OF_MEMORY;
+  return engine_command_queued(engine->engine.reset_processor_state(render_frame));
 }
 
 SonareError sonare_engine_prime_offline_parameters(SonareEngine* engine, int num_channels,

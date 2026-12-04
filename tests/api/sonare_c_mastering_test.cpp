@@ -152,7 +152,7 @@ TEST_CASE("sonare_mastering stereo analysis parameter admission", "[c_api][maste
   }
 }
 
-TEST_CASE("sonare_mastering_process", "[c_api][mastering]") {
+TEST_CASE("sonare_mastering_normalize_loudness", "[c_api][mastering]") {
   SECTION("streaming EQ handle processes JSON bands and exposes spectrum") {
     SonareEq* eq = nullptr;
     REQUIRE(sonare_eq_create(48000, 512, &eq) == SONARE_OK);
@@ -297,8 +297,8 @@ TEST_CASE("sonare_mastering_process", "[c_api][mastering]") {
     config.true_peak_oversample = 4;
 
     SonareMasteringResult result{};
-    SonareError err =
-        sonare_mastering_process(samples.data(), samples.size(), 22050, &config, &result);
+    SonareError err = sonare_mastering_normalize_loudness(samples.data(), samples.size(), 22050,
+                                                          &config, &result);
 
     REQUIRE(err == SONARE_OK);
     REQUIRE(result.samples != nullptr);
@@ -319,8 +319,8 @@ TEST_CASE("sonare_mastering_process", "[c_api][mastering]") {
     REQUIRE(result.length == 0);
 
     config.target_lufs = -2.0f;
-    REQUIRE(sonare_mastering_process(samples.data(), samples.size(), 22050, &config, &result) ==
-            SONARE_OK);
+    REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), 22050, &config,
+                                                &result) == SONARE_OK);
     REQUIRE(result.loudness_target_limited == 1);
     sonare_free_mastering_result(&result);
   }
@@ -345,8 +345,8 @@ TEST_CASE("sonare_mastering_process", "[c_api][mastering]") {
       config.release_ms = release_ms;
       config.apply_gain_at_input_rate = apply_gain_at_input_rate;
       SonareMasteringResult result{};
-      REQUIRE(sonare_mastering_process(samples.data(), samples.size(), 22050, &config, &result) ==
-              SONARE_OK);
+      REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), 22050, &config,
+                                                  &result) == SONARE_OK);
       std::vector<float> out(result.samples, result.samples + result.length);
       sonare_free_mastering_result(&result);
       return out;
@@ -377,8 +377,8 @@ TEST_CASE("sonare_mastering_process", "[c_api][mastering]") {
       config.true_peak_oversample = oversample;
       config.release_ms = release_ms;
       SonareMasteringResult result{};
-      const SonareError err =
-          sonare_mastering_process(samples.data(), samples.size(), 22050, &config, &result);
+      const SonareError err = sonare_mastering_normalize_loudness(samples.data(), samples.size(),
+                                                                  22050, &config, &result);
       if (err == SONARE_OK) sonare_free_mastering_result(&result);
       return err;
     };
@@ -408,22 +408,22 @@ TEST_CASE("sonare_mastering_process", "[c_api][mastering]") {
     config.true_peak_oversample = 4;
     SonareMasteringResult result{};
 
-    REQUIRE(sonare_mastering_process(nullptr, samples.size(), 22050, &config, &result) ==
+    REQUIRE(sonare_mastering_normalize_loudness(nullptr, samples.size(), 22050, &config, &result) ==
             SONARE_ERROR_INVALID_PARAMETER);
-    REQUIRE(sonare_mastering_process(samples.data(), samples.size(), 22050, &config, nullptr) ==
-            SONARE_ERROR_INVALID_PARAMETER);
+    REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), 22050, &config,
+                                                nullptr) == SONARE_ERROR_INVALID_PARAMETER);
 
     config.target_lufs = std::numeric_limits<float>::quiet_NaN();
-    REQUIRE(sonare_mastering_process(samples.data(), samples.size(), 22050, &config, &result) ==
-            SONARE_ERROR_INVALID_PARAMETER);
+    REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), 22050, &config,
+                                                &result) == SONARE_ERROR_INVALID_PARAMETER);
     config.target_lufs = -18.0f;
     config.ceiling_dbtp = std::numeric_limits<float>::infinity();
-    REQUIRE(sonare_mastering_process(samples.data(), samples.size(), 22050, &config, &result) ==
-            SONARE_ERROR_INVALID_PARAMETER);
+    REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), 22050, &config,
+                                                &result) == SONARE_ERROR_INVALID_PARAMETER);
 
     config.ceiling_dbtp = -1.0f;
-    REQUIRE(sonare_mastering_process(samples.data(), samples.size(), 22050, &config, &result) ==
-            SONARE_OK);
+    REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), 22050, &config,
+                                                &result) == SONARE_OK);
     for (size_t i = 0; i < result.length; ++i) REQUIRE(std::isfinite(result.samples[i]));
     sonare_free_mastering_result(&result);
   }
@@ -1730,8 +1730,8 @@ TEST_CASE("loudness_target_limited agrees across the mastering entry points",
     config.ceiling_dbtp = ceiling_dbtp;
     config.true_peak_oversample = 4;
     SonareMasteringResult simple{};
-    REQUIRE(sonare_mastering_process(samples.data(), samples.size(), sample_rate, &config,
-                                     &simple) == SONARE_OK);
+    REQUIRE(sonare_mastering_normalize_loudness(samples.data(), samples.size(), sample_rate,
+                                                &config, &simple) == SONARE_OK);
 
     const SonareMasteringParam params[] = {{"targetLufs", target_lufs},
                                            {"ceilingDbtp", ceiling_dbtp}};
@@ -1796,6 +1796,7 @@ TEST_CASE("cancellation-capable mastering C APIs leave outputs empty", "[c_api][
   SonareMasteringChainResult chain_mono{};
   REQUIRE(sonare_master_audio(nullptr, samples.data(), samples.size(), 22050, chain_overrides,
                               &options, &chain_mono) == SONARE_ERROR_CANCELLED);
+  CHECK(std::string(sonare_last_error_message()) == "mastering was cancelled");
   REQUIRE(state.last_progress > 0.5f);
   REQUIRE(chain_mono.samples == nullptr);
   REQUIRE(chain_mono.stages == nullptr);
@@ -1805,6 +1806,7 @@ TEST_CASE("cancellation-capable mastering C APIs leave outputs empty", "[c_api][
   REQUIRE(sonare_master_audio_stereo(nullptr, samples.data(), samples.data(), samples.size(), 22050,
                                      chain_overrides, &options,
                                      &chain_stereo) == SONARE_ERROR_CANCELLED);
+  CHECK(std::string(sonare_last_error_message()) == "mastering was cancelled");
   REQUIRE(state.last_progress > 0.5f);
   REQUIRE(chain_stereo.left == nullptr);
   REQUIRE(chain_stereo.right == nullptr);
@@ -1814,6 +1816,7 @@ TEST_CASE("cancellation-capable mastering C APIs leave outputs empty", "[c_api][
   SonareMasteringChainResult preset_mono{};
   REQUIRE(sonare_master_audio("pop", samples.data(), samples.size(), 22050, nullptr, &options,
                               &preset_mono) == SONARE_ERROR_CANCELLED);
+  CHECK(std::string(sonare_last_error_message()) == "mastering was cancelled");
   REQUIRE(state.last_progress > 0.5f);
   REQUIRE(preset_mono.samples == nullptr);
   REQUIRE(preset_mono.stages == nullptr);
@@ -1822,6 +1825,7 @@ TEST_CASE("cancellation-capable mastering C APIs leave outputs empty", "[c_api][
   SonareMasteringChainStereoResult preset_stereo{};
   REQUIRE(sonare_master_audio_stereo("pop", samples.data(), samples.data(), samples.size(), 22050,
                                      nullptr, &options, &preset_stereo) == SONARE_ERROR_CANCELLED);
+  CHECK(std::string(sonare_last_error_message()) == "mastering was cancelled");
   REQUIRE(state.last_progress > 0.5f);
   REQUIRE(preset_stereo.left == nullptr);
   REQUIRE(preset_stereo.right == nullptr);

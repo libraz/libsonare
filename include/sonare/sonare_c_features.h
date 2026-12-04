@@ -96,6 +96,7 @@ SonareError sonare_detect_chords(const float* samples, size_t length, int sample
 ///   the numeral of each chord ("I", "V7", "vi", "N.C.") and @p functions its harmonic function
 ///   ("tonic", "subdominant", "dominant", "chromatic", "none"). Both string arrays have one
 ///   entry per chord, in chord order.
+/// @param options NULL for the defaults; start from @ref sonare_chord_detection_options_init.
 /// @param key_root Tonic pitch class of the analysis key.
 /// @param key_mode Mode of the analysis key (major/minor/...).
 /// @param chords Receives the detection result; free with sonare_free_chord_analysis_result.
@@ -126,7 +127,7 @@ SonareError sonare_chord_functions(const SonareChord* chords, size_t count,
 /// @brief Fills @p options with sizeof and the library defaults. A NULL @p options is ignored.
 void sonare_section_options_init(SonareSectionOptions* options);
 /// @brief Detects song-structure sections (intro/verse/chorus/...).
-/// @param options Must be non-NULL; start from @ref sonare_section_options_init. A threshold
+/// @param options NULL for the defaults; start from @ref sonare_section_options_init. A threshold
 ///   that is negative or not finite is refused with SONARE_ERROR_INVALID_PARAMETER.
 /// @param out Receives heap-owned arrays; free with sonare_free_section_result.
 SonareError sonare_analyze_sections(const float* samples, size_t length, int sample_rate,
@@ -139,7 +140,7 @@ void sonare_boundary_options_init(SonareBoundaryOptions* options);
 /// @details The unlabelled layer under @ref sonare_analyze_sections, not a view
 ///   of its output: a caller applying its own threshold needs the curve, which a
 ///   section list cannot supply.
-/// @param options Must be non-NULL; start from @ref sonare_boundary_options_init.
+/// @param options NULL for the defaults; start from @ref sonare_boundary_options_init.
 /// @param out Receives heap-owned arrays; free with sonare_free_boundary_result.
 SonareError sonare_detect_boundaries(const float* samples, size_t length, int sample_rate,
                                      const SonareBoundaryOptions* options,

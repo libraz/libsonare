@@ -17,6 +17,7 @@
 
 #include "core/audio.h"
 #include "editing/polyphony/f0_salience.h"
+#include "util/parameter_checks.h"
 
 namespace sonare::editing::polyphony {
 
@@ -58,6 +59,10 @@ struct F0Candidate {
 /// Ceiling on @ref MultiF0Config::max_polyphony. The iteration bound is derived
 /// from that field, so this is what bounds the iteration too.
 inline constexpr int kMaxPolyphonyVoices = 64;
+
+/// What @ref MultiF0Config::max_polyphony accepts.
+inline constexpr util::check::NumericDomain kMaxPolyphonyDomain =
+    util::check::integer_domain(1, kMaxPolyphonyVoices);
 
 struct MultiF0Config {
   SalienceConfig salience{};

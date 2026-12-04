@@ -461,12 +461,18 @@ SonareError run_linked(const char* name, const float* const* channels, size_t ch
 
   std::vector<Audio> produced;
   const auto report = process(pointers.data(), &produced);
-  if (produced.size() != channel_count) return SONARE_ERROR_INVALID_STATE;
+  if (produced.size() != channel_count) {
+    return sonare_c_detail::refuse_with(SONARE_ERROR_INVALID_STATE,
+                                        "repair produced a different channel count");
+  }
   // The core resynthesizes every channel to the first one's input length, so
   // this agrees with `length` by construction; checking is what keeps the copy
   // from depending on that.
   for (const Audio& channel : produced) {
-    if (channel.size() != length) return SONARE_ERROR_INVALID_STATE;
+    if (channel.size() != length) {
+      return sonare_c_detail::refuse_with(SONARE_ERROR_INVALID_STATE,
+                                          "repair produced a channel of a different length");
+    }
   }
   // Allocate everything before publishing any field.
   std::unique_ptr<float*[]> planes(new float*[channel_count]());

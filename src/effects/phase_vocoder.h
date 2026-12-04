@@ -33,6 +33,12 @@ struct StreamingPhaseVocoderConfig {
 /// @throws SonareParameterRefusal(InvalidParameter).
 void validate_stretch_rate(float rate);
 
+/// @brief Output length, ceil(@p input_count / @p rate), of stretching @p input_count samples.
+/// @details Callers take it before any frame is allocated; the bound is the offline buffer
+///   limit capped at INT_MAX, the length Spectrogram::to_audio accepts.
+/// @throws SonareParameterRefusal(InvalidParameter) naming rate when the output passes it.
+std::size_t stretched_output_length(std::size_t input_count, float rate);
+
 /// @brief Performs phase vocoder time-stretching on a spectrogram.
 /// @details Resamples the spectrogram in time while maintaining phase coherence.
 ///          Uses linear magnitude interpolation and phase accumulation with

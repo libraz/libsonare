@@ -29,7 +29,8 @@ constexpr std::array<int, 2> kFlagValues{0, 1};
 
 SonareError fill_matrix(std::vector<float> values, int rows, int cols, SonareSegmentMatrix* out) {
   if (rows <= 0 || cols <= 0 || values.size() != static_cast<size_t>(rows) * cols) {
-    return SONARE_ERROR_UNKNOWN;
+    return sonare_c_detail::refuse_with(SONARE_ERROR_UNKNOWN,
+                                        "the computed matrix does not match its rows and cols");
   }
   std::unique_ptr<float[]> copy(new float[values.size()]);
   std::memcpy(copy.get(), values.data(), values.size() * sizeof(float));

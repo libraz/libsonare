@@ -28,6 +28,19 @@ inline SonareError check_scheduled_render_frame(int64_t render_frame) noexcept {
   });
 }
 
+/// @brief Maps an engine enqueue result to the C code; false means the command queue is full.
+inline SonareError engine_command_queued(bool queued) noexcept {
+  if (queued) return SONARE_OK;
+  return sonare_c_detail::refuse_with(SONARE_ERROR_OUT_OF_MEMORY,
+                                      "the engine command queue is full");
+}
+
+/// @brief Queues @p command for the audio thread; a full command queue is refused as out of memory.
+inline SonareError push_engine_command(sonare::engine::RealtimeEngine& engine,
+                                       const sonare::rt::Command& command) noexcept {
+  return engine_command_queued(engine.push_command(command));
+}
+
 /// Resolves an offline block size: 0 is the library default, capped at the prepared block.
 inline int resolve_offline_block(const sonare::engine::RealtimeEngine& engine, int block_size) {
   return block_size == 0 ? std::min(sonare::engine::RealtimeEngine::kDefaultOfflineBlock,
