@@ -417,6 +417,22 @@ def test_every_declared_function_has_a_restype() -> None:
     assert not missing, f"ctypes signatures with argtypes but no restype: {missing}"
 
 
+def test_every_struct_init_function_has_a_declared_signature() -> None:
+    """A ``_c_init_`` named by a struct mirror is called through ``CStruct``; declare it at load."""
+    declared = {name for signatures in DECLARED_SIGNATURES.values() for name in signatures}
+    inits = {
+        init
+        for mirror in STRUCT_MIRRORS.values()
+        if (init := getattr(mirror, "_c_init_", None)) is not None
+    }
+    assert inits, "no struct mirror names a _c_init_; the mirror scan broke"
+    missing = sorted(inits - declared)
+    assert not missing, (
+        f"struct init functions with no ctypes signature: {missing}. Declare them in a "
+        "_ffi_signatures_*.py module so load_library() checks they exist."
+    )
+
+
 def test_stream_stats_preserve_uint64_dropped_output_frames() -> None:
     from libsonare._ffi_types_streaming import SonareStreamStats
     from libsonare.streaming import _stream_stats_from_c

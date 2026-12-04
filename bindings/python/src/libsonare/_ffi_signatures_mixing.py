@@ -15,6 +15,8 @@ def configure_mixing_signatures(lib: ctypes.CDLL) -> None:
         ctypes.c_int,
         ctypes.POINTER(ctypes.c_void_p),
     ]
+    lib.sonare_mixer_add_strip_options_init.restype = None
+    lib.sonare_mixer_add_strip_options_init.argtypes = [ctypes.POINTER(SonareMixerAddStripOptions)]
     lib.sonare_mixer_add_strip.restype = ctypes.c_void_p
     lib.sonare_mixer_add_strip.argtypes = [
         ctypes.c_void_p,

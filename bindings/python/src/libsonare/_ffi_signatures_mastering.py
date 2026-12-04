@@ -262,6 +262,12 @@ def configure_mastering_signatures(lib: ctypes.CDLL) -> None:
     lib.sonare_free_mastering_stereo_result.argtypes = [ctypes.POINTER(SonareMasteringStereoResult)]
     lib.sonare_free_string.restype = None
     lib.sonare_free_string.argtypes = [ctypes.c_char_p]
+    lib.sonare_master_audio_options_init.restype = None
+    lib.sonare_master_audio_options_init.argtypes = [ctypes.POINTER(SonareMasterAudioOptions)]
+    lib.sonare_streaming_mastering_chain_options_init.restype = None
+    lib.sonare_streaming_mastering_chain_options_init.argtypes = [
+        ctypes.POINTER(SonareStreamingMasteringChainOptions)
+    ]
     lib.sonare_streaming_mastering_chain_create.restype = ctypes.c_int32
     lib.sonare_streaming_mastering_chain_create.argtypes = [
         ctypes.c_char_p,
