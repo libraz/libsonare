@@ -138,7 +138,7 @@ export function bareHasSites(): BareHasSite[] {
  * the two cannot drift.
  */
 const OPTION_READER =
-  /\b(?:node_(?:int|float|double|bool|int64|string|uint32)_option|(?:Int|Int8|Int32|Int64|Uint32|Uint64|Word|Float|FloatData|FloatVector|AutoFiniteFloat|DomainFloat|DomainDouble|DbfsAsLinear|Xyz|Double|Bool|String|MidiByte|NonNegativeSizeT|GsEfxRealization|NamedSelector|Choice|NumberMap|IntInRangeOrAbsent)Property|(?:Optional)?DomainProperty(?:<[\w:]+>)?|OptionAt)\s*\(/;
+  /\b(?:node_(?:int|float|double|bool|int64|string|uint32)_option|(?:Int|Int8|Int32|Int64|Uint32|Uint64|Word|Float|FloatData|FloatVector|AutoFiniteFloat|DomainFloat|DomainDouble|DbfsAsLinear|Xyz|Double|Bool|String|MidiByte|NonNegativeSizeT|GsEfxRealization|NamedSelector|Choice|NumberMap|IntInRangeOrAbsent|Formed)Property|(?:Optional)?DomainProperty(?:<[\w:]+>)?|OptionAt)\s*\(/;
 
 /**
  * Matches a reader call and captures its literal key, for either arity.
@@ -150,7 +150,7 @@ const OPTION_READER =
  * set of the graph entry points.
  */
 const OPTION_READER_KEY =
-  /(?:node_(?:int|float|double|bool|int64|string|uint32)_option|(?:Int|Int8|Int32|Int64|Uint32|Uint64|Word|Float|FloatData|FloatVector|AutoFiniteFloat|DomainFloat|DomainDouble|DbfsAsLinear|Xyz|Double|Bool|MidiByte|NonNegativeSizeT|GsEfxRealization|NamedSelector|Choice|NumberMap|IntInRangeOrAbsent)Property|(?:Optional)?DomainProperty(?:<[\w:]+>)?|(?<!Required)StringProperty|OptionAt)\s*\(\s*(?:env\s*,\s*)?[\w.>-]+\s*,\s*"([A-Za-z0-9_]+)"/g;
+  /(?:node_(?:int|float|double|bool|int64|string|uint32)_option|(?:Int|Int8|Int32|Int64|Uint32|Uint64|Word|Float|FloatData|FloatVector|AutoFiniteFloat|DomainFloat|DomainDouble|DbfsAsLinear|Xyz|Double|Bool|MidiByte|NonNegativeSizeT|GsEfxRealization|NamedSelector|Choice|NumberMap|IntInRangeOrAbsent|Formed)Property|(?:Optional)?DomainProperty(?:<[\w:]+>)?|(?<!Required)StringProperty|OptionAt)\s*\(\s*(?:env\s*,\s*)?[\w.>-]+\s*,\s*"([A-Za-z0-9_]+)"/g;
 
 /**
  * A definition that READS A KEY OFF A JS OBJECT, recognised by its parameter
@@ -1468,9 +1468,10 @@ export interface ZeroFallbackSite {
  * The object-key integer readers whose fallback position can hold either a
  * literal 0 or the sentinel tag.
  *
- * Only three of these carry a `ZeroIsSentinel` overload; the rest are here
+ * Only some of these carry a `ZeroIsSentinel` overload; the rest are here
  * because their zero poses the same question, and a site that cannot be tagged
- * must still answer it in writing.
+ * must still answer it in writing. `DomainProperty` and `FormedProperty` refuse
+ * a fraction, but carry the overload, so the tag population lives on them too.
  *
  * Positional arguments are deliberately out of scope: their family puts the
  * fallback after an index that is itself usually 0, so one match cannot separate
@@ -1495,10 +1496,13 @@ const ZERO_FALLBACK_READER_NAMES = [
   'Int64Property',
   'Uint32Property',
   'WordProperty',
+  'DomainProperty',
+  'FormedProperty',
 ] as const;
 
 const ZERO_FALLBACK_READER = new RegExp(
-  `\\b(${ZERO_FALLBACK_READER_NAMES.join('|')})\\s*\\(\\s*(?:[^,;()]+\\s*,\\s*){1,2}` +
+  // `DomainProperty<int>(` names its value type between the name and the parenthesis.
+  `\\b(${ZERO_FALLBACK_READER_NAMES.join('|')})(?:<[\\w:]+>)?\\s*\\(\\s*(?:[^,;()]+\\s*,\\s*){1,2}` +
     // `0u` is the same literal zero as `0`; matching only the bare spelling hid
     // a whole file's worth of reads behind a suffix.
     '"([A-Za-z0-9_]+)"\\s*,\\s*(0[uUlL]*|kZeroIsSentinel)\\s*(?=[,)])',

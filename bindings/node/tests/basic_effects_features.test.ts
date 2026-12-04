@@ -245,6 +245,12 @@ describe('effects', () => {
 
   it('pitchShift rejects an unsupported effective rate before processing input', () => {
     expect(() => pitchShift(new Float32Array(4), 48000, { pitchSemitones: -120 })).toThrow();
+    for (const pitchSemitones of [200, -120]) {
+      expect(() => pitchShift(tone, SR, { pitchSemitones })).toThrow(RangeError);
+      expect(() => pitchShift(tone, SR, { pitchSemitones })).toThrow(
+        /^pitchShift: pitchSemitones must produce a finite positive ratio /,
+      );
+    }
     expect(pitchShift(tone, SR, { pitchSemitones: 0 })).toBeInstanceOf(Float32Array);
   });
 
@@ -942,6 +948,12 @@ describe('unit conversions', () => {
 
   it('timeToFrames computes correct frame', () => {
     expect(timeToFrames(1.0, SR, 512)).toBe(Math.floor(SR / 512));
+  });
+
+  it('timeToFrames names a wrong-typed time by its parameter name', () => {
+    expect(() => timeToFrames('x' as never, SR, 512)).toThrowError(
+      new TypeError('timeToFrames: timeSec must be a number'),
+    );
   });
 });
 

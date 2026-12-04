@@ -170,18 +170,21 @@ Napi::Value SonareWrap::MasteringInsertParamInfo(const Napi::CallbackInfo& info)
   // refuses an undeclared insert. An omitted sample rate is the rate-less query (C rate 0).
   const std::string name = node_narrow_string(env, info[0], "name");
   const bool at_rate = !(info[1].IsUndefined() || info[1].IsNull());
-  // The rate is narrowed for transport only; C refuses an undeclared name, then the rate.
-  int sample_rate = 0;
-  if (!sonare_node::OptionalIntArg(env, info, 1, "sampleRate", 0, &sample_rate)) {
+  // C refuses an undeclared name, then the rate, so a rate outside its domain is held back here.
+  double requested_rate = 0.0;
+  if (!sonare_node::OptionalDoubleArg(env, info, 1, "sampleRate", 0.0, &requested_rate)) {
     return env.Undefined();
   }
+  const bool rate_in_domain =
+      sonare::util::check::in_domain(requested_rate, sonare::kAudioSampleRateDomain);
+  const int sample_rate = rate_in_domain ? static_cast<int>(requested_rate) : 0;
   char* json = nullptr;
   SonareError err = sonare_mastering_insert_param_info(name.c_str(), sample_rate, &json);
-  // C reads 0 as the rate-less query, so a given 0 is refused in the rate's own domain once C
-  // has accepted the name.
-  if (err == SONARE_OK && at_rate && sample_rate == 0) {
+  // C reads 0 as the rate-less query, so a given rate outside the domain (0 included) is refused
+  // in the rate's own domain once C has accepted the name.
+  if (err == SONARE_OK && at_rate && !rate_in_domain) {
     sonare_free_string(json);
-    sonare::util::check::within(0.0, sonare::kAudioSampleRateDomain, "sample_rate");
+    sonare::util::check::within(requested_rate, sonare::kAudioSampleRateDomain, "sample_rate");
   }
   if (err != SONARE_OK) {
     ThrowSonareError(env, err);
@@ -210,7 +213,12 @@ Napi::Value SonareWrap::MasteringInsertTiming(const Napi::CallbackInfo& info) {
   SONARE_NODE_TRY
   const std::string name = node_narrow_string(env, info[0], "name");
   const std::string params = node_narrow_string(env, info[1], "params");
-  const int sample_rate = node_narrow_int(env, info[2], "sampleRate");
+  // C refuses the insert and its params before the rate, and refuses 0 in the rate's own domain.
+  const double requested_rate = info[2].As<Napi::Number>().DoubleValue();
+  const int sample_rate =
+      sonare::util::check::in_domain(requested_rate, sonare::kAudioSampleRateDomain)
+          ? static_cast<int>(requested_rate)
+          : 0;
   int latency_samples = 0;
   int tail_samples = 0;
   const SonareError err = sonare_mastering_insert_timing(name.c_str(), params.c_str(), sample_rate,

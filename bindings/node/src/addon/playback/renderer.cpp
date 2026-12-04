@@ -55,7 +55,7 @@ PlaybackRendererWrap::PlaybackRendererWrap(const Napi::CallbackInfo& info)
   if (!HrtfSetWrap::ReadHandle(env, info[1], &hrtf)) return;
   int sample_rate{};
   int max_block_size = 0;
-  if (!sonare_node::RequiredIntArg(env, info, 2, "sampleRate", &sample_rate) ||
+  if (!sonare_node::RequiredSampleRateArg(env, info, 2, "sampleRate", &sample_rate) ||
       !sonare_node::OptionalIntArg(env, info, 3, "maxBlockSize", 0, &max_block_size)) {
     return;
   }

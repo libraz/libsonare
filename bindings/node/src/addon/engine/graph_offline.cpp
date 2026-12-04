@@ -324,10 +324,12 @@ Napi::Value RealtimeEngineWrap::BounceOffline(const Napi::CallbackInfo& info) {
   if (!RequiredIntProperty(env, obj, "numChannels", &options.num_channels)) {
     return env.Undefined();
   }
-  options.target_sample_rate =
-      IntProperty(obj, "targetSampleRate", AbsentIsSentinel<int>{options.target_sample_rate});
-  options.source_sample_rate =
-      IntProperty(obj, "sourceSampleRate", AbsentIsSentinel<int>{options.source_sample_rate});
+  options.target_sample_rate = sonare_node::DomainProperty(
+      obj, "targetSampleRate", AbsentIsSentinel<int>{options.target_sample_rate},
+      sonare_c_detail::kEngineSampleRateDomain);
+  options.source_sample_rate = sonare_node::DomainProperty(
+      obj, "sourceSampleRate", AbsentIsSentinel<int>{options.source_sample_rate},
+      sonare_c_detail::kEngineSampleRateDomain);
   options.normalize_lufs = BoolProperty(obj, "normalizeLufs", options.normalize_lufs != 0) ? 1 : 0;
   options.target_lufs = sonare_node::FloatProperty(obj, "targetLufs", options.target_lufs);
   options.dither = IntProperty(obj, "dither", options.dither);

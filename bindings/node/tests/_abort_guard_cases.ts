@@ -239,10 +239,10 @@ const NAMED_OPTIONAL_REFUSALS: Array<[string, string, () => unknown]> = [
   ['addon.nnlsChroma', 'sampleRate', () => addon.nnlsChroma(readerTone, 'x')],
   ['addon.onsetEnvelope', 'sampleRate', () => addon.onsetEnvelope(readerTone, 'x')],
   ['addon.onsetStrengthMulti', 'sampleRate', () => addon.onsetStrengthMulti(readerTone, 'x')],
-  ['addon.phaseVocoder', 'nFft', () => addon.phaseVocoder(readerMatrix, 2, 2, 'x')],
+  ['addon.phaseVocoder', 'nFft', () => addon.phaseVocoder(readerMatrix, 22050, 2, 'x')],
   ['addon.piptrack', 'sampleRate', () => addon.piptrack(readerTone, 'x')],
   ['addon.pitchPyin', 'sampleRate', () => addon.pitchPyin(readerTone, 'x')],
-  ['addon.pitchShift', 'nFft', () => addon.pitchShift(readerTone, 2, 2, 'x')],
+  ['addon.pitchShift', 'nFft', () => addon.pitchShift(readerTone, 22050, 2, 'x')],
   ['addon.pitchTuning', 'resolution', () => addon.pitchTuning(readerTone, 'x')],
   ['addon.pitchYin', 'sampleRate', () => addon.pitchYin(readerTone, 'x')],
   ['addon.plp', 'sampleRate', () => addon.plp(readerTone, 'x')],
@@ -282,7 +282,7 @@ const NAMED_OPTIONAL_REFUSALS: Array<[string, string, () => unknown]> = [
   ['addon.stft', 'db', () => addon.stft(readerTone, 22050, 2048, 512, 'x')],
   ['addon.tempogram', 'sampleRate', () => addon.tempogram(readerTone, 'x')],
   ['addon.tempogramRatio', 'win', () => addon.tempogramRatio(readerTone, 'x')],
-  ['addon.timeStretch', 'nFft', () => addon.timeStretch(readerTone, 2, 2, 'x')],
+  ['addon.timeStretch', 'nFft', () => addon.timeStretch(readerTone, 22050, 2, 'x')],
   ['addon.tone', 'frequency', () => addon.tone('x')],
   ['addon.trimSilence', 'topDb', () => addon.trimSilence(readerTone, 'x')],
   ['addon.vectorNormalize', 'normType', () => addon.vectorNormalize(readerTone, 'x')],
@@ -398,7 +398,7 @@ const NAMED_OPTIONAL_REFUSALS: Array<[string, string, () => unknown]> = [
   ],
   ['addon.estimateRoom', 'sampleRate', () => addon.estimateRoom(readerTone, 'x')],
   ['addon.framesToTime', 'frames', () => addon.framesToTime('x', 22050, 512)],
-  ['addon.timeToFrames', 'time', () => addon.timeToFrames('x', 22050, 512)],
+  ['addon.timeToFrames', 'timeSec', () => addon.timeToFrames('x', 22050, 512)],
   ['addon.roomMorph', 'sampleRate', () => addon.roomMorph(readerTone, 'x', {})],
   [
     'addon.roomMorphStereo',
@@ -1049,6 +1049,11 @@ export const CASES: AbortGuardCase[] = [
     name: 'RealtimeEngine.setCaptureBuffer',
     missingRequired: [],
     badArguments: [{ argument: 'numChannels', call: (e) => e.setCaptureBuffer('2', 1024) }],
+  },
+  {
+    name: 'RealtimeEngine.checkCaptureBuffer',
+    missingRequired: [],
+    badArguments: [{ argument: 'numChannels', call: (e) => e.checkCaptureBuffer('2', 1024) }],
   },
   {
     name: 'RealtimeEngine.prepare',
@@ -2830,8 +2835,8 @@ export const CASES: AbortGuardCase[] = [
     name,
     missingRequired: [],
     rejectsArgument: [
-      { argument: 'a4', call: () => run('x'), message: /a4/ },
-      { argument: 'a4 NaN', call: () => run(Number.NaN), error: RangeError, message: /a4/ },
+      { argument: 'a4Hz', call: () => run('x'), message: /a4Hz/ },
+      { argument: 'a4Hz NaN', call: () => run(Number.NaN), error: RangeError, message: /a4Hz/ },
     ],
   })),
   ...(

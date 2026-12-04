@@ -588,7 +588,7 @@ describe('Node Project vocal edit helpers', () => {
             [{ sourceId, mono: samples, sampleRate: REAL_SAMPLE_RATE }],
             { cancel: (() => 1) as unknown as () => boolean },
           ),
-        ).toThrow(/Cancelled/);
+        ).toThrow(expect.objectContaining({ code: ErrorCode.Cancelled }));
       } finally {
         cancelled.destroy();
       }

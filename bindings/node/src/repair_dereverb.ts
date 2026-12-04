@@ -19,6 +19,7 @@ import type {
 import {
   assertAudioChannels,
   assertAudioInput,
+  assertIntegerType,
   assertIntegerValue,
   requestOnly,
   sampleOneShot,
@@ -291,7 +292,7 @@ export function masteringRepairDereverbConfigForRoom(...args: unknown[]): Dereve
       throw refuseType('estimate must be a room estimate');
     }
     if (r.nFft !== undefined) {
-      assertIntegerValue(r.nFft, 'nFft');
+      assertIntegerType(r.nFft, 'nFft');
     }
     if (r.hopLength !== undefined) {
       assertIntegerValue(r.hopLength, 'hopLength');

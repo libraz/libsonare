@@ -18,7 +18,9 @@ import { describe, expect, it } from 'vitest';
 import type { NoteObject, NoteTarget, NoteTargetUnmatchedPolicy } from '../src/index.js';
 import {
   assignNoteTargets,
+  ErrorCode,
   extractNotes,
+  isSonareError,
   midiNoteOff,
   midiNoteOn,
   noteTargetsFromSmf,
@@ -147,13 +149,22 @@ describe('noteTargetsFromSmf', () => {
     }
     expect(caught).toBeInstanceOf(RangeError);
     expect((caught as Error).message).toContain('trackIndex must be an integer in [0, 0]');
-    expect(() => noteTargetsFromSmf({ data, trackIndex: -1 })).toThrow();
+    expect(() => noteTargetsFromSmf({ data, trackIndex: -1 })).toThrow(RangeError);
   });
 
   it('refuses a fractional track index, bytes that are not a file, and a wrong type', () => {
     const data = twoQuarterNotesSmf();
     expect(() => noteTargetsFromSmf({ data, trackIndex: 0.5 })).toThrow(RangeError);
-    expect(() => noteTargetsFromSmf({ data: new Uint8Array(64).fill(0x7f) })).toThrow();
+    const unreadable = (() => {
+      try {
+        noteTargetsFromSmf({ data: new Uint8Array(64).fill(0x7f) });
+      } catch (error) {
+        return error;
+      }
+      return undefined;
+    })();
+    expect(isSonareError(unreadable)).toBe(true);
+    expect((unreadable as { code: number }).code).toBe(ErrorCode.InvalidFormat);
     expect(() => noteTargetsFromSmf({ data: [] as unknown as Uint8Array })).toThrow(TypeError);
   });
 

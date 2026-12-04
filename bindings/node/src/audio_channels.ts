@@ -1,4 +1,5 @@
-import { withEntry } from './internal/entry.js';
+import { assertDeclaredKeys, refuseType, withEntry } from './internal/entry.js';
+import { isAbsent, isPlainRecord } from './internal/value_guards.js';
 import { addon } from './native.js';
 import type { ChannelLayout } from './types_engine.js';
 import { assertClosedToken } from './validation.js';
@@ -50,6 +51,11 @@ export function decodeChannels(data: Uint8Array): DecodedChannels {
   return addon.decodeChannels(data);
 }
 
+const DOWNMIX_OPTION_KEYS = [
+  'includeLfe',
+  'normalize',
+] as const satisfies readonly (keyof DownmixOptions)[];
+
 /**
  * Downmix channels to a narrower layout with the ITU-R BS.775 rule.
  *
@@ -75,7 +81,7 @@ export function decodeChannels(data: Uint8Array): DecodedChannels {
  * @throws `SonareError` coded `NotSupported` for an upmix;
  *   `RangeError` for an unknown layout, no channels, or channels that differ in length;
  *   `TypeError` for a `targetLayout` that is not a layout string, an `options` that is
- *   not an object, or a non-boolean option.
+ *   not an object, an undeclared option key, or a non-boolean option.
  * @returns One `Float32Array` per channel of the target layout.
  */
 export function downmix(
@@ -86,6 +92,12 @@ export function downmix(
   return withEntry('downmix', () => {
     const layouts = Object.keys(CHANNEL_LAYOUT_VALUES) as ChannelLayout[];
     assertClosedToken(targetLayout, layouts, 'targetLayout');
+    if (!isAbsent(options)) {
+      if (!isPlainRecord(options)) {
+        throw refuseType('options must be an object');
+      }
+      assertDeclaredKeys(options, DOWNMIX_OPTION_KEYS, '');
+    }
     return addon.downmix(channels, CHANNEL_LAYOUT_VALUES[targetLayout], options);
   });
 }

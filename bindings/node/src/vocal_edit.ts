@@ -13,7 +13,7 @@ import {
 import { assertHandleLive, releasedHandleError } from './internal/handle_guard.js';
 import { requireListBudget } from './internal/list_budget.js';
 import { withRespelled } from './internal/respell.js';
-import { isAbsent } from './internal/value_guards.js';
+import { isAbsent, isPlainRecord } from './internal/value_guards.js';
 import { expectedRevisionOption } from './internal/vocal_revision.js';
 import { addon } from './native.js';
 import type {
@@ -43,6 +43,7 @@ import type {
 } from './types_vocal_edit.js';
 import {
   assertAudioInput,
+  assertAudioInputShape,
   requestObject,
   requireSampleBound,
   resolveSampleBound,
@@ -516,7 +517,7 @@ function renderUntilCancelled(job: VocalRenderJob, cancel: () => boolean): Vocal
 }
 
 /** An immutable render view whose lifetime is independent of its session. */
-@entryClass('VocalRenderSnapshot', ['requireAlive', 'resolveRange'])
+@entryClass('VocalRenderSnapshot', ['requireAlive', 'resolveRange', 'startRenderJob'])
 export class VocalRenderSnapshot implements Disposable {
   private disposed = false;
 
@@ -534,9 +535,12 @@ export class VocalRenderSnapshot implements Disposable {
   /**
    * Renders the requested range synchronously. A `cancel` hook is polled between
    * work units; when it returns `true` the render stops with a `Cancelled` error.
+   *
+   * @throws {TypeError} The request or its `range` is not an object or carries an undeclared key.
    */
   render(request: VocalRenderRequest): VocalRenderResult {
     this.requireAlive();
+    requestObject('vocalRender', request, 'request', true);
     const cancel = request.cancel;
     if (cancel === undefined) {
       const { range, respelled } = this.resolveRange(request);
@@ -547,12 +551,16 @@ export class VocalRenderSnapshot implements Disposable {
     if (typeof cancel !== 'function') {
       throw refuseType('cancel must be a function');
     }
-    return renderUntilCancelled(this.beginRenderJob(request), cancel);
+    return renderUntilCancelled(this.startRenderJob(request), cancel);
   }
 
-  /** Renders the requested range off the calling thread. */
+  /**
+   * Renders the requested range off the calling thread. A request or `range` that
+   * is not an object or carries an undeclared key rejects with `TypeError`.
+   */
   async renderAsync(request: VocalRenderAsyncRequest): Promise<VocalRenderResult> {
     this.requireAlive();
+    requestObject('vocalRenderAsync', request, 'request', true);
     throwIfAborted(request.signal);
     try {
       const { range, respelled } = this.resolveRange(request);
@@ -572,9 +580,18 @@ export class VocalRenderSnapshot implements Disposable {
     }
   }
 
-  /** Starts an incremental render job. */
+  /**
+   * Starts an incremental render job.
+   *
+   * @throws {TypeError} The request or its `range` is not an object or carries an undeclared key.
+   */
   beginRenderJob(request: VocalRenderJobRequest): VocalRenderJob {
     this.requireAlive();
+    requestObject('vocalRenderJob', request, 'request', true);
+    return this.startRenderJob(request);
+  }
+
+  private startRenderJob(request: VocalRenderJobRequest): VocalRenderJob {
     const { range, respelled } = this.resolveRange(request);
     return wrapVocalRenderJob(
       withRespelled(respelled, () => this.native.beginRenderJob(range, request.requestId)),
@@ -603,6 +620,10 @@ export class VocalRenderSnapshot implements Disposable {
     range: VocalRange;
     respelled: Respelled;
   } {
+    const given: unknown = request.range;
+    if (!isAbsent(given) && !isPlainRecord(given)) {
+      throw refuseType('range must be an object');
+    }
     const range: VocalRangeInput = request.range ?? {};
     const start = resolveSampleBound(
       range.startSample,
@@ -845,7 +866,11 @@ export function createVocalEditSession(request: VocalCreateRequest): VocalEditSe
 export function restoreVocalEditSession(request: VocalRestoreRequest): VocalEditSession {
   return withEntry('restoreVocalEditSession', () => {
     requestObject('restoreVocalEditSession', request, 'request', true);
-    assertAudioInput(request?.samples, request?.sampleRate, request);
+    assertAudioInputShape(request?.samples, request?.sampleRate);
+    if (!(request.state instanceof Uint8Array)) {
+      throw refuseType('state must be a Uint8Array');
+    }
+    assertAudioInput(request.samples, request.sampleRate, request);
     return wrapVocalEditSession(
       guardNative(vocalAddon).restoreVocalEditSession(nativeRequest(request)),
       request.sampleRate,

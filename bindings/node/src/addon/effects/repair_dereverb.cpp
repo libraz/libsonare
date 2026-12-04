@@ -26,7 +26,9 @@ sonare::mastering::repair::DereverbClassicalConfig read_dereverb_config(
     const Napi::Object& options, sonare::mastering::repair::DereverbClassicalConfig config) {
   config.threshold = FloatProperty(options, "threshold", config.threshold);
   config.attenuation = FloatProperty(options, "attenuation", config.attenuation);
-  config.n_fft = IntProperty(options, "nFft", config.n_fft);
+  config.n_fft =
+      FormedProperty(options, "nFft", config.n_fft, sonare::mastering::repair::kDereverbNFftDomain,
+                     IntegerForm::kPowerOfTwo);
   config.hop_length = IntProperty(options, "hopLength", config.hop_length);
   config.t60_sec = FloatProperty(options, "t60Sec", config.t60_sec);
   config.late_delay_ms = FloatProperty(options, "lateDelayMs", config.late_delay_ms);
@@ -86,7 +88,9 @@ SonareDereverbClassicalConfig read_dereverb_config_c(const Napi::Object& options
                                                      SonareDereverbClassicalConfig config) {
   config.threshold = FloatProperty(options, "threshold", config.threshold);
   config.attenuation = FloatProperty(options, "attenuation", config.attenuation);
-  config.n_fft = IntProperty(options, "nFft", config.n_fft);
+  config.n_fft =
+      FormedProperty(options, "nFft", config.n_fft, sonare::mastering::repair::kDereverbNFftDomain,
+                     IntegerForm::kPowerOfTwo);
   config.hop_length = IntProperty(options, "hopLength", config.hop_length);
   config.t60_sec = FloatProperty(options, "t60Sec", config.t60_sec);
   config.late_delay_ms = FloatProperty(options, "lateDelayMs", config.late_delay_ms);
@@ -107,7 +111,7 @@ Napi::Value SonareWrap::MasteringRepairDereverbClassical(const Napi::CallbackInf
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(), sr);
@@ -150,7 +154,7 @@ Napi::Value SonareWrap::MasteringRepairDereverbClassicalStereo(const Napi::Callb
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   // Library defaults (sonare_c_mastering.h SonareDereverbClassicalConfig),
   // applied before any options key overrides a field.
   SonareDereverbClassicalConfig config{};
@@ -219,7 +223,7 @@ Napi::Value SonareWrap::MasteringRepairDetectReverb(const Napi::CallbackInfo& in
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   SonareDereverbClassicalConfig config = DefaultDereverbConfig();
   const bool has_options = info.Length() >= 3 && info[2].IsObject();
   if (has_options) config = read_dereverb_config_c(info[2].As<Napi::Object>(), config);
@@ -241,7 +245,7 @@ Napi::Value SonareWrap::MasteringRepairDereverbClassicalLinked(const Napi::Callb
   if (!CheckLinkedArgs(env, info)) return env.Undefined();
   ChannelInputs inputs;
   if (!ReadChannelInputs(env, info[0], &inputs)) return env.Undefined();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   SonareDereverbClassicalConfig config = DefaultDereverbConfig();
   if (info.Length() >= 3 && info[2].IsObject()) {
     config = read_dereverb_config_c(info[2].As<Napi::Object>(), config);

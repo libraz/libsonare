@@ -661,14 +661,14 @@ const FINITE_ARGUMENTS: FloatArgument[] = [
     call: (v) => native.estimateTuning(AUDIO, SAMPLE_RATE, 512, 256, v, 12),
   },
   {
-    name: 'tuningToReferenceHz a4',
-    site: 'features/advanced.cpp TuningToReferenceHz a4',
+    name: 'tuningToReferenceHz a4Hz',
+    site: 'features/advanced.cpp TuningToReferenceHz a4Hz',
     control: [440, 432],
     call: (v) => native.tuningToReferenceHz(0.25, v),
   },
   {
-    name: 'referenceHzToTuning a4',
-    site: 'features/advanced.cpp ReferenceHzToTuning a4',
+    name: 'referenceHzToTuning a4Hz',
+    site: 'features/advanced.cpp ReferenceHzToTuning a4Hz',
     control: [440, 432],
     call: (v) => native.referenceHzToTuning(446, v),
   },
@@ -1247,8 +1247,8 @@ describe('the table covers the whole reader population', () => {
  */
 const REQUIRED_FLOAT_ARGUMENTS: FloatArgument[] = [
   {
-    name: 'timeToFrames time',
-    site: 'features/conversion.cpp TimeToFrames time',
+    name: 'timeToFrames timeSec',
+    site: 'features/conversion.cpp TimeToFrames timeSec',
     control: [1, 2],
     call: (v) => native.timeToFrames(v, SAMPLE_RATE, 512),
   },
@@ -1965,7 +1965,7 @@ const BAILOUT_READER_SITES = new Set([
   'sonare_wrap_engine.cpp SetAutomationLane value',
   'addon.cpp MidiParamToCc unitValue',
   'sonare_wrap_features.cpp NoteSegments frameRate',
-  'features/conversion.cpp TimeToFrames time',
+  'features/conversion.cpp TimeToFrames timeSec',
   'analysis/metering.cpp ParseScaleArgs midi',
   'features/advanced.cpp CqtLike fmin',
   'features/signal.cpp TrimSilence topDb',

@@ -96,6 +96,7 @@ Napi::Value SonareWrap::CyclicTempogram(const Napi::CallbackInfo& info) {
   SONARE_NODE_TRY
   if (!RequireFloat32Array(info, 0, "onsetEnvelope must be a Float32Array")) return env.Undefined();
   auto arr = info[0].As<Napi::Float32Array>();
+  // The C entry scans the envelope before it checks these domains, so they are read as integers.
   int sr{};
   if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) {
     return env.Undefined();
@@ -170,7 +171,7 @@ Napi::Value SonareWrap::OnsetEnvelope(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto arr = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   int n_fft{};
   if (!OptionalIntArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft, &n_fft))
     return env.Undefined();
@@ -198,7 +199,7 @@ Napi::Value SonareWrap::OnsetStrengthMulti(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto arr = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   int n_fft{};
   if (!OptionalIntArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft, &n_fft))
     return env.Undefined();
@@ -307,7 +308,7 @@ Napi::Value SonareWrap::NnlsChroma(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto arr = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   float* out = nullptr;
   size_t count = 0;
   int n_frames = 0;
@@ -350,11 +351,11 @@ Napi::Value SonareWrap::Resample(const Napi::CallbackInfo& info) {
 
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   if (!info[1].IsNumber()) {
-    Napi::TypeError::New(env, "srcSr must be an integer").ThrowAsJavaScriptException();
+    Napi::TypeError::New(env, "sampleRate must be an integer").ThrowAsJavaScriptException();
     return env.Undefined();
   }
   if (!info[2].IsNumber()) {
-    Napi::TypeError::New(env, "targetSr must be an integer").ThrowAsJavaScriptException();
+    Napi::TypeError::New(env, "targetSampleRate must be an integer").ThrowAsJavaScriptException();
     return env.Undefined();
   }
 
@@ -362,8 +363,8 @@ Napi::Value SonareWrap::Resample(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int src_sr = node_narrow_int(env, info[1], "srcSr");
-  int target_sr = node_narrow_int(env, info[2], "targetSr");
+  int src_sr = node_sample_rate(info[1], "sampleRate");
+  int target_sr = node_sample_rate(info[2], "targetSampleRate");
 
   std::vector<float> result = sonare::resample_checked(data, length, src_sr, target_sr);
   return Float32ArrayFrom(env, result);

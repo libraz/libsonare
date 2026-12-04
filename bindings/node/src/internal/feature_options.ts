@@ -1,4 +1,4 @@
-import { assertIntegerValue, assertPositiveInteger } from '../validation.js';
+import { assertIntegerType, assertIntegerValue, assertPositiveInteger } from '../validation.js';
 
 /**
  * Option resolvers shared by more than one feature module.
@@ -20,15 +20,12 @@ export function resolvePositiveIntegerOption(
 }
 
 /**
- * {@link resolvePositiveIntegerOption} without the positivity half, for a field
- * whose callee carries no domain at all.
- *
- * A fraction is still refused, because the addon narrowing truncates it onto a
- * value the callee accepts and answers. A `hopLength` of `512.7` would convert
- * at `512` without the caller seeing that change.
+ * An integer option checked by type alone, for a field the addon reads in the
+ * callee's own domain: a fraction or an out-of-domain value is refused there,
+ * in that domain's text.
  */
 export function resolveIntegerOption(name: string, value: unknown, fallback: number): number {
   const resolved = value === undefined ? fallback : value;
-  assertIntegerValue(resolved, name);
+  assertIntegerType(resolved, name);
   return resolved;
 }

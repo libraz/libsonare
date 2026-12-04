@@ -118,6 +118,27 @@ describe('analyze() downbeats and meter options', () => {
       expect(() => analyze(samples, SR, { meterDenominator: 3 })).toThrow();
     });
 
+    it('refuses fractional and out-of-domain integer options with the member domain text', () => {
+      const refuse = (options: Record<string, unknown>, text: RegExp) => {
+        expect(() => analyze(samples, SR, options)).toThrow(RangeError);
+        expect(() => analyze(samples, SR, options)).toThrow(text);
+      };
+      refuse({ nFft: 2048.4 }, /nFft must be an even integer in \[2, 524288\]/);
+      refuse({ meterDenominator: 4.3 }, /meterDenominator must be a power of two in \[1, 32\]/);
+      refuse(
+        { meterCandidateNumerators: [3.4, 4] },
+        /meterCandidateNumerators\[0\] must be an integer in \[2, 32\]/,
+      );
+      refuse(
+        { meterCandidateNumerators: [1] },
+        /meterCandidateNumerators\[0\] must be an integer in \[2, 32\]/,
+      );
+      refuse(
+        { meterCandidateNumerators: [33] },
+        /meterCandidateNumerators\[0\] must be an integer in \[2, 32\]/,
+      );
+    });
+
     it('rejects a non-positive tempoUpdateIntervalBeats', () => {
       expect(() => analyze(samples, SR, { tempoUpdateIntervalBeats: 0 })).toThrow();
     });

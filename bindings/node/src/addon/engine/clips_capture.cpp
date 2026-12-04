@@ -726,20 +726,44 @@ void RealtimeEngineWrap::InstallCaptureBuffers(Napi::Env env,
 // through the channel-array form would make the caller build a full-size JS
 // Float32Array per channel purely to be copied in and dropped, doubling the
 // peak footprint of a long capture.
+namespace {
+
+// Reads and checks the extent arguments; false when a reader refused one. The planes are
+// allocated ahead of the C entry, so the domain is read here.
+bool ReadCaptureExtent(Napi::Env env, const Napi::CallbackInfo& info, int* num_channels,
+                       int64_t* capacity_frames) {
+  if (!RequiredDomainArg<int>(env, info, 0, "numChannels",
+                              sonare_c_detail::kEngineCaptureChannelsDomain, num_channels) ||
+      !RequiredDomainArg<int64_t>(env, info, 1, "capacityFrames",
+                                  sonare_c_detail::kEngineCaptureCapacityFramesDomain,
+                                  capacity_frames)) {
+    return false;
+  }
+  sonare_c_detail::check_capture_samples_fit(*num_channels, *capacity_frames, "numChannels",
+                                             "capacityFrames");
+  return true;
+}
+
+}  // namespace
+
+Napi::Value RealtimeEngineWrap::CheckCaptureBuffer(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+  SONARE_NODE_TRY
+  SONARE_NODE_REQUIRE_OPEN(env, engine_, "RealtimeEngine");
+  int num_channels = 0;
+  int64_t capacity_frames = 0;
+  ReadCaptureExtent(env, info, &num_channels, &capacity_frames);
+  return env.Undefined();
+  SONARE_NODE_CATCH(env)
+}
+
 Napi::Value RealtimeEngineWrap::SetCaptureBufferExtent(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
   SONARE_NODE_TRY
   SONARE_NODE_REQUIRE_OPEN(env, engine_, "RealtimeEngine");
   int num_channels = 0;
   int64_t capacity_frames = 0;
-  // The planes are allocated below, ahead of the C entry, so the domain is read here.
-  if (!RequiredDomainArg<int>(env, info, 0, "numChannels",
-                              sonare_c_detail::kEngineCaptureChannelsDomain, &num_channels) ||
-      !RequiredDomainArg<int64_t>(env, info, 1, "capacityFrames",
-                                  sonare_c_detail::kEngineCaptureCapacityFramesDomain,
-                                  &capacity_frames)) {
-    return env.Undefined();
-  }
+  if (!ReadCaptureExtent(env, info, &num_channels, &capacity_frames)) return env.Undefined();
 
   std::vector<std::vector<float>> buffers(static_cast<size_t>(num_channels));
   // Size each plane in place: constructing one sized plane and copying it per

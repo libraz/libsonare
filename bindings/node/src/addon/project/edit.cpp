@@ -391,7 +391,8 @@ Napi::Value ProjectWrap::AddLoopRecordingTakes(const Napi::CallbackInfo& info) {
   desc.loop_length_ppq = DoubleProperty(obj, "loopLengthPpq", 0.0);
   // The capture's format is a fact about the recording, so neither has a default.
   if (!RequiredIntProperty(env, obj, "audioChannels", &desc.audio_channels) ||
-      !RequiredIntProperty(env, obj, "audioSampleRate", &desc.audio_sample_rate)) {
+      !RequiredDomainValue(env, obj.Get("audioSampleRate"), "audioSampleRate",
+                           sonare::kAudioSampleRateDomain, &desc.audio_sample_rate)) {
     return env.Undefined();
   }
   const std::string partial_tail = StringProperty(obj, "partialTail", "keep");

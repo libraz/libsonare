@@ -11,6 +11,7 @@ import type {
 import type { OptionsOf } from './validation.js';
 import {
   assertAudioInput,
+  assertAudioInputShape,
   assertAudioSamples,
   assertClosedToken,
   assertFiniteScalar,
@@ -234,9 +235,10 @@ export interface BiquadFilterRequest {
 export function biquadFilter(request: BiquadFilterRequest): Float32Array {
   return withEntry('biquadFilter', () => {
     const r = requestOnly<BiquadFilterRequest>('biquadFilter', [request]);
+    assertAudioInputShape(r.samples, r.sampleRate);
     const zeroPhase = r.zeroPhase === undefined ? false : requireBoolean(r.zeroPhase, 'zeroPhase');
-    assertAudioInput(r.samples, r.sampleRate, r);
     assertClosedToken(r.type, BIQUAD_FILTER_TYPES, 'type');
+    assertAudioInput(r.samples, r.sampleRate, r);
     return addon.biquadFilter(
       r.samples,
       r.sampleRate,

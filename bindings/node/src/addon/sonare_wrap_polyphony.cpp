@@ -133,7 +133,7 @@ PolyphonicAnalysisWrap::PolyphonicAnalysisWrap(const Napi::CallbackInfo& info)
     return;
   }
   int sample_rate = 0;
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sample_rate)) return;
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate)) return;
 
   SonarePolyphonicConfig config{};
   if (!ReadPolyphonicConfig(env, info[2], &config)) return;

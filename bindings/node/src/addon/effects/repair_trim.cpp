@@ -93,7 +93,7 @@ Napi::Value SonareWrap::MasteringRepairTrimSilence(const Napi::CallbackInfo& inf
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(), sr);
@@ -133,7 +133,7 @@ Napi::Value SonareWrap::MasteringRepairTrimSilenceStereo(const Napi::CallbackInf
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   float threshold_db = sonare::mastering::repair::kTrimThresholdDefaultDb;
   sonare::mastering::repair::TrimSilenceConfig core_config;
   if (info.Length() >= 4 && info[3].IsObject()) {
@@ -165,7 +165,7 @@ Napi::Value SonareWrap::MasteringRepairDetectTrimRange(const Napi::CallbackInfo&
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   float threshold_db = sonare::mastering::repair::kTrimThresholdDefaultDb;
   sonare::mastering::repair::TrimSilenceConfig core_config;
   const bool has_options = info.Length() >= 3 && info[2].IsObject();
@@ -206,7 +206,7 @@ Napi::Value SonareWrap::MasteringRepairDetectTrimRangeStereo(const Napi::Callbac
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   float threshold_db = sonare::mastering::repair::kTrimThresholdDefaultDb;
   sonare::mastering::repair::TrimSilenceConfig core_config;
   const bool has_options = info.Length() >= 4 && info[3].IsObject();

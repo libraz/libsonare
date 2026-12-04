@@ -1,7 +1,7 @@
 import { entryClass, nameNativeError, refuse, refuseType } from './internal/entry.js';
 import { requireListBudget } from './internal/list_budget.js';
 import {
-  assertStripMetering,
+  assertStripMeteringArgument,
   sceneArgumentJson,
   sceneArgumentRefusal,
 } from './internal/mix_scene.js';
@@ -24,7 +24,7 @@ import type {
 import {
   assertClosedToken,
   assertFloatValue,
-  assertIntegerValue,
+  assertIntegerType,
   assertSampleRate,
   requestObject,
 } from './validation.js';
@@ -180,7 +180,7 @@ function maxBlockSizeOf(value: unknown): number | undefined {
   if (isAbsent(value)) {
     return undefined;
   }
-  assertIntegerValue(value, 'maxBlockSize');
+  assertIntegerType(value, 'maxBlockSize');
   return value;
 }
 
@@ -416,10 +416,11 @@ export class Mixer {
    * Marks the routing graph dirty; call {@link compile} (or process) to rebuild.
    *
    * @returns The new strip's index
-   * @throws If the id is already taken; RangeError when `truePeakOversample` is not 4 or 8 (omit it for the default)
+   * @throws If the id is already taken; TypeError for an undeclared `metering` key; RangeError when
+   *   `truePeakOversample` is not 4 or 8 (omit it for the default)
    */
   addStrip(id: string, metering?: StripMeteringOptions): number {
-    assertStripMetering(metering);
+    assertStripMeteringArgument(metering);
     this.native.addStrip(id, metering);
     return this.stripById(id);
   }

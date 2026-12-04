@@ -191,6 +191,8 @@ Napi::Object RealtimeEngineWrap::Init(Napi::Env env, Napi::Object exports) {
                                                                       napi_default_method),
           InstanceMethod<&RealtimeEngineWrap::SetCaptureBuffer>("setCaptureBuffer",
                                                                 napi_default_method),
+          InstanceMethod<&RealtimeEngineWrap::CheckCaptureBuffer>("checkCaptureBuffer",
+                                                                  napi_default_method),
           InstanceMethod<&RealtimeEngineWrap::ArmCapture>("armCapture", napi_default_method),
           InstanceMethod<&RealtimeEngineWrap::SetCapturePunch>("setCapturePunch",
                                                                napi_default_method),

@@ -57,9 +57,27 @@ function checkedPresetId(id: unknown, argName = 'preset'): VoicePresetId {
   return PRESET_IDS[presetOrdinal(id, argName)] as VoicePresetId;
 }
 
-/** True for the flat config object (as opposed to a nested preset document). */
+/** The top-level keys a preset document declares; an object carrying none of them is a flat config. */
+const PRESET_DOCUMENT_KEYS: readonly string[] = [
+  'schemaVersion',
+  'id',
+  'name',
+  'description',
+  'category',
+  'dsp',
+  'macros',
+];
+
+/**
+ * True for the flat config object (as opposed to a nested preset document): it carries
+ * `retunePitchSemitones`, which the native reader dispatches on, or no preset-document key.
+ */
 function isFlatConfig(config: unknown): config is Record<string, unknown> {
-  return isNonArrayObject(config) && 'retunePitchSemitones' in config;
+  return (
+    isNonArrayObject(config) &&
+    ('retunePitchSemitones' in config ||
+      !Object.keys(config).some((key) => PRESET_DOCUMENT_KEYS.includes(key)))
+  );
 }
 
 let flatReference: RealtimeVoiceChangerConfig | undefined;
@@ -75,7 +93,9 @@ function flatConfigReference(): RealtimeVoiceChangerConfig {
  * field before native sees it.
  */
 function assertFlatConfigFields(config: Record<string, unknown>): void {
-  for (const [key, sample] of Object.entries(flatConfigReference())) {
+  const reference = flatConfigReference();
+  assertDeclaredKeys(config, [...Object.keys(reference), 'retuneGrainSizeSamples'], '');
+  for (const [key, sample] of Object.entries(reference)) {
     const value = config[key];
     if (key === 'retuneGrainSizeSamples') {
       continue;
@@ -104,7 +124,7 @@ function withRetuneGrain(config: Record<string, unknown>): Record<string, unknow
  * The flat config as the addon reads it. Every field but the retune grain is required, as in
  * the native parser.
  *
- * @throws TypeError for a missing or wrong-typed field; RangeError for a `harmonySteps` of
+ * @throws TypeError for a missing, undeclared or wrong-typed field; RangeError for a `harmonySteps` of
  *   another length or a retune grain that is not a multiple of 4 in [4, 8192].
  */
 function nativePodConfig(config: Record<string, unknown>): Record<string, unknown> {

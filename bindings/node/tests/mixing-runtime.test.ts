@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Mixer, mixingScenePreset } from '../src/index.js';
+import { ErrorCode, isSonareError, Mixer, mixingScenePreset } from '../src/index.js';
 import { expectRefusal, present, unknownKeyError } from './_helpers.js';
 
 const BLOCK_SIZE = 8;
@@ -394,6 +394,53 @@ describe('Mixer solo behaviour', () => {
   });
 });
 
+describe('Mixer scene document refusals', () => {
+  const load = (scene: object) => () =>
+    Mixer.fromJson(JSON.stringify(scene), { sampleRate: SAMPLE_RATE, maxBlockSize: BLOCK_SIZE });
+  const expectInvalidFormat = (run: () => unknown, pattern: RegExp): void => {
+    let caught: unknown;
+    try {
+      run();
+    } catch (error) {
+      caught = error;
+    }
+    expect(isSonareError(caught)).toBe(true);
+    expect((caught as { code: number }).code).toBe(ErrorCode.InvalidFormat);
+    expect((caught as Error).message).toMatch(pattern);
+  };
+
+  it('refuses a routing cycle as an invalid document', () => {
+    expectInvalidFormat(
+      load({
+        version: 2,
+        strips: [{ id: 'source' }],
+        buses: [
+          { id: 'a', role: 'aux' },
+          { id: 'b', role: 'aux' },
+          { id: 'master', role: 'master' },
+        ],
+        connections: [
+          { source: 'source', destination: 'a' },
+          { source: 'a', destination: 'b' },
+          { source: 'b', destination: 'a' },
+        ],
+      }),
+      /must not close a routing cycle$/,
+    );
+  });
+
+  it('refuses a strip source layout other than stereo as an invalid document', () => {
+    expectInvalidFormat(
+      load({
+        version: 2,
+        strips: [{ id: 'source', sourceLayout: 'mono' }],
+        buses: [{ id: 'master', role: 'master' }],
+      }),
+      /strips\[0\]\.sourceLayout/,
+    );
+  });
+});
+
 describe('Mixer argument validation', () => {
   let mixer: Mixer;
 
@@ -482,6 +529,23 @@ describe('Mixer argument validation', () => {
     expect(() => mixer.addStrip('wrong-type', { lufs: 'yes' as unknown as boolean })).toThrow(
       /lufs/,
     );
+    expect(mixer.stripCount).toBe(before + 1);
+  });
+
+  it('refuses an undeclared metering key instead of keeping the full default meter', () => {
+    const before = mixer.stripCount;
+    expect(() => mixer.addStrip('y', { measureLUFS: false } as never)).toThrow(
+      new TypeError(
+        'Mixer.addStrip: unknown key metering.measureLUFS (expected enabled, lufs, truePeak, truePeakOversample)',
+      ),
+    );
+    expect(mixer.stripCount).toBe(before);
+    mixer.addStrip('declared', {
+      enabled: true,
+      lufs: false,
+      truePeak: true,
+      truePeakOversample: 8,
+    });
     expect(mixer.stripCount).toBe(before + 1);
   });
 

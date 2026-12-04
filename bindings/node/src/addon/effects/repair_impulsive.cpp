@@ -185,7 +185,7 @@ Napi::Value SonareWrap::MasteringRepairDeclick(const Napi::CallbackInfo& info) {
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(), sr);
@@ -231,7 +231,7 @@ Napi::Value SonareWrap::MasteringRepairDeclickStereo(const Napi::CallbackInfo& i
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   // Library defaults (sonare_c_mastering.h SonareDeclickConfig), applied
   // before any options key overrides a field.
   SonareDeclickConfig config{};
@@ -261,7 +261,7 @@ Napi::Value SonareWrap::MasteringRepairDetectClicks(const Napi::CallbackInfo& in
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   SonareDeclickConfig config = DefaultDeclickConfig();
   const bool has_options = info.Length() >= 3 && info[2].IsObject();
   if (has_options) config = read_declick_config_c(info[2].As<Napi::Object>(), config);
@@ -283,7 +283,7 @@ Napi::Value SonareWrap::MasteringRepairDeclip(const Napi::CallbackInfo& info) {
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(), sr);
@@ -326,7 +326,7 @@ Napi::Value SonareWrap::MasteringRepairDeclipStereo(const Napi::CallbackInfo& in
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   // Library defaults (sonare_c_mastering.h SonareDeclipConfig), applied before
   // any options key overrides a field.
   SonareDeclipConfig config = DefaultDeclipConfig();
@@ -357,7 +357,7 @@ Napi::Value SonareWrap::MasteringRepairDetectClipping(const Napi::CallbackInfo& 
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   SonareDeclipConfig config = DefaultDeclipConfig();
   const bool has_options = info.Length() >= 3 && info[2].IsObject();
   if (has_options) {
@@ -381,7 +381,7 @@ Napi::Value SonareWrap::MasteringRepairDecrackle(const Napi::CallbackInfo& info)
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(), sr);
@@ -423,7 +423,7 @@ Napi::Value SonareWrap::MasteringRepairDecrackleStereo(const Napi::CallbackInfo&
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   // Library defaults (sonare_c_mastering.h SonareDecrackleConfig), applied before
   // any options key overrides a field.
   SonareDecrackleConfig config{};
@@ -453,7 +453,7 @@ Napi::Value SonareWrap::MasteringRepairDetectCrackle(const Napi::CallbackInfo& i
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   SonareDecrackleConfig config = DefaultDecrackleConfig();
   const bool has_options = info.Length() >= 3 && info[2].IsObject();
   if (has_options) config = read_decrackle_config_c(info[2].As<Napi::Object>(), config);

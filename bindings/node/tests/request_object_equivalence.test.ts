@@ -6,8 +6,11 @@
  * - both forms return the same result for non-default values, and for the
  *   required arguments alone (so the two forms share their defaults);
  * - every optional field the row passes moves the positional result when it is
- *   omitted (the control that makes a dropped field visible in the equality);
- * - an invalid value is refused with the same error name and message by both.
+ *   omitted, and the call without it still succeeds (the control that makes a
+ *   dropped field visible in the equality);
+ * - a function-specific invalid value is refused with the same error name and
+ *   message by both, and so is the shared invalid sample rate;
+ * - a progress callback receives the same sequence of calls in both forms.
  *
  * A row marked `requestOnly` covers a function with no positional form: the same
  * checks run on the request form alone.
@@ -122,6 +125,7 @@ const ENV = sonare.onsetStrength(SIG, SR, { nFft: 1024, hopLength: 256 });
 const TG = sonare.tempogram({ onsetEnvelope: ENV, sampleRate: SR, hopLength: 256, winLength: 64 });
 const CHROMA = sonare.chroma(SIG, SR, { nFft: 1024, hopLength: 256 });
 const F0 = new Float32Array(Math.ceil(SIG.length / 256) + 1).fill(220);
+const EMPTY = new Float32Array(0);
 const SMALL = Float32Array.from({ length: 80 }, (_, i) => 0.1 + ((i * 37) % 11) / 11);
 const TAGGED_WAV = sonare.encodeAudio({
   channels: [SIG],
@@ -135,6 +139,9 @@ type Args = Record<string, unknown>;
 /** A progress callback slot; each call gets a fresh recorder in its place. */
 const PROGRESS = Symbol('progress');
 
+/** The invalid sample rate every row with a sample rate is also probed with. */
+const INVALID_SAMPLE_RATE: Args = { sampleRate: 0 };
+
 interface Row {
   name: string;
   fn: (...args: never[]) => unknown;
@@ -146,7 +153,10 @@ interface Row {
   /** Positional order; `?` marks an optional parameter, `...` one spread into the request. */
   params: string;
   values: Args;
-  /** Overrides both forms must refuse with the same error. */
+  /**
+   * Overrides both forms must refuse with the same error. They name a field the
+   * function owns: the shared sample-rate refusal is probed separately.
+   */
   invalid: Args;
   /** Request field name for a positional parameter spelled differently. */
   rename?: Record<string, string>;
@@ -154,7 +164,8 @@ interface Row {
   inert?: Record<string, string>;
   /**
    * Per-field overrides of the values the control drops the field from, for a
-   * field another passed field can mask (a floor that hides a clamp).
+   * field another passed field can mask (a floor that hides a clamp) or whose
+   * default another passed field refuses.
    */
   controlBase?: Record<string, Args>;
   /**
@@ -207,41 +218,13 @@ function requestOf(row: Row, specs: Spec[], values: Args): Args {
   return request;
 }
 
-type Outcome = { value: unknown; progressed: boolean } | { error: string };
-
-function expectBpmResultsAtSignalScale(actual: unknown, expected: unknown): void {
-  const {
-    autocorrelation: actualAcf,
-    tempogram: actualTempo,
-    ...actualEstimate
-  } = actual as sonare.BpmAnalysisResult;
-  const {
-    autocorrelation: expectedAcf,
-    tempogram: expectedTempo,
-    ...expectedEstimate
-  } = expected as sonare.BpmAnalysisResult;
-  expect(actualEstimate).toEqual(expectedEstimate);
-  for (const [observed, reference] of [
-    [actualAcf, expectedAcf],
-    [actualTempo, expectedTempo],
-  ] as const) {
-    expect(observed).toHaveLength(reference.length);
-    let scale = 0;
-    let error = 0;
-    for (let i = 0; i < reference.length; i++) {
-      scale = Math.max(scale, Math.abs(reference[i]), Math.abs(observed[i]));
-      error = Math.max(error, Math.abs(reference[i] - observed[i]));
-    }
-    // Allow float32 roundoff accumulated by the FFT autocorrelation and tempo transform.
-    expect(error).toBeLessThanOrEqual(scale * 16 * 2 ** -23);
-  }
-}
+type Outcome = { value: unknown; progress: unknown[][] } | { error: string };
 
 /** Replace each PROGRESS slot (top level or one level into an object) with a recorder. */
-function materialize(values: Args): { values: Args; progressed: () => boolean } {
-  let calls = 0;
-  const recorder = () => {
-    calls += 1;
+function materialize(values: Args): { values: Args; progress: unknown[][] } {
+  const progress: unknown[][] = [];
+  const recorder = (...args: unknown[]) => {
+    progress.push(args);
   };
   const swap = (value: unknown): unknown => {
     if (value === PROGRESS) {
@@ -257,7 +240,7 @@ function materialize(values: Args): { values: Args; progressed: () => boolean } 
     return value;
   };
   const swapped = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, swap(v)]));
-  return { values: swapped, progressed: () => calls > 0 };
+  return { values: swapped, progress };
 }
 
 async function run(
@@ -266,14 +249,14 @@ async function run(
   values: Args,
   form: 'positional' | 'request',
 ): Promise<Outcome> {
-  const { values: live, progressed } = materialize(values);
+  const { values: live, progress } = materialize(values);
   const call = row.fn as (...args: unknown[]) => unknown;
   try {
     const value =
       form === 'positional' && row.requestOnly !== true
         ? await call(...positionalArgs(specs, live))
         : await call(requestOf(row, specs, live));
-    return { value, progressed: progressed() };
+    return { value, progress };
   } catch (error) {
     return { error: `${(error as Error).name}: ${(error as Error).message}` };
   }
@@ -299,7 +282,19 @@ function fieldsOf(row: Row, specs: Spec[]): Field[] {
       fields.push({ param: spec.name });
     }
   }
-  return fields.filter((field) => !(row.inert && (field.key ?? field.param) in row.inert));
+  // A field that is the only spelling its oneOf group passes is required, and that case
+  // expects its omission to be refused.
+  const passed = new Set(fields.map((field) => field.key ?? field.param));
+  const required = new Set(
+    (row.oneOf ?? []).flatMap((group) => {
+      const given = group.fields.filter((name) => passed.has(name));
+      return given.length === 1 ? given : [];
+    }),
+  );
+  return fields.filter((field) => {
+    const label = field.key ?? field.param;
+    return !(row.inert && label in row.inert) && !required.has(label);
+  });
 }
 
 function without(values: Args, field: Field): Args {
@@ -385,50 +380,54 @@ const ROWS: Row[] = [
     name: 'analyze',
     fn: sonare.analyze,
     params: 'samples sampleRate ...options?',
-    values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, bpmMin: 170 } },
-    invalid: { sampleRate: 0 },
+    values: {
+      samples: SIG,
+      sampleRate: ALT_SR,
+      options: { hopLength: 256, bpmMin: 170, onProgress: PROGRESS },
+    },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'analyzeAsync',
     fn: sonare.analyzeAsync,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, bpmMin: 170 } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'analyzeBpm',
     fn: sonare.analyzeBpm,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, maxCandidates: 1 } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'analyzeDynamics',
     fn: sonare.analyzeDynamics,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, windowSec: 0.2 } },
-    invalid: { sampleRate: 0 },
+    invalid: { windowSec: Number.NaN },
   },
   {
     name: 'analyzeImpulseResponse',
     fn: sonare.analyzeImpulseResponse,
     params: 'samples sampleRate ...options?',
     values: { samples: IR, sampleRate: ALT_SR, options: { nOctaveBands: 3, minDecayDb: 15 } },
-    invalid: { sampleRate: 0 },
+    invalid: { minDecayDb: Number.NaN },
   },
   {
     name: 'analyzeMelody',
     fn: sonare.analyzeMelody,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 128, f0MinHz: 150 } },
-    invalid: { sampleRate: 0 },
+    invalid: { f0MinHz: Number.NaN },
   },
   {
     name: 'analyzeRhythm',
     fn: sonare.analyzeRhythm,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256 } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'analyzeSections',
@@ -439,7 +438,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { hopLength: 1024, minSectionSec: 1, threshold: 1 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
     // A threshold high enough to move the result leaves one section, which no hop or minimum length moves.
     controlBase: {
       hopLength: { options: { hopLength: 1024, minSectionSec: 1 } },
@@ -451,7 +450,7 @@ const ROWS: Row[] = [
     fn: sonare.analyzeTimbre,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, nMfcc: 20 } },
-    invalid: { sampleRate: 0 },
+    invalid: { nMfcc: -1 },
   },
   {
     name: 'transcribe',
@@ -467,7 +466,7 @@ const ROWS: Row[] = [
         referenceHz: 435,
       },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { f0MinHz: Number.NaN },
   },
   {
     name: 'analyzePolyphonic',
@@ -488,7 +487,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { nFft: 1024, hopLength: 256, f0MinHz: 200, maxPolyphony: 1 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { f0MinHz: Number.NaN },
   },
   {
     name: 'detectBoundaries',
@@ -499,7 +498,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { hopLength: 1024, kernelSize: 16, nMfcc: 8, threshold: 0.9 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'chordFunctionalAnalysis',
@@ -518,7 +517,7 @@ const ROWS: Row[] = [
         tuningCents: 0,
       },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { keyRoot: 12 },
     oneOf: [
       {
         fields: ['keyRoot'],
@@ -531,63 +530,63 @@ const ROWS: Row[] = [
     fn: sonare.detectAcoustic,
     params: 'samples sampleRate ...options?',
     values: { samples: IR, sampleRate: ALT_SR, options: { nOctaveBands: 3 } },
-    invalid: { sampleRate: 0 },
+    invalid: { nOctaveBands: -1 },
   },
   {
     name: 'detectBeats',
     fn: sonare.detectBeats,
     params: 'samples sampleRate',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'detectBpm',
     fn: sonare.detectBpm,
     params: 'samples sampleRate',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'detectChords',
     fn: sonare.detectChords,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256 } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'detectDownbeats',
     fn: sonare.detectDownbeats,
     params: 'samples sampleRate',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'detectKey',
     fn: sonare.detectKey,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, useHpss: true } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'detectKeyCandidates',
     fn: sonare.detectKeyCandidates,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, useHpss: true } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'detectOnsets',
     fn: sonare.detectOnsets,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, backtrack: true } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'estimateRoom',
     fn: sonare.estimateRoom,
     params: 'samples sampleRate ...options?',
     values: { samples: IR, sampleRate: ALT_SR, options: { referenceAbsorption: 0.5 } },
-    invalid: { sampleRate: 0 },
+    invalid: { referenceAbsorption: Number.NaN },
   },
   {
     name: 'roomGeometryFromEstimate',
@@ -615,7 +614,7 @@ const ROWS: Row[] = [
       sampleRate: SR,
       options: { wet: 0.3 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { wet: Number.NaN },
   },
   // effects_note_ops.ts
   {
@@ -627,7 +626,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { onsetSample: 2000, offsetSample: 8000, targetOnsetSample: 4000 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { onsetSample: 0.5 },
     oneOf: [
       {
         fields: ['targetOnsetSample', 'targetOnsetSec'],
@@ -644,7 +643,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { onsetSample: 2000, offsetSample: 8000, stretchRatio: 1.5 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { stretchRatio: Number.NaN },
     oneOf: [
       { fields: ['stretchRatio'], error: 'TypeError: noteStretch: stretchRatio must be a number' },
     ],
@@ -655,7 +654,7 @@ const ROWS: Row[] = [
     fn: sonare.harmonic,
     params: 'samples sampleRate',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'median filtering in bins and frames reads no rate' },
   },
   {
@@ -663,7 +662,7 @@ const ROWS: Row[] = [
     fn: sonare.percussive,
     params: 'samples sampleRate',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'median filtering in bins and frames reads no rate' },
   },
   {
@@ -757,7 +756,7 @@ const ROWS: Row[] = [
         nFft: 1024,
       },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { nFft: 1000 },
     oneOf: [{ fields: ['ops'], error: 'TypeError: spectralEdit: ops must be an array' }],
   },
   {
@@ -783,7 +782,7 @@ const ROWS: Row[] = [
       sampleRate: SR,
       options: { pitchSemitones: 2, nFft: 1024, hopLength: 128 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { pitchSemitones: Number.NaN },
     oneOf: [
       {
         fields: ['pitchSemitones'],
@@ -796,7 +795,7 @@ const ROWS: Row[] = [
     fn: sonare.pitchCorrectToMidi,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { currentMidi: 57, targetMidi: 59 } },
-    invalid: { sampleRate: 0 },
+    invalid: { targetMidi: Number.NaN },
     oneOf: [
       {
         fields: ['currentMidi'],
@@ -817,7 +816,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { f0Hz: F0, hopLength: 256, targetMidi: 59, retuneAmount: 0.5 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
     oneOf: [
       {
         fields: ['f0Hz'],
@@ -965,7 +964,7 @@ const ROWS: Row[] = [
       frequencyHz: 2000,
       clickDurationSec: 0.05,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { frequencyHz: Number.NaN },
     defaults: { sampleRate: 22050 },
     oneOf: [{ fields: ['times'], error: 'TypeError: clicks: times must be a Float32Array' }],
   },
@@ -975,7 +974,7 @@ const ROWS: Row[] = [
     requestOnly: true,
     params: 'fminHz? fmaxHz? sampleRate? durationSec? linear?',
     values: { fminHz: 200, fmaxHz: 2000, sampleRate: ALT_SR, durationSec: 0.2, linear: true },
-    invalid: { sampleRate: 0 },
+    invalid: { durationSec: Number.NaN },
     defaults: { sampleRate: 22050 },
   },
   {
@@ -984,7 +983,7 @@ const ROWS: Row[] = [
     requestOnly: true,
     params: 'frequencyHz? sampleRate? durationSec? phase? amplitude?',
     values: { frequencyHz: 330, sampleRate: ALT_SR, durationSec: 0.2, phase: 0.5, amplitude: 0.3 },
-    invalid: { sampleRate: 0 },
+    invalid: { durationSec: Number.NaN },
     defaults: { sampleRate: 22050 },
   },
   {
@@ -1129,28 +1128,28 @@ const ROWS: Row[] = [
     fn: sonare.ebur128LoudnessRangeLu,
     params: 'samples sampleRate ...options?',
     values: { samples: LONG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'lufs',
     fn: sonare.lufs,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'momentaryLufs',
     fn: sonare.momentaryLufs,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'shortTermLufs',
     fn: sonare.shortTermLufs,
     params: 'samples sampleRate ...options?',
     values: { samples: LONG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'lufsMultichannel',
@@ -1158,7 +1157,7 @@ const ROWS: Row[] = [
     requestOnly: true,
     params: 'channels sampleRate',
     values: { channels: [SIG, SIG2], sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { channels: [EMPTY, EMPTY] },
   },
   {
     name: 'lufsSeriesMultichannel',
@@ -1166,7 +1165,7 @@ const ROWS: Row[] = [
     requestOnly: true,
     params: 'channels sampleRate',
     values: { channels: [SIG, SIG2], sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { channels: [EMPTY, EMPTY] },
   },
   // feature_pitch.ts
   {
@@ -1321,7 +1320,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { hopLength: 1024, enableStftBlend: false },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   // feature_rhythm.ts
   {
@@ -1333,7 +1332,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { nFft: 1024, hopLength: 256, nMels: 64 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'onsetStrengthMulti',
@@ -1390,7 +1389,7 @@ const ROWS: Row[] = [
     },
     invalid: { winLength: 0 },
     defaults: { sampleRate: 22050 },
-    controlBase: { norm: { mode: undefined } },
+    controlBase: { norm: { mode: undefined }, winLength: { center: undefined } },
     inert: {
       sampleRate: 'the lag axis is in frames',
       hopLength: 'the lag axis is in frames',
@@ -1442,6 +1441,7 @@ const ROWS: Row[] = [
     },
     invalid: { winLength: 0 },
     defaults: { sampleRate: 22050 },
+    controlBase: { winLength: { center: undefined } },
     inert: {
       sampleRate: 'the frequency axis is in frames',
       hopLength: 'the frequency axis is in frames',
@@ -1660,7 +1660,7 @@ const ROWS: Row[] = [
     fn: sonare.masteringNormalizeLoudness,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { targetLufs: -18, ceilingDbtp: -3 } },
-    invalid: { sampleRate: 0 },
+    invalid: { targetLufs: Number.NaN },
     defaults: { truePeakOversample: 4 },
   },
   {
@@ -1863,14 +1863,14 @@ const ROWS: Row[] = [
     fn: sonare.masteringAssistantSuggest,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { targetLufs: -13 } },
-    invalid: { sampleRate: 0 },
+    invalid: { targetLufs: Number.NaN },
   },
   {
     name: 'masteringAudioProfile',
     fn: sonare.masteringAudioProfile,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { nFft: 1024, hopLength: 256 } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'masteringStreamingPreview',
@@ -1881,7 +1881,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { platforms: [{ name: 'quiet', targetLufs: -24, ceilingDbtp: -3 }] },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { platforms: [{ name: 'quiet', targetLufs: Number.NaN, ceilingDbtp: -3 }] },
   },
   {
     name: 'streamingLoudnessGain',
@@ -1892,28 +1892,28 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { config: { loudness: { targetLufs: -18 } } },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { config: { loudness: { targetLufs: Number.NaN } } },
   },
   {
     name: 'masteringDynamicsCompressor',
     fn: sonare.masteringDynamicsCompressor,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { thresholdDb: -30, ratio: 6 } },
-    invalid: { sampleRate: 0 },
+    invalid: { ratio: Number.NaN },
   },
   {
     name: 'masteringDynamicsGate',
     fn: sonare.masteringDynamicsGate,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { thresholdDb: -20, rangeDb: -30 } },
-    invalid: { sampleRate: 0 },
+    invalid: { thresholdDb: Number.NaN },
   },
   {
     name: 'masteringDynamicsTransientShaper',
     fn: sonare.masteringDynamicsTransientShaper,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { attackGainDb: 6, sustainGainDb: -3 } },
-    invalid: { sampleRate: 0 },
+    invalid: { attackGainDb: Number.NaN },
   },
   {
     name: 'normalize',
@@ -1933,7 +1933,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { key: { root: 9, mode: 'minor' }, retuneAmount: 0.5 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { key: { root: 12, mode: 'minor' } },
   },
   {
     name: 'decomposeStems',
@@ -2073,21 +2073,21 @@ const ROWS: Row[] = [
     fn: sonare.masteringRepairDetectClicks,
     params: 'samples sampleRate ...options?',
     values: { samples: CLICKY, sampleRate: ALT_SR, options: { neighborRatio: 8 } },
-    invalid: { sampleRate: 0 },
+    invalid: { neighborRatio: Number.NaN },
   },
   {
     name: 'masteringRepairDetectClipping',
     fn: sonare.masteringRepairDetectClipping,
     params: 'samples sampleRate ...options?',
     values: { samples: CLIPPED, sampleRate: ALT_SR, options: { clipThresholdDb: -20 } },
-    invalid: { sampleRate: 0 },
+    invalid: { clipThresholdDb: 1 },
   },
   {
     name: 'masteringRepairDetectCrackle',
     fn: sonare.masteringRepairDetectCrackle,
     params: 'samples sampleRate ...options?',
     values: { samples: CLICKY, sampleRate: ALT_SR, options: { threshold: 5 } },
-    invalid: { sampleRate: 0 },
+    invalid: { threshold: Number.NaN },
   },
   {
     name: 'masteringRepairDetectHum',
@@ -2098,35 +2098,35 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { fundamentalHz: 60, searchRangeHz: 5 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { fundamentalHz: Number.NaN },
   },
   {
     name: 'masteringRepairDetectNoiseFloor',
     fn: sonare.masteringRepairDetectNoiseFloor,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { nFft: -1 },
   },
   {
     name: 'masteringRepairDetectReverb',
     fn: sonare.masteringRepairDetectReverb,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { nFft: -1 },
   },
   {
     name: 'masteringRepairDetectTrimRange',
     fn: sonare.masteringRepairDetectTrimRange,
     params: 'samples sampleRate ...options?',
     values: { samples: PADDED, sampleRate: ALT_SR, options: { thresholdDb: -20 } },
-    invalid: { sampleRate: 0 },
+    invalid: { thresholdDb: Number.NaN },
   },
   {
     name: 'masteringRepairDeclick',
     fn: sonare.masteringRepairDeclick,
     params: 'samples sampleRate ...options?',
     values: { samples: CLICKY, sampleRate: ALT_SR, options: { lpcOrder: 4, maxClickSamples: 1 } },
-    invalid: { sampleRate: 0 },
+    invalid: { lpcOrder: -1 },
     inert: { sampleRate: 'clicks are found and refilled in samples' },
     controlBase: { lpcOrder: { options: { lpcOrder: 4 } } },
   },
@@ -2139,7 +2139,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { clipThresholdDb: -20, lpcOrder: 8 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { clipThresholdDb: 1 },
     inert: { sampleRate: 'clipped runs are found and refilled in samples' },
   },
   {
@@ -2147,7 +2147,7 @@ const ROWS: Row[] = [
     fn: sonare.masteringRepairDecrackle,
     params: 'samples sampleRate ...options?',
     values: { samples: CLICKY, sampleRate: ALT_SR, options: { threshold: 5 } },
-    invalid: { sampleRate: 0 },
+    invalid: { threshold: Number.NaN },
     inert: { sampleRate: 'crackle is found in samples' },
   },
   {
@@ -2155,14 +2155,14 @@ const ROWS: Row[] = [
     fn: sonare.masteringRepairDehum,
     params: 'samples sampleRate ...options?',
     values: { samples: HUMMED, sampleRate: ALT_SR, options: { fundamentalHz: 60, harmonics: 2 } },
-    invalid: { sampleRate: 0 },
+    invalid: { fundamentalHz: Number.NaN },
   },
   {
     name: 'masteringRepairDenoiseClassical',
     fn: sonare.masteringRepairDenoiseClassical,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { reductionDb: 20, nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { reductionDb: Number.NaN },
     inert: { sampleRate: 'the STFT runs in bins and frames' },
   },
   {
@@ -2170,7 +2170,7 @@ const ROWS: Row[] = [
     fn: sonare.masteringRepairDereverbClassical,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { t60Sec: 1.2, nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { t60Sec: Number.NaN },
   },
   {
     name: 'masteringRepairDereverbConfigForRoom',
@@ -2197,7 +2197,7 @@ const ROWS: Row[] = [
     fn: sonare.masteringRepairTrimSilence,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { paddingSamples: 300 } },
-    invalid: { sampleRate: 0 },
+    invalid: { paddingSamples: 0.5 },
     inert: { sampleRate: 'the threshold mode counts samples, not seconds' },
   },
   // metering
@@ -2206,7 +2206,7 @@ const ROWS: Row[] = [
     fn: sonare.meteringPeakDb,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'a sample peak reads no rate' },
   },
   {
@@ -2214,7 +2214,7 @@ const ROWS: Row[] = [
     fn: sonare.meteringRmsDb,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'a whole-buffer RMS reads no rate' },
   },
   {
@@ -2222,7 +2222,7 @@ const ROWS: Row[] = [
     fn: sonare.meteringCrestFactorDb,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'a peak-to-RMS ratio reads no rate' },
   },
   {
@@ -2230,7 +2230,7 @@ const ROWS: Row[] = [
     fn: sonare.meteringDcOffset,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'a mean reads no rate' },
   },
   {
@@ -2267,7 +2267,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { thresholdDb: -20, minRegionSamples: 2 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { thresholdDb: Number.NaN },
     inert: { sampleRate: 'clipped regions are counted in samples' },
     defaults: { thresholdDb: 20 * Math.log10(0.999), minRegionSamples: 1 },
   },
@@ -2276,7 +2276,7 @@ const ROWS: Row[] = [
     fn: sonare.meteringDynamicRange,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { windowSec: 0.1, hopSec: 0.05 } },
-    invalid: { sampleRate: 0 },
+    invalid: { windowSec: Number.NaN },
   },
   {
     name: 'meteringStereoCorrelation',
@@ -2284,7 +2284,7 @@ const ROWS: Row[] = [
     requestOnly: true,
     params: 'left right sampleRate ...options?',
     values: { left: SIG, right: SIG2, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { left: EMPTY },
   },
   {
     name: 'meteringStereoWidth',
@@ -2292,7 +2292,7 @@ const ROWS: Row[] = [
     requestOnly: true,
     params: 'left right sampleRate ...options?',
     values: { left: SIG, right: SIG2, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { left: EMPTY },
   },
   {
     name: 'meteringVectorscope',
@@ -2300,7 +2300,7 @@ const ROWS: Row[] = [
     requestOnly: true,
     params: 'left right sampleRate ...options?',
     values: { left: SIG, right: SIG2, sampleRate: ALT_SR, options: { maxPoints: 64 } },
-    invalid: { sampleRate: 0 },
+    invalid: { maxPoints: 0.5 },
   },
   {
     name: 'meteringPhaseScope',
@@ -2308,7 +2308,7 @@ const ROWS: Row[] = [
     requestOnly: true,
     params: 'left right sampleRate ...options?',
     values: { left: SIG, right: SIG2, sampleRate: ALT_SR, options: { maxPoints: 64 } },
-    invalid: { sampleRate: 0 },
+    invalid: { maxPoints: 0.5 },
   },
   {
     name: 'meteringSpectrum',
@@ -2319,14 +2319,14 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { nFft: 1024, applyOctaveSmoothing: true },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { nFft: -1 },
   },
   {
     name: 'meteringSpectrumFrame',
     fn: sonare.meteringSpectrumFrame,
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { startSample: 4096, nFft: 1024 } },
-    invalid: { sampleRate: 0 },
+    invalid: { startSample: 0.5 },
   },
   {
     name: 'waveformPeaks',
@@ -2357,7 +2357,7 @@ const ROWS: Row[] = [
       ],
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { strips: [{ left: SIG, right: SIG2, pan: 2 }] },
   },
   {
     name: 'resample',
@@ -2401,7 +2401,7 @@ const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { pitchSemitones: 3, formantFactor: 1.2 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { formantFactor: Number.NaN },
   },
   {
     name: 'realtimeVoiceChangerRender',
@@ -2409,7 +2409,7 @@ const ROWS: Row[] = [
     requestOnly: true,
     params: 'channels sampleRate config?',
     values: { channels: [SIG, SIG2], sampleRate: ALT_SR, config: 'choirHarmony' },
-    invalid: { sampleRate: 0 },
+    invalid: { config: 'noSuchPreset' },
   },
 ];
 
@@ -2485,13 +2485,13 @@ const SAMPLE_ONE_SHOT_ENTRIES: SampleOneShotEntry[] = [
 const SAMPLE_ONE_SHOT_ORDER_PROBES = [
   {
     name: 'unknown option before out-of-range sampleRate',
-    request: [{ samples: SIG, sampleRate: 0, bogus: true }],
+    request: [{ samples: SIG, ...INVALID_SAMPLE_RATE, bogus: true }],
     positional: [SIG, 0, { bogus: true }],
     expected: 'unknown-key',
   },
   {
     name: 'wrong samples type before out-of-range sampleRate',
-    request: [{ samples: 'not samples', sampleRate: 0 }],
+    request: [{ samples: 'not samples', ...INVALID_SAMPLE_RATE }],
     positional: ['not samples', 0],
     expected: 'samples-type',
   },
@@ -2590,13 +2590,7 @@ describe('request-object equivalence', () => {
       const positional = await run(row, specs, row.values, 'positional');
       expect(positional).not.toHaveProperty('error');
       if (row.requestOnly !== true) {
-        const request = await run(row, specs, row.values, 'request');
-        if (row.name === 'analyzeBpm' && 'value' in request && 'value' in positional) {
-          expect(request.progressed).toBe(positional.progressed);
-          expectBpmResultsAtSignalScale(request.value, positional.value);
-        } else {
-          expect(request).toEqual(positional);
-        }
+        expect(await run(row, specs, row.values, 'request')).toEqual(positional);
       }
     });
 
@@ -2613,29 +2607,44 @@ describe('request-object equivalence', () => {
     // One call per field; a row that measures its tuning rebuilds the constant-Q kernels once.
     it('moves the result for every field it passes', async () => {
       const full = await run(row, specs, row.values, 'positional');
+      expect(full).not.toHaveProperty('error');
       const unmoved: string[] = [];
+      const refusedWhenOmitted: string[] = [];
       for (const field of fieldsOf(row, specs)) {
         const label = field.key ?? field.param;
-        const masked = { ...row.values, ...row.controlBase?.[label] };
-        const base = masked;
+        const base = { ...row.values, ...row.controlBase?.[label] };
         const reference = row.controlBase?.[label]
           ? await run(row, specs, base, 'positional')
           : full;
-        if (
-          isDeepStrictEqual(await run(row, specs, without(base, field), 'positional'), reference)
-        ) {
+        // A refused reference or omission would compare unequal without carrying the field.
+        expect(reference, `${label} control base`).not.toHaveProperty('error');
+        const omitted = await run(row, specs, without(base, field), 'positional');
+        if ('error' in omitted) {
+          refusedWhenOmitted.push(label);
+        } else if (isDeepStrictEqual(omitted, reference)) {
           unmoved.push(label);
         }
       }
+      expect(refusedWhenOmitted.join(', ')).toBe('');
       expect(unmoved.join(', ')).toBe('');
     }, 20_000);
 
     it('refuses an invalid value identically in both forms', async () => {
+      expect(Object.keys(row.invalid)).not.toEqual(Object.keys(INVALID_SAMPLE_RATE));
       const bad = withInvalid(row, specs);
       const positional = await run(row, specs, bad, 'positional');
       expect(positional).toHaveProperty('error');
       expect(await run(row, specs, bad, 'request')).toEqual(positional);
     });
+
+    if (specs.some((spec) => !spec.spread && spec.name === 'sampleRate')) {
+      it('treats the shared invalid sample rate identically in both forms', async () => {
+        const bad = withFields(specs, row.values, INVALID_SAMPLE_RATE);
+        expect(await run(row, specs, bad, 'request')).toEqual(
+          await run(row, specs, bad, 'positional'),
+        );
+      });
+    }
   });
 
   it.each(SAMPLE_ONE_SHOT_ORDER_CASES)(
@@ -2695,43 +2704,43 @@ describe('request-object equivalence', () => {
     {
       name: 'mixStereo strips shape',
       call: dynamicCall(sonare.mixStereo),
-      request: { strips: 'not strips', sampleRate: 0 },
+      request: { strips: 'not strips', ...INVALID_SAMPLE_RATE },
       message: 'mixStereo: strips must be an array',
     },
     {
       name: 'biquadFilter zeroPhase type',
       call: dynamicCall(sonare.biquadFilter),
-      request: { samples: SIG, sampleRate: 0, type: 'lowPass', cutoffHz: 1000, zeroPhase: 'yes' },
+      request: { samples: SIG, sampleRate: SR, type: 'lowPass', cutoffHz: 1000, zeroPhase: 'yes' },
       message: 'biquadFilter: zeroPhase must be a boolean',
     },
     {
       name: 'masterAudioStereo required selector',
       call: dynamicCall(sonare.masterAudioStereo),
-      request: { left: SIG, right: SIG2, sampleRate: 0 },
+      request: { left: SIG, right: SIG2, ...INVALID_SAMPLE_RATE },
       message: 'masterAudioStereo: give preset or overrides',
     },
     {
       name: 'masterAudioStereoAsync required selector',
       call: dynamicCall(sonare.masterAudioStereoAsync),
-      request: { left: SIG, right: SIG2, sampleRate: 0 },
+      request: { left: SIG, right: SIG2, ...INVALID_SAMPLE_RATE },
       message: 'masterAudioStereoAsync: give preset or overrides',
     },
     {
       name: 'masteringRepairApply stages shape',
       call: dynamicCall(sonare.masteringRepairApply),
-      request: { channels: [SIG], sampleRate: 0, stages: 'not stages' },
+      request: { channels: [SIG], ...INVALID_SAMPLE_RATE, stages: 'not stages' },
       message: 'masteringRepairApply: stages must be an array',
     },
     {
       name: 'roomMorphStereo receiverSpacingM type',
       call: dynamicCall(sonare.roomMorphStereo),
-      request: { left: SIG, right: SIG2, sampleRate: 0, receiverSpacingM: 'not a number' },
+      request: { left: SIG, right: SIG2, ...INVALID_SAMPLE_RATE, receiverSpacingM: 'not a number' },
       message: 'roomMorphStereo: receiverSpacingM must be a number',
     },
     {
       name: 'fourierTempogram center type',
       call: dynamicCall(sonare.fourierTempogram),
-      request: { onsetEnvelope: SIG, sampleRate: 0, center: 'yes' },
+      request: { onsetEnvelope: SIG, ...INVALID_SAMPLE_RATE, center: 'yes' },
       message: 'fourierTempogram: center must be a boolean',
     },
     {
@@ -2795,21 +2804,21 @@ describe('request-object equivalence', () => {
     {
       name: 'alignTakeToReference surplus argument',
       call: dynamicCall(sonare.alignTakeToReference),
-      request: { reference: SIG, take: SIG2, sampleRate: 0 },
+      request: { reference: SIG, take: SIG2, ...INVALID_SAMPLE_RATE },
       extra: [true],
       message: 'alignTakeToReference: unexpected argument after the request object',
     },
     {
       name: 'renderPlayback surplus argument',
       call: dynamicCall(sonare.renderPlayback),
-      request: { samples: SIG, sampleRate: 0 },
+      request: { samples: SIG, ...INVALID_SAMPLE_RATE },
       extra: [true],
       message: 'renderPlayback: unexpected argument after the request object',
     },
     {
       name: 'roomMorphStereo surplus argument',
       call: dynamicCall(sonare.roomMorphStereo),
-      request: { left: SIG, right: SIG2, sampleRate: 0 },
+      request: { left: SIG, right: SIG2, ...INVALID_SAMPLE_RATE },
       extra: [true],
       message: 'roomMorphStereo: unexpected argument after the request object',
     },
@@ -2839,4 +2848,58 @@ it('stft returns the same phase plane through the request and positional forms',
   expect(request).toEqual(positional);
   expect(request.phase?.data).toBeInstanceOf(Float32Array);
   expect(request.phase?.rows).toBeGreaterThan(0);
+});
+
+describe('the async entries carry no progress callback, in either form', () => {
+  const callback = () => undefined;
+  const refusal = async (run: () => Promise<unknown>): Promise<string> => {
+    try {
+      await run();
+    } catch (error) {
+      return `${(error as Error).name}: ${(error as Error).message}`;
+    }
+    return 'resolved';
+  };
+
+  it('analyzeAsync refuses onProgress as an unknown key through both forms', async () => {
+    const positional = await refusal(() =>
+      sonare.analyzeAsync(SIG, ALT_SR, { onProgress: callback } as never),
+    );
+    const request = await refusal(() =>
+      sonare.analyzeAsync({ samples: SIG, sampleRate: ALT_SR, onProgress: callback } as never),
+    );
+    // Each form lists its own declared keys; the request form also declares samples and sampleRate.
+    expect(positional).toMatch(/^TypeError: analyzeAsync: unknown key onProgress \(expected /);
+    expect(request).toMatch(/^TypeError: analyzeAsync: unknown key onProgress \(expected /);
+  });
+
+  it('masterAudioAsync refuses onProgress as an unknown key through both forms', async () => {
+    const options = { preset: 'speech', onProgress: callback } as never;
+    const positional = await refusal(() => sonare.masterAudioAsync(SIG, ALT_SR, options));
+    const request = await refusal(() =>
+      sonare.masterAudioAsync({
+        samples: SIG,
+        sampleRate: ALT_SR,
+        preset: 'speech',
+        onProgress: callback,
+      } as never),
+    );
+    // Each form lists its own declared keys; the request form also declares samples and sampleRate.
+    expect(positional).toMatch(/^TypeError: masterAudioAsync: unknown key onProgress \(expected /);
+    expect(request).toMatch(/^TypeError: masterAudioAsync: unknown key onProgress \(expected /);
+  });
+
+  it('masterAudioStereoAsync refuses onProgress', async () => {
+    expect(
+      await refusal(() =>
+        sonare.masterAudioStereoAsync({
+          left: SIG,
+          right: SIG,
+          sampleRate: ALT_SR,
+          preset: 'speech',
+          onProgress: callback,
+        } as never),
+      ),
+    ).toMatch(/^TypeError: /);
+  });
 });

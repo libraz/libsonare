@@ -112,6 +112,8 @@ class RealtimeEngineWrap : public Napi::ObjectWrap<RealtimeEngineWrap> {
   Napi::Value SetCaptureBuffer(const Napi::CallbackInfo& info);
   // The (numChannels, capacityFrames) arity of setCaptureBuffer().
   Napi::Value SetCaptureBufferExtent(const Napi::CallbackInfo& info);
+  // Refuses an extent setCaptureBuffer() would refuse, applying nothing.
+  Napi::Value CheckCaptureBuffer(const Napi::CallbackInfo& info);
   // Take ownership of freshly built capture planes and publish pointers into
   // them to the engine. Shared by both setCaptureBuffer() arities so the
   // pointer table can never be rebuilt from storage the addon does not own.

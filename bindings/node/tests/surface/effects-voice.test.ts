@@ -359,8 +359,9 @@ describe('voice changer surface', () => {
       const config = { ...realtimeVoiceChangerPresetConfig('neutralMonitor'), [key]: value };
       const a = changer();
       try {
+        // A key the flat config does not declare is a wrong shape.
         expect(caught(() => a.setConfig(config as RealtimeVoiceChangerConfig)).name).toBe(
-          'RangeError',
+          'TypeError',
         );
       } finally {
         a.destroy();

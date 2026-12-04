@@ -68,6 +68,7 @@ import {
   assertFloatFields,
   assertFloatValue,
   assertInt32,
+  assertIntegerType,
   assertPitchClass,
   assertU32,
   requestOnly,
@@ -113,8 +114,8 @@ function checkedPlacement(
 /**
  * Checks the public room options before the addon reads them: `source` /
  * `listener` and `mode` are validated, and an explicit 0 on a zero-means-default
- * field is refused. Fractional `seed` / `nOctaveBands` are refused before the addon
- * narrows them onto that zero.
+ * field is refused. A fractional `seed` is refused before the addon narrows it onto
+ * that zero; `nOctaveBands` is refused in its own domain natively.
  */
 function nativeRoomOptions(options: object): Record<string, unknown> {
   const given = options as Record<string, unknown>;
@@ -139,10 +140,6 @@ function nativeRoomOptions(options: object): Record<string, unknown> {
   const seed = read('seed');
   if (seed !== undefined) {
     assertU32(seed, 'seed');
-  }
-  const nOctaveBands = read('nOctaveBands');
-  if (nOctaveBands !== undefined) {
-    assertInt32(nOctaveBands, 'nOctaveBands');
   }
   for (const name of ['source', 'listener'] as const) {
     const placement = checkedPlacement(name, given[name]);
@@ -929,7 +926,7 @@ export function synthesizeRir(request: SynthesizeRirRequest): RirResult;
 export function synthesizeRir(...args: unknown[]): RirResult {
   return withEntry('synthesizeRir', () => {
     const r = requestOnly<SynthesizeRirRequest>('synthesizeRir', args);
-    assertInt32(r.sampleRate, 'sampleRate');
+    assertIntegerType(r.sampleRate, 'sampleRate');
     return addon.synthesizeRir(nativeRoomOptions(r));
   });
 }

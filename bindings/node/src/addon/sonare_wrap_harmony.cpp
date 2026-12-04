@@ -16,6 +16,7 @@
 #include "analysis/onset_analyzer.h"
 #include "analysis/timbre_analyzer.h"
 #include "core/audio.h"
+#include "core/spectrum.h"
 #include "sonare_wrap.h"
 #include "sonare_wrap_analysis_input.h"
 #include "sonare_wrap_key_options.h"
@@ -134,7 +135,8 @@ Napi::Value SonareWrap::DetectChords(const Napi::CallbackInfo& info) {
                        &use_triads_only))
     return env.Undefined();
   int n_fft{};
-  if (!OptionalIntArg(env, info, 6, "nFft", sonare::constants::kDefaultNFft, &n_fft)) {
+  if (!OptionalFormedArg(env, info, 6, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kStftNFftDomain, IntegerForm::kEven, &n_fft)) {
     return env.Undefined();
   }
   int hop_length{};
@@ -226,7 +228,7 @@ Napi::Value SonareWrap::FunctionalAnalysis(const Napi::CallbackInfo& info) {
                                   ? SONARE_MODE_MAJOR
                                   : node_mode_from_value(info[2], "keyMode");
   int sample_rate{};
-  if (!RequiredIntArg(env, info, 3, "sampleRate", &sample_rate)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 3, "sampleRate", &sample_rate)) return env.Undefined();
   float min_duration{};
   if (!OptionalFloatArg(env, info, 4, "minDuration", 0.3f, &min_duration)) return env.Undefined();
   float smoothing_window{};
@@ -240,7 +242,8 @@ Napi::Value SonareWrap::FunctionalAnalysis(const Napi::CallbackInfo& info) {
                        &use_triads_only))
     return env.Undefined();
   int n_fft{};
-  if (!OptionalIntArg(env, info, 8, "nFft", sonare::constants::kDefaultNFft, &n_fft)) {
+  if (!OptionalFormedArg(env, info, 8, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kStftNFftDomain, IntegerForm::kEven, &n_fft)) {
     return env.Undefined();
   }
   int hop_length{};

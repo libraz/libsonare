@@ -27,7 +27,7 @@ PlaybackLoudnessMeterWrap::PlaybackLoudnessMeterWrap(const Napi::CallbackInfo& i
   int channels = 0;
   int sample_rate = 0;
   if (!sonare_node::RequiredIntArg(env, info, 0, "numChannels", &channels) ||
-      !sonare_node::RequiredIntArg(env, info, 1, "sampleRate", &sample_rate)) {
+      !sonare_node::RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate)) {
     return;
   }
   sonare_node::ThrowIfError(env,

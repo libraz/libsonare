@@ -463,8 +463,7 @@ inline std::vector<int> IntVectorFromValue(const Napi::Value& value, const char*
 bool ValidateMatrixDims(Napi::Env env, int rows, int cols, size_t length);
 /// @brief Name of a pitch class the library wrote; an ordinal outside [0, 12) is InvalidFormat.
 const char* PitchClassNameLocal(Napi::Env env, SonarePitchClass pc);
-/// @brief Resolves a pitch class given as an ordinal in [0, 12) or as its name ("C", "C#", ...,
-/// "B").
+/// @brief Resolves a pitch class given as an integer ordinal in [0, 11]; names are refused.
 SonarePitchClass PitchClassFromValue(const Napi::Value& value, const char* what);
 const char* ModeNameLocal(SonareMode mode);
 const char* ChordQualityName(SonareChordQuality quality);

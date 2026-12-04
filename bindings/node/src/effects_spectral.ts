@@ -13,7 +13,7 @@ import type { SpectralEditOptions, SpectralRegionOp } from './types.js';
 import {
   assertAudioInput,
   assertClosedToken,
-  assertInt32,
+  assertIntegerType,
   resolveSampleBound,
   sampleOneShot,
 } from './validation.js';
@@ -102,7 +102,7 @@ export function spectralEdit(...args: unknown[]): Float32Array {
     for (const field of ['nFft', 'hopLength', 'healRadiusFrames'] as const) {
       const value = requestOptions[field];
       if (value !== undefined) {
-        assertInt32(value, field);
+        assertIntegerType(value, field);
       }
     }
     if (Array.isArray(ops)) {

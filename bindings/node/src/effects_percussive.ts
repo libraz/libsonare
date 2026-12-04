@@ -9,13 +9,7 @@ import { withRespelled } from './internal/respell.js';
 import { addon } from './native.js';
 import type { PercussiveEvent, PercussiveEventInput } from './types.js';
 import type { OptionsOf } from './validation.js';
-import {
-  assertAudioInput,
-  assertBoundedInteger,
-  assertInt32,
-  C_INT_MAX,
-  sampleOneShot,
-} from './validation.js';
+import { assertAudioInput, assertBoundedInteger, C_INT_MAX, sampleOneShot } from './validation.js';
 
 function percussiveRequest<
   R extends { samples: Float32Array | readonly number[]; sampleRate: number },
@@ -24,13 +18,13 @@ function percussiveRequest<
 }
 
 /**
- * Check the separation an extracted or rendered event set is measured against
- * before the addon narrows it. Every field defaults at 0 here, so a value that
- * wrapped to 0 would select the default and report success, and an explicit 0
- * is refused for the same reason.
+ * Refuse an explicit 0 in the separation an extracted or rendered event set is
+ * measured against: every field defaults at 0 here, so a 0 would select the
+ * default and report success. The addon reads every other value against the
+ * field's own domain.
  *
- * Either refusal is an argument refusal, a `RangeError`, as the WASM reader
- * raises it and Python raises `SonareValueError`.
+ * The refusal is an argument refusal, a `RangeError`, as the WASM reader raises
+ * it and Python raises `SonareValueError`.
  */
 function assertPercussiveSeparation(options: PercussiveSeparationOptions): void {
   const fields = ['nFft', 'hopLength', 'hpssKernelHarmonic', 'hpssKernelPercussive'] as const;
@@ -39,7 +33,6 @@ function assertPercussiveSeparation(options: PercussiveSeparationOptions): void 
     if (value === undefined) {
       continue;
     }
-    assertInt32(value, field);
     if (value === 0) {
       throw refuse(`${field} must not be 0; omit it for the library value`);
     }
@@ -185,10 +178,9 @@ function refuseZeroDefaults<T extends object>(
  * @returns One {@link PercussiveEvent} per detected hit, in time order. Audio in
  *   which nothing was detected returns an empty array rather than throwing.
  * @throws {RangeError} `samples` is empty or holds a non-finite sample,
- *   `sampleRate` is out of the supported range, or a separation field,
- *   `onsetWait`, `onsetDelta` or `maxEventMs` is an explicit 0.
- * @throws {SonareError} A separation field is not an
- *   integer within the signed 32-bit range, the framing breaks constant
+ *   `sampleRate` is out of the supported range, a separation field,
+ *   `onsetWait`, `onsetDelta` or `maxEventMs` is an explicit 0, a separation
+ *   field is not an integer in its domain, the framing breaks constant
  *   overlap-add, `maxEventMs` is not positive and finite, or
  *   `minPercussiveRatio` is outside `[0, 1]`.
  *
@@ -260,12 +252,11 @@ export function extractPercussiveEvents(...args: unknown[]): PercussiveEvent[] {
  * @throws {TypeError} `events` is not an array, or one of its entries is not a
  *   plain object.
  * @throws {RangeError} `samples` is empty or holds a non-finite sample,
- *   `sampleRate` is out of the supported range, or a separation field is an
- *   explicit 0.
- * @throws {SonareError} A separation field is not an integer
- *   within the signed 32-bit range, an event's span is empty, reversed or
- *   outside the audio, two source spans overlap, a `gainDb` is not finite, the
- *   framing breaks constant overlap-add, or `fadeMs` is not positive and finite.
+ *   `sampleRate` is out of the supported range, a separation field is an
+ *   explicit 0 or not an integer in its domain, an event's span is empty,
+ *   reversed or outside the audio, two source spans overlap, a `gainDb` is not
+ *   finite, the framing breaks constant overlap-add, or `fadeMs` is not
+ *   positive and finite.
  *
  * @example
  * ```ts

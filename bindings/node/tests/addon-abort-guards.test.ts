@@ -237,7 +237,7 @@ describe('frame conversion geometry', () => {
     for (const convert of [addon.framesToSamples, addon.samplesToFrames]) {
       const invalid = () => convert(16, 0, 0);
       expect(invalid).toThrow(RangeError);
-      expect(invalid).toThrow('hop_length must be an integer in [1, 2147483647]');
+      expect(invalid).toThrow('hopLength must be an integer in [1, 2147483647]');
       expect(convert(0, 1, 0)).toBe(0);
     }
   });
@@ -894,6 +894,7 @@ describe('the hostile-input matrix leaves the process alive', () => {
         swallow(() => e.setCaptureTiming('64', '0', '128', 1));
         swallow(() => e.setInputMonitor(1, '0.5'));
         swallow(() => e.setCaptureBuffer('2', '1024'));
+        swallow(() => e.checkCaptureBuffer('2', '1024'));
         // Transport, parameter and MIDI arguments. The MIDI rows use two
         // out-of-byte-range values in a row on purpose: the second reader's
         // throw landing on the first one's pending exception is the abort.

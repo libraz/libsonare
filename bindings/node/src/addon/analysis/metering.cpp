@@ -11,6 +11,7 @@
 #include "c_api/sonare_c_internal.h"
 #include "core/audio.h"
 #include "editing/pitch_editor/scale_quantizer.h"
+#include "metering/basic.h"
 #include "metering/clipping.h"
 #include "metering/waveform.h"
 #include "sonare_wrap.h"
@@ -75,7 +76,7 @@ Napi::Value SonareWrap::Lufs(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
 
   SonareLufsResult lufs{};
   SonareError err = sonare_lufs(sonare_node::ElementData(typed), typed.ElementLength(), sr, &lufs);
@@ -101,7 +102,7 @@ Napi::Value SonareWrap::MomentaryLufs(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
 
   float* out = nullptr;
   size_t count = 0;
@@ -121,7 +122,7 @@ Napi::Value SonareWrap::ShortTermLufs(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
 
   float* out = nullptr;
   size_t count = 0;
@@ -146,7 +147,8 @@ Napi::Value SonareWrap::LufsInterleaved(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   int sr{};
-  if (!OptionalIntArg(env, info, 2, "sampleRate", sonare::constants::kDefaultSampleRate, &sr))
+  if (!OptionalSampleRateArg(env, info, 2, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sr))
     return env.Undefined();
   if (typed.ElementLength() % static_cast<size_t>(channels) != 0) {
     Napi::RangeError::New(env, "interleaved length must be a multiple of channels")
@@ -185,7 +187,8 @@ Napi::Value SonareWrap::LufsSeriesInterleaved(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   int sr{};
-  if (!OptionalIntArg(env, info, 2, "sampleRate", sonare::constants::kDefaultSampleRate, &sr))
+  if (!OptionalSampleRateArg(env, info, 2, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sr))
     return env.Undefined();
   if (typed.ElementLength() % static_cast<size_t>(channels) != 0) {
     Napi::RangeError::New(env, "interleaved length must be a multiple of channels")
@@ -219,7 +222,7 @@ Napi::Value SonareWrap::Ebur128LoudnessRangeLu(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
 
   float out_lra = 0.0f;
   SonareError err = sonare_ebur128_loudness_range_lu(sonare_node::ElementData(typed),
@@ -242,7 +245,7 @@ Napi::Value MeteringScalar(const Napi::CallbackInfo& info, MeteringScalarFn fn) 
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   float out_value = 0.0f;
   SonareError err = fn(sonare_node::ElementData(typed), typed.ElementLength(), sr, &out_value);
   if (err != SONARE_OK) {
@@ -274,13 +277,17 @@ Napi::Value SonareWrap::MeteringSilenceRatio(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto samples = info[0].As<Napi::Float32Array>();
   int sample_rate{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
   float threshold_db{};
   if (!OptionalFloatArg(env, info, 2, "thresholdDb", -45.0f, &threshold_db)) return env.Undefined();
   int frame_length{};
-  if (!OptionalIntArg(env, info, 3, "frameLength", 1024, &frame_length)) return env.Undefined();
+  if (!OptionalDomainArg(env, info, 3, "frameLength", 1024,
+                         sonare::metering::kSilenceRatioFrameLengthDomain, &frame_length))
+    return env.Undefined();
   int hop_length{};
-  if (!OptionalIntArg(env, info, 4, "hopLength", 256, &hop_length)) return env.Undefined();
+  if (!OptionalDomainArg(env, info, 4, "hopLength", 256,
+                         sonare::metering::kSilenceRatioHopLengthDomain, &hop_length))
+    return env.Undefined();
   float ratio = 0.0f;
   const SonareError err =
       sonare_metering_silence_ratio(sonare_node::ElementData(samples), samples.ElementLength(),
@@ -313,7 +320,7 @@ Napi::Value SonareWrap::MeteringTruePeakDb(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   int oversample{};
   if (!OptionalIntArg(env, info, 2, "oversampleFactor", 4, &oversample)) return env.Undefined();
   float out_value = 0.0f;
@@ -333,7 +340,7 @@ Napi::Value SonareWrap::MeteringDetectClipping(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   float threshold{};
   // Absent is the C ABI's NaN, the library's clip level; a written NaN is refused.
   if (!OptionalDomainArg(env, info, 2, "thresholdDb", std::numeric_limits<float>::quiet_NaN(),
@@ -382,7 +389,7 @@ Napi::Value SonareWrap::MeteringDynamicRange(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   float window_sec{};
   if (!RequiredFloatValue(env, info[2], "windowSec", &window_sec)) return env.Undefined();
   float hop_sec{};
@@ -530,7 +537,7 @@ Napi::Value StereoScalar(const Napi::CallbackInfo& info, StereoScalarFn fn) {
     return env.Undefined();
   }
   int sr{};
-  if (!RequiredIntArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
   float out_value = 0.0f;
   SonareError err = fn(sonare_node::ElementData(left), sonare_node::ElementData(right),
                        left.ElementLength(), sr, &out_value);
@@ -570,7 +577,8 @@ Napi::Value SonareWrap::MeteringVectorscope(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   int sr{};
-  if (!OptionalIntArg(env, info, 2, "sampleRate", sonare::constants::kDefaultSampleRate, &sr))
+  if (!OptionalSampleRateArg(env, info, 2, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sr))
     return env.Undefined();
   size_t max_points = 0;
   if (!OptionalSizeTArg(env, info, 3, "maxPoints", 0, &max_points)) return env.Undefined();
@@ -609,7 +617,8 @@ Napi::Value SonareWrap::MeteringPhaseScope(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   int sr{};
-  if (!OptionalIntArg(env, info, 2, "sampleRate", sonare::constants::kDefaultSampleRate, &sr))
+  if (!OptionalSampleRateArg(env, info, 2, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sr))
     return env.Undefined();
   size_t max_points = 0;
   if (!OptionalSizeTArg(env, info, 3, "maxPoints", 0, &max_points)) return env.Undefined();
@@ -650,7 +659,7 @@ Napi::Value SonareWrap::MeteringSpectrum(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   int n_fft = 0;
   int smooth = 0;
   int octave = 0;
@@ -658,9 +667,11 @@ Napi::Value SonareWrap::MeteringSpectrum(const Napi::CallbackInfo& info) {
   float db_amin = 0.0f;
   if (info.Length() >= 3 && info[2].IsObject()) {
     Napi::Object opts = info[2].As<Napi::Object>();
-    n_fft = IntProperty(opts, "nFft", kZeroIsSentinel);
+    n_fft = FormedProperty(opts, "nFft", kZeroIsSentinel, sonare_c_detail::kSpectrumNFftDomain,
+                           IntegerForm::kPowerOfTwo);
     smooth = BoolProperty(opts, "applyOctaveSmoothing", false) ? 1 : 0;
-    octave = IntProperty(opts, "octaveFraction", kZeroIsSentinel);
+    octave = DomainProperty<int>(opts, "octaveFraction", kZeroIsSentinel,
+                                 sonare_c_detail::kSpectrumOctaveFractionDomain);
     db_ref = DomainFloatProperty(opts, "dbRef", 0.0f);
     db_amin = DomainFloatProperty(opts, "dbAmin", 0.0f);
   }
@@ -682,7 +693,8 @@ Napi::Value SonareWrap::MeteringSpectrumFrame(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!OptionalIntArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate, &sr))
+  if (!OptionalSampleRateArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sr))
     return env.Undefined();
   size_t frame_offset = 0;
   if (!OptionalSizeTArg(env, info, 2, "frameOffset", 0, &frame_offset)) return env.Undefined();
@@ -693,9 +705,11 @@ Napi::Value SonareWrap::MeteringSpectrumFrame(const Napi::CallbackInfo& info) {
   float db_amin = 0.0f;
   if (info.Length() >= 4 && info[3].IsObject()) {
     Napi::Object opts = info[3].As<Napi::Object>();
-    n_fft = IntProperty(opts, "nFft", kZeroIsSentinel);
+    n_fft = FormedProperty(opts, "nFft", kZeroIsSentinel, sonare_c_detail::kSpectrumNFftDomain,
+                           IntegerForm::kPowerOfTwo);
     smooth = BoolProperty(opts, "applyOctaveSmoothing", false) ? 1 : 0;
-    octave = IntProperty(opts, "octaveFraction", kZeroIsSentinel);
+    octave = DomainProperty<int>(opts, "octaveFraction", kZeroIsSentinel,
+                                 sonare_c_detail::kSpectrumOctaveFractionDomain);
     db_ref = DomainFloatProperty(opts, "dbRef", 0.0f);
     db_amin = DomainFloatProperty(opts, "dbAmin", 0.0f);
   }
@@ -798,9 +812,13 @@ Napi::Value SonareWrap::SilenceRatioInstance(const Napi::CallbackInfo& info) {
   float threshold_db{};
   if (!OptionalFloatArg(env, info, 0, "thresholdDb", -45.0f, &threshold_db)) return env.Undefined();
   int frame_length{};
-  if (!OptionalIntArg(env, info, 1, "frameLength", 1024, &frame_length)) return env.Undefined();
+  if (!OptionalDomainArg(env, info, 1, "frameLength", 1024,
+                         sonare::metering::kSilenceRatioFrameLengthDomain, &frame_length))
+    return env.Undefined();
   int hop_length{};
-  if (!OptionalIntArg(env, info, 2, "hopLength", 256, &hop_length)) return env.Undefined();
+  if (!OptionalDomainArg(env, info, 2, "hopLength", 256,
+                         sonare::metering::kSilenceRatioHopLengthDomain, &hop_length))
+    return env.Undefined();
   float ratio = 0.0f;
   const SonareError err =
       sonare_audio_silence_ratio(audio_, threshold_db, frame_length, hop_length, &ratio);
@@ -933,9 +951,11 @@ Napi::Value SonareWrap::SpectrumInstance(const Napi::CallbackInfo& info) {
   float db_amin = 0.0f;
   if (info.Length() >= 1 && info[0].IsObject()) {
     Napi::Object opts = info[0].As<Napi::Object>();
-    n_fft = IntProperty(opts, "nFft", kZeroIsSentinel);
+    n_fft = FormedProperty(opts, "nFft", kZeroIsSentinel, sonare_c_detail::kSpectrumNFftDomain,
+                           IntegerForm::kPowerOfTwo);
     smooth = BoolProperty(opts, "applyOctaveSmoothing", false) ? 1 : 0;
-    octave = IntProperty(opts, "octaveFraction", kZeroIsSentinel);
+    octave = DomainProperty<int>(opts, "octaveFraction", kZeroIsSentinel,
+                                 sonare_c_detail::kSpectrumOctaveFractionDomain);
     db_ref = DomainFloatProperty(opts, "dbRef", 0.0f);
     db_amin = DomainFloatProperty(opts, "dbAmin", 0.0f);
   }
@@ -966,9 +986,11 @@ Napi::Value SonareWrap::SpectrumFrameInstance(const Napi::CallbackInfo& info) {
   float db_amin = 0.0f;
   if (info.Length() >= 2 && info[1].IsObject()) {
     Napi::Object opts = info[1].As<Napi::Object>();
-    n_fft = IntProperty(opts, "nFft", kZeroIsSentinel);
+    n_fft = FormedProperty(opts, "nFft", kZeroIsSentinel, sonare_c_detail::kSpectrumNFftDomain,
+                           IntegerForm::kPowerOfTwo);
     smooth = BoolProperty(opts, "applyOctaveSmoothing", false) ? 1 : 0;
-    octave = IntProperty(opts, "octaveFraction", kZeroIsSentinel);
+    octave = DomainProperty<int>(opts, "octaveFraction", kZeroIsSentinel,
+                                 sonare_c_detail::kSpectrumOctaveFractionDomain);
     db_ref = DomainFloatProperty(opts, "dbRef", 0.0f);
     db_amin = DomainFloatProperty(opts, "dbAmin", 0.0f);
   }
@@ -1007,7 +1029,9 @@ Napi::Value SonareWrap::WaveformPeaks(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
   int channels{};
-  if (!RequiredIntArg(env, info, 1, "channels", &channels)) return env.Undefined();
+  if (!RequiredDomainArg(env, info, 1, "channels", sonare_c_detail::kInterleavedChannelsDomain,
+                         &channels))
+    return env.Undefined();
   int64_t samples_per_bucket_value{};
   if (!RequiredDomainArg(env, info, 2, "samplesPerBucket",
                          sonare::metering::kSamplesPerBucketDomain, &samples_per_bucket_value)) {
@@ -1037,7 +1061,9 @@ Napi::Value SonareWrap::WaveformPeakPyramid(const Napi::CallbackInfo& info) {
   SONARE_NODE_TRY
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   int channels{};
-  if (!RequiredIntArg(env, info, 1, "channels", &channels)) return env.Undefined();
+  if (!RequiredDomainArg(env, info, 1, "channels", sonare_c_detail::kInterleavedChannelsDomain,
+                         &channels))
+    return env.Undefined();
   if (!info[2].IsArray()) {
     Napi::TypeError::New(env, "levels must be an array").ThrowAsJavaScriptException();
     return env.Undefined();

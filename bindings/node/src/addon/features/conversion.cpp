@@ -123,7 +123,7 @@ Napi::Value SonareWrap::TimeToFrames(const Napi::CallbackInfo& info) {
 
   SONARE_NODE_TRY
   float time{};
-  if (!RequiredFloatArg(env, info, 0, "time", &time)) return env.Undefined();
+  if (!RequiredFloatArg(env, info, 0, "timeSec", &time)) return env.Undefined();
   int sr{};
   if (!RequiredDomainArg(env, info, 1, "sampleRate", sonare::kFrameTimeSampleRateDomain, &sr)) {
     return env.Undefined();
@@ -143,9 +143,14 @@ Napi::Value SonareWrap::FramesToSamples(const Napi::CallbackInfo& info) {
   int frames{};
   if (!RequiredIntArg(env, info, 0, "frames", &frames)) return env.Undefined();
   int hop{};
-  if (!RequiredIntArg(env, info, 1, "hopLength", &hop)) return env.Undefined();
+  if (!RequiredDomainArg(env, info, 1, "hopLength", sonare::kFrameTimeHopDomain, &hop)) {
+    return env.Undefined();
+  }
   int n_fft{};
-  if (!OptionalIntArg(env, info, 2, "nFft", 0, &n_fft)) return env.Undefined();
+  if (!OptionalDomainArg(env, info, 2, "nFft", kZeroIsSentinel, sonare::kFrameSampleFftDomain,
+                         &n_fft)) {
+    return env.Undefined();
+  }
   const int result = sonare_frames_to_samples(frames, hop, n_fft);
   const SonareError error = sonare_last_error_code();
   if (error != SONARE_OK) {
@@ -162,9 +167,14 @@ Napi::Value SonareWrap::SamplesToFrames(const Napi::CallbackInfo& info) {
   int samples{};
   if (!RequiredIntArg(env, info, 0, "samples", &samples)) return env.Undefined();
   int hop{};
-  if (!RequiredIntArg(env, info, 1, "hopLength", &hop)) return env.Undefined();
+  if (!RequiredDomainArg(env, info, 1, "hopLength", sonare::kFrameTimeHopDomain, &hop)) {
+    return env.Undefined();
+  }
   int n_fft{};
-  if (!OptionalIntArg(env, info, 2, "nFft", 0, &n_fft)) return env.Undefined();
+  if (!OptionalDomainArg(env, info, 2, "nFft", kZeroIsSentinel, sonare::kFrameSampleFftDomain,
+                         &n_fft)) {
+    return env.Undefined();
+  }
   const int result = sonare_samples_to_frames(samples, hop, n_fft);
   const SonareError error = sonare_last_error_code();
   if (error != SONARE_OK) {

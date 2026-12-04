@@ -778,6 +778,13 @@ describe('Node and WASM validators answer one boundary corpus identically', () =
       [fn, f32(Number.NaN), 44100, {}, 'reference'],
       [fn, f32(1), 44100],
     ],
+    assertAudioInputShape: [
+      [fn, [1, 2], 44100],
+      [fn, f32(1), '44100'],
+      [fn, undefined, 44100],
+      [fn, f32(), 44100.5],
+      [fn, f32(Number.NaN), 44100],
+    ],
     assertAudioSamples: [
       [fn, null],
       [fn, f32(Number.NaN), {}, 'left'],
@@ -815,6 +822,13 @@ describe('Node and WASM validators answer one boundary corpus identically', () =
       [fn, 65537],
       [fn, 1.5],
       [fn, '512'],
+    ],
+    assertIntegerType: [
+      ['3', 'count'],
+      [3.5, 'count'],
+      [Number.NaN, 'count'],
+      [null, 'count'],
+      [3, 'count'],
     ],
     assertIntegerValue: [
       [fn, '3', 'count'],
@@ -1008,5 +1022,40 @@ describe('Node and WASM validators answer one boundary corpus identically', () =
         answer(node[name], args),
       );
     }
+  });
+});
+
+describe('a wrong-typed or missing field is a TypeError before the audio-domain RangeError', () => {
+  const empty = new Float32Array(0);
+  it.each([
+    ['biquadFilter', () => sonare.biquadFilter({ samples: empty, sampleRate: SR } as never)],
+    [
+      'biquadFilter',
+      () =>
+        sonare.biquadFilter({
+          samples: empty,
+          sampleRate: SR,
+          type: 'lowPass',
+          zeroPhase: 'yes',
+        } as never),
+    ],
+    [
+      'biquadFilter',
+      () => sonare.biquadFilter({ samples: empty, sampleRate: SR, type: 5 } as never),
+    ],
+    ['phaseVocoder', () => sonare.phaseVocoder({ samples: empty, sampleRate: SR } as never)],
+    ['phaseVocoder', () => sonare.phaseVocoder(empty, SR, { speedRatio: 'fast' } as never)],
+    [
+      'restoreVocalEditSession',
+      () => sonare.restoreVocalEditSession({ samples: empty, sampleRate: SR, state: 'x' } as never),
+    ],
+  ])('%s', (_name, call) => {
+    expect(call).toThrow(TypeError);
+  });
+
+  it('empty samples with every other field well-typed is still the RangeError', () => {
+    expect(() =>
+      sonare.biquadFilter({ samples: empty, sampleRate: SR, type: 'lowPass', cutoffHz: 1000 }),
+    ).toThrowError(new RangeError('biquadFilter: samples must be a non-empty buffer'));
   });
 });

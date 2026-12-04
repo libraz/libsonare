@@ -387,7 +387,7 @@ Napi::Value ProjectWrap::AutoTempo(const Napi::CallbackInfo& info) {
   }
   Napi::Float32Array audio = info[0].As<Napi::Float32Array>();
   int sample_rate = 0;
-  if (!Int32Arg(env, info, 1, "sampleRate", 0, &sample_rate)) return env.Undefined();
+  if (!OptionalSampleRateArg(env, info, 1, "sampleRate", 0, &sample_rate)) return env.Undefined();
   size_t candidate_index = 0;
   if (!NonNegativeSizeTArg(env, info, 2, "candidateIndex", &candidate_index)) {
     return env.Undefined();
@@ -426,7 +426,7 @@ Napi::Value ProjectWrap::AnalyzeTempo(const Napi::CallbackInfo& info) {
   }
   Napi::Float32Array audio = info[0].As<Napi::Float32Array>();
   int sample_rate = 0;
-  if (!Int32Arg(env, info, 1, "sampleRate", 0, &sample_rate)) return env.Undefined();
+  if (!OptionalSampleRateArg(env, info, 1, "sampleRate", 0, &sample_rate)) return env.Undefined();
   SonareProjectTempoCandidate candidates[SONARE_PROJECT_MAX_TEMPO_CANDIDATES]{};
   size_t count = 0;
   const SonareProjectTempoOptions options =
@@ -843,9 +843,10 @@ Napi::Value AlignTakeToReference(const Napi::CallbackInfo& info) {
   Napi::Float32Array reference = info[0].As<Napi::Float32Array>();
   Napi::Float32Array take = info[1].As<Napi::Float32Array>();
   int sample_rate = 0;
-  if (!Int32Arg(env, info, 2, "sampleRate", 0, &sample_rate)) return env.Undefined();
+  if (!OptionalSampleRateArg(env, info, 2, "sampleRate", 0, &sample_rate)) return env.Undefined();
   int take_sample_rate = 0;
-  if (!Int32Arg(env, info, 3, "takeSampleRate", 0, &take_sample_rate)) return env.Undefined();
+  if (!OptionalSampleRateArg(env, info, 3, "takeSampleRate", 0, &take_sample_rate))
+    return env.Undefined();
   SonareTakeAlignConfig config;
   sonare_take_align_config_init(&config);
   if (info.Length() > 4 && info[4].IsObject()) {

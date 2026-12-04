@@ -260,11 +260,13 @@ bool ReadUnmatchedTargetPolicy(Napi::Env env, const Napi::Object& opts, int32_t*
 /// signal out on a framing the other did not measure on.
 void ReadPercussiveSeparation(const Napi::Object& opts, int32_t* n_fft, size_t* hop_length,
                               int32_t* kernel_harmonic, int32_t* kernel_percussive) {
-  *n_fft = IntProperty(opts, "nFft", *n_fft);
+  *n_fft = FormedProperty(opts, "nFft", *n_fft, sonare::kColaNFftDomain, IntegerForm::kEven);
   *hop_length = static_cast<size_t>(DomainProperty<int>(
       opts, "hopLength", static_cast<int>(*hop_length), sonare::kStftHopDomain));
-  *kernel_harmonic = IntProperty(opts, "hpssKernelHarmonic", *kernel_harmonic);
-  *kernel_percussive = IntProperty(opts, "hpssKernelPercussive", *kernel_percussive);
+  *kernel_harmonic = DomainProperty<int32_t>(opts, "hpssKernelHarmonic", *kernel_harmonic,
+                                             sonare_c_detail::kPercussiveHpssKernelDomain);
+  *kernel_percussive = DomainProperty<int32_t>(opts, "hpssKernelPercussive", *kernel_percussive,
+                                               sonare_c_detail::kPercussiveHpssKernelDomain);
 }
 
 /// Reads the extraction options bag, which may be absent. An omitted key keeps the
@@ -387,7 +389,7 @@ Napi::Value SonareWrap::ExtractNotes(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   const size_t length = typed.ElementLength();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   auto f0 = info[2].As<Napi::Float32Array>();
   const size_t n_frames = f0.ElementLength();
   const float frame_rate = node_narrow_float(env, info[3], "frameRate");
@@ -423,7 +425,7 @@ Napi::Value SonareWrap::RenderNotes(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   const size_t length = typed.ElementLength();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
 
   SonareNoteRenderConfig config;
   sonare_note_render_config_init(&config);
@@ -570,7 +572,7 @@ Napi::Value SonareWrap::SplitNote(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   const size_t length = typed.ElementLength();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   auto f0 = info[2].As<Napi::Float32Array>();
   const size_t n_frames = f0.ElementLength();
   const float frame_rate = node_narrow_float(env, info[3], "frameRate");
@@ -630,7 +632,7 @@ Napi::Value SonareWrap::MergeNotes(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   const size_t length = typed.ElementLength();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   auto f0 = info[2].As<Napi::Float32Array>();
   const size_t n_frames = f0.ElementLength();
   const float frame_rate = node_narrow_float(env, info[3], "frameRate");
@@ -781,7 +783,7 @@ Napi::Value SonareWrap::ExtractPercussiveEvents(const Napi::CallbackInfo& info) 
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   const size_t length = typed.ElementLength();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
 
   SonarePercussiveEventConfig config{};
   ReadPercussiveEventConfig(info[2], &config);
@@ -813,7 +815,7 @@ Napi::Value SonareWrap::RenderPercussiveEvents(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   const size_t length = typed.ElementLength();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
 
   SonarePercussiveRenderConfig config{};
   ReadPercussiveRenderConfig(info[3], &config);

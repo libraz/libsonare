@@ -1,12 +1,17 @@
 import { ErrorCode } from '../errors.js';
-import type { MixSceneBusInput, MixSceneSendInput, MixSceneStripInput } from '../types_mixing.js';
+import type {
+  MixSceneBusInput,
+  MixSceneSendInput,
+  MixSceneStripInput,
+  StripMeteringOptions,
+} from '../types_mixing.js';
 import {
   PAN_LAW_VALUES,
   PAN_MODE_VALUES,
   resolveEnumOrdinal,
   SEND_TIMING_VALUES,
 } from '../value_coercion.js';
-import { attachRefusal, refusalOf, refuse, refuseType } from './entry.js';
+import { assertDeclaredKeys, attachRefusal, refusalOf, refuse, refuseType } from './entry.js';
 import { requireListBudget, stringifyWithinBudget } from './list_budget.js';
 import { respellRefusal } from './respell.js';
 import { isAbsent, isPlainRecord } from './value_guards.js';
@@ -86,6 +91,21 @@ function objectAt(value: unknown, path: string): Loose {
     throw refuseType(`${path} must be an object`);
   }
   return value as Loose;
+}
+
+const STRIP_METERING_KEYS = [
+  'enabled',
+  'lufs',
+  'truePeak',
+  'truePeakOversample',
+] as const satisfies readonly (keyof StripMeteringOptions)[];
+
+/** The `metering` argument of `Mixer.addStrip`: a scene's extension keys have no place in a call argument. */
+export function assertStripMeteringArgument(metering: unknown): void {
+  if (!isAbsent(metering)) {
+    assertDeclaredKeys(objectAt(metering, 'metering'), STRIP_METERING_KEYS, 'metering');
+  }
+  assertStripMetering(metering);
 }
 
 /** Refuses an explicit 0 oversampling factor: omit the field for the library default. */

@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  analyze,
   chroma,
+  detectKey,
+  extractPercussiveEvents,
+  framesToSamples,
+  hpss,
   melSpectrogram,
+  meteringSilenceRatio,
+  meteringSpectrum,
   mfcc,
   pitchPyin,
   pitchYin,
   rmsEnergy,
+  StreamAnalyzer,
   spectralBandwidth,
   spectralCentroid,
   spectralFlatness,
@@ -107,8 +115,10 @@ describe('an STFT-backed entry point refuses a fraction its narrowing would fold
       expect(frameCount(narrow)).toBeGreaterThan(frameCount(wide));
     });
 
-    it(`${name} refuses a fractional nFft that truncates onto a legal size`, () => {
-      expect(() => call({ nFft: 2048.9 })).toThrow(/nFft must be an integer/);
+    it(`${name} refuses a fractional nFft in its domain text, not a transport range`, () => {
+      expect(() => call({ nFft: 2048.9 })).toThrow(
+        /: nFft must be an (?:even )?integer in \[2, 524288\]$/,
+      );
     });
 
     it(`${name} refuses a fractional hopLength`, () => {
@@ -119,6 +129,84 @@ describe('an STFT-backed entry point refuses a fraction its narrowing would fold
       expect(() => call({ sampleRate: 22050.7 })).toThrow(/sampleRate must be an integer/);
     });
   }
+});
+
+describe('chroma refuses a fractional nFft in the even STFT domain', () => {
+  it('names the domain Python and the C entry state', () => {
+    for (const nFft of [1024.5, Number.NaN, 2049]) {
+      expect(() => chroma({ samples: sine(N), sampleRate: SR, nFft })).toThrow(
+        new RangeError('chroma: nFft must be an even integer in [2, 524288]'),
+      );
+    }
+  });
+});
+
+describe('an integer member refuses a fraction in its own domain text', () => {
+  const samples = sine(N);
+  const rows: Array<[string, () => unknown, string | RegExp]> = [
+    [
+      'detectKey nFft',
+      () => detectKey({ samples, sampleRate: SR, nFft: 1024.5 }),
+      'detectKey: nFft must be an even integer in [2, 524288]',
+    ],
+    [
+      'analyze meterDenominator',
+      () => analyze({ samples, sampleRate: SR, meterDenominator: 4.5 }),
+      'analyze: meterDenominator must be a power of two in [1, 32]',
+    ],
+    [
+      'meteringSpectrum nFft',
+      () => meteringSpectrum({ samples, sampleRate: SR, nFft: 1024.5 }),
+      'meteringSpectrum: nFft must be a power of two in [2, 4194304]',
+    ],
+    [
+      'meteringSpectrum octaveFraction',
+      () => meteringSpectrum({ samples, sampleRate: SR, octaveFraction: 1.5 }),
+      'meteringSpectrum: octaveFraction must be an integer in [1, 2147483647]',
+    ],
+    [
+      'meteringSilenceRatio frameLength',
+      () => meteringSilenceRatio({ samples, sampleRate: SR, frameLength: 1024.5 }),
+      'meteringSilenceRatio: frameLength must be an integer in [1, 2147483647]',
+    ],
+    [
+      'meteringSilenceRatio hopLength',
+      () => meteringSilenceRatio({ samples, sampleRate: SR, hopLength: 256.5 }),
+      'meteringSilenceRatio: hopLength must be an integer in [1, 2147483647]',
+    ],
+    [
+      'framesToSamples hopLength',
+      () => framesToSamples(4, 512.5),
+      'framesToSamples: hopLength must be an integer in [1, 2147483647]',
+    ],
+    [
+      'framesToSamples nFft',
+      () => framesToSamples(4, 512, 2048.5),
+      'framesToSamples: nFft must be an integer in [1, 2147483647]',
+    ],
+    [
+      'hpss nFft',
+      () => hpss({ samples, sampleRate: SR, nFft: 1024.5 }),
+      // The resynthesis resolver shared with WASM states the C int bound; the core holds 524288.
+      'hpss: nFft must be an even integer in [4, 2147483646]',
+    ],
+    [
+      'extractPercussiveEvents nFft',
+      () => extractPercussiveEvents({ samples, sampleRate: SR, nFft: 1024.5 }),
+      'extractPercussiveEvents: nFft must be an even integer in [4, 524288]',
+    ],
+    [
+      'StreamAnalyzer nMels',
+      () => new StreamAnalyzer({ sampleRate: SR, nMels: 64.5 }),
+      /nMels must be an integer in \[1, 4096\]$/,
+    ],
+  ];
+
+  it.each(rows)('%s', (_name, call, message) => {
+    expect(call).toThrow(RangeError);
+    expect(call).toThrow(message);
+    expect(call).not.toThrow('[-2147483648, 2147483647]');
+  });
 });
 
 describe('a framing entry point refuses a fractional window', () => {

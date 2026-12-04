@@ -2052,10 +2052,12 @@ export class Project {
    * separately detected one. The clip's entire event list is REPLACED, exactly
    * as {@link setMidiEvents} replaces it.
    *
+   * @throws {TypeError} The request is not an object or carries an undeclared key.
    * @throws If `clipId` is not a MIDI clip, if `samples` is empty, or if
    *         `sampleRate` is out of range.
    */
   transcribeToClip(request: ProjectTranscribeRequest): number {
+    requestObject('transcribeToClip', request, 'request', true);
     assertSamples(request.samples, true);
     assertSampleRate(request.sampleRate);
     return this.native.transcribeToClip(request);
@@ -2150,9 +2152,10 @@ export class Project {
    * chord / section / onset annotations are preserved).
    */
   annotateKeys(keys: ProjectKeySegment[]): void {
-    if (Array.isArray(keys)) {
-      requireListBudget(keys, 'keys');
+    if (!Array.isArray(keys)) {
+      throw refuseType('keys must be an array');
     }
+    requireListBudget(keys, 'keys');
     this.native.annotateKeys(
       keys.map((key: unknown, index) => {
         if (key === null || (typeof key !== 'object' && typeof key !== 'function')) {

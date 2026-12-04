@@ -1,6 +1,6 @@
 import { refuse, refuseType, withEntry } from './internal/entry.js';
 import { assertMatrix2D, toMatrix2D } from './internal/feature_matrix.js';
-import { resolveIntegerOption, resolvePositiveIntegerOption } from './internal/feature_options.js';
+import { resolveIntegerOption } from './internal/feature_options.js';
 import { resolveEffectFftOptions, resolveResynthesisHop } from './internal/fft_options.js';
 import { isAbsent } from './internal/value_guards.js';
 import { addon } from './native.js';
@@ -8,11 +8,12 @@ import type { Matrix2D } from './types.js';
 import type { OptionsOf } from './validation.js';
 import {
   assertAudioInput,
+  assertAudioInputShape,
   assertCqtHopLength,
   assertFiniteScalar,
   assertFloat32Array,
   assertFloatFields,
-  assertInt32,
+  assertIntegerType,
   assertMelFmaxOmitted,
   assertPositiveFloatValue,
   assertSafeInteger,
@@ -311,7 +312,7 @@ export function griffinLim(...args: unknown[]): Float32Array {
     const sampleRate = r.sampleRate;
     assertSampleRate(sampleRate);
     const nBins = r.magnitude.rows;
-    const nFft = resolvePositiveIntegerOption('nFft', r.nFft, (nBins - 1) * 2);
+    const nFft = resolveIntegerOption('nFft', r.nFft, (nBins - 1) * 2);
     assertGriffinLimFftSize(nBins, nFft);
     const hopLength = resolveResynthesisHop(r.hopLength);
     const nIter = resolveIntegerOption('nIter', r.nIter, 32);
@@ -347,7 +348,7 @@ export function istft(...args: unknown[]): Float32Array {
 
     const inferredNFft = (r.magnitude.rows - 1) * 2;
     const nFft = isAbsent(r.nFft) ? inferredNFft : r.nFft;
-    assertInt32(nFft, 'nFft');
+    assertIntegerType(nFft, 'nFft');
     const hopLength = isAbsent(r.hopLength) ? Math.max(1, Math.floor(nFft / 4)) : r.hopLength;
     assertSafeInteger(hopLength, 'hopLength');
     if (!isAbsent(r.lengthSamples)) {
@@ -434,12 +435,13 @@ export function phaseVocoder(
 export function phaseVocoder(...args: unknown[]): Float32Array {
   return withEntry('phaseVocoder', () => {
     const request = sampleOneShot<PhaseVocoderRequest>('phaseVocoder', args);
+    assertAudioInputShape(request.samples, request.sampleRate);
     if (typeof request.speedRatio !== 'number') {
       throw refuseType('speedRatio must be a number');
     }
+    assertAudioInput(request.samples, request.sampleRate, request);
     assertFiniteScalar(request.speedRatio, 'speedRatio');
     assertPositiveFloatValue(request.speedRatio, 'speedRatio');
-    assertAudioInput(request.samples, request.sampleRate, request);
     const { nFft, hopLength } = resolveEffectFftOptions(request.nFft, request.hopLength);
     return addon.phaseVocoder(
       request.samples,

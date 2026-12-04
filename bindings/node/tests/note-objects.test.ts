@@ -888,10 +888,14 @@ describe('decomposeNotePitch', () => {
     expect(vibratoPeak).toBeGreaterThan(10);
   });
 
-  it('takes the cutoff default at 0 and an omitted one', () => {
+  it('takes the cutoff default when omitted and refuses 0, a negative or a non-finite one', () => {
     const explicitDefault = decomposeAt(3);
-    expect(decomposeAt(0)).toEqual(explicitDefault);
     expect(decomposeAt()).toEqual(explicitDefault);
+    for (const bad of [0, -1, Number.NaN]) {
+      expect(() => decomposeAt(bad)).toThrow(
+        new RangeError('decomposeNotePitch: vibratoCutoffHz must be finite and greater than 0'),
+      );
+    }
     // Non-vacuity: the cutoff does decide the split, so the equality above is
     // the default being applied rather than an argument nobody reads.
     expect(decomposeAt(8)).not.toEqual(explicitDefault);
@@ -923,13 +927,15 @@ describe('decomposeNotePitch', () => {
     );
     expect(() =>
       decomposeNotePitch({ f0Hz: new Float32Array(0), frameRate: CURVE_RATE, medianHz: CENTRE }),
-    ).toThrow();
+    ).toThrow(RangeError);
     for (const badRate of [0, -100]) {
       expect(() => decomposeNotePitch({ f0Hz, frameRate: badRate, medianHz: CENTRE })).toThrow();
     }
     // 0 is the no-pitch spelling, so only a value that cannot be a centre at all
     // is rejected.
-    expect(() => decomposeNotePitch({ f0Hz, frameRate: CURVE_RATE, medianHz: -1 })).toThrow();
+    expect(() => decomposeNotePitch({ f0Hz, frameRate: CURVE_RATE, medianHz: -1 })).toThrow(
+      RangeError,
+    );
     for (const badCutoff of [-1, Number.NaN]) {
       expect(() => decomposeAt(badCutoff)).toThrow(RangeError);
     }
@@ -1304,12 +1310,12 @@ describe('splitNote and mergeNotes', () => {
     const notes = extractNotes(source);
 
     for (const index of [notes.length, notes.length + 4, -1]) {
-      expect(() => splitNote({ ...source, notes, index, frame: 18 })).toThrow();
+      expect(() => splitNote({ ...source, notes, index, frame: 18 })).toThrow(RangeError);
     }
     // Strictly inside the note's own span, so neither of its boundaries is a
     // legal cut and neither is a frame belonging to another note.
     for (const frame of [12, 25, 5, 30, -1, 100]) {
-      expect(() => splitNote({ ...source, notes, index: 1, frame })).toThrow();
+      expect(() => splitNote({ ...source, notes, index: 1, frame })).toThrow(RangeError);
     }
     expect(() => splitNote({ ...source, notes: [], index: 0, frame: 18 })).toThrow();
     expect(() =>
@@ -1359,7 +1365,7 @@ describe('splitNote and mergeNotes', () => {
       [0, notes.length],
       [notes.length, notes.length + 1],
     ]) {
-      expect(() => mergeNotes({ ...source, notes, first, last })).toThrow();
+      expect(() => mergeNotes({ ...source, notes, first, last })).toThrow(RangeError);
     }
     expect(() => mergeNotes({ ...source, notes: [], first: 0, last: 1 })).toThrow();
 

@@ -17,6 +17,8 @@
 #include "sonare_wrap.h"
 #include "sonare_wrap_options.h"
 #include "sonare_wrap_utils.h"
+#include "util/error_classification.h"
+#include "util/error_reason.h"
 #include "util/parameter_checks.h"
 #include "util/zero_is_default.h"
 
@@ -184,7 +186,7 @@ Napi::Value SonareWrap::Mastering(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", data, length, sr);
 
@@ -193,19 +195,18 @@ Napi::Value SonareWrap::Mastering(const Napi::CallbackInfo& info) {
       !OptionalFloatArg(env, info, 3, "ceilingDbtp", -1.0f, &config.ceiling_dbtp)) {
     return env.Undefined();
   }
-  // 0 is the C-ABI sentinel for the library default; any other value reaches
+  // The facade passes 0 for an omitted option and refuses an explicit 0; any other value reaches
   // the loudness validator instead of being replaced by the default.
   int oversample = 0;
   float release_ms = 0.0f;
   bool apply_gain_at_input_rate = false;
-  if (!OptionalIntArg(env, info, 4, "oversampleFactor", 0, &oversample) ||
+  if (!OptionalIntArg(env, info, 4, "oversampleFactor", kZeroIsSentinel, &oversample) ||
       !OptionalFloatArg(env, info, 5, "releaseMs", 0.0f, &release_ms) ||
       !OptionalBoolArg(env, info, 6, "applyGainAtInputRate", false, &apply_gain_at_input_rate)) {
     return env.Undefined();
   }
   if (oversample != 0) config.true_peak_oversample = oversample;
-  // release_ms: 0 selects the library default; any other value is applied as
-  // asked and rejected by the shared loudness validator if it is not positive.
+  // A release of 0 is the facade's spelling of an omitted releaseMs, which keeps the default.
   config.release_ms = sonare::ZeroIsDefault(release_ms).or_default(config.release_ms);
   config.apply_gain_at_input_rate = apply_gain_at_input_rate;
 
@@ -247,12 +248,12 @@ Napi::Value SonareWrap::MasteringProcess(const Napi::CallbackInfo& info) {
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(),
-                                       node_narrow_int(env, info[2], "sampleRate"));
+                                       node_sample_rate(info[2], "sampleRate"));
   std::vector<sonare::mastering::api::Param> params;
   if (info.Length() >= 4 && info[3].IsObject()) {
     params = ParamsFromObject(info[3].As<Napi::Object>());
   }
-  const int sample_rate = node_narrow_int(env, info[2], "sampleRate");
+  const int sample_rate = node_sample_rate(info[2], "sampleRate");
   auto result = sonare::util::check::under_member("params", [&] {
     return sonare::mastering::api::apply_named_processor(
         name, sonare_node::ElementData(typed), typed.ElementLength(), sample_rate, params);
@@ -302,7 +303,7 @@ Napi::Value SonareWrap::MasteringProcessStereo(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
-  const int sr = node_narrow_int(env, info[3], "sampleRate");
+  const int sr = node_sample_rate(info[3], "sampleRate");
   sonare::validate_offline_audio_input("left", sonare_node::ElementData(left), left.ElementLength(),
                                        sr);
   sonare::validate_offline_audio_input("right", sonare_node::ElementData(right),
@@ -341,13 +342,13 @@ Napi::Value SonareWrap::MasteringChain(const Napi::CallbackInfo& info) {
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(),
-                                       node_narrow_int(env, info[1], "sampleRate"));
+                                       node_sample_rate(info[1], "sampleRate"));
   std::optional<std::string> document;
   if (!OptionalStringArg(env, info, 2, "configJson", &document)) {
     return env.Undefined();
   }
   sonare::mastering::api::MasteringChain chain(OfflineChainConfig(document));
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   std::optional<Napi::Function> on_progress;
   std::optional<Napi::Function> cancel;
   if (!OptionalFunctionArg(env, info, 3, "onProgress", &on_progress) ||
@@ -410,7 +411,7 @@ Napi::Value SonareWrap::MasteringChainStereo(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   sonare::validate_offline_audio_input("left", sonare_node::ElementData(left), left.ElementLength(),
                                        sr);
   sonare::validate_offline_audio_input("right", sonare_node::ElementData(right),
@@ -477,7 +478,7 @@ Napi::Value SonareWrap::MasteringStreamingLoudnessGain(const Napi::CallbackInfo&
   if (!RequireMonoArgs(info)) return env.Undefined();
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sample_rate = node_narrow_int(env, info[1], "sampleRate");
+  const int sample_rate = node_sample_rate(info[1], "sampleRate");
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(), sample_rate);
@@ -514,7 +515,7 @@ Napi::Value SonareWrap::MasteringStreamingLoudnessGainStereo(const Napi::Callbac
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sample_rate = node_narrow_int(env, info[2], "sampleRate");
+  const int sample_rate = node_sample_rate(info[2], "sampleRate");
   sonare::validate_offline_audio_input("left", sonare_node::ElementData(left), left.ElementLength(),
                                        sample_rate);
   sonare::validate_offline_audio_input("right", sonare_node::ElementData(right),
@@ -552,13 +553,13 @@ Napi::Value SonareWrap::MasterAudio(const Napi::CallbackInfo& info) {
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(),
-                                       node_narrow_int(env, info[2], "sampleRate"));
+                                       node_sample_rate(info[2], "sampleRate"));
   std::optional<std::string> overrides;
   if (!OptionalStringArg(env, info, 3, "overridesJson", &overrides)) {
     return env.Undefined();
   }
   sonare::mastering::api::MasteringChain chain(PresetChainConfig(preset_name, overrides));
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   std::optional<Napi::Function> on_progress;
   std::optional<Napi::Function> cancel;
   if (!OptionalFunctionArg(env, info, 4, "onProgress", &on_progress) ||
@@ -662,6 +663,7 @@ class MasterAudioAsyncWorker : public Napi::AsyncWorker {
     } catch (const sonare::SonareException& e) {
       error_code_ = sonare_node::CErrorFromException(e);
       shape_refusal_ = sonare_node::IsShapeRefusal(e);
+      reason_ = e.reason() ? sonare::error_reason_token(*e.reason()) : nullptr;
       if (const auto* refusal = dynamic_cast<const sonare::SonareParameterRefusal*>(&e)) {
         refusal_ = sonare::util::check::camel_spelled(*refusal);
       }
@@ -670,6 +672,8 @@ class MasterAudioAsyncWorker : public Napi::AsyncWorker {
       error_code_ = SONARE_ERROR_OUT_OF_MEMORY;
       SetError("Out of memory");
     } catch (const std::exception& e) {
+      // Classified as the synchronous path's ThrowStdException classifies it.
+      error_code_ = static_cast<SonareError>(sonare::error_code_for_std_exception(e));
       SetError(sonare_node::ExceptionMessage(e));
     }
   }
@@ -682,7 +686,7 @@ class MasterAudioAsyncWorker : public Napi::AsyncWorker {
   void OnError(const Napi::Error& error) override {
     Napi::HandleScope scope(Env());
     sonare_node::DecorateSonareError(Env(), error.Value(), error_code_, shape_refusal_, refusal_,
-                                     "");
+                                     "", reason_);
     deferred_.Reject(error.Value());
   }
 
@@ -697,6 +701,7 @@ class MasterAudioAsyncWorker : public Napi::AsyncWorker {
   sonare::mastering::api::MonoChainResult result_;
   SonareError error_code_ = SONARE_ERROR_UNKNOWN;
   bool shape_refusal_ = false;
+  const char* reason_ = nullptr;
   std::optional<sonare::SonareParameterRefusal> refusal_;
 };
 
@@ -723,6 +728,7 @@ class MasterAudioStereoAsyncWorker : public Napi::AsyncWorker {
     } catch (const sonare::SonareException& e) {
       error_code_ = sonare_node::CErrorFromException(e);
       shape_refusal_ = sonare_node::IsShapeRefusal(e);
+      reason_ = e.reason() ? sonare::error_reason_token(*e.reason()) : nullptr;
       if (const auto* refusal = dynamic_cast<const sonare::SonareParameterRefusal*>(&e)) {
         refusal_ = sonare::util::check::camel_spelled(*refusal);
       }
@@ -731,6 +737,8 @@ class MasterAudioStereoAsyncWorker : public Napi::AsyncWorker {
       error_code_ = SONARE_ERROR_OUT_OF_MEMORY;
       SetError("Out of memory");
     } catch (const std::exception& e) {
+      // Classified as the synchronous path's ThrowStdException classifies it.
+      error_code_ = static_cast<SonareError>(sonare::error_code_for_std_exception(e));
       SetError(sonare_node::ExceptionMessage(e));
     }
   }
@@ -743,7 +751,7 @@ class MasterAudioStereoAsyncWorker : public Napi::AsyncWorker {
   void OnError(const Napi::Error& error) override {
     Napi::HandleScope scope(Env());
     sonare_node::DecorateSonareError(Env(), error.Value(), error_code_, shape_refusal_, refusal_,
-                                     "");
+                                     "", reason_);
     deferred_.Reject(error.Value());
   }
 
@@ -759,6 +767,7 @@ class MasterAudioStereoAsyncWorker : public Napi::AsyncWorker {
   sonare::mastering::api::StereoChainResult result_;
   SonareError error_code_ = SONARE_ERROR_UNKNOWN;
   bool shape_refusal_ = false;
+  const char* reason_ = nullptr;
   std::optional<sonare::SonareParameterRefusal> refusal_;
 };
 
@@ -790,7 +799,7 @@ Napi::Value SonareWrap::MasterAudioAsync(const Napi::CallbackInfo& info) {
   auto typed = info[1].As<Napi::Float32Array>();
   std::vector<float> samples(sonare_node::ElementData(typed),
                              sonare_node::ElementData(typed) + typed.ElementLength());
-  int sample_rate = node_narrow_int(env, info[2], "sampleRate");
+  int sample_rate = node_sample_rate(info[2], "sampleRate");
   std::optional<std::string> overrides;
   if (!OptionalStringArg(env, info, 3, "overridesJson", &overrides)) {
     return sonare_node::RejectedFromPending(env);
@@ -842,7 +851,7 @@ Napi::Value SonareWrap::MasterAudioStereoAsync(const Napi::CallbackInfo& info) {
                           sonare_node::ElementData(left_typed) + left_typed.ElementLength());
   std::vector<float> right(sonare_node::ElementData(right_typed),
                            sonare_node::ElementData(right_typed) + right_typed.ElementLength());
-  int sample_rate = node_narrow_int(env, info[3], "sampleRate");
+  int sample_rate = node_sample_rate(info[3], "sampleRate");
   std::optional<std::string> overrides;
   if (!OptionalStringArg(env, info, 4, "overridesJson", &overrides)) {
     return sonare_node::RejectedFromPending(env);
@@ -885,7 +894,7 @@ Napi::Value SonareWrap::MasterAudioStereo(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
-  const int sr = node_narrow_int(env, info[3], "sampleRate");
+  const int sr = node_sample_rate(info[3], "sampleRate");
   sonare::validate_offline_audio_input("left", sonare_node::ElementData(left), left.ElementLength(),
                                        sr);
   sonare::validate_offline_audio_input("right", sonare_node::ElementData(right),
@@ -953,7 +962,7 @@ Napi::Value SonareWrap::MasteringRepairAnalyze(const Napi::CallbackInfo& info) {
   if (!repair_detail::ReadLinkedPlanes(env, info[0], &planes)) {
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   const std::string request = node_narrow_string(env, info[2], "requestJson");
   char* json = nullptr;
   const SonareError err = sonare_mastering_repair_analyze(sonare_node::ElementData(planes.in.ptrs),
@@ -996,7 +1005,7 @@ Napi::Value SonareWrap::MasteringRepairApply(const Napi::CallbackInfo& info) {
   if (!repair_detail::ReadLinkedPlanes(env, info[0], &planes)) {
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   const std::string stages = node_narrow_string(env, info[2], "stagesJson");
   // The input planes are lent across the callbacks: the core copies them before the first one.
   ProgressContext progress{env, info[3].As<Napi::Function>(),

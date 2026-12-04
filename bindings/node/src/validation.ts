@@ -230,6 +230,16 @@ export function assertAudioInput(
   assertSamples(samples, (options as { scanFinite?: boolean }).scanFinite !== false, argName);
 }
 
+/**
+ * The type half of {@link assertAudioInput}: a wrong-typed `samples` or `sampleRate` is a
+ * `TypeError`. An entry with further top-level fields runs this and their type checks first, so
+ * a shape refusal outranks the audio-domain `RangeError`.
+ */
+export function assertAudioInputShape(samples: unknown, sampleRate: unknown): void {
+  assertFloat32Array(samples, 'samples');
+  assertIntegerType(sampleRate, 'sampleRate');
+}
+
 /** {@link assertAudioInput} for an entry point that takes no sample rate. */
 export function assertAudioSamples(
   samples: unknown,
@@ -315,7 +325,8 @@ export function assertBoundedInteger(
   assertIntegerRange(value, argName, min, max);
 }
 
-function assertIntegerType(value: unknown, argName: string): asserts value is number {
+/** `TypeError` "must be an integer" unless a number, by type alone; the domain is the callee's. */
+export function assertIntegerType(value: unknown, argName: string): asserts value is number {
   if (typeof value !== 'number') {
     throw refuseType(`${argName} must be an integer`);
   }
@@ -793,12 +804,7 @@ function bagKeys(keys: object): string[] {
  */
 export function optionsBag<O>(requestName: RequestFn, options: O): O {
   if (isPlainRecord(options)) {
-    const keys: object = REQUEST_KEYS[requestName];
-    for (const key of Object.keys(options)) {
-      if (!ownKey(keys, key)) {
-        throw refuseUnknownKey(key, bagKeys(keys));
-      }
-    }
+    assertDeclaredKeys(options, bagKeys(REQUEST_KEYS[requestName]), '');
   }
   return options;
 }
@@ -876,11 +882,6 @@ export function sampleOneShot<R extends SampleRequest>(
     const options = args[2] ?? {};
     if (!plainObject(options)) {
       throw refuseType(`options must be an object`);
-    }
-    for (const key of POSITIONAL_KEYS) {
-      if (Object.keys(options).includes(key)) {
-        throw refuseUnknownKey(key, bagKeys(REQUEST_KEYS[requestName]));
-      }
     }
     optionsBag(requestName, options);
     request = { ...options, samples: first, sampleRate: args[1] };

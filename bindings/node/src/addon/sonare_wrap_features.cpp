@@ -1,6 +1,8 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "c_api/feature_admission.h"
@@ -78,19 +80,32 @@ Napi::Value SonareWrap::Stft(const Napi::CallbackInfo& info) {
 
 namespace {
 
+// The frame geometry is type-checked here and read against its domains only after the Mel
+// edges (ReadMelGeometry), the order the C admission refuses them in.
 bool ReadMelFrameArgs(Napi::Env env, const Napi::CallbackInfo& info, FrameAnalysisArgs* args) {
-  if (!OptionalIntArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
-                      &args->sample_rate)) {
+  if (!OptionalSampleRateArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &args->sample_rate)) {
     return false;
   }
-  if (!OptionalIntArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft, &args->frame_length)) {
-    return false;
-  }
-  if (!OptionalIntArg(env, info, 3, "hopLength", sonare::constants::kDefaultHopLength,
-                      &args->hop_length)) {
-    return false;
+  for (const auto& [index, name] : {std::pair<size_t, const char*>{2, "nFft"}, {3, "hopLength"}}) {
+    const Napi::Value value = info[index];
+    if (!value.IsUndefined() && !value.IsNull() && !RequireIntegerTypeValue(env, value, name)) {
+      return false;
+    }
   }
   return true;
+}
+
+bool ReadMelGeometry(Napi::Env env, const Napi::CallbackInfo& info, FrameAnalysisArgs* args) {
+  return OptionalFormedArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft,
+                           sonare::kStftNFftDomain, IntegerForm::kEven, &args->frame_length) &&
+         OptionalDomainArg(env, info, 3, "hopLength", sonare::constants::kDefaultHopLength,
+                           sonare::kStftHopDomain, &args->hop_length);
+}
+
+void AdmitMelEdges(std::string_view entry, float fmin, float fmax, int sample_rate) {
+  WithMelRefusalNames(entry, sonare_c_detail::kMelRangeNames,
+                      [&] { return sonare::validate_mel_bounds(fmin, fmax, sample_rate); });
 }
 
 }  // namespace
@@ -118,6 +133,8 @@ Napi::Value SonareWrap::MelSpectrogramFn(const Napi::CallbackInfo& info) {
   if (!OptionalDomainFloatArg(env, info, 6, "fmaxHz", 0.0f, &fmax)) return env.Undefined();
   bool htk{};
   if (!OptionalBoolArg(env, info, 7, "htk", false, &htk)) return env.Undefined();
+  AdmitMelEdges("mel_spectrogram", fmin, fmax, args.sample_rate);
+  if (!ReadMelGeometry(env, info, &args)) return env.Undefined();
 
   sonare::MelConfig config;
   config.n_fft = args.frame_length;
@@ -187,6 +204,8 @@ Napi::Value SonareWrap::Mfcc(const Napi::CallbackInfo& info) {
   if (!OptionalBoolArg(env, info, 8, "htk", false, &htk)) return env.Undefined();
   const double lifter = DomainDoubleValue(env, info[9], "lifter", 0.0);
   if (env.IsExceptionPending()) return env.Undefined();
+  AdmitMelEdges("mfcc", fmin, fmax, args.sample_rate);
+  if (!ReadMelGeometry(env, info, &args)) return env.Undefined();
 
   sonare::MelConfig config;
   config.n_fft = args.frame_length;
@@ -254,7 +273,7 @@ Napi::Value SonareWrap::MelFilterbank(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
   SONARE_NODE_TRY
   int sample_rate{};
-  if (!RequiredIntArg(env, info, 0, "sampleRate", &sample_rate)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 0, "sampleRate", &sample_rate)) return env.Undefined();
   int n_fft{};
   if (!RequiredIntArg(env, info, 1, "nFft", &n_fft)) return env.Undefined();
   int n_mels{};
@@ -464,7 +483,8 @@ Napi::Value ChromaVariant(const Napi::CallbackInfo& info, ChromaFn fn, ChromaExF
   }
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!OptionalIntArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate, &sr))
+  if (!OptionalSampleRateArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sr))
     return env.Undefined();
   int hop_length{};
   if (!OptionalDomainArg(env, info, 2, "hopLength", sonare::constants::kDefaultHopLength,

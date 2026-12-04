@@ -22,6 +22,23 @@ describe('mixing native binding', () => {
     expect(call).toThrow(/^mixStereo: strips\[1\]\.pan must be finite and in \[-1, 1\]$/);
   });
 
+  it('names a non-finite strip number by its strip path', () => {
+    const channel = new Float32Array(64).fill(0.1);
+    for (const [key, value] of [
+      ['faderDb', Number.NaN],
+      ['pan', Number.POSITIVE_INFINITY],
+      ['inputTrimDb', 1e39],
+    ] as const) {
+      expect(() =>
+        mixStereo({ strips: [{ left: channel, right: channel, [key]: value }], sampleRate: 48000 }),
+      ).toThrowError(
+        new RangeError(
+          `mixStereo: strips[0].${key} must be finite and in [-3.4028235e38, 3.4028235e38]`,
+        ),
+      );
+    }
+  });
+
   it('exposes scene presets and renders a stereo mix with input trim', () => {
     expect(mixingScenePresetNames()).toContain('vocalReverbSend');
     expect(JSON.stringify(mixingScenePreset('vocalReverbSend'))).toContain('"vocal"');

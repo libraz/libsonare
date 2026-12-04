@@ -7,7 +7,7 @@ import {
   refuse,
   refuseType,
 } from './internal/entry.js';
-import { isAbsent, isNonArrayObject } from './internal/value_guards.js';
+import { isAbsent, isNonArrayObject, isPlainRecord } from './internal/value_guards.js';
 import { WINDOW_TYPES } from './internal/window_type.js';
 import { addon } from './native.js';
 import type {
@@ -86,6 +86,16 @@ export interface StreamingEqualizerConfig {
   maxBlockSize?: number;
 }
 
+const EQUALIZER_CONFIG_KEYS = [
+  'sampleRate',
+  'maxBlockSize',
+] as const satisfies readonly (keyof StreamingEqualizerConfig)[];
+const EQ_MATCH_OPTION_KEYS = [
+  'sampleRate',
+  'referenceSampleRate',
+  'maxBands',
+] as const satisfies readonly (keyof EqMatchOptions)[];
+
 function assertConfigObject(config: unknown): asserts config is object {
   if (!isNonArrayObject(config)) {
     throw refuseType(`config must be an object`);
@@ -110,13 +120,13 @@ function assertNumberFieldShape(value: unknown, name: string, optional = false):
   }
 }
 
-/** A given block size as a positive integer; absent (`undefined`) leaves the library default. */
+/** A given block size, checked by type here and by domain natively; absent leaves the default. */
 function optionalIntegerBlockSize(value: unknown): number | undefined {
   if (isAbsent(value)) {
     return undefined;
   }
-  assertIntegerValue(value, 'maxBlockSize');
-  return value;
+  assertIntegerFieldShape(value, 'maxBlockSize');
+  return value as number;
 }
 
 /**
@@ -196,7 +206,7 @@ export class StreamingMasteringChain {
       options.loudnessStaticGainPeakDbtp = loudnessStaticGainPeakDbtp;
     }
     this.native = new addon.StreamingMasteringChain(
-      chainConfigJson('config', chainConfig),
+      chainConfigJson('config', chainConfig, ''),
       options,
     );
     try {
@@ -581,7 +591,7 @@ function nativeStreamConfig(config: StreamConfig): Record<string, unknown> {
     throw refuseType('config must be an object with a sampleRate');
   }
   assertDeclaredKeys(config, [...STREAM_CONFIG_KEYS], '');
-  assertIntegerValue(config.sampleRate, 'sampleRate');
+  assertIntegerFieldShape(config.sampleRate, 'sampleRate');
   const { fminHz, fmaxHz, referenceHz, window, ...rest } = config;
   const native: Record<string, unknown> = { ...rest };
   if (fminHz !== undefined) {
@@ -928,11 +938,12 @@ export class StreamingEqualizer {
 
   /**
    * @param config - `sampleRate` (Hz, required integer) and `maxBlockSize` (omit it for the library default).
-   * @throws TypeError for a non-object config, a wrong-typed field or a missing
-   *   `sampleRate`; RangeError for an out-of-domain rate or block size.
+   * @throws TypeError for a non-object config, an undeclared key, a wrong-typed
+   *   field or a missing `sampleRate`; RangeError for an out-of-domain rate or block size.
    */
   constructor(config: StreamingEqualizerConfig) {
     assertConfigObject(config);
+    assertDeclaredKeys(config, EQUALIZER_CONFIG_KEYS, '');
     const { sampleRate, maxBlockSize } = config;
     assertIntegerValue(sampleRate, 'sampleRate');
     const blockSize = optionalIntegerBlockSize(maxBlockSize);
@@ -1117,10 +1128,16 @@ export class StreamingEqualizer {
 
   /**
    * Configure bands to match a reference spectrum (offline analysis). The two
-   * buffers may differ in length and rate; see {@link EqMatchOptions}.
+   * buffers may differ in length and rate; see {@link EqMatchOptions}. `TypeError`
+   * for options that are not an object or carry an undeclared key.
    */
   match(source: Float32Array, reference: Float32Array, options: EqMatchOptions = {}): void {
-    this.native.match(source, reference, options);
+    const given: unknown = options ?? {};
+    if (!isPlainRecord(given)) {
+      throw refuseType('options must be an object');
+    }
+    assertDeclaredKeys(given, EQ_MATCH_OPTION_KEYS, '');
+    this.native.match(source, reference, given);
   }
   /**
    * Release the native resources now instead of waiting for garbage collection.

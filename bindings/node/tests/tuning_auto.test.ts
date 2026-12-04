@@ -127,7 +127,7 @@ describe('tuning converters', () => {
   });
 
   it('refuse values outside their domain', () => {
-    expect(() => tuningToReferenceHz(Number.NaN)).toThrow();
+    expect(() => tuningToReferenceHz(Number.NaN)).toThrow(RangeError);
     // The core names the refused argument in each.
     expect(() => tuningToReferenceHz(0, 0)).toThrow(
       'tuningToReferenceHz: a4Hz must be finite and greater than 0',
@@ -139,12 +139,22 @@ describe('tuning converters', () => {
       'referenceHzToTuning: a4Hz must be finite and greater than 0',
     );
     for (const refuse of [
+      () => tuningToReferenceHz(Number.NaN),
+      () => tuningToReferenceHz(Number.POSITIVE_INFINITY),
       () => tuningToReferenceHz(0, 0),
+      () => tuningToReferenceHz(0, -1),
+      () => tuningToReferenceHz(0, Number.NaN),
+      () => referenceHzToTuning(0),
       () => referenceHzToTuning(-1),
+      () => referenceHzToTuning(Number.NaN),
       () => referenceHzToTuning(440, 0),
+      () => referenceHzToTuning(440, -1),
+      () => referenceHzToTuning(440, Number.NaN),
     ]) {
       expect(refuse).toThrow(RangeError);
     }
+    expect(() => tuningToReferenceHz(0, Number.NaN)).toThrow(/a4Hz/);
+    expect(() => referenceHzToTuning(Number.NaN)).toThrow(/referenceHz/);
   });
 });
 

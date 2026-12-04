@@ -7,7 +7,7 @@ import {
   assertAudioChannels,
   assertAudioInput,
   assertClosedToken,
-  assertInt32,
+  assertIntegerType,
   requestOnly,
   sampleOneShot,
 } from './validation.js';
@@ -368,11 +368,11 @@ export function decomposeStems(...args: unknown[]): DecomposeStemsResult {
   return withEntry('decomposeStems', () => {
     const request = sampleOneShot<DecomposeStemsRequest>('decomposeStems', args);
     assertAudioInput(request.samples, request.sampleRate, request);
-    // The addon's narrowing would wrap or truncate a value no C int holds.
+    // Type only: the addon refuses each field in its own domain.
     for (const field of ['nComponents', 'nFft', 'hopLength', 'nIter'] as const) {
       const value = request[field];
       if (value !== undefined) {
-        assertInt32(value, field);
+        assertIntegerType(value, field);
       }
     }
     return addon.decomposeStems(request.samples, request.sampleRate, {
@@ -449,7 +449,7 @@ export function decomposeStemsLinked(
     for (const field of ['nComponents', 'nFft', 'hopLength', 'nIter'] as const) {
       const value = request[field];
       if (value !== undefined) {
-        assertInt32(value, field);
+        assertIntegerType(value, field);
       }
     }
     return addon.decomposeStemsLinked(request.channels, request.sampleRate, {

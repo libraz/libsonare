@@ -33,6 +33,7 @@ import {
   assertFiniteScalar,
   assertFloatValue,
   assertIntegerValue,
+  assertPositiveFloatValue,
   requestObject,
   requireSampleBound,
   resolveSampleBound,
@@ -121,8 +122,8 @@ export interface DecomposeNotePitchRequest {
   /** The note's `medianHz`; non-negative, 0 spelling a note with no pitch. */
   medianHz: number;
   /**
-   * Boundary between the drift and the vibrato, in Hz. Default 3. Hand the same
-   * value to {@link renderNotes}.
+   * Boundary between the drift and the vibrato, in Hz; finite and greater than 0.
+   * Omit it for the default 3. Hand the same value to {@link renderNotes}.
    */
   vibratoCutoffHz?: number;
 }
@@ -434,14 +435,13 @@ export function extractNotes(...args: unknown[]): NoteObject[] {
  *   edge cross-fade, and the F0 track plus voiced mask a curve edit needs.
  * @returns The rendered audio, the same length as `samples`.
  * @throws {TypeError} `notes` is not an array, `f0Hz` is not a `Float32Array`,
- *   or `voiced` is not a supported flag array.
+ *   `voiced` is not a supported flag array, or a note is missing `onsetSample`
+ *   or `offsetSample`.
  * @throws {RangeError} `sampleRate` is out of the supported range, `f0Hz` was
  *   given without a finite `frameRate`, `voiced` was supplied without `f0Hz`,
- *   or `voiced` differs in length from `f0Hz`.
- * @throws {SonareError} A note is missing `onsetSample` or `offsetSample`, or
- *   carries `vibratoDepthChange` or `driftChange` without an `f0Hz` covering its
- *   frame span, or an `amplitudeEnvelope` value is not a finite non-negative
- *   gain.
+ *   `voiced` differs in length from `f0Hz`, a note carries `vibratoDepthChange`
+ *   or `driftChange` without an `f0Hz` covering its frame span, or an
+ *   `amplitudeEnvelope` value is not a finite non-negative gain.
  *
  * @example
  * ```ts
@@ -523,10 +523,9 @@ export function renderNotes(...args: unknown[]): Float32Array {
  * @returns The centre and the two curves, one entry per frame of `f0Hz`.
  * @throws {TypeError} `f0Hz` is not a `Float32Array` or `voiced` is not a
  *   supported flag array.
- * @throws {RangeError} `frameRate` is not a finite number or `voiced` differs
- *   in length from `f0Hz`.
- * @throws {SonareError} `f0Hz` is empty, or `medianHz` / `vibratoCutoffHz`
- *   is negative or non-finite.
+ * @throws {RangeError} `frameRate` is not a finite number, `voiced` differs
+ *   in length from `f0Hz`, `f0Hz` is empty, `medianHz` is negative or
+ *   non-finite, or `vibratoCutoffHz` is not finite and greater than 0.
  *
  * @example
  * ```ts
@@ -547,6 +546,10 @@ export function decomposeNotePitch(request: DecomposeNotePitchRequest): PitchDec
       throw refuseType('f0Hz must be a Float32Array');
     }
     assertFiniteScalar(frameRate, 'frameRate');
+    // Absence selects the default; a given 0 is refused, as renderNotes refuses it.
+    if (!isAbsent(request.vibratoCutoffHz)) {
+      assertPositiveFloatValue(request.vibratoCutoffHz, 'vibratoCutoffHz');
+    }
     let nativeVoiced: Int32Array | undefined;
     if (voiced != null) {
       nativeVoiced = toVoicedInt32(voiced);
@@ -585,8 +588,7 @@ export function decomposeNotePitch(request: DecomposeNotePitchRequest): PitchDec
  *   `frameEnd`.
  * @throws {RangeError} `frameRate` is not a finite number, `sampleRate` is out
  *   of the supported range, or the given voicing array differs from
- *   `f0Hz` in length.
- * @throws {SonareError} `index` is out of range, or `frame` is not strictly
+ *   `f0Hz` in length, `index` is out of range, or `frame` is not strictly
  *   inside that note's own span.
  *
  * @example
@@ -682,8 +684,7 @@ export function splitNote(...args: unknown[]): NoteObject[] {
  *   `frameEnd`.
  * @throws {RangeError} `frameRate` is not a finite number, `sampleRate` is out
  *   of the supported range, or the given voicing array differs from
- *   `f0Hz` in length.
- * @throws {SonareError} `first` is not less than `last`, or `last` is out of
+ *   `f0Hz` in length, `first` is not less than `last`, or `last` is out of
  *   range.
  *
  * @example
@@ -770,9 +771,9 @@ export function mergeNotes(...args: unknown[]): NoteObject[] {
  * @returns One {@link NoteTarget} per closed note, sorted by `startSec`. A track
  *   with no closed note comes back as an empty array rather than as an error.
  * @throws {TypeError} `data` is neither a `Buffer` nor a `Uint8Array`.
- * @throws {RangeError} `trackIndex` is not a whole number.
- * @throws {SonareError} `trackIndex` is out of range, or the bytes are not a
- *   readable Standard MIDI File.
+ * @throws {RangeError} `trackIndex` is not a whole number or is out of range.
+ * @throws {SonareError} coded `InvalidFormat` when the bytes are not a readable
+ *   Standard MIDI File.
  *
  * @example
  * ```ts
@@ -818,8 +819,8 @@ export function noteTargetsFromSmf(request: NoteTargetsFromSmfRequest): NoteTarg
  * @throws {RangeError} `sampleRate` is out of the supported range, or
  *   `unmatchedPolicy` is not one of the three spellings.
  * @throws {RangeError} `minOverlapRatio` is outside `[0, 1]`,
- *   `maxCorrectionSemitones` is negative or non-finite, or a note has invalid sample bounds.
- * @throws {SonareError} a target carries a non-finite value.
+ *   `maxCorrectionSemitones` is negative or non-finite, a note has invalid sample bounds,
+ *   or a target carries a non-finite value.
  *
  * @example
  * ```ts
@@ -835,7 +836,7 @@ export function noteTargetsFromSmf(request: NoteTargetsFromSmfRequest): NoteTarg
  *   unmatchedPolicy: 'mute',
  *   maxCorrectionSemitones: 7,
  * });
- * if (assignedCount === 0) throw new Error('the reference does not line up with the take');
+ * if (assignedCount === 0) console.warn('the reference does not line up with the take');
  * ```
  */
 export function assignNoteTargets(request: AssignNoteTargetsRequest): AssignNoteTargetsResult {

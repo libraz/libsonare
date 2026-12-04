@@ -175,6 +175,43 @@ describe('Node async API', () => {
       }
     });
 
+    it('rejects with the class, code, reason and text the synchronous native call throws', async () => {
+      const { addon } = await import('../src/native.js');
+      const raw = addon as Record<string, (...a: unknown[]) => unknown>;
+      const samples = generateSine(220, 0.05);
+      const nan = samples.slice();
+      nan[3] = Number.NaN;
+      const view = (error: unknown) => {
+        const e = error as Error & { code?: unknown; codeName?: unknown; reason?: unknown };
+        return {
+          ctor: e?.constructor?.name,
+          name: e?.name,
+          code: e?.code,
+          codeName: e?.codeName,
+          reason: e?.reason,
+          text: String(e?.message).replace(/^\w+: /, ''),
+        };
+      };
+      const inputs: unknown[][] = [
+        ['not-a-preset', samples, SR, undefined],
+        ['pop', samples, SR, '{'],
+        ['pop', nan, SR, undefined],
+      ];
+      for (const args of inputs) {
+        let thrown: unknown;
+        try {
+          raw.masterAudio(...args);
+        } catch (error) {
+          thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(Error);
+        const rejected = await (raw.masterAudioAsync(...args) as Promise<unknown>).catch(
+          (error: unknown) => error,
+        );
+        expect(view(rejected)).toEqual(view(thrown));
+      }
+    });
+
     it('shape matches the synchronous version on the same input', async () => {
       const samples = generateSine(220, 0.5);
       const [syncResult, asyncResult] = [

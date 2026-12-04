@@ -11,7 +11,6 @@ import { addon } from './native.js';
 import type { OptionsOf } from './validation.js';
 import {
   assertAudioInput,
-  assertInt32,
   assertNonNegativeSafeInteger,
   assertPositiveFloatValue,
   assertSamplesInWindow,
@@ -26,19 +25,6 @@ import {
 const DEFAULT_SPECTRUM_N_FFT = 2048;
 
 // The linear clip threshold the library applies when none is given, as dBFS (about -0.0087).
-
-/**
- * Check the two spectrum sizes the addon would otherwise truncate: a fractional size
- * must not land on a different one than the caller named.
- */
-function assertSpectrumOptions(options: SpectrumOptions): void {
-  for (const field of ['nFft', 'octaveFraction'] as const) {
-    const value = options[field];
-    if (!isAbsent(value)) {
-      assertInt32(value, field);
-    }
-  }
-}
 
 // ============================================================================
 // Metering — basic / true-peak / clipping / dynamic range
@@ -609,7 +595,6 @@ export function meteringPhaseScope(...args: unknown[]): PhaseScopeReport {
 /** The spectrum options the native call reads: only the given ones, `null` read as absent. */
 function nativeSpectrumOptions(r: SpectrumOptions): Record<string, unknown> {
   refuseZeroSentinel(r, ['nFft', 'octaveFraction', 'dbRef', 'dbAmin']);
-  assertSpectrumOptions(r);
   const native: Record<string, unknown> = {};
   for (const key of [
     'nFft',

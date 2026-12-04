@@ -24,7 +24,9 @@
 #include <utility>
 #include <vector>
 
+#include "core/audio.h"
 #include "util/parameter_checks.h"
+#include "util/refusal_predicates.h"
 
 namespace sonare_node {
 
@@ -712,6 +714,12 @@ inline T node_domain_number(const Napi::Value& value, const char* name,
   return static_cast<T>(number);
 }
 
+/// @brief @ref node_domain_number in the audio sample-rate domain, for a rate the caller has
+///        already type-checked as a number.
+inline int node_sample_rate(const Napi::Value& value, const char* name) {
+  return node_domain_number<int>(value, name, sonare::kAudioSampleRateDomain);
+}
+
 /// @brief Read a number property checked against @p domain (@ref node_domain_number).
 /// @details Absent returns @p fallback; a present value that is not a number is refused by name.
 /// @param at Parent path for the property, empty when @p key is a top-level field.
@@ -725,6 +733,29 @@ inline T DomainProperty(const Napi::Object& obj, const char* key, T fallback,
   node_require_property_type(obj.Env(), value.IsNumber(), name.c_str(),
                              node_domain_type_text(domain));
   return node_domain_number<T>(value, name.c_str(), domain);
+}
+
+/// @brief @ref DomainProperty whose 0 is the library default (@ref ZeroIsSentinel): absent or
+///        0 returns 0, any other value is checked against @p domain.
+template <typename T>
+inline T DomainProperty(const Napi::Object& obj, const char* key, ZeroIsSentinel,
+                        const sonare::util::check::NumericDomain& domain) {
+  Napi::Value value = obj.Get(key);
+  if (value.IsUndefined() || value.IsNull()) return T{0};
+  node_require_property_type(obj.Env(), value.IsNumber(), key, node_domain_type_text(domain));
+  if (value.As<Napi::Number>().DoubleValue() == 0.0) return T{0};
+  return node_domain_number<T>(value, key, domain);
+}
+
+/// @brief @ref DomainProperty whose C sentinel only absence selects (@ref AbsentIsSentinel): a
+///        written value, the sentinel included, is checked against @p domain.
+template <typename T>
+inline T DomainProperty(const Napi::Object& obj, const char* key, AbsentIsSentinel<T> sentinel,
+                        const sonare::util::check::NumericDomain& domain) {
+  Napi::Value value = obj.Get(key);
+  if (value.IsUndefined() || value.IsNull()) return sentinel.value;
+  node_require_property_type(obj.Env(), value.IsNumber(), key, node_domain_type_text(domain));
+  return node_domain_number<T>(value, key, domain);
 }
 
 /// @brief Read a dBFS level property as the linear amplitude a core config holds.
@@ -1505,6 +1536,19 @@ inline bool RequiredBoolArg(Napi::Env env, const Napi::CallbackInfo& info, size_
   return RequiredBoolValue(env, info[index], name, out);
 }
 
+/// @brief Runs @p read, turning any exception it throws into the pending JS exception.
+/// @return false when @p read threw, the positional readers' bail-out contract.
+template <typename Read>
+inline bool node_read_or_pending(Napi::Env env, Read&& read) {
+  try {
+    read();
+  } catch (...) {
+    ThrowCurrentException(env);
+    return false;
+  }
+  return true;
+}
+
 /// @brief Read a required number positional argument checked against @p domain
 ///        (@ref node_domain_number).
 /// @details Reports through a pending exception, this family's contract: a wrong type is the
@@ -1518,13 +1562,7 @@ inline bool RequiredDomainValue(Napi::Env env, const Napi::Value& value, const c
         .ThrowAsJavaScriptException();
     return false;
   }
-  try {
-    *out = node_domain_number<T>(value, name, domain);
-  } catch (...) {
-    ThrowCurrentException(env);
-    return false;
-  }
-  return true;
+  return node_read_or_pending(env, [&] { *out = node_domain_number<T>(value, name, domain); });
 }
 
 /// @brief Read an optional numeric object field, keeping the initialized value on absence.
@@ -1545,6 +1583,86 @@ inline bool RequiredDomainArg(Napi::Env env, const Napi::CallbackInfo& info, siz
   return RequiredDomainValue(env, info[index], name, domain, out);
 }
 
+/// @brief The condition an integer member's core check states beyond its domain's bounds.
+enum class IntegerForm { kEven, kPowerOfTwo };
+
+/// @brief Narrow a JS number onto an integer of @p form in the closed integer @p domain.
+/// @details A fraction, a NaN, a value of the wrong form or one outside the bounds is refused in
+///   the core check's own text, the one the C entry states, rather than a transport-width range.
+inline int node_formed_int(const Napi::Value& value, const char* name,
+                           const sonare::util::check::NumericDomain& domain, IntegerForm form) {
+  const double number = value.As<Napi::Number>().DoubleValue();
+  const auto lo = static_cast<long long>(*domain.lo);
+  const auto hi = static_cast<long long>(*domain.hi);
+  try {
+    if (!sonare::util::check::in_domain(number, domain)) {
+      throw sonare::SonareParameterRefusal::predicate(
+          sonare::ErrorCode::InvalidParameter, name,
+          form == IntegerForm::kEven ? sonare::util::refusal::even_integer_predicate(lo, hi)
+                                     : sonare::util::refusal::power_of_two_predicate(lo, hi));
+    }
+    if (form == IntegerForm::kEven) {
+      sonare::util::check::even_within(static_cast<long long>(number), domain, name);
+    } else {
+      sonare::util::check::power_of_two_within(static_cast<long long>(number), domain, name);
+    }
+  } catch (const sonare::SonareParameterRefusal& refusal) {
+    throw refusal.as_caller_spelled();
+  }
+  return static_cast<int>(number);
+}
+
+/// @brief Required positional integer of @p form (@ref node_formed_int); a non-number is the
+///        TypeError.
+inline bool RequiredFormedArg(Napi::Env env, const Napi::CallbackInfo& info, size_t index,
+                              const char* name, const sonare::util::check::NumericDomain& domain,
+                              IntegerForm form, int* out) {
+  if (env.IsExceptionPending()) return false;
+  const Napi::Value value = info[index];
+  if (!value.IsNumber()) {
+    Napi::TypeError::New(env, std::string(name) + " must be an integer")
+        .ThrowAsJavaScriptException();
+    return false;
+  }
+  return node_read_or_pending(env, [&] { *out = node_formed_int(value, name, domain, form); });
+}
+
+/// @brief Optional positional integer of @p form (@ref node_formed_int); absent, undefined or
+///        null reads as @p fallback, a non-number is the TypeError.
+inline bool OptionalFormedArg(Napi::Env env, const Napi::CallbackInfo& info, size_t index,
+                              const char* name, int fallback,
+                              const sonare::util::check::NumericDomain& domain, IntegerForm form,
+                              int* out) {
+  if (env.IsExceptionPending()) return false;
+  const Napi::Value value = info[index];
+  if (value.IsUndefined() || value.IsNull()) {
+    *out = fallback;
+    return true;
+  }
+  return RequiredFormedArg(env, info, index, name, domain, form, out);
+}
+
+/// @brief Integer property of @p form (@ref node_formed_int); absent returns @p fallback and a
+///        present non-number is refused by name.
+inline int FormedProperty(const Napi::Object& obj, const char* key, int fallback,
+                          const sonare::util::check::NumericDomain& domain, IntegerForm form) {
+  Napi::Value value = obj.Get(key);
+  if (value.IsUndefined() || value.IsNull()) return fallback;
+  node_require_property_type(obj.Env(), value.IsNumber(), key, "an integer");
+  return node_formed_int(value, key, domain, form);
+}
+
+/// @brief @ref FormedProperty whose 0 is the library default (@ref ZeroIsSentinel): absent or
+///        0 returns 0, any other value is read as an integer of @p form.
+inline int FormedProperty(const Napi::Object& obj, const char* key, ZeroIsSentinel,
+                          const sonare::util::check::NumericDomain& domain, IntegerForm form) {
+  Napi::Value value = obj.Get(key);
+  if (value.IsUndefined() || value.IsNull()) return 0;
+  node_require_property_type(obj.Env(), value.IsNumber(), key, "an integer");
+  if (value.As<Napi::Number>().DoubleValue() == 0.0) return 0;
+  return node_formed_int(value, key, domain, form);
+}
+
 /// @brief Optional sibling of @ref RequiredDomainArg: absent, undefined or null reads as
 ///        @p fallback.
 template <typename T>
@@ -1558,6 +1676,37 @@ inline bool OptionalDomainArg(Napi::Env env, const Napi::CallbackInfo& info, siz
     return true;
   }
   return RequiredDomainArg(env, info, index, name, domain, out);
+}
+
+/// @brief @ref OptionalDomainArg whose 0 is the facade's spelling of an omitted value
+///        (@ref ZeroIsSentinel): absent or 0 reads as 0, any other value is checked against
+///        @p domain.
+template <typename T>
+inline bool OptionalDomainArg(Napi::Env env, const Napi::CallbackInfo& info, size_t index,
+                              const char* name, ZeroIsSentinel,
+                              const sonare::util::check::NumericDomain& domain, T* out) {
+  if (env.IsExceptionPending()) return false;
+  const Napi::Value value = info[index];
+  if (value.IsUndefined() || value.IsNull() ||
+      (value.IsNumber() && value.As<Napi::Number>().DoubleValue() == 0.0)) {
+    *out = T{0};
+    return true;
+  }
+  return RequiredDomainArg(env, info, index, name, domain, out);
+}
+
+/// @brief Read a required sample-rate positional argument, refusing a fraction or an
+///        unsupported rate in the audio sample-rate domain's own text.
+inline bool RequiredSampleRateArg(Napi::Env env, const Napi::CallbackInfo& info, size_t index,
+                                  const char* name, int* out) {
+  return RequiredDomainArg(env, info, index, name, sonare::kAudioSampleRateDomain, out);
+}
+
+/// @brief Optional sibling of @ref RequiredSampleRateArg: absent, undefined or null reads as
+///        @p fallback.
+inline bool OptionalSampleRateArg(Napi::Env env, const Napi::CallbackInfo& info, size_t index,
+                                  const char* name, int fallback, int* out) {
+  return OptionalDomainArg(env, info, index, name, fallback, sonare::kAudioSampleRateDomain, out);
 }
 
 /// @brief Read an optional int positional argument.

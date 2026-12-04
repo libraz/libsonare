@@ -103,6 +103,8 @@ const methodShapes = [
   'transcribeToClip',
   'vocalApply',
   'vocalRender',
+  'vocalRenderAsync',
+  'vocalRenderJob',
 ];
 
 describe('request objects refuse keys outside their declared set', () => {
@@ -340,6 +342,16 @@ describe('a Project request method refuses an unknown key', () => {
     ['setMarker', (p) => p.setMarker({ ppq: 0, ...extra } as never)],
     ['setProgram', (p) => p.setProgram(1, 0, extra as never)],
     ['setSourceAudio', (p) => p.setSourceAudio({ sourceId: 1, ...extra } as never)],
+    [
+      'transcribeToClip',
+      (p) =>
+        p.transcribeToClip({
+          clipId: 1,
+          samples: new Float32Array(8),
+          sampleRate: 48000,
+          ...extra,
+        } as never),
+    ],
   ];
 
   // Nested shapes are refused under the member that took them.
@@ -353,6 +365,19 @@ describe('a Project request method refuses an unknown key', () => {
       expect(() => call(project)).toThrow(
         unknownKeyError(`Project.${entryOf[name] ?? name}: unknown key notAField`),
       );
+    } finally {
+      project.destroy();
+    }
+  });
+
+  it('transcribeToClip refuses a request that is not an object, naming it', () => {
+    const project = new sonare.Project();
+    try {
+      for (const request of [null, undefined, 5]) {
+        expect(() => project.transcribeToClip(request as never)).toThrow(
+          new TypeError('Project.transcribeToClip: request must be an object'),
+        );
+      }
     } finally {
       project.destroy();
     }

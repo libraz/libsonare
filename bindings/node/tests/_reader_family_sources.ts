@@ -91,6 +91,7 @@ export const READER_FAMILIES: Readonly<
     FloatProperty: 'refuse',
     FloatVectorProperty: 'refuse',
     FloatDataProperty: 'refuse',
+    FormedProperty: 'refuse', // an even or power-of-two integer in a named domain
     ChoiceProperty: 'refuse',
     GsEfxRealizationProperty: 'refuse',
     Int8Property: 'refuse',

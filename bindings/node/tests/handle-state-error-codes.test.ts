@@ -15,6 +15,8 @@ import {
   RealtimeEngine,
   renderPlayback,
   SampleBank,
+  StreamAnalyzer,
+  StreamingMasteringChain,
   voiceChange,
 } from '../src/index.js';
 import { addon } from '../src/native.js';
@@ -290,6 +292,34 @@ describe('PlaybackRenderer.renderOffline refuses bad samples like its siblings',
       expect((nan as Error).message).toMatch(/samples/);
     } finally {
       renderer.destroy();
+    }
+  });
+});
+
+describe('streaming members after destroy() report the released handle', () => {
+  it('StreamAnalyzer.sampleRate refuses a destroyed analyzer', () => {
+    const analyzer = new StreamAnalyzer({ sampleRate: 48000 });
+    analyzer.destroy();
+    const error = capture(() => analyzer.sampleRate);
+    expect(codeOf(error)).toBe(ErrorCode.InvalidState);
+    expect((error as Error).message).toBe(
+      'StreamAnalyzer.sampleRate: StreamAnalyzer has been destroyed',
+    );
+  });
+
+  it('StreamingMasteringChain flushes refuse a destroyed chain with the released-handle text', () => {
+    const chain = new StreamingMasteringChain({
+      sampleRate: 48000,
+      maxBlockSize: 256,
+      numChannels: 2,
+    });
+    chain.destroy();
+    for (const name of ['flushMono', 'flushStereo'] as const) {
+      const error = capture(() => chain[name]());
+      expect(codeOf(error), name).toBe(ErrorCode.InvalidState);
+      expect((error as Error).message).toBe(
+        `StreamingMasteringChain.${name}: StreamingMasteringChain has been destroyed`,
+      );
     }
   });
 });

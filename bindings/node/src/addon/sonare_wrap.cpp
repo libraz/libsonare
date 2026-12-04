@@ -8,9 +8,11 @@
 #include <vector>
 
 #include "analysis/bpm_analyzer.h"
+#include "analysis/key_analyzer.h"
 #include "c_api/feature_input_domains.h"
 #include "core/audio.h"
 #include "core/channel_layout.h"
+#include "core/spectrum.h"
 #include "sonare_wrap_key_options.h"
 #include "sonare_wrap_mixer.h"
 #include "sonare_wrap_options.h"
@@ -702,7 +704,8 @@ Napi::Value SonareWrap::FromBuffer(const Napi::CallbackInfo& info) {
   size_t length = typed.ElementLength();
 
   int sample_rate = 48000;
-  if (!OptionalIntArg(env, info, 1, "sampleRate", 48000, &sample_rate)) return env.Undefined();
+  if (!OptionalSampleRateArg(env, info, 1, "sampleRate", 48000, &sample_rate))
+    return env.Undefined();
 
   SonareAudio* audio_raw = nullptr;
   SonareError err = sonare_audio_from_buffer(data, length, sample_rate, &audio_raw);
@@ -809,7 +812,7 @@ Napi::Value SonareWrap::EncodeAudio(const Napi::CallbackInfo& info) {
   SONARE_NODE_TRY
 
   int sample_rate = 0;
-  if (!sonare_node::RequiredIntArg(env, info, 1, "sampleRate", &sample_rate)) {
+  if (!sonare_node::RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate)) {
     return env.Undefined();
   }
 
@@ -1090,8 +1093,8 @@ Napi::Value SonareWrap::DetectKeyInstance(const Napi::CallbackInfo& info) {
   KeyTuningOption tuning;
   if (info.Length() >= 1 && info[0].IsObject()) {
     Napi::Object options = info[0].As<Napi::Object>();
-    n_fft = IntProperty(options, "nFft", n_fft);
-    hop_length = IntProperty(options, "hopLength", hop_length);
+    n_fft = FormedProperty(options, "nFft", n_fft, sonare::kStftNFftDomain, IntegerForm::kEven);
+    hop_length = DomainProperty<int>(options, "hopLength", hop_length, sonare::kKeyHopLengthDomain);
     use_hpss = BoolProperty(options, "useHpss", use_hpss);
     loudness_weighted = BoolProperty(options, "loudnessWeighted", loudness_weighted);
     chroma_high_pass_hz = FloatProperty(options, "chromaHighPassHz", chroma_high_pass_hz);
@@ -1151,8 +1154,8 @@ Napi::Value SonareWrap::DetectKeyCandidatesInstance(const Napi::CallbackInfo& in
   KeyTuningOption tuning;
   if (info.Length() >= 1 && info[0].IsObject()) {
     Napi::Object options = info[0].As<Napi::Object>();
-    n_fft = IntProperty(options, "nFft", n_fft);
-    hop_length = IntProperty(options, "hopLength", hop_length);
+    n_fft = FormedProperty(options, "nFft", n_fft, sonare::kStftNFftDomain, IntegerForm::kEven);
+    hop_length = DomainProperty<int>(options, "hopLength", hop_length, sonare::kKeyHopLengthDomain);
     use_hpss = BoolProperty(options, "useHpss", use_hpss);
     loudness_weighted = BoolProperty(options, "loudnessWeighted", loudness_weighted);
     chroma_high_pass_hz = FloatProperty(options, "chromaHighPassHz", chroma_high_pass_hz);

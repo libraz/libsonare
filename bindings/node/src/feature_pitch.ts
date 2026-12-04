@@ -539,7 +539,7 @@ export function estimateTuning(...args: unknown[]): number {
  *
  * @param tuningCents - Finite offset in cents.
  * @param a4Hz - Finite positive concert pitch the tuning is measured from. Default 440.
- * @throws `SonareError` for a non-finite `tuningCents` or a non-positive `a4Hz`.
+ * @throws `RangeError` for a non-finite `tuningCents`, or a non-finite or non-positive `a4Hz`.
  */
 export function tuningToReferenceHz(tuningCents: number, a4Hz = 440): number {
   return addon.tuningToReferenceHz(tuningCents, a4Hz);
@@ -551,7 +551,7 @@ export function tuningToReferenceHz(tuningCents: number, a4Hz = 440): number {
  *
  * @param referenceHz - Finite positive reference frequency.
  * @param a4Hz - Finite positive concert pitch. Default 440.
- * @throws `SonareError` for a non-positive `referenceHz` or `a4Hz`.
+ * @throws `RangeError` for a non-finite or non-positive `referenceHz` or `a4Hz`.
  */
 export function referenceHzToTuning(referenceHz: number, a4Hz = 440): number {
   return addon.referenceHzToTuning(referenceHz, a4Hz);

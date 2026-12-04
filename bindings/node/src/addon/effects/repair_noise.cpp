@@ -127,7 +127,9 @@ SonareDenoiseClassicalConfig read_denoise_config(const Napi::Object& options,
   config.noise_estimator = static_cast<int>(parse_denoise_noise_estimator(
       options,
       static_cast<sonare::mastering::repair::DenoiseNoiseEstimator>(config.noise_estimator)));
-  config.n_fft = IntProperty(options, "nFft", config.n_fft);
+  config.n_fft =
+      FormedProperty(options, "nFft", config.n_fft, sonare::mastering::repair::kDenoiseNFftDomain,
+                     IntegerForm::kPowerOfTwo);
   config.hop_length = IntProperty(options, "hopLength", config.hop_length);
   config.dd_alpha = FloatProperty(options, "ddAlpha", config.dd_alpha);
   config.reduction_db = FloatProperty(options, "reductionDb", config.reduction_db);
@@ -194,7 +196,7 @@ Napi::Value SonareWrap::MasteringRepairDenoiseClassical(const Napi::CallbackInfo
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(), sr);
@@ -203,7 +205,9 @@ Napi::Value SonareWrap::MasteringRepairDenoiseClassical(const Napi::CallbackInfo
     Napi::Object options = info[2].As<Napi::Object>();
     config.mode = parse_denoise_mode(options, config.mode);
     config.noise_estimator = parse_denoise_noise_estimator(options, config.noise_estimator);
-    config.n_fft = IntProperty(options, "nFft", config.n_fft);
+    config.n_fft =
+        FormedProperty(options, "nFft", config.n_fft, sonare::mastering::repair::kDenoiseNFftDomain,
+                       IntegerForm::kPowerOfTwo);
     config.hop_length = IntProperty(options, "hopLength", config.hop_length);
     config.dd_alpha = FloatProperty(options, "ddAlpha", config.dd_alpha);
     config.reduction_db = FloatProperty(options, "reductionDb", config.reduction_db);
@@ -251,7 +255,7 @@ Napi::Value SonareWrap::MasteringRepairDenoiseClassicalStereo(const Napi::Callba
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   // Library defaults (sonare_c_mastering.h SonareDenoiseClassicalConfig), applied
   // before any options key overrides a field.
   SonareDenoiseClassicalConfig config{};
@@ -280,7 +284,7 @@ Napi::Value SonareWrap::MasteringRepairDenoiseClassicalLinked(const Napi::Callba
   if (!CheckLinkedArgs(env, info)) return env.Undefined();
   ChannelInputs inputs;
   if (!ReadChannelInputs(env, info[0], &inputs)) return env.Undefined();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   SonareDenoiseClassicalConfig config = DefaultDenoiseConfig();
   if (info.Length() >= 3 && info[2].IsObject()) {
     config = read_denoise_config(info[2].As<Napi::Object>(), config);
@@ -308,7 +312,7 @@ Napi::Value SonareWrap::MasteringRepairDetectNoiseFloor(const Napi::CallbackInfo
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   SonareDenoiseClassicalConfig config = DefaultDenoiseConfig();
   const bool has_options = info.Length() >= 3 && info[2].IsObject();
   if (has_options) config = read_denoise_config(info[2].As<Napi::Object>(), config);
@@ -331,7 +335,9 @@ Napi::Value SonareWrap::MasteringRepairNoiseBandBins(const Napi::CallbackInfo& i
   // nFft is optional (an omitted request reads as an empty one); sampleRate is not.
   Napi::Object request = info.Length() >= 1 && info[0].IsObject() ? info[0].As<Napi::Object>()
                                                                   : Napi::Object::New(env);
-  const int n_fft = IntProperty(request, "nFft", DefaultDenoiseConfig().n_fft);
+  const int n_fft =
+      FormedProperty(request, "nFft", DefaultDenoiseConfig().n_fft,
+                     sonare_c_detail::kNoiseBandFftSizeDomain, IntegerForm::kPowerOfTwo);
   const Napi::Value rate = request.Get("sampleRate");
   node_require_property_type(env, rate.IsNumber(), "sampleRate", "an integer");
   const int sample_rate =
@@ -354,7 +360,7 @@ Napi::Value SonareWrap::MasteringRepairDehum(const Napi::CallbackInfo& info) {
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(typed),
                                        typed.ElementLength(), sr);
@@ -403,7 +409,7 @@ Napi::Value SonareWrap::MasteringRepairDehumStereo(const Napi::CallbackInfo& inf
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
   // Library defaults (sonare_c_mastering.h SonareDehumConfig), applied before
   // any options key overrides a field.
   SonareDehumConfig config{};
@@ -433,7 +439,7 @@ Napi::Value SonareWrap::MasteringRepairDetectHum(const Napi::CallbackInfo& info)
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   SonareDehumConfig config = DefaultDehumConfig();
   const bool has_options = info.Length() >= 3 && info[2].IsObject();
   if (has_options) config = read_dehum_config_c(info[2].As<Napi::Object>(), config);

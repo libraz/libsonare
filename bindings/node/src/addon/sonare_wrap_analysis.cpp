@@ -12,10 +12,12 @@
 #include "analysis/chord_analyzer.h"
 #include "analysis/dynamics_analyzer.h"
 #include "analysis/key_analyzer.h"
+#include "analysis/meter_analyzer.h"
 #include "analysis/music_analyzer.h"
 #include "analysis/onset_analyzer.h"
 #include "analysis/timbre_analyzer.h"
 #include "core/audio.h"
+#include "core/spectrum.h"
 #include "sonare_wrap.h"
 #include "sonare_wrap_analysis_input.h"
 #include "sonare_wrap_key_options.h"
@@ -149,7 +151,7 @@ Napi::Value SonareWrap::DetectKey(const Napi::CallbackInfo& info) {
   KeyTuningOption tuning;
   if (info.Length() >= 3 && info[2].IsObject()) {
     Napi::Object options = info[2].As<Napi::Object>();
-    n_fft = IntProperty(options, "nFft", n_fft);
+    n_fft = FormedProperty(options, "nFft", n_fft, sonare::kStftNFftDomain, IntegerForm::kEven);
     hop_length = DomainProperty<int>(options, "hopLength", hop_length, sonare::kKeyHopLengthDomain);
     use_hpss = BoolProperty(options, "useHpss", use_hpss);
     loudness_weighted = BoolProperty(options, "loudnessWeighted", loudness_weighted);
@@ -208,7 +210,7 @@ Napi::Value SonareWrap::DetectKeyCandidates(const Napi::CallbackInfo& info) {
   KeyTuningOption tuning;
   if (info.Length() >= 3 && info[2].IsObject()) {
     Napi::Object options = info[2].As<Napi::Object>();
-    n_fft = IntProperty(options, "nFft", n_fft);
+    n_fft = FormedProperty(options, "nFft", n_fft, sonare::kStftNFftDomain, IntegerForm::kEven);
     hop_length = DomainProperty<int>(options, "hopLength", hop_length, sonare::kKeyHopLengthDomain);
     use_hpss = BoolProperty(options, "useHpss", use_hpss);
     loudness_weighted = BoolProperty(options, "loudnessWeighted", loudness_weighted);
@@ -372,7 +374,8 @@ Napi::Value SonareWrap::EstimateMeter(const Napi::CallbackInfo& info) {
   sonare_meter_options_init(&options);
   if (info.Length() >= 5 && info[4].IsObject()) {
     Napi::Object bag = info[4].As<Napi::Object>();
-    options.denominator = IntProperty(bag, "denominator", options.denominator);
+    options.denominator = FormedProperty(bag, "denominator", options.denominator,
+                                         sonare::kMeterDenominatorDomain, IntegerForm::kPowerOfTwo);
     options.downbeat_weight = FloatProperty(bag, "downbeatWeight", options.downbeat_weight);
     options.measure_weight = FloatProperty(bag, "measureWeight", options.measure_weight);
     options.subdivision_weight =
@@ -516,6 +519,7 @@ class AnalyzeAsyncWorker : public Napi::AsyncWorker {
       shape_refusal_ = LastRefusalIsShape();
       refusal_ = sonare_node::ShownLastRefusal();
       refusal_entry_ = sonare_node::LastRefusalEntry();
+      reason_ = sonare_last_error_reason();
       SetError(ErrorMessageForCode(err));
       return;
     }
@@ -559,7 +563,7 @@ class AnalyzeAsyncWorker : public Napi::AsyncWorker {
   void OnError(const Napi::Error& error) override {
     Napi::HandleScope scope(Env());
     sonare_node::DecorateSonareError(Env(), error.Value(), error_code_, shape_refusal_, refusal_,
-                                     refusal_entry_);
+                                     refusal_entry_, reason_);
     deferred_.Reject(error.Value());
   }
 
@@ -573,6 +577,8 @@ class AnalyzeAsyncWorker : public Napi::AsyncWorker {
   bool has_options_ = false;
   std::string json_string_;
   SonareError error_code_ = SONARE_ERROR_UNKNOWN;
+  // A static reason token, so it outlives the worker thread that recorded it.
+  const char* reason_ = nullptr;
   bool shape_refusal_ = false;
   std::optional<sonare::SonareParameterRefusal> refusal_;
   std::string refusal_entry_;
@@ -592,8 +598,8 @@ Napi::Value SonareWrap::AnalyzeAsync(const Napi::CallbackInfo& info) {
   std::vector<float> samples(sonare_node::ElementData(typed),
                              sonare_node::ElementData(typed) + typed.ElementLength());
   int sample_rate{};
-  if (!OptionalIntArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
-                      &sample_rate)) {
+  if (!OptionalSampleRateArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sample_rate)) {
     return sonare_node::RejectedFromPending(env);
   }
   SonareMusicAnalyzeOptions options{};
@@ -625,7 +631,8 @@ Napi::Value SonareWrap::AnalyzeBpm(const Napi::CallbackInfo& info) {
   if (!OptionalFloatArg(env, info, 3, "bpmMax", sonare::BpmConfig{}.bpm_max, &bpm_max))
     return env.Undefined();
   int n_fft{};
-  if (!OptionalIntArg(env, info, 4, "nFft", sonare::constants::kDefaultNFft, &n_fft)) {
+  if (!OptionalFormedArg(env, info, 4, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kStftNFftDomain, IntegerForm::kEven, &n_fft)) {
     return env.Undefined();
   }
   int hop_length{};
@@ -803,7 +810,8 @@ Napi::Value SonareWrap::AnalyzeRhythm(const Napi::CallbackInfo& info) {
   if (!OptionalFloatArg(env, info, 4, "startBpm", sonare::RhythmConfig{}.start_bpm, &start_bpm))
     return env.Undefined();
   int n_fft{};
-  if (!OptionalIntArg(env, info, 5, "nFft", sonare::constants::kDefaultNFft, &n_fft)) {
+  if (!OptionalFormedArg(env, info, 5, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kStftNFftDomain, IntegerForm::kEven, &n_fft)) {
     return env.Undefined();
   }
   int hop_length{};
@@ -911,7 +919,8 @@ Napi::Value SonareWrap::AnalyzeTimbre(const Napi::CallbackInfo& info) {
   int n_mels{};
   int n_mfcc{};
   float window_sec{};
-  if (!OptionalIntArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft, &n_fft) ||
+  if (!OptionalFormedArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kStftNFftDomain, IntegerForm::kEven, &n_fft) ||
       !OptionalDomainArg(env, info, 3, "hopLength", sonare::constants::kDefaultHopLength,
                          sonare::kTimbreCountDomain, &hop_length) ||
       !OptionalDomainArg(env, info, 4, "nMels", 128, sonare::kTimbreCountDomain, &n_mels) ||

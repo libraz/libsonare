@@ -2,10 +2,12 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "c_api/sonare_c_internal.h"
 #include "core/audio.h"
+#include "editing/pitch_editor/f0_provider.h"
 #include "editing/pitch_editor/note_editor.h"
 #include "editing/pitch_editor/pitch_corrector.h"
 #include "editing/pitch_editor/scale_quantizer.h"
@@ -36,6 +38,7 @@
 #include "sonare_wrap_options.h"
 #include "sonare_wrap_utils.h"
 #include "util/constants.h"
+#include "util/exception.h"
 #include "util/parameter_checks.h"
 
 using namespace sonare_node;
@@ -58,7 +61,7 @@ Napi::Value SonareWrap::Hpss(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   HpssArguments args;
   if (!ReadHpssArguments(env, info, &args)) return env.Undefined();
   bool with_residual = false;
@@ -111,7 +114,7 @@ Napi::Value SonareWrap::Harmonic(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
 
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", data, length, sr);
@@ -130,7 +133,7 @@ Napi::Value SonareWrap::Percussive(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
 
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", data, length, sr);
@@ -153,7 +156,7 @@ Napi::Value SonareWrap::TimeStretch(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   float rate = node_narrow_float(env, info[2], "speedRatio");
   int n_fft{};
   if (!OptionalIntArg(env, info, 3, "nFft", sonare::constants::kDefaultNFft, &n_fft))
@@ -179,7 +182,7 @@ Napi::Value SonareWrap::PitchShift(const Napi::CallbackInfo& info) {
 
   if (!RequireMonoArgs(info)) return env.Undefined();
   if (!info[2].IsNumber()) {
-    Napi::TypeError::New(env, "semitones must be a number").ThrowAsJavaScriptException();
+    Napi::TypeError::New(env, "pitchSemitones must be a number").ThrowAsJavaScriptException();
     return env.Undefined();
   }
 
@@ -187,8 +190,8 @@ Napi::Value SonareWrap::PitchShift(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
-  float semitones = node_narrow_float(env, info[2], "semitones");
+  int sr = node_sample_rate(info[1], "sampleRate");
+  float semitones = node_narrow_float(env, info[2], "pitchSemitones");
   int n_fft{};
   if (!OptionalIntArg(env, info, 3, "nFft", sonare::constants::kDefaultNFft, &n_fft))
     return env.Undefined();
@@ -199,8 +202,11 @@ Napi::Value SonareWrap::PitchShift(const Napi::CallbackInfo& info) {
   sonare::validate_offline_audio_input("samples", data, length, sr);
   sonare::PitchShiftPlan plan;
   if (!sonare::make_pitch_shift_plan(length, sr, semitones, &plan)) {
-    throw sonare::SonareException(sonare::ErrorCode::InvalidParameter,
-                                  "unsupported pitch-shift expansion");
+    // The C entry's refusal text, under the argument this entry takes.
+    constexpr std::string_view kCSubject = "pitch_semitones ";
+    throw sonare::SonareParameterRefusal::predicate(
+        sonare::ErrorCode::InvalidParameter, "pitchSemitones",
+        std::string(sonare::kPitchShiftPlanError).substr(kCSubject.size()));
   }
   sonare::Audio audio = sonare::Audio::from_buffer(data, length, sr);
   sonare::PitchShiftConfig config;
@@ -229,7 +235,7 @@ Napi::Value SonareWrap::PitchCorrectToMidi(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   float current_midi = node_narrow_float(env, info[2], "currentMidi");
   float target_midi = node_narrow_float(env, info[3], "targetMidi");
 
@@ -263,7 +269,7 @@ Napi::Value SonareWrap::PitchCorrectToMidiTimevarying(const Napi::CallbackInfo& 
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   auto f0 = info[2].As<Napi::Float32Array>();
   float target_midi = node_narrow_float(env, info[3], "targetMidi");
   int hop_length = node_narrow_int(env, info[4], "hopLength");
@@ -329,10 +335,11 @@ Napi::Value SonareWrap::PitchCorrectTimevarying(const Napi::CallbackInfo& info) 
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   auto f0 = info[2].As<Napi::Float32Array>();
   const size_t n_frames = f0.ElementLength();
-  int hop_length = node_narrow_int(env, info[3], "hopLength");
+  int hop_length = node_domain_number<int>(info[3], "hopLength",
+                                           sonare::editing::pitch_editor::kF0TrackHopLengthDomain);
 
   SonarePitchCorrectionConfig config;
   sonare_pitch_correction_config_init(&config);
@@ -423,7 +430,7 @@ Napi::Value SonareWrap::AutoTune(const Napi::CallbackInfo& info) {
 
   SONARE_NODE_TRY
   auto typed = info[0].As<Napi::Float32Array>();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
 
   SonareKey key{};
   const SonareKey* key_ptr = nullptr;
@@ -488,7 +495,7 @@ Napi::Value SonareWrap::NoteStretch(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   int onset_sample = node_narrow_int(env, info[2], "onsetSample");
   int offset_sample = node_narrow_int(env, info[3], "offsetSample");
   float stretch_ratio = node_narrow_float(env, info[4], "stretchRatio");
@@ -525,7 +532,7 @@ Napi::Value SonareWrap::NoteMove(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   const size_t length = typed.ElementLength();
-  const int sr = node_narrow_int(env, info[1], "sampleRate");
+  const int sr = node_sample_rate(info[1], "sampleRate");
   sonare::validate_offline_audio_input("samples", data, length, sr);
   sonare::Audio audio = sonare::Audio::from_buffer(data, length, sr);
   sonare::editing::pitch_editor::NoteRegion region;
@@ -555,7 +562,7 @@ Napi::Value SonareWrap::VoiceChange(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   float pitch_semitones = node_narrow_float(env, info[2], "pitchSemitones");
   float formant_factor = node_narrow_float(env, info[3], "formantFactor");
   std::string formant_mode;
@@ -590,7 +597,7 @@ Napi::Value SonareWrap::RealtimeVoiceChangerRender(const Napi::CallbackInfo& inf
   }
 
   auto samples = info[0].As<Napi::Float32Array>();
-  const int sample_rate = node_narrow_int(env, info[1], "sampleRate");
+  const int sample_rate = node_sample_rate(info[1], "sampleRate");
   const std::string preset = node_narrow_string(env, info[2], "preset");
   const int channels = node_narrow_int(env, info[3], "channels");
   float* output = nullptr;
@@ -623,7 +630,7 @@ Napi::Value SonareWrap::Trim(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   float threshold_db{};
   if (!OptionalFloatArg(env, info, 2, "thresholdDb", -60.0f, &threshold_db)) return env.Undefined();
   int frame_length{};
@@ -651,7 +658,7 @@ Napi::Value SonareWrap::Fade(const Napi::CallbackInfo& info) {
   Napi::Float32Array samples;
   if (!RequiredFloat32ArrayValue(env, info[0], "samples", &samples)) return env.Undefined();
   int sample_rate = 0;
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
   float fade_in_sec = 0.0f;
   float fade_out_sec = 0.0f;
   if (!OptionalFloatArg(env, info, 2, "fadeInSec", 0.0f, &fade_in_sec) ||
@@ -685,7 +692,7 @@ Napi::Value SonareWrap::BiquadFilter(const Napi::CallbackInfo& info) {
   sonare_biquad_filter_config_init(&config);
   int sample_rate = 0;
   bool zero_phase = config.zero_phase != 0;
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sample_rate) ||
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate) ||
       !RequiredIntArg(env, info, 2, "type", &config.type) ||
       !OptionalIntArg(env, info, 3, "order", config.order, &config.order) ||
       !OptionalBoolArg(env, info, 4, "zeroPhase", zero_phase, &zero_phase) ||
@@ -721,7 +728,7 @@ Napi::Value SonareWrap::Normalize(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   float target_db{};
   if (!OptionalFloatArg(env, info, 2, "targetDb", 0.0f, &target_db)) return env.Undefined();
   std::string mode;
@@ -758,7 +765,7 @@ Napi::Value SonareWrap::NormalizeStereo(const Napi::CallbackInfo& info) {
   auto left_typed = info[0].As<Napi::Float32Array>();
   auto right_typed = info[1].As<Napi::Float32Array>();
   int sr = 0;
-  if (!RequiredIntArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
   float target_db = 0.0f;
   if (!OptionalFloatArg(env, info, 3, "targetDb", 0.0f, &target_db)) return env.Undefined();
   std::string mode;

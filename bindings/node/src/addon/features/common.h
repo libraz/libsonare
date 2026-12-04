@@ -41,8 +41,8 @@ inline bool ReadFrameAnalysisArgs(Napi::Env env, const Napi::CallbackInfo& info,
                                   const sonare::util::check::NumericDomain& frame_domain,
                                   const sonare::util::check::NumericDomain& hop_domain,
                                   const char* frame_name = "nFft") {
-  if (!OptionalIntArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
-                      &out->sample_rate))
+  if (!OptionalSampleRateArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &out->sample_rate))
     return false;
   if (!OptionalDomainArg(env, info, 2, frame_name, sonare::constants::kDefaultNFft, frame_domain,
                          &out->frame_length))
@@ -56,10 +56,11 @@ inline bool ReadFrameAnalysisArgs(Napi::Env env, const Napi::CallbackInfo& info,
 ///   size within the STFT bound), which a domain read here would state without the evenness.
 inline bool ReadStftFrameArgs(Napi::Env env, const Napi::CallbackInfo& info,
                               FrameAnalysisArgs* out) {
-  if (!OptionalIntArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
-                      &out->sample_rate))
+  if (!OptionalSampleRateArg(env, info, 1, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &out->sample_rate))
     return false;
-  if (!OptionalIntArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft, &out->frame_length))
+  if (!OptionalFormedArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kStftNFftDomain, IntegerForm::kEven, &out->frame_length))
     return false;
   return OptionalDomainArg(env, info, 3, "hopLength", sonare::constants::kDefaultHopLength,
                            sonare::kStftHopDomain, &out->hop_length);

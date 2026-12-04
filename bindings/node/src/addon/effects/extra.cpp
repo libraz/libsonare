@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/audio.h"
+#include "core/spectrum.h"
 #include "editing/pitch_editor/note_editor.h"
 #include "editing/pitch_editor/pitch_corrector.h"
 #include "editing/voice_changer/voice_changer.h"
@@ -54,11 +55,14 @@ SonareDecomposeStemsConfig ReadDecomposeStemsConfig(const Napi::Value& value, st
   sonare_decompose_stems_config_init(&config);
   if (!value.IsObject()) return config;
   Napi::Object options = value.As<Napi::Object>();
-  config.n_components = IntProperty(options, "nComponents", config.n_components);
-  config.n_fft = IntProperty(options, "nFft", config.n_fft);
+  config.n_components = DomainProperty<int>(options, "nComponents", config.n_components,
+                                            sonare::kDecomposeNComponentsDomain);
+  config.n_fft =
+      FormedProperty(options, "nFft", config.n_fft, sonare::kColaNFftDomain, IntegerForm::kEven);
   config.hop_length = DomainProperty<int>(options, "hopLength", config.hop_length,
                                           sonare::kDecomposeStemsHopLengthDomain);
-  config.n_iter = IntProperty(options, "nIter", config.n_iter);
+  config.n_iter =
+      DomainProperty<int>(options, "nIter", config.n_iter, sonare::kDecomposeStemsIterDomain);
   config.beta = FloatProperty(options, "beta", config.beta);
   config.mask_power = FloatProperty(options, "maskPower", config.mask_power);
   if (!options.Get("init").IsUndefined() && !options.Get("init").IsNull()) {
@@ -180,7 +184,7 @@ Napi::Value SonareWrap::DecomposeStems(const Napi::CallbackInfo& info) {
   if (!RequireMonoArgs(info)) return env.Undefined();
   SONARE_NODE_TRY
   auto arr = info[0].As<Napi::Float32Array>();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   // The init string must outlive the C call, so keep it in a local.
   std::string init;
   const SonareDecomposeStemsConfig config =
@@ -227,7 +231,7 @@ Napi::Value SonareWrap::DecomposeStemsLinked(const Napi::CallbackInfo& info) {
   if (!ReadChannelInputs(env, info[0], &inputs)) {
     return env.Undefined();
   }
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   // The init string must outlive the C call, so keep it in a local.
   std::string init;
   const SonareDecomposeStemsConfig config =
@@ -328,7 +332,7 @@ Napi::Value SonareWrap::Remix(const Napi::CallbackInfo& info) {
   auto arr = info[0].As<Napi::Float32Array>();
   std::vector<int> intervals = ReadRemixIntervals(env, info[1]);
   int sr{};
-  if (!RequiredIntArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
   bool align_zeros = true;
   if (!OptionalBoolArg(env, info, 3, "alignZeros", true, &align_zeros)) {
     return env.Undefined();
@@ -350,7 +354,7 @@ Napi::Value SonareWrap::RemixAlignedIntervals(const Napi::CallbackInfo& info) {
   auto arr = info[0].As<Napi::Float32Array>();
   std::vector<int> intervals = ReadRemixIntervals(env, info[1]);
   int sr{};
-  if (!RequiredIntArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
   bool align_zeros = true;
   if (!OptionalBoolArg(env, info, 3, "alignZeros", true, &align_zeros)) {
     return env.Undefined();
@@ -374,7 +378,7 @@ Napi::Value SonareWrap::PhaseVocoder(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   auto arr = info[0].As<Napi::Float32Array>();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
   float rate = node_narrow_float(env, info[2], "speedRatio");
   int n_fft{};
   if (!OptionalIntArg(env, info, 3, "nFft", sonare::constants::kDefaultNFft, &n_fft))

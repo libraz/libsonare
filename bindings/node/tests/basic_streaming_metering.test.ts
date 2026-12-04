@@ -185,16 +185,15 @@ describe('feature request-object compatibility', () => {
     const loudnessInput = generateSine(440, 48000, 3.0);
     const positional = lufs(loudnessInput, 48000);
     const object = lufs({ samples: loudnessInput, sampleRate: 48000 });
-    expect(object.integratedLufs).toBeCloseTo(positional.integratedLufs, 10);
+    expect(object).toEqual(positional);
     expect(Array.from(momentaryLufs({ samples: loudnessInput, sampleRate: 48000 }))).toEqual(
       Array.from(momentaryLufs(loudnessInput, 48000)),
     );
     expect(Array.from(shortTermLufs({ samples: loudnessInput, sampleRate: 48000 }))).toEqual(
       Array.from(shortTermLufs(loudnessInput, 48000)),
     );
-    expect(ebur128LoudnessRangeLu({ samples: loudnessInput, sampleRate: 48000 })).toBeCloseTo(
+    expect(ebur128LoudnessRangeLu({ samples: loudnessInput, sampleRate: 48000 })).toBe(
       present(ebur128LoudnessRangeLu(loudnessInput, 48000), 'loudness range'),
-      10,
     );
   });
 
@@ -532,6 +531,29 @@ describe('StreamingMasteringChain', () => {
 });
 
 describe('StreamingEqualizer', () => {
+  it('refuses an undeclared config or match option key by name', () => {
+    expect(
+      () => new StreamingEqualizer({ sampleRate: 48000, maxBlocksize: 4096 } as never),
+    ).toThrow(
+      new TypeError(
+        'StreamingEqualizer: unknown key maxBlocksize (expected maxBlockSize, sampleRate)',
+      ),
+    );
+    using eq = new StreamingEqualizer({ sampleRate: 48000, maxBlockSize: 4096 });
+    const source = new Float32Array(4096).fill(0.1);
+    expect(() => eq.match(source, source, { referenceSampleRte: 44100 } as never)).toThrow(
+      new TypeError(
+        'StreamingEqualizer.match: unknown key referenceSampleRte (expected maxBands, referenceSampleRate, sampleRate)',
+      ),
+    );
+    expect(() => eq.match(source, source, 5 as never)).toThrow(
+      new TypeError('StreamingEqualizer.match: options must be an object'),
+    );
+    expect(() =>
+      eq.match(source, source, { sampleRate: 48000, referenceSampleRate: 44100, maxBands: 4 }),
+    ).not.toThrow();
+  });
+
   it('names the EQ band field and scalar argument refused by the processor', () => {
     using eq = new StreamingEqualizer({ sampleRate: 48000, maxBlockSize: 512 });
     const band = { type: 'peak', frequencyHz: 0, gainDb: 3, q: 1, enabled: true } as const;

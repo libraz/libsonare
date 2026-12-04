@@ -70,6 +70,21 @@ describe('RealtimeEngine', () => {
     }
   });
 
+  it('refuses a non-array clip set by name, as the other list setters do', () => {
+    const engine = new RealtimeEngine({ sampleRate: 48000, maxBlockSize: 16 });
+    try {
+      for (const clips of [{}, undefined, 'ab']) {
+        expect(() => engine.setClips(clips as never)).toThrow(
+          new TypeError('RealtimeEngine.setClips: clips must be an array'),
+        );
+      }
+      expect(() => engine.setClips({} as never)).toThrow(TypeError);
+      expect(engine.clipCount).toBe(0);
+    } finally {
+      engine.destroy();
+    }
+  });
+
   it('schedules a PFL monitor tap for a mono lane without changing main output', () => {
     const blockSize = 16;
     const engine = new RealtimeEngine({ sampleRate: 48000, maxBlockSize: blockSize });

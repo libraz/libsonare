@@ -10,12 +10,14 @@
 #include <string>
 #include <vector>
 
+#include "analysis/meter_analyzer.h"
 #include "analysis/music_analyzer.h"
 #include "c_api/sonare_c_error_mapping.h"
 #include "c_api/sonare_c_last_refusal.h"
 #include "c_api/sonare_c_refusal_record.h"
 #include "c_entry_names.h"
 #include "core/audio.h"
+#include "core/spectrum.h"
 #include "effects/hpss.h"
 #include "field_spelling.h"
 #include "sonare_wrap_options.h"
@@ -23,7 +25,6 @@
 #include "util/error_classification.h"
 #include "util/error_reason.h"
 #include "util/parameter_checks.h"
-#include "util/refusal_predicates.h"
 
 namespace sonare_node {
 
@@ -503,20 +504,7 @@ void DecorateSonareError(Napi::Env env, Napi::Object error, SonareError err, boo
 }
 
 bool ReadWholeHertzSampleRate(Napi::Env env, const Napi::Value& value, int* out) {
-  if (out == nullptr || !value.IsNumber()) {
-    Napi::TypeError::New(env, "sampleRate must be an integer").ThrowAsJavaScriptException();
-    return false;
-  }
-  const double sample_rate = value.As<Napi::Number>().DoubleValue();
-  if (!sonare::is_supported_sample_rate(sample_rate)) {
-    Napi::RangeError::New(
-        env, "sampleRate " + sonare::util::refusal::integer_range_predicate(
-                                 sonare::kMinAudioSampleRate, sonare::kMaxAudioSampleRate))
-        .ThrowAsJavaScriptException();
-    return false;
-  }
-  *out = static_cast<int>(sample_rate);
-  return true;
+  return RequiredDomainValue(env, value, "sampleRate", sonare::kAudioSampleRateDomain, out);
 }
 
 bool ReadMeterCandidateNumerators(const Napi::Object& object, const char* key,
@@ -544,8 +532,9 @@ bool ReadMeterCandidateNumerators(const Napi::Object& object, const char* key,
   // zero-initialized tail also clears the default entries past the new count.
   int staged[SONARE_MAX_METER_CANDIDATE_NUMERATORS] = {};
   for (uint32_t i = 0; i < length; ++i) {
-    if (!RequiredIntValue(env, array.Get(i), std::string(key) + "[" + std::to_string(i) + "]",
-                          &staged[i])) {
+    if (!RequiredDomainValue(env, array.Get(i),
+                             (std::string(key) + "[" + std::to_string(i) + "]").c_str(),
+                             sonare::kMeterCandidateNumeratorDomain, &staged[i])) {
       return false;
     }
   }
@@ -564,7 +553,8 @@ bool ReadMusicAnalyzeOptions(const Napi::Value& value, SonareMusicAnalyzeOptions
   // analysis.ts's MusicAnalyzeOptions) as reading a wrong-typed value as
   // "unspecified" -- so all of them belong on the refuse-by-name *Property
   // family, matching nFft/hopLength rather than diverging from them.
-  options->n_fft = IntProperty(object, "nFft", options->n_fft);
+  options->n_fft =
+      FormedProperty(object, "nFft", options->n_fft, sonare::kStftNFftDomain, IntegerForm::kEven);
   options->hop_length =
       DomainProperty(object, "hopLength", options->hop_length, sonare::kMusicCountDomain);
   options->bpm_min = FloatProperty(object, "bpmMin", options->bpm_min);
@@ -594,7 +584,9 @@ bool ReadMusicAnalyzeOptions(const Napi::Value& value, SonareMusicAnalyzeOptions
                      sonare::kMusicCountDomain);
   options->compute_tempo_curve =
       BoolProperty(object, "computeTempoCurve", options->compute_tempo_curve != 0) ? 1 : 0;
-  options->meter_denominator = IntProperty(object, "meterDenominator", options->meter_denominator);
+  options->meter_denominator =
+      FormedProperty(object, "meterDenominator", options->meter_denominator,
+                     sonare::kMeterDenominatorDomain, IntegerForm::kPowerOfTwo);
   // Absent keeps the defaults' measured tuning; a given number is used as given.
   bool tuning_auto = false;
   options->tuning_cents =
@@ -614,7 +606,8 @@ bool ReadHpssArguments(Napi::Env env, const Napi::CallbackInfo& info, HpssArgume
                       &out->kernel_harmonic) ||
       !OptionalIntArg(env, info, 3, "kernelPercussive", defaults.kernel_size_percussive,
                       &out->kernel_percussive) ||
-      !OptionalIntArg(env, info, 4, "nFft", kDefaultNFft, &out->n_fft) ||
+      !OptionalFormedArg(env, info, 4, "nFft", kDefaultNFft, sonare::kColaNFftDomain,
+                         IntegerForm::kEven, &out->n_fft) ||
       !OptionalResynthesisHopArg(env, info, 5, &out->hop_length) ||
       !OptionalBoolArg(env, info, 6, "hardMask", false, &out->hard_mask)) {
     return false;
@@ -656,27 +649,19 @@ const char* PitchClassNameLocal(Napi::Env env, SonarePitchClass pc) {
   return names[idx];
 }
 
-// Resolves a pitch class given as an ordinal in [0, 12) or as its name ("C", "C#", ..., "B").
+// Resolves a pitch class given as an integer ordinal in [0, 11].
 SonarePitchClass PitchClassFromValue(const Napi::Value& value, const char* what) {
   const Napi::Env env = value.Env();
-  if (value.IsNumber()) {
-    const int ordinal = node_narrow_int(env, value, what);
-    if (ordinal < SONARE_PITCH_C || ordinal > SONARE_PITCH_B) {
-      throw Napi::RangeError::New(env, std::string(what) + " must be in [0, 12)");
-    }
-    return static_cast<SonarePitchClass>(ordinal);
+  const std::string predicate = std::string(what) + " must be an integer in [0, 11]";
+  if (!value.IsNumber()) {
+    throw Napi::TypeError::New(env, std::string(what) + " must be an integer");
   }
-  if (!value.IsString()) {
-    throw Napi::TypeError::New(env, std::string(what) + " must be a pitch class name or number");
+  const double number = value.As<Napi::Number>().DoubleValue();
+  if (!std::isfinite(number) || std::trunc(number) != number || number < SONARE_PITCH_C ||
+      number > SONARE_PITCH_B) {
+    throw Napi::RangeError::New(env, predicate);
   }
-  const std::string name = node_narrow_string(env, value, what);
-  for (int pc = SONARE_PITCH_C; pc <= SONARE_PITCH_B; ++pc) {
-    if (name == PitchClassNameLocal(env, static_cast<SonarePitchClass>(pc))) {
-      return static_cast<SonarePitchClass>(pc);
-    }
-  }
-  throw Napi::RangeError::New(env,
-                              std::string(what) + " is not a pitch class name: '" + name + "'");
+  return static_cast<SonarePitchClass>(static_cast<int>(number));
 }
 
 const char* ModeNameLocal(SonareMode mode) {

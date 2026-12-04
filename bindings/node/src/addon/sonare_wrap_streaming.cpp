@@ -24,6 +24,7 @@
 #include "mastering/match/match_eq.h"
 #include "sonare_wrap_options.h"
 #include "sonare_wrap_utils.h"
+#include "streaming/realtime_limits.h"
 #include "util/refusal_predicates.h"
 
 namespace sonare_node {
@@ -333,7 +334,8 @@ Napi::Value StreamingMasteringChainWrap::ProcessStereo(const Napi::CallbackInfo&
 
 Napi::Value StreamingMasteringChainWrap::FlushMono(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
-  if (!chain_ || max_block_size_ <= 0) {
+  SONARE_NODE_REQUIRE_OPEN(env, chain_, "StreamingMasteringChain");
+  if (max_block_size_ <= 0) {
     sonare_node::ThrowSonareErrorMessage(
         env, SONARE_ERROR_INVALID_STATE,
         "StreamingMasteringChain must be prepared before flushMono()");
@@ -354,7 +356,8 @@ Napi::Value StreamingMasteringChainWrap::FlushMono(const Napi::CallbackInfo& inf
 
 Napi::Value StreamingMasteringChainWrap::FlushStereo(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
-  if (!chain_ || max_block_size_ <= 0) {
+  SONARE_NODE_REQUIRE_OPEN(env, chain_, "StreamingMasteringChain");
+  if (max_block_size_ <= 0) {
     sonare_node::ThrowSonareErrorMessage(
         env, SONARE_ERROR_INVALID_STATE,
         "StreamingMasteringChain must be prepared before flushStereo()");
@@ -500,6 +503,7 @@ StreamingEqualizerWrap::StreamingEqualizerWrap(const Napi::CallbackInfo& info)
   int max_block_size = sonare::mastering::eq::EqualizerProcessor::kDefaultMaxBlock;
   if (info.Length() >= 1 && info[0].IsObject()) {
     Napi::Object config = info[0].As<Napi::Object>();
+    // Type-only reads: the domains are the core prepare()'s to refuse, in its own words.
     sample_rate = DoubleProperty(config, "sampleRate", sample_rate);
     max_block_size = IntProperty(config, "maxBlockSize", max_block_size);
   }
@@ -837,14 +841,16 @@ Napi::Value StreamingEqualizerWrap::Match(const Napi::CallbackInfo& info) {
   size_t max_bands = 8;
   if (info.Length() >= 3 && info[2].IsObject()) {
     Napi::Object options = info[2].As<Napi::Object>();
-    // Read as an int rather than rounded from a double: std::lround of a
-    // non-finite is unspecified, and the arbitrary int it yields then meets a
-    // range check it can pass. The supported-rate bound stays below.
-    if (!Int32Property(env, options, "sampleRate", sample_rate, &sample_rate)) {
+    // Read in the audio sample-rate domain rather than rounded from a double, so a fraction or
+    // a non-finite rate is refused by name instead of meeting the range check as an arbitrary int.
+    if (!OptionalDomainProperty(env, options, "sampleRate", "sampleRate",
+                                sonare::kAudioSampleRateDomain, &sample_rate)) {
       return env.Undefined();
     }
     // An omitted reference rate is the source's.
-    if (!Int32Property(env, options, "referenceSampleRate", sample_rate, &reference_sample_rate)) {
+    reference_sample_rate = sample_rate;
+    if (!OptionalDomainProperty(env, options, "referenceSampleRate", "referenceSampleRate",
+                                sonare::kAudioSampleRateDomain, &reference_sample_rate)) {
       return env.Undefined();
     }
     max_bands = DomainProperty<size_t>(options, "maxBands", max_bands,

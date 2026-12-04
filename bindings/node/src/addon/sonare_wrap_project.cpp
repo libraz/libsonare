@@ -1230,7 +1230,7 @@ Napi::Value ProjectWrap::SetSourceAudio(const Napi::CallbackInfo& info) {
   int sample_rate = 0;
   if (!OptionalUint32Arg(env, info, 0, "sourceId", 0, &source_id) ||
       !Int32Arg(env, info, 2, "channels", 0, &channels) ||
-      !Int32Arg(env, info, 3, "sampleRate", 0, &sample_rate)) {
+      !OptionalSampleRateArg(env, info, 3, "sampleRate", 0, &sample_rate)) {
     return env.Undefined();
   }
   Napi::Float32Array audio = info[1].As<Napi::Float32Array>();

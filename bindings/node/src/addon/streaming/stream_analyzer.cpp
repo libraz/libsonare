@@ -204,14 +204,13 @@ StreamAnalyzerWrap::StreamAnalyzerWrap(const Napi::CallbackInfo& info)
       // core's positivity checks instead of being rejected here.
       config.sample_rate = DomainProperty<int>(opts, "sampleRate", config.sample_rate,
                                                sonare::kAudioSampleRateDomain);
-      config.n_fft = IntProperty(opts, "nFft", config.n_fft);
-      config.hop_length = IntProperty(opts, "hopLength", config.hop_length);
-      // Every field from here down is a plain quantity or flag, none documented
-      // (types_features.ts's StreamAnalyzerConfig) as reading a wrong-typed
-      // value as "unspecified" -- StreamAnalyzerConfig's own doc comment
-      // requires the count fields to be refused rather than truncated, which
-      // IntProperty gives by refusing a wrong type and a fraction by name.
-      config.n_mels = IntProperty(opts, "nMels", config.n_mels);
+      config.n_fft =
+          DomainProperty<int>(opts, "nFft", config.n_fft, sonare::kStreamConfigNFftDomain);
+      config.hop_length = DomainProperty<int>(opts, "hopLength", config.hop_length,
+                                              sonare::kStreamConfigHopLengthDomain);
+      // The count fields are refused in their own domain text rather than truncated.
+      config.n_mels =
+          DomainProperty<int>(opts, "nMels", config.n_mels, sonare::kStreamConfigNMelsDomain);
       config.fmin = FloatProperty(opts, "fmin", config.fmin);
       config.fmax = FloatProperty(opts, "fmax", config.fmax);
       config.tuning_ref_hz = FloatProperty(opts, "referenceHz", config.tuning_ref_hz);
@@ -221,7 +220,8 @@ StreamAnalyzerWrap::StreamAnalyzerWrap(const Napi::CallbackInfo& info)
       config.compute_onset = BoolProperty(opts, "computeOnset", config.compute_onset);
       config.compute_spectral = BoolProperty(opts, "computeSpectral", config.compute_spectral);
       config.emit_every_n_frames =
-          IntProperty(opts, "emitEveryNFrames", config.emit_every_n_frames);
+          DomainProperty<int>(opts, "emitEveryNFrames", config.emit_every_n_frames,
+                              sonare::kStreamConfigEmitEveryNFramesDomain);
       config.max_pending_frames =
           DomainProperty<size_t>(opts, "maxPendingFrames", config.max_pending_frames,
                                  sonare::kStreamConfigMaxPendingFramesDomain);
@@ -499,6 +499,7 @@ Napi::Value StreamAnalyzerWrap::CurrentTimeSec(const Napi::CallbackInfo& info) {
 Napi::Value StreamAnalyzerWrap::SampleRate(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
   SONARE_NODE_TRY
+  SONARE_NODE_REQUIRE_OPEN(env, analyzer_, "StreamAnalyzer");
   return Napi::Number::New(env, config_.sample_rate);
   SONARE_NODE_CATCH(env)
 }

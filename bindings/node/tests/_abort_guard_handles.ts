@@ -317,6 +317,7 @@ export interface NativeEngine {
   setClipPagePrefetchFrames(frames: unknown): void;
   clipPagePrefetchFrames(): number;
   setCaptureBuffer(channelsOrCount: unknown, capacityFrames?: unknown): void;
+  checkCaptureBuffer(numChannels: unknown, capacityFrames: unknown): void;
   armCapture(armed?: unknown): void;
   setCapturePunch(startSample: unknown, endSample: unknown, enabled?: unknown): void;
   setCaptureSource(source: unknown): void;

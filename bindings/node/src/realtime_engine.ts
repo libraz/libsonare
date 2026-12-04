@@ -851,12 +851,14 @@ export class RealtimeEngine {
 
   /**
    * Replaces the whole published clip set; every entry is validated and copied, and a refused entry
-   * leaves the previous set unchanged. Control thread only.
+   * leaves the previous set unchanged. Control thread only. `TypeError` when
+   * `clips` is not an array.
    */
   setClips(clips: EngineClip[]): void {
-    if (Array.isArray(clips)) {
-      requireListBudget(clips, 'clips');
+    if (!Array.isArray(clips)) {
+      throw refuseType('clips must be an array');
     }
+    requireListBudget(clips, 'clips');
     this.native.setClips(clips.map((clip, i) => toNativeClip(clip, `clips[${i}]`)));
   }
 
@@ -1552,10 +1554,13 @@ export class RealtimeEngine {
       shape === undefined ||
       shape.numChannels !== numChannels ||
       shape.capacityFrames !== capacityFrames;
-    if (resize && this.native.captureStatus().armed) {
-      throw invalidState(`the capture buffer cannot be resized while armed`);
+    if (resize) {
+      if (this.native.captureStatus().armed) {
+        throw invalidState(`the capture buffer cannot be resized while armed`);
+      }
+      this.native.checkCaptureBuffer(numChannels, capacityFrames);
     }
-    // The one step the engine can still refuse, applied whole or not at all, so a refused
+    // The last step the engine can refuse runs before anything is applied, so a refused
     // setup leaves the engine as it was.
     withRespelled(punch?.respelled ?? {}, () =>
       this.native.setCaptureTiming(offset, punch?.start ?? 0, punch?.end ?? 0, punch !== undefined),

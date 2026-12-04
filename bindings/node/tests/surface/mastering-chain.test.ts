@@ -576,6 +576,18 @@ describe('chain config: nested form only, tokens only', () => {
         'loudness.targetLufs must be a number, a boolean or a token',
       ],
       [
+        'a NaN leaf',
+        { loudness: { targetLufs: Number.NaN } },
+        RangeError,
+        'loudness.targetLufs must be finite',
+      ],
+      [
+        'an infinite leaf',
+        { eq: { tilt: { tiltDb: Number.NEGATIVE_INFINITY } } },
+        RangeError,
+        'eq.tilt.tiltDb must be finite',
+      ],
+      [
         'a number for a token',
         { dynamics: { compressor: { detector: 1 } } },
         TypeError,
@@ -659,8 +671,8 @@ describe('chain config: nested form only, tokens only', () => {
     );
     expectRefused(
       () => run(Number.NaN),
-      TypeError,
-      'masterAudio: overrides.repair.declip.clipThresholdDb must be a number, a boolean or a token',
+      RangeError,
+      'masterAudio: overrides.repair.declip.clipThresholdDb must be finite',
     );
     expectRefused(
       () => run('-1'),

@@ -1,7 +1,10 @@
+#include "effects/spectral_edit.h"
+
 #include <cstring>
 #include <string>
 #include <vector>
 
+#include "c_api/effects_config_domains.h"
 #include "core/spectrum.h"
 #include "sonare_wrap.h"
 #include "sonare_wrap_options.h"
@@ -74,7 +77,7 @@ Napi::Value SonareWrap::SpectralEdit(const Napi::CallbackInfo& info) {
   auto typed = info[0].As<Napi::Float32Array>();
   const float* data = sonare_node::ElementData(typed);
   size_t length = typed.ElementLength();
-  int sr = node_narrow_int(env, info[1], "sampleRate");
+  int sr = node_sample_rate(info[1], "sampleRate");
 
   // Build config (optional fourth argument).
   SonareSpectralEditConfig config;
@@ -82,10 +85,13 @@ Napi::Value SonareWrap::SpectralEdit(const Napi::CallbackInfo& info) {
   const SonareSpectralEditConfig* config_ptr = nullptr;
   if (info.Length() >= 4 && info[3].IsObject()) {
     Napi::Object opts = info[3].As<Napi::Object>();
-    config.n_fft = IntProperty(opts, "nFft", config.n_fft);
+    config.n_fft = FormedProperty(opts, "nFft", config.n_fft, sonare::kSpectralEditNFftDomain,
+                                  IntegerForm::kPowerOfTwo);
     config.hop_length = static_cast<size_t>(DomainProperty<int>(
         opts, "hopLength", static_cast<int>(config.hop_length), sonare::kStftHopDomain));
-    config.heal_radius_frames = IntProperty(opts, "healRadiusFrames", config.heal_radius_frames);
+    config.heal_radius_frames =
+        DomainProperty<int>(opts, "healRadiusFrames", config.heal_radius_frames,
+                            sonare_c_detail::kSpectralEditHealRadiusDomain);
 
     // Optional window, by name or by ordinal.
     Napi::Value win_val = opts.Get("window");

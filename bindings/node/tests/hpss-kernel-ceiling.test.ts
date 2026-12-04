@@ -279,7 +279,7 @@ describe('percussive-event separation kernel', () => {
         expect(caught).toBeInstanceOf(RangeError);
         const error = caught as RangeError;
         expect(error.message).toContain(
-          `extractPercussiveEvents: ${key} must be an integer in [-2147483648, 2147483647]`,
+          `extractPercussiveEvents: ${key} must be an integer in [1, 2147483647]`,
         );
         expect(error.message).not.toContain('must be an odd integer');
       });

@@ -43,11 +43,11 @@ bool ReadTranscribeConfig(Napi::Env env, const Napi::Object& request, SonareTran
   out->velocity_floor_db = DomainProperty<float>(request, "velocityFloorDb", out->velocity_floor_db,
                                                  sonare_c_detail::kTranscribeVelocityFloorDbDomain);
   // Absence selects the C ABI's 0; a written value is checked against the given-value domain.
-  out->fixed_velocity = DomainProperty<int>(request, "fixedVelocity", 0,
+  out->fixed_velocity = DomainProperty<int>(request, "fixedVelocity", AbsentIsSentinel<int>{0},
                                             sonare_c_detail::kTranscribeFixedVelocityDomain);
-  out->max_polyphony = DomainProperty<int>(request, "maxPolyphony", 0,
+  out->max_polyphony = DomainProperty<int>(request, "maxPolyphony", AbsentIsSentinel<int>{0},
                                            sonare_c_detail::kTranscribeMaxPolyphonyDomain);
-  out->min_note_division = DomainProperty<int>(request, "minNoteDivision", 0,
+  out->min_note_division = DomainProperty<int>(request, "minNoteDivision", AbsentIsSentinel<int>{0},
                                                sonare_c_detail::kTranscribeMinNoteDivisionDomain);
   out->min_frame_peak_ratio =
       DomainProperty<float>(request, "minFramePeakRatio", out->min_frame_peak_ratio,
@@ -84,7 +84,10 @@ bool ReadTranscribeSource(Napi::Env env, const Napi::Object& request,
     Napi::TypeError::New(env, "samples must be a Float32Array").ThrowAsJavaScriptException();
     return false;
   }
-  if (!RequiredIntProperty(env, request, "sampleRate", out_sample_rate)) return false;
+  if (!RequiredDomainValue(env, request.Get("sampleRate"), "sampleRate",
+                           sonare::kAudioSampleRateDomain, out_sample_rate)) {
+    return false;
+  }
   *out_samples = samples.As<Napi::Float32Array>();
   return true;
 }

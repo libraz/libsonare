@@ -131,6 +131,16 @@ describe('downmix', () => {
     expect(() => downmix(stereo, 'mono', 'x' as never)).toThrow(TypeError);
     expect(() => downmix(stereo, 'mono', { normalize: 1 as never })).toThrow(TypeError);
     expect(() => downmix(stereo, 'mono', { includeLfe: 'yes' as never })).toThrow(TypeError);
+    expect(() => downmix(stereo, 'mono', 'x' as never)).toThrowError(
+      new TypeError('downmix: options must be an object'),
+    );
+  });
+
+  it('refuses an undeclared option key instead of dropping it', () => {
+    const stereo = [plane(0.1), plane(0.1)];
+    expect(() => downmix(stereo, 'mono', { includeLFE: true } as never)).toThrowError(
+      new TypeError('downmix: unknown key includeLFE (expected includeLfe, normalize)'),
+    );
   });
 
   it('copies on an identical layout and folds an unmodelled count by mean', () => {

@@ -164,8 +164,7 @@ export class PolyphonicAnalysis {
    * constant gain, and every value must be finite and non-negative.
    *
    * @throws {TypeError} `note` is not a number, or `edit` is not a plain object.
-   * @throws {RangeError} `note` is not a non-negative integer.
-   * @throws {SonareError} `note` is past the last note.
+   * @throws {RangeError} `note` is not a non-negative integer or is past the last note.
    */
   setNoteEdit(note: number, edit?: NoteEditInput): void {
     if (!isNonArrayObject(edit)) {
@@ -207,7 +206,7 @@ export class PolyphonicAnalysis {
    * One note's F0 in Hz, per frame over its own span — `frameEnd - frameStart`
    * entries, so index `i` belongs to frame `frameStart + i`.
    *
-   * @throws {SonareError} `note` is past the last note.
+   * @throws {RangeError} `note` is past the last note.
    */
   noteF0(note: number): Float32Array {
     return this.native.noteF0(note);
@@ -296,7 +295,7 @@ export class PolyphonicAnalysis {
    * claim set divided the energy correctly.
    *
    * @returns The rendered audio, the same length as the analysed source.
-   * @throws {SonareError} A note carries an edit the render refuses — an
+   * @throws {RangeError} A note carries an edit the render refuses — an
    *   envelope value that is not a finite non-negative gain, for instance.
    */
   render(options: PolyphonicRenderOptions = {}): Float32Array {
@@ -343,11 +342,12 @@ export class PolyphonicAnalysis {
  *   `(samples, sampleRate, options?)`.
  * @returns An open analysis the caller owns and must {@link PolyphonicAnalysis.destroy}.
  * @throws {TypeError} `samples` is not a `Float32Array`.
- * @throws {RangeError} `sampleRate` is out of the supported range.
- * @throws {SonareError} `samples` is empty or too short for two STFT frames at
- *   the configured `nFft`/`hopLength` (roughly one `hopLength`, 512 samples at
- *   44100 Hz by default, converted to the input rate), a tuning field is out of its stage's range, or the library was
- *   built without the pitch editor.
+ * @throws {RangeError} `sampleRate` is out of the supported range, `samples` is
+ *   empty or too short for two STFT frames at the configured `nFft`/`hopLength`
+ *   (roughly one `hopLength`, 512 samples at 44100 Hz by default, converted to
+ *   the input rate), or a tuning field is out of its stage's range.
+ * @throws {SonareError} coded `NotSupported` when the library was built without
+ *   the pitch editor.
  *
  * @example
  * ```ts

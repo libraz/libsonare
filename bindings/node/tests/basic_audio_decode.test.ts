@@ -291,7 +291,7 @@ describe('error message propagation', () => {
       if (!capabilities().features.ffmpeg) {
         // Without FFmpeg the message must point to the actionable hint
         // produced by load_audio (extension + SONARE_WITH_FFMPEG note).
-        expect(caught?.message).toContain("'.m4a'");
+        expect(caught?.message).toContain("Unsupported audio format: '.m4a'. Supported: WAV, MP3.");
         expect(caught?.message).toContain('SONARE_WITH_FFMPEG');
       }
       // With FFmpeg the message comes from libavformat; just require it's

@@ -65,7 +65,7 @@ Napi::Value CqtLike(const Napi::CallbackInfo& info, CqtFn fn) {
 
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   int hop_length{};
   if (!RequiredDomainArg(env, info, 2, "hopLength", sonare::kCqtHopLengthDomain, &hop_length)) {
     return env.Undefined();
@@ -126,7 +126,7 @@ Napi::Value SonareWrap::Vqt(const Napi::CallbackInfo& info) {
 
   auto typed = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   int hop_length{};
   if (!OptionalDomainArg(env, info, 2, "hopLength", sonare::constants::kDefaultHopLength,
                          sonare::kCqtHopLengthDomain, &hop_length)) {
@@ -176,11 +176,12 @@ Napi::Value SonareWrap::CqtToAudio(const Napi::CallbackInfo& info) {
   int n_frames{};
   if (!RequiredIntArg(env, info, 2, "nFrames", &n_frames)) return env.Undefined();
   int sample_rate{};
-  if (!OptionalIntArg(env, info, 3, "sampleRate", sonare::constants::kDefaultSampleRate,
-                      &sample_rate))
+  if (!OptionalSampleRateArg(env, info, 3, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sample_rate))
     return env.Undefined();
   int hop_length{};
-  if (!OptionalIntArg(env, info, 4, "hopLength", sonare::constants::kDefaultHopLength, &hop_length))
+  if (!OptionalDomainArg(env, info, 4, "hopLength", sonare::constants::kDefaultHopLength,
+                         sonare::kCqtHopLengthDomain, &hop_length))
     return env.Undefined();
   float fmin{};
   if (!OptionalFloatArg(env, info, 5, "fminHz", sonare::constants::kC1Hz, &fmin))
@@ -212,11 +213,12 @@ Napi::Value SonareWrap::VqtToAudio(const Napi::CallbackInfo& info) {
   int n_frames{};
   if (!RequiredIntArg(env, info, 2, "nFrames", &n_frames)) return env.Undefined();
   int sample_rate{};
-  if (!OptionalIntArg(env, info, 3, "sampleRate", sonare::constants::kDefaultSampleRate,
-                      &sample_rate))
+  if (!OptionalSampleRateArg(env, info, 3, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sample_rate))
     return env.Undefined();
   int hop_length{};
-  if (!OptionalIntArg(env, info, 4, "hopLength", sonare::constants::kDefaultHopLength, &hop_length))
+  if (!OptionalDomainArg(env, info, 4, "hopLength", sonare::constants::kDefaultHopLength,
+                         sonare::kCqtHopLengthDomain, &hop_length))
     return env.Undefined();
   float fmin{};
   if (!OptionalFloatArg(env, info, 5, "fminHz", sonare::constants::kC1Hz, &fmin))
@@ -271,11 +273,13 @@ Napi::Value SonareWrap::MelToStft(const Napi::CallbackInfo& info) {
   int n_frames{};
   if (!RequiredIntArg(env, info, 2, "power.cols", &n_frames)) return env.Undefined();
   int sr{};
-  if (!OptionalIntArg(env, info, 3, "sampleRate", sonare::constants::kDefaultSampleRate, &sr)) {
+  if (!OptionalDomainArg(env, info, 3, "sampleRate", sonare::constants::kDefaultSampleRate,
+                         sonare::kInverseSampleRateDomain, &sr)) {
     return env.Undefined();
   }
   int n_fft{};
-  if (!OptionalIntArg(env, info, 4, "nFft", sonare::constants::kDefaultNFft, &n_fft)) {
+  if (!OptionalDomainArg(env, info, 4, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kMelToStftFftSizeDomain, &n_fft)) {
     return env.Undefined();
   }
   float fmin{};
@@ -323,11 +327,13 @@ Napi::Value SonareWrap::MelToAudio(const Napi::CallbackInfo& info) {
   int n_frames{};
   if (!RequiredIntArg(env, info, 2, "power.cols", &n_frames)) return env.Undefined();
   int sr{};
-  if (!OptionalIntArg(env, info, 3, "sampleRate", sonare::constants::kDefaultSampleRate, &sr)) {
+  if (!OptionalSampleRateArg(env, info, 3, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sr)) {
     return env.Undefined();
   }
   int n_fft{};
-  if (!OptionalIntArg(env, info, 4, "nFft", sonare::constants::kDefaultNFft, &n_fft)) {
+  if (!OptionalFormedArg(env, info, 4, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kMelToAudioFftSizeDomain, IntegerForm::kEven, &n_fft)) {
     return env.Undefined();
   }
   int hop_length{};
@@ -338,9 +344,11 @@ Napi::Value SonareWrap::MelToAudio(const Napi::CallbackInfo& info) {
   float fmax{};
   if (!OptionalDomainFloatArg(env, info, 7, "fmaxHz", 0.0f, &fmax)) return env.Undefined();
   int n_iter{};
+  // The domain is checked by the admission below, after the Mel edges, as the C entry orders it.
   if (!OptionalIntArg(env, info, 8, "nIter", sonare::constants::kDefaultGriffinLimIterations,
-                      &n_iter))
+                      &n_iter)) {
     return env.Undefined();
+  }
   bool htk = false;
   if (!OptionalBoolArg(env, info, 9, "htk", false, &htk)) {
     return env.Undefined();
@@ -379,9 +387,10 @@ Napi::Value SonareWrap::GriffinLim(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   int sample_rate{};
-  if (!RequiredIntArg(env, info, 3, "sampleRate", &sample_rate)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 3, "sampleRate", &sample_rate)) return env.Undefined();
   int n_fft{};
-  if (!RequiredIntArg(env, info, 4, "nFft", &n_fft)) return env.Undefined();
+  if (!RequiredFormedArg(env, info, 4, "nFft", sonare::kColaNFftDomain, IntegerForm::kEven, &n_fft))
+    return env.Undefined();
   int hop_length{};
   if (!OptionalResynthesisHopArg(env, info, 5, &hop_length)) return env.Undefined();
   int n_iter{};
@@ -454,11 +463,13 @@ Napi::Value SonareWrap::MfccToAudio(const Napi::CallbackInfo& info) {
   int n_mels{};
   if (!OptionalIntArg(env, info, 3, "nMels", 128, &n_mels)) return env.Undefined();
   int sr{};
-  if (!OptionalIntArg(env, info, 4, "sampleRate", sonare::constants::kDefaultSampleRate, &sr)) {
+  if (!OptionalSampleRateArg(env, info, 4, "sampleRate", sonare::constants::kDefaultSampleRate,
+                             &sr)) {
     return env.Undefined();
   }
   int n_fft{};
-  if (!OptionalIntArg(env, info, 5, "nFft", sonare::constants::kDefaultNFft, &n_fft)) {
+  if (!OptionalFormedArg(env, info, 5, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kMelToAudioFftSizeDomain, IntegerForm::kEven, &n_fft)) {
     return env.Undefined();
   }
   int hop_length{};
@@ -469,9 +480,11 @@ Napi::Value SonareWrap::MfccToAudio(const Napi::CallbackInfo& info) {
   float fmax{};
   if (!OptionalDomainFloatArg(env, info, 8, "fmaxHz", 0.0f, &fmax)) return env.Undefined();
   int n_iter{};
+  // The domain is checked by the admission below, after the Mel edges, as the C entry orders it.
   if (!OptionalIntArg(env, info, 9, "nIter", sonare::constants::kDefaultGriffinLimIterations,
-                      &n_iter))
+                      &n_iter)) {
     return env.Undefined();
+  }
   bool htk = false;
   if (!OptionalBoolArg(env, info, 10, "htk", false, &htk)) {
     return env.Undefined();
@@ -534,7 +547,8 @@ Napi::Value SonareWrap::Istft(const Napi::CallbackInfo& info) {
   }
 
   int n_fft{};
-  if (!RequiredIntArg(env, info, 6, "nFft", &n_fft)) return env.Undefined();
+  if (!RequiredFormedArg(env, info, 6, "nFft", sonare::kColaNFftDomain, IntegerForm::kEven, &n_fft))
+    return env.Undefined();
   size_t hop_length{};
   if (!NonNegativeSizeTArg(env, info, 7, "hopLength", &hop_length)) return env.Undefined();
   const bool has_length = info.Length() > 8 && !info[8].IsUndefined() && !info[8].IsNull();
@@ -576,9 +590,10 @@ Napi::Value SonareWrap::SpectralContrast(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto arr = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   int n_fft{};
-  if (!OptionalIntArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft, &n_fft))
+  if (!OptionalFormedArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kStftNFftDomain, IntegerForm::kEven, &n_fft))
     return env.Undefined();
   int hop_length{};
   if (!OptionalDomainArg(env, info, 3, "hopLength", sonare::constants::kDefaultHopLength,
@@ -615,9 +630,10 @@ Napi::Value SonareWrap::PolyFeatures(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto arr = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   int n_fft{};
-  if (!OptionalIntArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft, &n_fft))
+  if (!OptionalFormedArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kStftNFftDomain, IntegerForm::kEven, &n_fft))
     return env.Undefined();
   int hop_length{};
   if (!OptionalDomainArg(env, info, 3, "hopLength", sonare::constants::kDefaultHopLength,
@@ -698,7 +714,8 @@ Napi::Value SonareWrap::TuningToReferenceHz(const Napi::CallbackInfo& info) {
   float tuning_cents{};
   if (!RequiredFloatArg(env, info, 0, "tuningCents", &tuning_cents)) return env.Undefined();
   float a4{};
-  if (!OptionalFloatArg(env, info, 1, "a4", sonare::constants::kA4Hz, &a4)) return env.Undefined();
+  if (!OptionalFloatArg(env, info, 1, "a4Hz", sonare::constants::kA4Hz, &a4))
+    return env.Undefined();
   float out_hz = 0.0f;
   SonareError err = sonare_tuning_to_reference_hz(tuning_cents, a4, &out_hz);
   if (err != SONARE_OK) return CheckCResult(env, err);
@@ -710,9 +727,10 @@ Napi::Value SonareWrap::ReferenceHzToTuning(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
   SONARE_NODE_TRY
   float hz{};
-  if (!RequiredFloatArg(env, info, 0, "hz", &hz)) return env.Undefined();
+  if (!RequiredFloatArg(env, info, 0, "referenceHz", &hz)) return env.Undefined();
   float a4{};
-  if (!OptionalFloatArg(env, info, 1, "a4", sonare::constants::kA4Hz, &a4)) return env.Undefined();
+  if (!OptionalFloatArg(env, info, 1, "a4Hz", sonare::constants::kA4Hz, &a4))
+    return env.Undefined();
   float out_tuning = 0.0f;
   SonareError err = sonare_reference_hz_to_tuning(hz, a4, &out_tuning);
   if (err != SONARE_OK) return CheckCResult(env, err);
@@ -726,9 +744,10 @@ Napi::Value SonareWrap::EstimateTuning(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   auto arr = info[0].As<Napi::Float32Array>();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   int n_fft{};
-  if (!OptionalIntArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft, &n_fft))
+  if (!OptionalFormedArg(env, info, 2, "nFft", sonare::constants::kDefaultNFft,
+                         sonare::kStftNFftDomain, IntegerForm::kEven, &n_fft))
     return env.Undefined();
   int hop_length{};
   if (!OptionalDomainArg(env, info, 3, "hopLength", sonare::constants::kDefaultHopLength,

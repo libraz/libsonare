@@ -49,6 +49,17 @@ function request(samples = sine()): VocalCreateRequest {
   };
 }
 
+/**
+ * Where the analysis digest and the amplitude block sit in persisted state bytes: the digest
+ * (32 bytes) and a u64 frame count precede the f0 plane, and the amplitude plane follows it.
+ */
+function analysisOffsets(state: Uint8Array): { digestAt: number; amplitudeAt: number } {
+  const f0 = suppliedAnalysis().f0Hz;
+  const at = Buffer.from(state).indexOf(Buffer.from(f0.buffer, f0.byteOffset, f0.byteLength));
+  expect(at).toBeGreaterThan(40);
+  return { digestAt: at - 8 - 32, amplitudeAt: at + f0.byteLength };
+}
+
 function identityEdit(note?: {
   sourceStartSample: number;
   sourceEndSample: number;
@@ -566,6 +577,60 @@ describe('Node vocal edit facade', () => {
     }
   });
 
+  it('refuses an undeclared request or range key on every render entry', async () => {
+    const session = createVocalEditSession(request());
+    const snapshot = session.captureRenderSnapshot();
+    type Loose = Parameters<typeof snapshot.render>[0];
+    const misspelledRange = { range: { start: 100, end: 200 } } as unknown as Loose;
+    const unknownTop = { rang: { startSample: 0 } } as unknown as Loose;
+    try {
+      for (const [entry, call] of [
+        ['render', (r: Loose) => snapshot.render(r)],
+        ['beginRenderJob', (r: Loose) => snapshot.beginRenderJob(r)],
+      ] as const) {
+        expect(() => call(misspelledRange)).toThrow(
+          new TypeError(
+            `VocalRenderSnapshot.${entry}: unknown key range.start (expected endSample, endSec, startSample, startSec)`,
+          ),
+        );
+        expect(() => call(unknownTop)).toThrow(TypeError);
+        expect(() => call(unknownTop)).toThrow(/unknown key rang /);
+        expect(() => call(undefined as unknown as Loose)).toThrow(
+          new TypeError(`VocalRenderSnapshot.${entry}: request must be an object`),
+        );
+        expect(() => call({ range: 5 } as unknown as Loose)).toThrow(
+          new TypeError(`VocalRenderSnapshot.${entry}: range must be an object`),
+        );
+      }
+      expect(() => snapshot.beginRenderJob({ cancel: () => false } as unknown as Loose)).toThrow(
+        /unknown key cancel \(expected range, requestId\)/,
+      );
+      expect(() =>
+        snapshot.render({ signal: new AbortController().signal } as unknown as Loose),
+      ).toThrow(/unknown key signal \(expected cancel, range, requestId\)/);
+      await expect(snapshot.renderAsync(misspelledRange)).rejects.toThrow(
+        new TypeError(
+          'VocalRenderSnapshot.renderAsync: unknown key range.start (expected endSample, endSec, startSample, startSec)',
+        ),
+      );
+      await expect(snapshot.renderAsync(unknownTop)).rejects.toBeInstanceOf(TypeError);
+      await expect(
+        snapshot.renderAsync({ cancel: () => false } as unknown as Loose),
+      ).rejects.toThrow(/unknown key cancel \(expected range, requestId, signal\)/);
+      await expect(snapshot.renderAsync(undefined as unknown as Loose)).rejects.toThrow(
+        new TypeError('VocalRenderSnapshot.renderAsync: request must be an object'),
+      );
+      const range = { startSample: 0, endSample: 128 };
+      expect(snapshot.render({ range, requestId: '1' }).samples.length).toBe(128);
+      await expect(snapshot.renderAsync({ range })).resolves.toMatchObject({
+        samples: expect.any(Float32Array),
+      });
+    } finally {
+      snapshot.destroy();
+      session.destroy();
+    }
+  });
+
   it('advances and finalizes the incremental render job with copied output', () => {
     const session = create();
     const snapshot = session.captureRenderSnapshot();
@@ -682,6 +747,22 @@ describe('Node vocal edit facade', () => {
     }
   });
 
+  it('refuses a note id the session does not hold as an argument, not as a state', () => {
+    const session = create();
+    try {
+      const ids = session.notes().notes.map((note) => note.id);
+      const unknown = Math.max(...ids) + 1000;
+      expect(() => session.evaluatePitch(unknown)).toThrow(RangeError);
+      const draft = session.beginEdit();
+      expect(() => draft.apply({ operations: [{ kind: 'reset', noteIds: [unknown] }] })).toThrow(
+        RangeError,
+      );
+      draft.cancel();
+    } finally {
+      session.destroy();
+    }
+  });
+
   describe('an omitted operation position is refused by name, never read as 0', () => {
     const refuse = (build: (note: { id: number }) => unknown, pattern: RegExp): void => {
       const session = create();
@@ -769,6 +850,37 @@ describe('Node vocal edit facade', () => {
         restoreVocalEditSession({ samples: sine(), sampleRate: SAMPLE_RATE, state: bad }),
       ).toThrow(expect.objectContaining({ code: ErrorCode.InvalidFormat }));
     }
+  });
+
+  it('refuses a persisted amplitude block of the wrong length as InvalidFormat', () => {
+    const session = create();
+    const state = session.exportState();
+    session.destroy();
+    const { amplitudeAt } = analysisOffsets(state);
+    const shortened = new Uint8Array([
+      ...state.slice(0, amplitudeAt),
+      ...state.slice(amplitudeAt + 4),
+    ]);
+    expect(() =>
+      restoreVocalEditSession({ samples: sine(), sampleRate: SAMPLE_RATE, state: shortened }),
+    ).toThrow(expect.objectContaining({ code: ErrorCode.InvalidFormat }));
+  });
+
+  it('refuses a persisted state with an altered analysis digest as InvalidFormat', () => {
+    const session = create();
+    const state = session.exportState();
+    session.destroy();
+    const { digestAt } = analysisOffsets(state);
+    const tampered = state.slice();
+    tampered[digestAt] = (tampered[digestAt] ?? 0) ^ 0xff;
+    let caught: unknown;
+    try {
+      restoreVocalEditSession({ samples: sine(), sampleRate: SAMPLE_RATE, state: tampered });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toEqual(expect.objectContaining({ code: ErrorCode.InvalidFormat }));
+    expect(caught).not.toBeInstanceOf(RangeError);
   });
 
   it('always scans create and restore input and refuses a validate key', () => {

@@ -55,13 +55,13 @@ describe('the shared numeric readers split the type cause from the value cause',
   });
 
   it('an integer whose domain is the native int', () => {
-    expect(refusal(() => assertIntegerValue(true, 'hopLength'))).toEqual({
+    expect(refusal(() => assertIntegerValue(true, 'sourcePort'))).toEqual({
       errorClass: 'TypeError',
-      message: 'hopLength must be an integer',
+      message: 'sourcePort must be an integer',
     });
-    expect(refusal(() => assertIntegerValue(512.5, 'hopLength'))).toEqual({
+    expect(refusal(() => assertIntegerValue(512.5, 'sourcePort'))).toEqual({
       errorClass: 'RangeError',
-      message: 'hopLength must be an integer in [-2147483648, 2147483647]',
+      message: 'sourcePort must be an integer in [-2147483648, 2147483647]',
     });
   });
 

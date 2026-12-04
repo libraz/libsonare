@@ -193,7 +193,7 @@ Napi::Value SonareWrap::MixStereo(const Napi::CallbackInfo& info) {
     right_ptrs.push_back(sonare_node::ElementData(right_arrays.back()));
   }
 
-  const int sample_rate = node_narrow_int(env, info[2], "sampleRate");
+  const int sample_rate = node_sample_rate(info[2], "sampleRate");
   if (sample_rate < sonare::kMinAudioSampleRate || sample_rate > sonare::kMaxAudioSampleRate) {
     Napi::RangeError::New(
         env, "sampleRate " + sonare::util::refusal::integer_range_predicate(

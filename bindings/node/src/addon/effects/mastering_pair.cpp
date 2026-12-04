@@ -142,7 +142,7 @@ bool ReadStereoPair(const char* left_name, const char* right_name, const Napi::C
   Napi::Float32Array right;
   if (!RequiredFloat32ArrayValue(env, info[0], "left", &left) ||
       !RequiredFloat32ArrayValue(env, info[1], "right", &right) ||
-      !RequiredIntArg(env, info, 2, "sampleRate", sample_rate)) {
+      !RequiredSampleRateArg(env, info, 2, "sampleRate", sample_rate)) {
     return false;
   }
   if (left.ElementLength() != right.ElementLength()) {
@@ -236,8 +236,8 @@ Napi::Value SonareWrap::MasteringPairProcess(const Napi::CallbackInfo& info) {
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   // source and reference may have independent lengths and rates, so each is
   // validated at its own.
-  const int sr = node_narrow_int(env, info[3], "sampleRate");
-  const int reference_sr = node_narrow_int(env, info[4], "referenceSampleRate");
+  const int sr = node_sample_rate(info[3], "sampleRate");
+  const int reference_sr = node_sample_rate(info[4], "referenceSampleRate");
   sonare::validate_offline_audio_input("source", sonare_node::ElementData(source),
                                        source.ElementLength(), sr);
   sonare::validate_offline_audio_input("reference", sonare_node::ElementData(reference),
@@ -290,8 +290,8 @@ Napi::Value SonareWrap::MasteringAbMatchLoudness(const Napi::CallbackInfo& info)
   // Through the C ABI rather than the core call the pair processors use: the
   // entry point owns the input validation and the match scalars, so this surface
   // reports exactly what the other surfaces do.
-  const int sr = node_narrow_int(env, info[2], "sampleRate");
-  const int reference_sr = node_narrow_int(env, info[3], "referenceSampleRate");
+  const int sr = node_sample_rate(info[2], "sampleRate");
+  const int reference_sr = node_sample_rate(info[3], "referenceSampleRate");
   float* matched = nullptr;
   size_t matched_length = 0;
   SonareLoudnessMatch match{};
@@ -408,8 +408,8 @@ Napi::Value SonareWrap::MasteringAbMatchLoudnessStereo(const Napi::CallbackInfo&
         .ThrowAsJavaScriptException();
     return env.Undefined();
   }
-  const int sample_rate = node_narrow_int(env, info[4], "sampleRate");
-  const int reference_sample_rate = node_narrow_int(env, info[5], "referenceSampleRate");
+  const int sample_rate = node_sample_rate(info[4], "sampleRate");
+  const int reference_sample_rate = node_sample_rate(info[5], "referenceSampleRate");
   sonare::validate_offline_audio_input("sourceLeft", sonare_node::ElementData(source_left),
                                        source_left.ElementLength(), sample_rate);
   sonare::validate_offline_audio_input("sourceRight", sonare_node::ElementData(source_right),
@@ -453,8 +453,8 @@ Napi::Value SonareWrap::MasteringPairAnalyze(const Napi::CallbackInfo& info) {
   if (!RequiredStringValue(env, info[0], "analysisName", &analysis) ||
       !RequiredFloat32ArrayValue(env, info[1], "source", &source) ||
       !RequiredFloat32ArrayValue(env, info[2], "reference", &reference) ||
-      !RequiredIntArg(env, info, 3, "sampleRate", &sample_rate) ||
-      !RequiredIntArg(env, info, 4, "referenceSampleRate", &reference_sample_rate)) {
+      !RequiredSampleRateArg(env, info, 3, "sampleRate", &sample_rate) ||
+      !RequiredSampleRateArg(env, info, 4, "referenceSampleRate", &reference_sample_rate)) {
     return env.Undefined();
   }
   std::vector<sonare::mastering::api::Param> params;
@@ -494,8 +494,8 @@ Napi::Value SonareWrap::MasteringPairAnalyzeStereo(const Napi::CallbackInfo& inf
   if (!RequiredStringValue(env, info[0], "analysisName", &analysis) ||
       !ReadStereoPairShape(info, 1, 2, 3, 4, &source_left, &source_right, &reference_left,
                            &reference_right) ||
-      !RequiredIntArg(env, info, 5, "sampleRate", &sample_rate) ||
-      !RequiredIntArg(env, info, 6, "referenceSampleRate", &reference_sample_rate)) {
+      !RequiredSampleRateArg(env, info, 5, "sampleRate", &sample_rate) ||
+      !RequiredSampleRateArg(env, info, 6, "referenceSampleRate", &reference_sample_rate)) {
     return env.Undefined();
   }
   std::vector<sonare::mastering::api::Param> params;
@@ -551,7 +551,7 @@ Napi::Value SonareWrap::MasteringStereoAnalyze(const Napi::CallbackInfo& info) {
     return env.Undefined();
   }
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
-  const int sr = node_narrow_int(env, info[3], "sampleRate");
+  const int sr = node_sample_rate(info[3], "sampleRate");
   sonare::validate_offline_audio_input("left", sonare_node::ElementData(left), left.ElementLength(),
                                        sr);
   sonare::validate_offline_audio_input("right", sonare_node::ElementData(right),
@@ -574,11 +574,11 @@ Napi::Value SonareWrap::MasteringAssistantSuggest(const Napi::CallbackInfo& info
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(samples),
                                        samples.ElementLength(),
-                                       node_narrow_int(env, info[1], "sampleRate"));
+                                       node_sample_rate(info[1], "sampleRate"));
   const sonare::mastering::assistant::AssistantConfig config = AssistantConfigFromParams(info, 2);
   const auto result = sonare::mastering::assistant::suggest_chain(
       sonare_node::ElementData(samples), samples.ElementLength(),
-      node_narrow_int(env, info[1], "sampleRate"), config);
+      node_sample_rate(info[1], "sampleRate"), config);
   return Napi::String::New(env, sonare::mastering::assistant::assistant_result_to_json(result));
   SONARE_NODE_CATCH(env)
 }
@@ -633,7 +633,7 @@ Napi::Value SonareWrap::MasteringAudioProfile(const Napi::CallbackInfo& info) {
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(samples),
                                        samples.ElementLength(),
-                                       node_narrow_int(env, info[1], "sampleRate"));
+                                       node_sample_rate(info[1], "sampleRate"));
   std::vector<sonare::mastering::api::Param> params;
   if (info.Length() >= 3 && info[2].IsObject())
     params = ParamsFromObject(info[2].As<Napi::Object>());
@@ -641,7 +641,7 @@ Napi::Value SonareWrap::MasteringAudioProfile(const Napi::CallbackInfo& info) {
       sonare::mastering::assistant::audio_profile_config_from_params(params.data(), params.size());
   const auto profile = sonare::mastering::assistant::analyze_audio_profile(
       sonare_node::ElementData(samples), samples.ElementLength(),
-      node_narrow_int(env, info[1], "sampleRate"), config);
+      node_sample_rate(info[1], "sampleRate"), config);
   return Napi::String::New(env, sonare::mastering::assistant::audio_profile_to_json(profile));
   SONARE_NODE_CATCH(env)
 }
@@ -654,7 +654,7 @@ Napi::Value SonareWrap::MasteringStreamingPreview(const Napi::CallbackInfo& info
   // Re-apply the C-ABI input validation this direct core call would otherwise bypass.
   sonare::validate_offline_audio_input("samples", sonare_node::ElementData(samples),
                                        samples.ElementLength(),
-                                       node_narrow_int(env, info[1], "sampleRate"));
+                                       node_sample_rate(info[1], "sampleRate"));
   std::vector<sonare::mastering::maximizer::StreamingPlatform> platforms;
   const bool has_platforms = info.Length() >= 3 && !info[2].IsUndefined() && !info[2].IsNull();
   if (has_platforms && !info[2].IsArray()) {
@@ -663,7 +663,7 @@ Napi::Value SonareWrap::MasteringStreamingPreview(const Napi::CallbackInfo& info
   if (has_platforms) ReadStreamingPlatforms(info[2].As<Napi::Array>(), &platforms);
   const sonare::Audio audio =
       sonare::Audio::from_buffer(sonare_node::ElementData(samples), samples.ElementLength(),
-                                 node_narrow_int(env, info[1], "sampleRate"));
+                                 node_sample_rate(info[1], "sampleRate"));
   const auto results = platforms.empty()
                            ? sonare::mastering::maximizer::streaming_preview(audio)
                            : sonare::mastering::maximizer::streaming_preview(audio, platforms);

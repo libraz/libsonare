@@ -4,6 +4,7 @@
 #include "analysis/boundary_detector.h"
 #include "analysis/melody_analyzer.h"
 #include "analysis/section_analyzer.h"
+#include "core/spectrum.h"
 #include "sonare_wrap.h"
 #include "sonare_wrap_options.h"
 #include "sonare_wrap_utils.h"
@@ -44,10 +45,11 @@ Napi::Value SonareWrap::AnalyzeSections(const Napi::CallbackInfo& info) {
 
   auto typed = info[0].As<Napi::Float32Array>();
   int sample_rate{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
   SonareSectionOptions options;
   sonare_section_options_init(&options);
-  if (!OptionalIntArg(env, info, 2, "nFft", options.n_fft, &options.n_fft) ||
+  if (!OptionalFormedArg(env, info, 2, "nFft", options.n_fft, sonare::kStftNFftDomain,
+                         IntegerForm::kEven, &options.n_fft) ||
       !OptionalDomainArg(env, info, 3, "hopLength", options.hop_length, sonare::kSectionCountDomain,
                          &options.hop_length) ||
       !OptionalFloatArg(env, info, 4, "minSectionSec", options.min_section_sec,
@@ -93,7 +95,7 @@ Napi::Value SonareWrap::DetectBoundaries(const Napi::CallbackInfo& info) {
 
   auto typed = info[0].As<Napi::Float32Array>();
   int sample_rate{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
 
   // Seeded from the C ABI rather than restated, so the facade cannot drift from
   // the core's BoundaryConfig. No field here takes ZeroIsSentinel: the C entry
@@ -102,7 +104,8 @@ Napi::Value SonareWrap::DetectBoundaries(const Napi::CallbackInfo& info) {
   sonare_boundary_options_init(&options);
   if (info.Length() >= 3 && info[2].IsObject()) {
     Napi::Object bag = info[2].As<Napi::Object>();
-    options.n_fft = IntProperty(bag, "nFft", options.n_fft);
+    options.n_fft =
+        FormedProperty(bag, "nFft", options.n_fft, sonare::kStftNFftDomain, IntegerForm::kEven);
     options.hop_length =
         DomainProperty<int>(bag, "hopLength", options.hop_length, sonare::kBoundaryCountDomain);
     options.kernel_size =
@@ -164,7 +167,7 @@ Napi::Value SonareWrap::AnalyzeMelody(const Napi::CallbackInfo& info) {
 
   auto typed = info[0].As<Napi::Float32Array>();
   int sample_rate{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
   float fmin{};
   if (!OptionalDomainArg(env, info, 2, "f0MinHz", 65.0f, sonare::kMelodyF0MinHzDomain, &fmin)) {
     return env.Undefined();

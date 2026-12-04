@@ -168,7 +168,9 @@ describe('annotation setters refuse a malformed array instead of clearing', () =
       p.annotateChords([chord]);
       const before = project.toJson();
       expect(() => p.annotateChords(chord)).toThrow(TypeError);
-      expect(() => p.annotateKeys({ startPpq: 0, endPpq: 4 })).toThrow(TypeError);
+      expect(() => p.annotateKeys({ startPpq: 0, endPpq: 4 })).toThrow(
+        new TypeError('Project.annotateKeys: keys must be an array'),
+      );
       expect(project.toJson()).toBe(before);
     });
   });

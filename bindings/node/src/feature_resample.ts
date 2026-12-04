@@ -1,6 +1,6 @@
 import { refuseType, withEntry } from './internal/entry.js';
 import { addon } from './native.js';
-import { assertAudioSamples, assertInt32, requestObject } from './validation.js';
+import { assertAudioSamples, assertIntegerType, requestObject } from './validation.js';
 
 /** Inputs for {@link resample}. */
 export interface ResampleRequest {
@@ -40,11 +40,11 @@ export function resample(...args: unknown[]): Float32Array {
       }
       request = requestObject('resample', first as ResampleRequest);
     }
-    // Type only: an empty buffer converts to an empty one, and rate range and non-finite
-    // samples are the core's to refuse.
+    // Type only: an empty buffer converts to an empty one, and the rates' domain and non-finite
+    // samples are refused natively.
     assertAudioSamples(request.samples, { scanFinite: false }, 'samples', true);
-    assertInt32(request.sampleRate, 'sampleRate');
-    assertInt32(request.targetSampleRate, 'targetSampleRate');
+    assertIntegerType(request.sampleRate, 'sampleRate');
+    assertIntegerType(request.targetSampleRate, 'targetSampleRate');
     return addon.resample(request.samples, request.sampleRate, request.targetSampleRate);
   });
 }

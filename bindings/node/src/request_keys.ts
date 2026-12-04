@@ -1343,6 +1343,9 @@ const APPLY_PROJECT_VOCAL_EDIT_REQUEST_KEYS = keySet(
 );
 const VOCAL_APPLY_REQUEST_KEYS = keySet('expectedGeneration', 'operations');
 const VOCAL_RENDER_REQUEST_KEYS = keySet('range', 'requestId', 'cancel');
+const VOCAL_RENDER_ASYNC_REQUEST_KEYS = keySet('range', 'requestId', 'signal');
+const VOCAL_RENDER_JOB_REQUEST_KEYS = keySet('range', 'requestId');
+const VOCAL_RANGE_KEYS = keySet('startSample', 'startSec', 'endSample', 'endSec');
 const MASTERING_REPAIR_DEREVERB_CONFIG_FOR_ROOM_REQUEST_KEYS = keySet(
   'estimate',
   'threshold',
@@ -1523,6 +1526,8 @@ export const REQUEST_KEYS = {
   applyProjectVocalEdit: APPLY_PROJECT_VOCAL_EDIT_REQUEST_KEYS,
   vocalApply: VOCAL_APPLY_REQUEST_KEYS,
   vocalRender: VOCAL_RENDER_REQUEST_KEYS,
+  vocalRenderAsync: VOCAL_RENDER_ASYNC_REQUEST_KEYS,
+  vocalRenderJob: VOCAL_RENDER_JOB_REQUEST_KEYS,
   masteringRepairDereverbConfigForRoom: MASTERING_REPAIR_DEREVERB_CONFIG_FOR_ROOM_REQUEST_KEYS,
   alignTakeToReference: ALIGN_TAKE_TO_REFERENCE_REQUEST_KEYS,
   renderPlayback: RENDER_PLAYBACK_REQUEST_KEYS,
@@ -1926,6 +1931,9 @@ export const NESTED_REQUEST_KEYS = {
   },
   restoreVocalEditSession: { limits: VOCAL_SESSION_LIMITS_KEYS },
   createVocalEditSession: { limits: VOCAL_SESSION_LIMITS_KEYS },
+  vocalRender: { range: VOCAL_RANGE_KEYS },
+  vocalRenderAsync: { range: VOCAL_RANGE_KEYS },
+  vocalRenderJob: { range: VOCAL_RANGE_KEYS },
 } as const;
 
 /** Entry points that take a request object. */

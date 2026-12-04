@@ -31,8 +31,16 @@ const QUALITIES = [
   'dominant7Sharp9',
 ] as const;
 
-const chord = (quality: string, root = 'D', bass = root): Chord =>
-  ({ root, bass, rootName: root, bassName: bass, quality }) as unknown as Chord;
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+const chord = (quality: string, root: unknown = 2, bass: unknown = root): Chord =>
+  ({
+    root,
+    bass,
+    rootName: NAMES[root as number] ?? '',
+    bassName: NAMES[bass as number] ?? '',
+    quality,
+  }) as unknown as Chord;
 
 const byOrdinal = (quality: number, root = 2, bass = root): AnalysisChord =>
   ({ root, bass, quality, start: 0, end: 1, confidence: 1, name: '' }) as unknown as AnalysisChord;
@@ -53,7 +61,7 @@ describe('chordSymbolFromAnalysis', () => {
   });
 
   it('keeps the root of an unknown chord', () => {
-    expect(chordSymbolFromAnalysis(chord('unknown', 'F#'))).toEqual({
+    expect(chordSymbolFromAnalysis(chord('unknown', 6))).toEqual({
       rootPc: 6,
       quality: 'unknown',
       extensions: [],
@@ -61,14 +69,14 @@ describe('chordSymbolFromAnalysis', () => {
   });
 
   it('reports a slash bass only when it differs from the root', () => {
-    expect(chordSymbolFromAnalysis(chord('major', 'C', 'E')).slashBassPc).toBe(4);
-    expect(chordSymbolFromAnalysis(chord('major', 'C', 'C'))).not.toHaveProperty('slashBassPc');
+    expect(chordSymbolFromAnalysis(chord('major', 0, 4)).slashBassPc).toBe(4);
+    expect(chordSymbolFromAnalysis(chord('major', 0, 0))).not.toHaveProperty('slashBassPc');
   });
 
   it('accepts an AnalysisChord with ordinals and agrees with the string form', () => {
     QUALITIES.forEach((name, ordinal) => {
       expect(chordSymbolFromAnalysis(byOrdinal(ordinal, 9, 4))).toEqual(
-        chordSymbolFromAnalysis(chord(name, 'A', 'E')),
+        chordSymbolFromAnalysis(chord(name, 9, 4)),
       );
     });
   });
@@ -80,7 +88,7 @@ describe('chordSymbolFromAnalysis', () => {
         QUALITIES.map((name, i) => ({
           startPpq: i,
           endPpq: i + 1,
-          ...chordSymbolFromAnalysis(chord(name, 'G', 'B')),
+          ...chordSymbolFromAnalysis(chord(name, 7, 11)),
         })),
       );
       const json = project.toJson();
@@ -107,15 +115,31 @@ describe('chordSymbolFromAnalysis', () => {
     );
     expect(() => chordSymbolFromAnalysis(byOrdinal(25))).toThrow(/chord\.quality/);
     expect(() => chordSymbolFromAnalysis(byOrdinal(-1))).toThrow(/chord\.quality/);
-    expect(() => chordSymbolFromAnalysis(chord('major', 'H'))).toThrow(/chord\.root/);
+    expect(() => chordSymbolFromAnalysis(chord('major', 13))).toThrow(/chord\.root/);
     expect(() => chordSymbolFromAnalysis(byOrdinal(1, 12))).toThrow(/chord\.root/);
-    expect(() => chordSymbolFromAnalysis(chord('major', 'C', 'Z'))).toThrow(/chord\.bass/);
+    expect(() => chordSymbolFromAnalysis(chord('major', 0, -1))).toThrow(/chord\.bass/);
     for (const bad of [
       () => chordSymbolFromAnalysis(chord('lydian')),
       () => chordSymbolFromAnalysis(byOrdinal(1, 12)),
     ]) {
       expect(bad).toThrow(RangeError);
     }
+  });
+
+  it('refuses a pitch class that is not an integer in [0, 11], names included', () => {
+    for (const bad of ['C', 'D', null, true]) {
+      expect(() => chordSymbolFromAnalysis(chord('major', bad))).toThrowError(
+        new TypeError('chordSymbolFromAnalysis: chord.root must be an integer'),
+      );
+    }
+    for (const bad of [12, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => chordSymbolFromAnalysis(chord('major', bad))).toThrowError(
+        new RangeError('chordSymbolFromAnalysis: chord.root must be an integer in [0, 11]'),
+      );
+    }
+    expect(() => chordSymbolFromAnalysis(chord('major', 0, 'E'))).toThrowError(
+      new TypeError('chordSymbolFromAnalysis: chord.bass must be an integer'),
+    );
   });
 
   it('refuses an omitted field instead of defaulting it', () => {

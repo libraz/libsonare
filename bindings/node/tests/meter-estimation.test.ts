@@ -286,6 +286,19 @@ describe('estimateMeter()', () => {
       );
     });
 
+    it('refuses a fractional denominator or candidate numerator instead of rounding it', () => {
+      expectRefusal(
+        () => estimateMeter({ ...beatSeries(4, 8), denominator: 4.4 }),
+        RangeError,
+        /denominator must be a power of two in \[1, 32\]/,
+      );
+      expectRefusal(
+        () => estimateMeter({ ...beatSeries(4, 8), candidateNumerators: [3.4, 4] }),
+        RangeError,
+        /candidateNumerators\[0\] must be an integer in \[2, 32\]/,
+      );
+    });
+
     it('rejects a denominator that is not a power of two', () => {
       expectRefusal(() => estimateMeter({ ...beatSeries(4, 8), denominator: 3 }), RangeError);
     });

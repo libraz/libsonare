@@ -1,10 +1,9 @@
 import { refuse, refuseType, withEntry } from './internal/entry.js';
 import { assertMatrix2D } from './internal/feature_matrix.js';
-import { resolveIntegerOption, resolvePositiveIntegerOption } from './internal/feature_options.js';
 import { isAbsent, isNonArrayObject } from './internal/value_guards.js';
 import { addon } from './native.js';
 import type { Matrix2D } from './types_analysis.js';
-import { assertPositiveInteger, requestOnly } from './validation.js';
+import { requestOnly } from './validation.js';
 
 /** Request for {@link powerToDb}. */
 export interface PowerToDbRequest<T extends Float32Array | Matrix2D = Float32Array | Matrix2D> {
@@ -135,17 +134,18 @@ export function timeToFrames(timeSec: number, sampleRate = 22050, hopLength = 51
   });
 }
 
-/** Absent `nFft` leaves out the centring offset; the offset must otherwise be a positive integer. */
+/**
+ * Absent `nFft` leaves out the centring offset, spelled 0 for the addon, which reads any other
+ * value against the conversion's FFT-length domain.
+ */
 function resolveCentringNFft(nFft: number | null | undefined): number {
   if (isAbsent(nFft)) {
     return 0;
   }
-  const resolved = resolveIntegerOption('nFft', nFft, 0);
-  if (resolved === 0) {
+  if (nFft === 0) {
     throw refuse('nFft must not be 0; omit it for no centring');
   }
-  assertPositiveInteger(resolved, 'nFft');
-  return resolved;
+  return nFft;
 }
 
 /**
@@ -158,8 +158,7 @@ function resolveCentringNFft(nFft: number | null | undefined): number {
  */
 export function framesToSamples(frames: number, hopLength = 512, nFft?: number): number {
   return withEntry('framesToSamples', () => {
-    const resolvedHopLength = resolvePositiveIntegerOption('hopLength', hopLength, 512);
-    return addon.framesToSamples(frames, resolvedHopLength, resolveCentringNFft(nFft));
+    return addon.framesToSamples(frames, hopLength, resolveCentringNFft(nFft));
   });
 }
 
@@ -173,8 +172,7 @@ export function framesToSamples(frames: number, hopLength = 512, nFft?: number):
  */
 export function samplesToFrames(samples: number, hopLength = 512, nFft?: number): number {
   return withEntry('samplesToFrames', () => {
-    const resolvedHopLength = resolvePositiveIntegerOption('hopLength', hopLength, 512);
-    return addon.samplesToFrames(samples, resolvedHopLength, resolveCentringNFft(nFft));
+    return addon.samplesToFrames(samples, hopLength, resolveCentringNFft(nFft));
   });
 }
 

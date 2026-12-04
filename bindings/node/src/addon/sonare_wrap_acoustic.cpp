@@ -19,24 +19,10 @@
 #include "sonare_wrap_options.h"
 #include "sonare_wrap_utils.h"
 #include "util/parameter_checks.h"
-#include "util/refusal_predicates.h"
 
 using namespace sonare_node;
 
 namespace {
-
-// Throws (via ThrowAsJavaScriptException) and returns false when the rate is out
-// of range, mirroring the C ABI's validate_audio_params bound.
-bool ValidateAcousticSampleRate(const Napi::Env& env, int sample_rate) {
-  if (sample_rate < sonare::kMinAudioSampleRate || sample_rate > sonare::kMaxAudioSampleRate) {
-    Napi::RangeError::New(
-        env, "sampleRate " + sonare::util::refusal::integer_range_predicate(
-                                 sonare::kMinAudioSampleRate, sonare::kMaxAudioSampleRate))
-        .ThrowAsJavaScriptException();
-    return false;
-  }
-  return true;
-}
 
 // The per-material-band cap and the finite-[0, 1] coefficient rejection live in
 // the core's make_uniform_room, which RoomFromOptions below calls, so a crafted
@@ -199,9 +185,8 @@ Napi::Value SonareWrap::EstimateRoom(const Napi::CallbackInfo& info) {
   SONARE_NODE_TRY
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   int sample_rate{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sample_rate)) return env.Undefined();
   auto typed = info[0].As<Napi::Float32Array>();
-  if (!ValidateAcousticSampleRate(env, sample_rate)) return env.Undefined();
   if (!ValidateAcousticInput(env, "samples", sonare_node::ElementData(typed), typed.ElementLength(),
                              sample_rate))
     return env.Undefined();
@@ -217,7 +202,8 @@ Napi::Value SonareWrap::EstimateRoom(const Napi::CallbackInfo& info) {
   cfg.aspect_hint_lh = FloatProperty(opts, "aspectHintLh", cfg.aspect_hint_lh);
   cfg.reference_absorption = FloatProperty(opts, "referenceAbsorption", cfg.reference_absorption);
   cfg.prefer_eyring = BoolProperty(opts, "preferEyring", cfg.prefer_eyring);
-  cfg.acoustic.n_octave_bands = IntProperty(opts, "nOctaveBands", cfg.acoustic.n_octave_bands);
+  cfg.acoustic.n_octave_bands = DomainProperty<int>(
+      opts, "nOctaveBands", cfg.acoustic.n_octave_bands, sonare::kRoomEstimateOctaveBandsDomain);
   cfg.acoustic.min_decay_db = FloatProperty(opts, "minDecayDb", cfg.acoustic.min_decay_db);
   cfg.acoustic.noise_floor_margin_db =
       FloatProperty(opts, "noiseFloorMarginDb", cfg.acoustic.noise_floor_margin_db);
@@ -242,7 +228,6 @@ Napi::Value SonareWrap::EstimateRoom(const Napi::CallbackInfo& info) {
                     sonare::kRoomReferenceAbsorptionMax, "referenceAbsorption");
     check::greater_than(cfg.acoustic.min_decay_db, 0.0, "minDecayDb");
     check::at_least(cfg.acoustic.noise_floor_margin_db, 0.0, "noiseFloorMarginDb");
-    check::integer_at_least(cfg.acoustic.n_octave_bands, 1, "nOctaveBands");
   }
   const sonare::RoomEstimate est = sonare::estimate_room(audio, cfg);
   // Absorption (from the inverse problem) and RT60 (from the decay fit) are independent estimates
@@ -360,13 +345,12 @@ Napi::Value SonareWrap::RoomMorph(const Napi::CallbackInfo& info) {
   SONARE_NODE_TRY
   if (!RequireFloat32Array(info, 0, "samples must be a Float32Array")) return env.Undefined();
   int sr{};
-  if (!RequiredIntArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 1, "sampleRate", &sr)) return env.Undefined();
   if (!info[2].IsObject()) {
     Napi::TypeError::New(env, "options must be an object").ThrowAsJavaScriptException();
     return env.Undefined();
   }
   auto typed = info[0].As<Napi::Float32Array>();
-  if (!ValidateAcousticSampleRate(env, sr)) return env.Undefined();
   if (!ValidateAcousticInput(env, "samples", sonare_node::ElementData(typed), typed.ElementLength(),
                              sr))
     return env.Undefined();
@@ -398,14 +382,13 @@ Napi::Value SonareWrap::RoomMorphStereo(const Napi::CallbackInfo& info) {
   if (!RequireFloat32Array(info, 0, "left must be a Float32Array")) return env.Undefined();
   if (!RequireFloat32Array(info, 1, "right must be a Float32Array")) return env.Undefined();
   int sr{};
-  if (!RequiredIntArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
+  if (!RequiredSampleRateArg(env, info, 2, "sampleRate", &sr)) return env.Undefined();
   if (!info[3].IsObject()) {
     Napi::TypeError::New(env, "options must be an object").ThrowAsJavaScriptException();
     return env.Undefined();
   }
   auto left = info[0].As<Napi::Float32Array>();
   auto right = info[1].As<Napi::Float32Array>();
-  if (!ValidateAcousticSampleRate(env, sr)) return env.Undefined();
   if (!ValidateAcousticInput(env, "left", sonare_node::ElementData(left), left.ElementLength(), sr))
     return env.Undefined();
   if (!ValidateAcousticInput(env, "right", sonare_node::ElementData(right), right.ElementLength(),

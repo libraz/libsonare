@@ -111,9 +111,10 @@ function expectSentinelRefused<T>(
   }
   expect(read(call(control))).not.toBe(omitted);
   // Matched on the message, so an unrelated throw from further down the call
-  // cannot stand in for the refusal this asserts.
-  expect(() => call(0.5)).toThrow(/must be an integer in \[-?\d+, \d+\]/);
-  expect(() => call(1.5)).toThrow(/must be an integer in \[-?\d+, \d+\]/);
+  // cannot stand in for the refusal this asserts. An FFT size states its form too.
+  const domain = /must be (?:an (?:even )?integer|a power of two) in \[-?\d+, \d+\]/;
+  expect(() => call(0.5)).toThrow(domain);
+  expect(() => call(1.5)).toThrow(domain);
 }
 
 describe('decomposeStems counts', () => {

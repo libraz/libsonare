@@ -25,7 +25,8 @@ inline bool ReadMonoAnalysisInput(const Napi::CallbackInfo& info, MonoAnalysisIn
   out->samples = info[0].As<Napi::Float32Array>();
   out->data = sonare_node::ElementData(out->samples);
   out->length = out->samples.ElementLength();
-  if (!OptionalIntArg(info.Env(), info, 1, "sampleRate", default_sample_rate, &out->sample_rate))
+  if (!OptionalSampleRateArg(info.Env(), info, 1, "sampleRate", default_sample_rate,
+                             &out->sample_rate))
     return false;
   return true;
 }

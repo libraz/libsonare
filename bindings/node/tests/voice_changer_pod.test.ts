@@ -65,6 +65,38 @@ describe('RealtimeVoiceChanger flat POD setConfig', () => {
     }
   });
 
+  it('refuses a flat config shape error as TypeError naming the key', () => {
+    const pod = realtimeVoiceChangerPresetConfig('neutralMonitor') as unknown as Record<
+      string,
+      unknown
+    >;
+    const { formantFactor: _f, ...missingFormant } = pod;
+    const { retunePitchSemitones: _r, ...missingRetune } = pod;
+    const vc = new RealtimeVoiceChanger({ sampleRate: 48000, numChannels: 1 });
+    try {
+      const cases: Array<[unknown, RegExp]> = [
+        [{ ...pod, bogus: 1 }, /^RealtimeVoiceChanger\.setConfig: unknown key bogus \(expected /],
+        [missingFormant, /^RealtimeVoiceChanger\.setConfig: formantFactor must be a number$/],
+        [missingRetune, /^RealtimeVoiceChanger\.setConfig: retunePitchSemitones must be a number$/],
+        [{ bogus: 1 }, /^RealtimeVoiceChanger\.setConfig: unknown key bogus \(expected /],
+      ];
+      for (const [config, text] of cases) {
+        expect(() => vc.setConfig(config as never)).toThrow(TypeError);
+        expect(() => vc.setConfig(config as never)).toThrow(text);
+      }
+      expect(
+        () =>
+          new RealtimeVoiceChanger({
+            sampleRate: 48000,
+            numChannels: 1,
+            config: { ...pod, bogus: 1 } as never,
+          }),
+      ).toThrow(TypeError);
+    } finally {
+      vc.destroy();
+    }
+  });
+
   it('accepts a flat preset POD in the constructor', () => {
     const pod = realtimeVoiceChangerPresetConfig('brightIdol');
     pod.retunePitchSemitones = -9;
