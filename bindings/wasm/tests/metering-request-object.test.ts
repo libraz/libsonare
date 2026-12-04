@@ -27,10 +27,9 @@ for (let i = 0; i < samples.length; i++) {
 const right = samples.map((value, index) => value * (index % 3 === 0 ? -0.75 : 0.75));
 
 function expectFloatArraysEqual(actual: Float32Array, expected: Float32Array): void {
+  // Both call forms run one code path, so the results are identical, not merely close.
   expect(actual).toHaveLength(expected.length);
-  for (let i = 0; i < actual.length; i++) {
-    expect(actual[i]).toBeCloseTo(expected[i] ?? 0, 6);
-  }
+  expect(actual).toEqual(expected);
 }
 
 describe('metering request object compatibility (WASM)', () => {
@@ -39,25 +38,14 @@ describe('metering request object compatibility (WASM)', () => {
   });
 
   it('matches positional single-channel meter calls', () => {
-    expect(meteringPeakDb({ samples, sampleRate })).toBeCloseTo(
-      meteringPeakDb(samples, sampleRate),
-      6,
-    );
-    expect(meteringRmsDb({ samples, sampleRate })).toBeCloseTo(
-      meteringRmsDb(samples, sampleRate),
-      6,
-    );
-    expect(meteringCrestFactorDb({ samples, sampleRate })).toBeCloseTo(
+    expect(meteringPeakDb({ samples, sampleRate })).toBe(meteringPeakDb(samples, sampleRate));
+    expect(meteringRmsDb({ samples, sampleRate })).toBe(meteringRmsDb(samples, sampleRate));
+    expect(meteringCrestFactorDb({ samples, sampleRate })).toBe(
       present(meteringCrestFactorDb(samples, sampleRate), 'crest'),
-      6,
     );
-    expect(meteringDcOffset({ samples, sampleRate })).toBeCloseTo(
-      meteringDcOffset(samples, sampleRate),
-      6,
-    );
-    expect(meteringTruePeakDbtp({ samples, sampleRate, oversampleFactor: 4 })).toBeCloseTo(
+    expect(meteringDcOffset({ samples, sampleRate })).toBe(meteringDcOffset(samples, sampleRate));
+    expect(meteringTruePeakDbtp({ samples, sampleRate, oversampleFactor: 4 })).toBe(
       meteringTruePeakDbtp(samples, sampleRate, { oversampleFactor: 4 }),
-      6,
     );
   });
 
@@ -74,17 +62,26 @@ describe('metering request object compatibility (WASM)', () => {
     };
     const requested = meteringDynamicRange({ samples, sampleRate, ...rangeOptions });
     const positional = meteringDynamicRange(samples, sampleRate, rangeOptions);
-    expect(requested.dynamicRangeDb).toBeCloseTo(positional.dynamicRangeDb as number, 6);
-    expect(requested.lowPercentileDb).toBeCloseTo(positional.lowPercentileDb as number, 6);
-    expect(requested.highPercentileDb).toBeCloseTo(positional.highPercentileDb as number, 6);
-    expectFloatArraysEqual(requested.windowRmsDb, positional.windowRmsDb);
+    expect(requested.dynamicRangeDb).toBe(positional.dynamicRangeDb);
+    expect(requested.lowPercentileDb).toBe(positional.lowPercentileDb);
+    expect(requested.highPercentileDb).toBe(positional.highPercentileDb);
+    expect(requested.windowRmsDb).toEqual(positional.windowRmsDb);
   });
 
   it('runs the stereo meter and scope calls from a request', () => {
-    expect(meteringStereoCorrelation({ left: samples, right, sampleRate })).toBeCloseTo(
+    let dot = 0;
+    let leftEnergy = 0;
+    let rightEnergy = 0;
+    for (let i = 0; i < samples.length; i++) {
+      dot += samples[i] * right[i];
+      leftEnergy += samples[i] * samples[i];
+      rightEnergy += right[i] * right[i];
+    }
+    const cosine = dot / Math.sqrt(leftEnergy * rightEnergy);
+    expect(Math.abs(cosine)).toBeGreaterThan(0.1);
+    expect(
       present(meteringStereoCorrelation({ left: samples, right, sampleRate }), 'correlation'),
-      6,
-    );
+    ).toBeCloseTo(cosine, 6);
     expect(Number.isFinite(meteringStereoWidth({ left: samples, right, sampleRate }))).toBe(true);
     const vectorscope = meteringVectorscope({ left: samples, right, sampleRate });
     expect(vectorscope.mid).toHaveLength(samples.length);
@@ -100,7 +97,7 @@ describe('metering request object compatibility (WASM)', () => {
     const phaseScope = meteringPhaseScope({ left: samples, right, sampleRate, maxPoints });
     expect(phaseScope.radius.length).toBeLessThanOrEqual(maxPoints);
     const full = meteringPhaseScope({ left: samples, right, sampleRate });
-    expect(phaseScope.correlation).toBeCloseTo(present(full.correlation, 'correlation'), 6);
+    expect(phaseScope.correlation).toBe(present(full.correlation, 'correlation'));
     // Omitting maxPoints stays full resolution (one point per input sample); 0 is refused.
     expect(meteringVectorscope({ left: samples, right, sampleRate }).mid.length).toBe(
       samples.length,

@@ -284,6 +284,18 @@ describe('PolyphonicAnalysis curves', () => {
     expectRefusalOf(() => analysis.setNoteEdit(0, { timeOffsetSamples: 1e300 }));
   });
 
+  it('refuses at set time an edit render would refuse, keeping the stored edit', () => {
+    analysis.setNoteEdit(0, { gainDb: -6 });
+    try {
+      const call = () => analysis.setNoteEdit(0, { gainDb: 1000 });
+      expect(call).toThrow(RangeError);
+      expect(call).toThrow(/: edit\.gainDb must produce a finite linear gain$/);
+      expect(analysis.notes()[0].edit.gainDb).toBe(-6);
+    } finally {
+      analysis.setNoteEdit(0, {});
+    }
+  });
+
   it('rejects a note index outside the set', () => {
     for (const index of [analysis.noteCount, analysis.noteCount + 4, -1, 1.5]) {
       expectRefusalOf(() => analysis.noteF0(index));

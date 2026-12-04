@@ -166,6 +166,7 @@ export function pitchShift(...args: unknown[]): Float32Array {
     const fftOptions = resolveEffectFftOptions(r.nFft, r.hopLength);
     const { samples, sampleRate, pitchSemitones } = r;
     const { nFft, hopLength } = fftOptions;
+    getSonareModule().checkPitchShift(samples, sampleRate, pitchSemitones);
     const floor = MEASURED_FLOORS.pitchShift(
       binsPerHop(nFft, hopLength),
       2 ** (pitchSemitones / 12),

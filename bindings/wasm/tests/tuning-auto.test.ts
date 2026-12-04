@@ -126,7 +126,10 @@ describe('tuning converters', () => {
   });
 
   it('refuse values outside their domain', () => {
-    expect(() => tuningToReferenceHz(Number.NaN)).toThrow();
+    expect(() => tuningToReferenceHz(Number.NaN)).toThrow(RangeError);
+    expect(() => tuningToReferenceHz(0, -440)).toThrow(RangeError);
+    expect(() => referenceHzToTuning(Number.NaN)).toThrow(RangeError);
+    expect(() => referenceHzToTuning(0)).toThrow(RangeError);
     expect(() => tuningToReferenceHz(0, 0)).toThrow(RangeError);
     expect(() => tuningToReferenceHz(0, 0)).toThrow(
       'tuningToReferenceHz: a4Hz must be finite and greater than 0',

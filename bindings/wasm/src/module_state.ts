@@ -35,6 +35,9 @@ export function bindModuleFlavour(flavour: ModuleFlavour): void {
 const EMBIND_DELETED_PATTERN =
   / instance already deleted$|^Cannot pass deleted object as a pointer of type /;
 
+/** The message embind uses for a non-string value given where a `std::string` is declared. */
+const EMBIND_NON_STRING_PATTERN = /^Cannot pass non-string to std::string$/;
+
 /**
  * Shape of the structured info the native `sonareExceptionInfo(ptr)` returns.
  */
@@ -160,6 +163,10 @@ function wrapModuleErrors(raw: SonareModule): SonareModule {
     // embind's use-after-delete is a plain BindingError; report it as object state.
     if (error instanceof Error && EMBIND_DELETED_PATTERN.test(error.message)) {
       return codedError(ErrorCode.InvalidState, error.message, { reason: 'releasedHandle' });
+    }
+    // A wrong-typed string argument is a shape refusal, whichever layer saw it.
+    if (error instanceof Error && EMBIND_NON_STRING_PATTERN.test(error.message)) {
+      return refuseType('an argument declared as a string must be a string');
     }
     return error;
   };

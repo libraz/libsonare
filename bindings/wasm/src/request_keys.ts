@@ -3,6 +3,7 @@
  * types at compile time. `requestObject` refuses any other key by name.
  */
 
+import type { DownmixOptions } from './audio.js';
 import type { EncodeAudioRequest, ReadAudioTagsRequest } from './audio_codec.js';
 import type { ClipPageStreamerOptions } from './clip_page_streamer.js';
 import type {
@@ -298,6 +299,9 @@ import type {
   VocalAnalysisInput,
   VocalApplyRequest,
   VocalCreateRequest,
+  VocalRangeInput,
+  VocalRenderAsyncRequest,
+  VocalRenderJobRequest,
   VocalRenderRequest,
   VocalRestoreRequest,
   VocalSessionLimits,
@@ -1564,6 +1568,7 @@ const MasteringRepairNoiseBandBinsRequestKeys = keysOf<MasteringRepairNoiseBandB
   'sampleRate',
 ]);
 const MelDeltaRequestKeys = keysOf<MelDeltaRequest>()(['features', 'width']);
+const DownmixOptionsKeys = keysOf<DownmixOptions>()(['normalize', 'includeLfe']);
 const BindWebMidiRequestKeys = keysOf<BindWebMidiOptions>()([
   'destinationId',
   'group',
@@ -2785,6 +2790,18 @@ const ClipPageStreamerOptionsKeys = keysOf<ClipPageStreamerOptions>()([
 ]);
 const VocalApplyRequestKeys = keysOf<VocalApplyRequest>()(['expectedGeneration', 'operations']);
 const VocalRenderRequestKeys = keysOf<VocalRenderRequest>()(['range', 'requestId', 'cancel']);
+const VocalRenderAsyncRequestKeys = keysOf<VocalRenderAsyncRequest>()([
+  'range',
+  'requestId',
+  'signal',
+]);
+const VocalRenderJobRequestKeys = keysOf<VocalRenderJobRequest>()(['range', 'requestId']);
+const VocalRangeInputKeys = keysOf<VocalRangeInput>()([
+  'startSample',
+  'startSec',
+  'endSample',
+  'endSec',
+]);
 
 /** Request shape of every entry point that takes a request object, by entry-point name. */
 export const REQUEST_SHAPES = {
@@ -2924,7 +2941,9 @@ export const REQUEST_SHAPES = {
   transcribeToClip: { keys: TranscribeToClipRequestKeys },
   applyProjectVocalEdit: { keys: ApplyProjectVocalEditRequestKeys },
   vocalApply: { keys: VocalApplyRequestKeys },
-  vocalRender: { keys: VocalRenderRequestKeys },
+  vocalRender: { keys: VocalRenderRequestKeys, nested: { range: VocalRangeInputKeys } },
+  vocalRenderAsync: { keys: VocalRenderAsyncRequestKeys, nested: { range: VocalRangeInputKeys } },
+  vocalRenderJob: { keys: VocalRenderJobRequestKeys, nested: { range: VocalRangeInputKeys } },
   alignTakeToReference: { keys: AlignTakeToReferenceRequestKeys },
   amplitudeToDb: { keys: AmplitudeToDbRequestKeys },
   analyze: { keys: AnalyzeRequestKeys },
@@ -3050,6 +3069,7 @@ export const REQUEST_SHAPES = {
   melFilterbank: { keys: MelFilterbankRequestKeys },
   melFrequencies: { keys: MelFrequenciesRequestKeys },
   bindWebMidi: { keys: BindWebMidiRequestKeys },
+  downmix: { keys: DownmixOptionsKeys },
   webMidiEventContextTime: { keys: WebMidiEventContextTimeRequestKeys },
   melSpectrogram: { keys: MelSpectrogramRequestKeys },
   melToAudio: { keys: MelToAudioRequestKeys },

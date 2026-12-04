@@ -61,6 +61,7 @@ import { CHANNEL_LAYOUT_VALUES, CHANNEL_LAYOUTS } from './internal/channel_layou
 import { codedError, entryClass, refuseType, withEntry } from './internal/entry.js';
 import { errorText } from './internal/failure_payload.js';
 import { releasedHandleError } from './internal/handle_guard.js';
+import { isNonArrayObject } from './internal/value_guards.js';
 import type { MasterAudioRequest, NormalizeRequest } from './mastering_chain.js';
 import { masterAudio } from './mastering_chain.js';
 import type {
@@ -146,7 +147,7 @@ import {
   detectOnsets,
 } from './quick_analysis.js';
 import type { OptionsOf } from './validation.js';
-import { assertClosedToken, validateAudioBuffer } from './validation.js';
+import { assertClosedToken, assertKnownRequestKeys, validateAudioBuffer } from './validation.js';
 
 // ============================================================================
 // Audio Class
@@ -293,7 +294,8 @@ export function decodeChannels(data: Uint8Array): DecodedChannels {
  * @throws SonareError coded `NotSupported` for an upmix.
  * @throws RangeError for an unknown layout name.
  * @throws RangeError for no channels, or channels of differing length.
- * @throws TypeError for an `options` that is not an object or a non-boolean option.
+ * @throws TypeError for an `options` that is not an object, a key it does not declare, or a
+ *   non-boolean option.
  * @returns One `Float32Array` per channel of the target layout.
  */
 export function downmix(
@@ -303,6 +305,9 @@ export function downmix(
 ): Float32Array[] {
   return withEntry('downmix', () => {
     assertClosedToken(targetLayout, CHANNEL_LAYOUTS, 'targetLayout');
+    if (isNonArrayObject(options)) {
+      assertKnownRequestKeys('downmix', options);
+    }
     return getSonareModule().downmix(channels, CHANNEL_LAYOUT_VALUES[targetLayout], options);
   });
 }

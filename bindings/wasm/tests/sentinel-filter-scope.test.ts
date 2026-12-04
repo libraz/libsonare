@@ -115,9 +115,9 @@ const REMOVED_FILTERS: ReadonlyArray<{
   },
   {
     file: 'src/wasm/bindings/metering/metering.cpp',
-    fields: ['db_ref', 'db_amin', 'dbRef', 'dbAmin'],
+    fields: ['db_ref', 'db_amin', 'dbRef', 'dbAmin', 'n_fft', 'nFft', 'f', 'octaveFraction'],
     reason:
-      'The spectrum dB reference and floor, whose 0 keeps the core default. Only these two fields of this file are asserted absent: nFft and octaveFraction still filter on `> 0` here and are answered in REFUSED_OPTION_FIELDS, so a claim over the whole file would be false.',
+      'The spectrum window size, octave-smoothing denominator, dB reference and floor, whose 0 keeps the core default; any other window size or denominator is read against its domain, so a fractional or negative one is refused by name.',
   },
   {
     file: 'src/wasm/bindings/realtime/midi.cpp',
@@ -293,18 +293,6 @@ const REFUSED_OPTION_FIELDS: ReadonlyArray<{
     reason: 'WASM pitch-decomposition cutoff; 0 keeps the core default, negative refused.',
   },
   {
-    file: 'src/wasm/bindings/metering/metering.cpp',
-    field: 'n',
-    reason:
-      'The spectrum window size read off the metering options bag; 0 keeps the core default, negative refused by name.',
-  },
-  {
-    file: 'src/wasm/bindings/metering/metering.cpp',
-    field: 'f',
-    reason:
-      'The octave-smoothing denominator read off the same bag; 0 keeps the core default, negative refused by name.',
-  },
-  {
     file: 'src/wasm/bindings/realtime/transport.cpp',
     field: 'click_seconds',
     reason: 'The WASM door onto the metronome click duration; same sentinel, same refusal.',
@@ -416,7 +404,7 @@ describe('a `> 0` sentinel filter is removed or answered', () => {
     // RED WHEN: the scan's regexes stop matching (a clang-format change that
     // wraps these comparisons, a rename of the shapes). Without this, a dead
     // regex would report an empty population and read as a clean tree.
-    expect(filterSites().length).toBeGreaterThan(30);
+    expect(filterSites().length).toBeGreaterThan(29);
     expect(new Set(filterSites().map((site) => site.file)).size).toBeGreaterThan(10);
   });
 

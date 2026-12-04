@@ -3,11 +3,12 @@
 
 #ifdef __EMSCRIPTEN__
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <unordered_set>
+#include <utility>
 
 #include "c_api/engine_config_domains.h"
 #include "c_api/marker_input_validation.h"
@@ -196,14 +197,14 @@ void RealtimeEngineWasm::setMarkers(val markers) {
   std::vector<sonare::transport::Marker> prepared;
   const std::size_t count = wasmArrayLength(markers, "markers");
   prepared.reserve(count);
-  std::vector<uint32_t> ids;
-  ids.reserve(static_cast<size_t>(count));
+  std::unordered_set<uint32_t> ids;
+  ids.reserve(count);
   for (std::size_t i = 0; i < count; ++i) {
     val marker = markers[i];
     const std::string id_key = "markers[" + std::to_string(i) + "].id";
     const uint32_t id = domainNumberFromVal<uint32_t>(objectProperty(marker, "id"), id_key.c_str(),
                                                       sonare_c_detail::kEngineMarkerIdDomain);
-    if (std::find(ids.begin(), ids.end(), id) != ids.end()) {
+    if (!ids.insert(id).second) {
       sonare::util::check::refuse(id_key.c_str(), "must be unique across markers");
     }
     const std::string marker_path = elementAt("markers", i);
@@ -228,7 +229,6 @@ void RealtimeEngineWasm::setMarkers(val markers) {
         },
         std::array<sonare::util::check::MemberKey, 0>{});
     const int8_t key_fifths = static_cast<int8_t>(key_fifths_raw);
-    ids.push_back(id);
     staged_strings.push_back(stringProperty(marker, "name", ""));
     prepared.push_back(
         {ppq, id, wasmCString(staged_strings.back(), "name"), kind, key_fifths, key_minor != 0});

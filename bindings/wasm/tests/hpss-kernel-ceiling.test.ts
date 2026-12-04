@@ -313,8 +313,9 @@ describe('percussive-event separation kernel', () => {
         const error = expectReaderRefusal(
           capture(() => extractPercussiveEvents({ samples: hits, sampleRate, [key]: passed })),
         );
-        expect(error.message).toContain(`${key} must be an integer in [-2147483648, 2147483647]`);
-        expect(error.message).not.toContain('must be an odd integer');
+        expect(error.message).toBe(
+          `extractPercussiveEvents: ${key} must be an integer in [1, 2147483647]`,
+        );
       });
 
       it(`never separates a ${direction} kernel of ${passed} as ${wrapsTo}`, () => {
@@ -354,7 +355,9 @@ describe('percussive-event separation kernel', () => {
       const error = expectReaderRefusal(
         capture(() => extractPercussiveEvents({ samples: hits, sampleRate, [key]: INT_MAX + 1 })),
       );
-      expect(error.message).toContain(`${key} must be an integer in [-2147483648, 2147483647]`);
+      expect(error.message).toBe(
+        `extractPercussiveEvents: ${key} must be an integer in [1, 2147483647]`,
+      );
     });
 
     it(`refuses a negative ${direction} kernel by name`, () => {
@@ -502,6 +505,12 @@ describe('percussive-event separation framing', () => {
   };
 
   for (const key of ['nFft', 'hopLength'] as const) {
+    // Each reader states its own domain, which a fraction is outside.
+    const notInteger =
+      key === 'nFft'
+        ? 'nFft must be an even integer in [4, 524288]'
+        : 'hopLength must be an integer in [1, 2147483647]';
+
     // The native sentinel: an explicit 0 is refused by name, so nothing below can
     // reach the default by truncating onto it either.
     it(`refuses a ${key} of 0 by name`, () => {
@@ -520,10 +529,7 @@ describe('percussive-event separation framing', () => {
         const error = expectParameterRefusal(
           capture(() => extractPercussiveEvents({ samples: hits, sampleRate, [key]: passed })),
         );
-        expect(error.message).toContain(`${key} must be an integer`);
-        // -0.5 truncates to 0, which the module's domain check would refuse too;
-        // a refusal quoting that check would mean the integrality guard never ran.
-        expect(error.message).not.toContain('must be an integer in [1, 2147483647]');
+        expect(error.message).toBe(`extractPercussiveEvents: ${notInteger}`);
       });
     }
 
@@ -532,7 +538,7 @@ describe('percussive-event separation framing', () => {
       const error = expectParameterRefusal(
         capture(() => renderPercussiveEvents({ samples: hits, sampleRate, events, [key]: 0.5 })),
       );
-      expect(error.message).toContain(`${key} must be an integer`);
+      expect(error.message).toContain(notInteger);
     });
   }
 

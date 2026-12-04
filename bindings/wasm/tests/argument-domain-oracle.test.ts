@@ -117,6 +117,25 @@ describe('key detection hop under HPSS', () => {
     }
   });
 
+  it('names a high-pass at or above Nyquist by the key the caller wrote', () => {
+    const text = 'chromaHighPassHz must be below half of sampleRate';
+    const options = { chromaHighPassHz: SR / 2 };
+    expect(expectRefusalOf(() => detectKey(samples, SR, options)).message).toBe(
+      `detectKey: ${text}`,
+    );
+    expect(expectRefusalOf(() => detectKeyCandidates(samples, SR, options)).message).toBe(
+      `detectKeyCandidates: ${text}`,
+    );
+  });
+
+  it('refuses a fractional or odd nFft in the even-integer domain text', () => {
+    for (const nFft of [2048.4, 2049]) {
+      expect(expectRefusalOf(() => detectKey(samples, SR, { nFft })).message).toBe(
+        'detectKey: nFft must be an even integer in [2, 524288]',
+      );
+    }
+  });
+
   it('accepts hopLength 16 with useHpss and a small hop without it', () => {
     expect(detectKey(samples, SR, { useHpss: true, hopLength: 16 }).name).toBeTypeOf('string');
     expect(detectKeyCandidates(samples, SR, { hopLength: 8 }).length).toBeGreaterThan(0);

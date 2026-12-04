@@ -7,6 +7,8 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <string>
+#include <string_view>
 
 #include "analysis/key_profiles.h"
 #include "c_api/sonare_c_error_mapping.h"
@@ -16,6 +18,7 @@
 #include "editing/pitch_editor/note_editor.h"
 #include "editing/pitch_editor/note_segmenter.h"
 #include "editing/pitch_editor/pitch_corrector.h"
+#include "effects/pitch_shift.h"
 #include "util/constants.h"
 #include "util/parameter_checks.h"
 #include "wasm/bindings/common/common.h"
@@ -29,8 +32,7 @@
 val js_hpss(val samples, const val& sample_rate, const val& kernel_harmonic,
             const val& kernel_percussive, const val& n_fft, const val& hop_length, bool hard_mask,
             bool with_residual) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   HpssConfig config;
   config.kernel_size_harmonic = checkedIntFromVal(kernel_harmonic, "kernelHarmonic");
@@ -61,16 +63,14 @@ val js_hpss(val samples, const val& sample_rate, const val& kernel_harmonic,
 
 // Get harmonic component only
 val js_harmonic(val samples, const val& sample_rate) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   Audio result = harmonic(audio);
   return vectorToFloat32Array(result.data(), result.size());
 }
 
 // Get percussive component only
 val js_percussive(val samples, const val& sample_rate) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   Audio result = percussive(audio);
   return vectorToFloat32Array(result.data(), result.size());
 }
@@ -79,8 +79,7 @@ val js_percussive(val samples, const val& sample_rate) {
 val js_time_stretch(val samples, const val& sample_rate, const val& rate_val, const val& n_fft,
                     const val& hop_length) {
   const float rate = checkedFloatFromVal(rate_val, "speedRatio");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   TimeStretchConfig config;
   config.n_fft = checkedIntFromVal(n_fft, "nFft");
   config.hop_length = resynthesisHopFromVal(hop_length);
@@ -90,16 +89,34 @@ val js_time_stretch(val samples, const val& sample_rate, const val& rate_val, co
   return vectorToFloat32Array(result.data(), result.size());
 }
 
+namespace {
+
+// Refuses a shift the plan cannot carry, with the C entry's text under this entry's argument.
+void requirePitchShiftPlan(std::size_t length, int sample_rate, float semitones) {
+  PitchShiftPlan plan;
+  if (!make_pitch_shift_plan(length, sample_rate, semitones, &plan)) {
+    constexpr std::string_view kCSubject = "pitch_semitones ";
+    throw sonare::SonareParameterRefusal::predicate(
+        sonare::ErrorCode::InvalidParameter, "pitchSemitones",
+        std::string(sonare::kPitchShiftPlanError).substr(kCSubject.size()));
+  }
+}
+
+}  // namespace
+
+// The plan check alone, so the facade refuses the shift before sizing the heap it would need.
+void js_check_pitch_shift(val samples, const val& sample_rate_val, const val& semitones_val) {
+  requirePitchShiftPlan(wasmFloat32ArrayLength(samples, "samples"),
+                        sampleRateFromVal(sample_rate_val),
+                        checkedFloatFromVal(semitones_val, "semitones"));
+}
+
 // Pitch shift
 val js_pitch_shift(val samples, const val& sample_rate_val, const val& semitones_val,
                    const val& n_fft, const val& hop_length) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const float semitones = checkedFloatFromVal(semitones_val, "semitones");
-  PitchShiftPlan plan;
-  if (!make_pitch_shift_plan(wasmFloat32ArrayLength(samples, "samples"), sample_rate, semitones,
-                             &plan)) {
-    throw WasmRangeError("unsupported pitch-shift expansion");
-  }
+  requirePitchShiftPlan(wasmFloat32ArrayLength(samples, "samples"), sample_rate, semitones);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   PitchShiftConfig config;
   config.n_fft = checkedIntFromVal(n_fft, "nFft");
@@ -123,8 +140,7 @@ val js_pitch_correct_to_midi(val samples, const val& sample_rate, const val& cur
                              const val& target_midi_val) {
   const float current_midi = checkedFloatFromVal(current_midi_val, "currentMidi");
   const float target_midi = checkedFloatFromVal(target_midi_val, "targetMidi");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   editing::pitch_editor::PitchCorrector corrector;
   Audio result = corrector.correct_to_midi(audio, current_midi, target_midi);
   return vectorToFloat32Array(result.data(), result.size());
@@ -163,7 +179,7 @@ editing::pitch_editor::F0Track buildF0Track(int sample_rate, int hop_length,
 val js_pitch_correct_to_midi_timevarying(val samples, const val& sample_rate_val, val f0_hz,
                                          const val& target_midi_val, const val& hop_length_val,
                                          val voiced, val voiced_prob) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const float target_midi = checkedFloatFromVal(target_midi_val, "targetMidi");
   const int hop_length = checkedIntFromVal(hop_length_val, "hopLength");
   const bool has_voiced = !voiced.isUndefined() && !voiced.isNull();
@@ -208,7 +224,7 @@ val js_pitch_correct_to_midi_timevarying(val samples, const val& sample_rate_val
 
 val js_pitch_correct_timevarying(val samples, const val& sample_rate_val, val f0_hz,
                                  const val& hop_length_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int hop_length = checkedIntFromVal(hop_length_val, "hopLength");
   val voiced = val::undefined();
   val voiced_prob = val::undefined();
@@ -301,7 +317,7 @@ val js_pitch_correct_timevarying(val samples, const val& sample_rate_val, val f0
 }
 
 val js_auto_tune(val samples, const val& sample_rate_val, const val& key_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::optional<Key> named;
   if (!key_val.isUndefined() && !key_val.isNull()) {
     const int root = checkedIntFromVal(key_val["root"], "key.root");
@@ -335,8 +351,7 @@ val js_auto_tune(val samples, const val& sample_rate_val, const val& key_val, va
 val js_note_stretch(val samples, const val& sample_rate, const val& onset_sample,
                     const val& offset_sample, const val& stretch_ratio_val) {
   const float stretch_ratio = checkedFloatFromVal(stretch_ratio_val, "stretchRatio");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   editing::pitch_editor::NoteRegion region;
   region.onset_sample = checkedIntFromVal(onset_sample, "onsetSample");
   region.offset_sample = checkedIntFromVal(offset_sample, "offsetSample");
@@ -347,8 +362,7 @@ val js_note_stretch(val samples, const val& sample_rate, const val& onset_sample
 
 val js_note_move(val samples, const val& sample_rate, const val& onset_sample,
                  const val& offset_sample, const val& target_onset_sample) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   editing::pitch_editor::NoteRegion region;
   region.onset_sample = checkedIntFromVal(onset_sample, "onsetSample");
   region.offset_sample = checkedIntFromVal(offset_sample, "offsetSample");
@@ -362,8 +376,7 @@ val js_voice_change(val samples, const val& sample_rate, const val& pitch_semito
                     const val& formant_factor_val, const std::string& formant_mode) {
   const float pitch_semitones = checkedFloatFromVal(pitch_semitones_val, "pitchSemitones");
   const float formant_factor = checkedFloatFromVal(formant_factor_val, "formantFactor");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   editing::voice_changer::VoiceChangerConfig config;
   config.pitch_semitones = pitch_semitones;
   config.formant_factor = formant_factor;
@@ -375,7 +388,7 @@ val js_voice_change(val samples, const val& sample_rate, const val& pitch_semito
 
 val js_realtime_voice_changer_render(val samples, const val& sample_rate, std::string preset,
                                      const val& channels) {
-  const int rate = checkedIntFromVal(sample_rate, "sampleRate");
+  const int rate = sampleRateFromVal(sample_rate);
   const int channel_count = checkedIntFromVal(channels, "channels");
   std::vector<float> input = float32ArrayToVector(samples, "samples");
   float* output = nullptr;
@@ -398,22 +411,24 @@ val js_realtime_voice_changer_render(val samples, const val& sample_rate, std::s
   return vectorToFloat32Array(result);
 }
 
+/// The core's phase-vocoder refusal subjects spelled as the caller's keys.
+constexpr std::array<sonare::util::check::MemberKey, 1> kPhaseVocoderKeys{{{"rate", "speedRatio"}}};
+
 // Phase-vocoder time-scale modification (STFT -> phase_vocoder -> iSTFT).
 // Mirrors the C ABI sonare_phase_vocoder. rate < 1.0 = slower, > 1.0 = faster.
 val js_phase_vocoder(val samples, const val& sample_rate_val, const val& rate_val,
                      const val& n_fft_val, const val& hop_length_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const float rate = checkedFloatFromVal(rate_val, "speedRatio");
   const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
   // An automatic hop runs a quarter of nFft, as the C entry resolves it.
   const int hop_length = resolve_resynthesis_hop(resynthesisHopFromVal(hop_length_val), n_fft);
-  // Guard the time-scale rate before deriving the output length. Mirrors the C
-  // ABI rate > 0 check (sonare_phase_vocoder); no upper cap is imposed on fast
-  // rates.
-  if (rate <= 0.0f) {
-    throw WasmRangeError("rate must be greater than 0");
-  }
+  // Guard the time-scale rate before deriving the output length, as sonare_phase_vocoder does.
+  sonare::util::check::greater_than(rate, 0.0, "speedRatio");
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
+  // The output length is bounded before the vocoder allocates frames for it.
+  const std::size_t expected_length = sonare::util::check::with_camel_paths(
+      [&] { return stretched_output_length(audio.size(), rate); }, kPhaseVocoderKeys);
 
   StftConfig stft_config;
   stft_config.n_fft = n_fft;
@@ -424,8 +439,7 @@ val js_phase_vocoder(val samples, const val& sample_rate_val, const val& rate_va
   pv_config.hop_length = hop_length;
   Spectrogram stretched = phase_vocoder(spec, rate, pv_config);
 
-  const int expected_length = static_cast<int>(std::ceil(static_cast<float>(audio.size()) / rate));
-  Audio result = stretched.to_audio(expected_length);
+  Audio result = stretched.to_audio(static_cast<int>(expected_length));
   return vectorToFloat32Array(result.data(), result.size());
 }
 
@@ -436,8 +450,7 @@ val js_normalize(val samples, const val& sample_rate, const val& target_db_val,
     throw WasmRangeError("mode must be 'peak' or 'rms'");
   }
   const float target_db = checkedFloatFromVal(target_db_val, "targetDb");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   Audio result = mode == "rms" ? normalize_rms(audio, target_db) : normalize(audio, target_db);
   return vectorToFloat32Array(result.data(), result.size());
 }
@@ -451,7 +464,7 @@ val js_normalize_stereo(val left_samples, val right_samples, const val& sample_r
   if (mode != "peak" && mode != "rms") {
     throw WasmRangeError("mode must be 'peak' or 'rms'");
   }
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const float target_db = checkedFloatFromVal(target_db_val, "targetDb");
   validateWasmFloat32ArrayPair(left_samples, "left", right_samples, "right", true);
   Audio left = loadValidatedAudio("left", left_samples, sample_rate);
@@ -472,8 +485,7 @@ val js_normalize_stereo(val left_samples, val right_samples, const val& sample_r
 // Trim silence
 val js_trim(val samples, const val& sample_rate, const val& threshold_db, const val& frame_length,
             const val& hop_length) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   Audio result = trim_absolute(
       audio, checkedFloatFromVal(threshold_db, "thresholdDb"),
       domainNumberFromVal<int>(frame_length, "frameLength", sonare::kSilenceFrameLengthDomain),
@@ -483,7 +495,7 @@ val js_trim(val samples, const val& sample_rate, const val& threshold_db, const 
 
 // Fade and biquad filter: audio is read unvalidated so the C side's refusal is the one reported.
 val js_fade(val samples, const val& sample_rate, const val& fade_in_sec, const val& fade_out_sec) {
-  const int rate = checkedIntFromVal(sample_rate, "sampleRate");
+  const int rate = sampleRateFromVal(sample_rate);
   const float fade_in = checkedFloatFromVal(fade_in_sec, "fadeInSec");
   const float fade_out = checkedFloatFromVal(fade_out_sec, "fadeOutSec");
   std::vector<float> input = float32ArrayToVector(samples, "samples");
@@ -503,7 +515,7 @@ val js_fade(val samples, const val& sample_rate, const val& fade_in_sec, const v
 val js_biquad_filter(val samples, const val& sample_rate, const val& type, const val& order,
                      bool zero_phase, const val& cutoff_hz, const val& center_hz,
                      const val& bandwidth_hz) {
-  const int rate = checkedIntFromVal(sample_rate, "sampleRate");
+  const int rate = sampleRateFromVal(sample_rate);
   SonareBiquadFilterConfig config;
   sonare_biquad_filter_config_init(&config);
   config.type = checkedIntFromVal(type, "type");
@@ -534,6 +546,7 @@ void registerEffectsAudioBindings() {
   function("percussive", &js_percussive);
   function("timeStretch", &js_time_stretch);
   function("pitchShift", &js_pitch_shift);
+  function("checkPitchShift", &js_check_pitch_shift);
   function("pitchCorrectToMidi", &js_pitch_correct_to_midi);
   function("pitchCorrectToMidiTimevarying", &js_pitch_correct_to_midi_timevarying);
   function("pitchCorrectTimevarying", &js_pitch_correct_timevarying);

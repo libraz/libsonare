@@ -34,6 +34,7 @@ import {
   assertFiniteScalar,
   assertFloatValue,
   assertIntegerType,
+  assertPositiveFloatValue,
   requestObject,
   requireSampleBound,
   resolveSampleBound,
@@ -570,8 +571,8 @@ export function renderNotes(...args: unknown[]): Float32Array {
  * @throws TypeError when `f0Hz` is not a `Float32Array` or `voiced` is not a
  *   supported flag array
  * @throws RangeError when `frameRate` is not finite or not positive, `voiced`
- *   differs in length from `f0Hz`, `f0Hz` is empty, or `medianHz` or
- *   `vibratoCutoffHz` is negative
+ *   differs in length from `f0Hz`, `f0Hz` is empty, `medianHz` is negative, or
+ *   `vibratoCutoffHz` is not finite and greater than 0
  *
  * @example
  * ```ts
@@ -590,6 +591,10 @@ export function decomposeNotePitch(request: DecomposeNotePitchRequest): PitchDec
       throw refuseType('f0Hz must be a Float32Array');
     }
     assertFiniteScalar(request.frameRate, 'frameRate');
+    // Absence selects the default; a given 0 is refused, as renderNotes refuses it.
+    if (!isAbsent(request.vibratoCutoffHz)) {
+      assertPositiveFloatValue(request.vibratoCutoffHz, 'vibratoCutoffHz');
+    }
     const voiced = request.voiced == null ? undefined : toVoicedFloat32(request.voiced);
     assertPitchTrackLengths(request.f0Hz, request.voiced);
     return getSonareModule().decomposeNotePitch(

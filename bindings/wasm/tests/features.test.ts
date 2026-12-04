@@ -784,7 +784,17 @@ describe('Feature API precision (reference compatibility)', () => {
     });
 
     it('pitchShift rejects an unsupported effective rate before processing input', () => {
-      expect(() => pitchShift(new Float32Array(4), 48000, { pitchSemitones: -120 })).toThrow();
+      expect(() => pitchShift(new Float32Array(4), 48000, { pitchSemitones: -120 })).toThrow(
+        RangeError,
+      );
+      for (const pitchSemitones of [200, -120]) {
+        const tone = generateSine(440, SR, 0.1);
+        expect(() => pitchShift(tone, SR, { pitchSemitones })).toThrow(RangeError);
+        // The plan refuses the argument before the heap the stretch would need is sized.
+        expect(() => pitchShift(tone, SR, { pitchSemitones })).toThrow(
+          /^pitchShift: pitchSemitones must produce a finite positive ratio /,
+        );
+      }
       expect(pitchShift(generateSine(440, SR, 0.1), SR, { pitchSemitones: 0 })).toBeInstanceOf(
         Float32Array,
       );

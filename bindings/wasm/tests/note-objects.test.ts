@@ -1502,7 +1502,7 @@ describe('decomposeNotePitch', () => {
     expect(vibratoPeak).toBeGreaterThan(10);
   });
 
-  it('takes the cutoff default at 0 and at absent', () => {
+  it('takes the cutoff default only when it is absent', () => {
     const at = (vibratoCutoffHz?: number) =>
       decomposeNotePitch({
         f0Hz: curve,
@@ -1512,7 +1512,6 @@ describe('decomposeNotePitch', () => {
       });
     const explicitDefault = at(3);
     expect(at()).toEqual(explicitDefault);
-    expect(at(0)).toEqual(explicitDefault);
     // Non-vacuity: the cutoff does decide the split, so the equality above is
     // the default being applied rather than an argument nobody reads.
     expect(at(8)).not.toEqual(explicitDefault);
@@ -1651,11 +1650,15 @@ describe('decomposeNotePitch', () => {
         'decomposeNotePitch: frameRate must be finite',
       );
     }
-    // 0 is the no-pitch spelling and 0 is the default cutoff, so only a value
-    // that cannot be either at all is rejected.
+    // 0 is the no-pitch spelling, so only a centre that cannot be one is rejected.
     for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
       expectRangeRefusal(() => decomposeNotePitch({ ...base, medianHz: bad }));
-      expectRangeRefusal(() => decomposeNotePitch({ ...base, vibratoCutoffHz: bad }));
+    }
+    // The cutoff's default is selected by omission; a given 0 is refused as renderNotes refuses it.
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() => decomposeNotePitch({ ...base, vibratoCutoffHz: bad })).toThrow(
+        new RangeError('decomposeNotePitch: vibratoCutoffHz must be finite and greater than 0'),
+      );
     }
     // Positive control: the same call with nothing poisoned succeeds.
     expect(decomposeNotePitch(base).driftCents).toHaveLength(curveFrames);

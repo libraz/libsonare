@@ -171,7 +171,10 @@ function nativeRoomOptions<T extends object>(options: T): NamedSelectors<T> {
     }
   }
   const { materialPreset, mode } = options as { materialPreset?: unknown; mode?: unknown };
-  if (materialPreset !== undefined || mode !== undefined) {
+  // null is absent, as it is for every option; the native reader never sees it.
+  delete resolved.materialPreset;
+  delete resolved.mode;
+  if (!isAbsent(materialPreset) || !isAbsent(mode)) {
     const tables = getSonareModule().acousticSelectorNames();
     const resolve = (key: 'materialPreset' | 'mode', value: unknown) => {
       const names = tables[key];
@@ -184,10 +187,10 @@ function nativeRoomOptions<T extends object>(options: T): NamedSelectors<T> {
       }
       return index;
     };
-    if (materialPreset !== undefined) {
+    if (!isAbsent(materialPreset)) {
       resolved.materialPreset = resolve('materialPreset', materialPreset);
     }
-    if (mode !== undefined) {
+    if (!isAbsent(mode)) {
       resolved.mode = resolve('mode', mode);
     }
   }

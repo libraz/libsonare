@@ -180,8 +180,7 @@ MixerWasm* createMixerFromSceneJson(std::string json, const val& sample_rate,
     given.sentinel.reset();
     resolved_block = domainNumberFromVal<int>(block_size, "maxBlockSize", given);
   }
-  return MixerWasm::fromSceneJson(std::move(json), checkedIntFromVal(sample_rate, "sampleRate"),
-                                  resolved_block);
+  return MixerWasm::fromSceneJson(std::move(json), sampleRateFromVal(sample_rate), resolved_block);
 }
 #endif  // SONARE_WITH_MIXING && SONARE_WITH_GRAPH
 
@@ -310,7 +309,7 @@ void checkOneShotSetter(SonareError err, int index, const char* field) {
 }  // namespace
 
 val js_mix_stereo(val left_channels, val right_channels, const val& sample_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   if (!options.isUndefined() && !options.isNull() &&
       options.typeOf().as<std::string>() != "object") {
     throw WasmTypeError("options must be an object");

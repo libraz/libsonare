@@ -94,7 +94,7 @@ emscripten::val masteringStereoResultToVal(
 val js_mastering(val samples, const val& sample_rate_val, const val& target_lufs_val,
                  const val& ceiling_dbtp_val, const val& true_peak_oversample_val,
                  const val& release_ms_val, bool apply_gain_at_input_rate) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int true_peak_oversample =
       checkedIntFromVal(true_peak_oversample_val, "truePeakOversample");
   const float target_lufs = checkedFloatFromVal(target_lufs_val, "targetLufs");
@@ -146,7 +146,7 @@ mastering::api::MasteringChainConfig masteringChainConfigFromDocument(const val&
 
 val js_mastering_chain(val samples, const val& sample_rate_val, val config,
                        const val& progress_callback, const val& cancel_callback) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const bool has_progress = callbackGiven(progress_callback, "onProgress");
   const bool has_cancel = callbackGiven(cancel_callback, "cancel");
   std::vector<float> data = float32ArrayToVector(samples, "samples");
@@ -166,7 +166,7 @@ val js_mastering_chain(val samples, const val& sample_rate_val, val config,
 val js_mastering_chain_stereo(val left_samples, val right_samples, const val& sample_rate_val,
                               val config, const val& progress_callback,
                               const val& cancel_callback) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const bool has_progress = callbackGiven(progress_callback, "onProgress");
   const bool has_cancel = callbackGiven(cancel_callback, "cancel");
   validateWasmFloat32ArrayPair(left_samples, "left", right_samples, "right", true);
@@ -198,7 +198,7 @@ val streamingLoudnessGainToVal(const mastering::api::StreamingLoudnessGain& gain
 }
 
 val js_mastering_streaming_loudness_gain(val samples, const val& sample_rate_val, val config) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> data = float32ArrayToVector(samples, "samples");
   validate_offline_audio_input("samples", data.data(), data.size(), sample_rate);
   return streamingLoudnessGainToVal(mastering::api::streaming_loudness_gain_mono(
@@ -207,7 +207,7 @@ val js_mastering_streaming_loudness_gain(val samples, const val& sample_rate_val
 
 val js_mastering_streaming_loudness_gain_stereo(val left_samples, val right_samples,
                                                 const val& sample_rate_val, val config) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   validateWasmFloat32ArrayPair(left_samples, "left", right_samples, "right", true);
   std::vector<float> left = float32ArrayToVector(left_samples, "left");
   std::vector<float> right = float32ArrayToVector(right_samples, "right");

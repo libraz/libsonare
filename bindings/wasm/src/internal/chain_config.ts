@@ -1,22 +1,48 @@
 import type { MasteringChainConfig } from '../public_types.js';
-import { refuseType } from './entry.js';
-import { stringifyWithinBudget } from './list_budget.js';
+import { refuse, refuseType } from './entry.js';
+import { requireListBudget, stringifyWithinBudget } from './list_budget.js';
 import { isAbsent } from './value_guards.js';
 
 /**
+ * Refuse a non-finite number at any leaf, which JSON would otherwise carry as `null`.
+ * Each array is held to the list budget under `subject` before it is walked.
+ */
+function assertFiniteLeaves(value: unknown, path: string, subject: string): void {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw refuse(`${path} must be finite`);
+    }
+  } else if (Array.isArray(value)) {
+    requireListBudget(value, subject);
+    value.forEach((item, i) => {
+      assertFiniteLeaves(item, `${path}[${i}]`, subject);
+    });
+  } else if (typeof value === 'object' && value !== null) {
+    for (const [key, item] of Object.entries(value)) {
+      assertFiniteLeaves(item, path === '' ? key : `${path}.${key}`, subject);
+    }
+  }
+}
+
+/**
  * Serialize a chain config to the document the native chain reader takes. The
- * core refuses the document's content by path; only a config that is not an
- * object is refused here. An absent config is `null`, which native reads as none.
+ * core refuses the document's content by path; a config that is not an object
+ * and a non-finite number, which JSON cannot carry, are refused here. An absent
+ * config is `null`, which native reads as none.
  *
  * @throws TypeError when `config` is given and is not an object
+ * @param root The path the native reader roots its refusals at, which the
+ *        streaming chain leaves empty because its config is the request itself.
+ * @throws RangeError naming the path of a non-finite number
  */
-export function chainConfigJson(field: string, config: unknown): string | null {
+export function chainConfigJson(field: string, config: unknown, root = field): string | null {
   if (isAbsent(config)) {
     return null;
   }
   if (typeof config !== 'object' || Array.isArray(config)) {
     throw refuseType(`${field} must be an object`);
   }
+  assertFiniteLeaves(config, root, field);
   return stringifyWithinBudget({ params: config }, field);
 }
 

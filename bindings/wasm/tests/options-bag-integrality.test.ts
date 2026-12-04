@@ -59,6 +59,9 @@ function expectParameterRefusal(caught: unknown): Error {
   return expectArgumentRefusal(caught);
 }
 
+/** The spectrum meters read nFft against its power-of-two domain, which a fraction is outside. */
+const SPECTRUM_N_FFT_REFUSAL = 'nFft must be a power of two in [2, 4194304]';
+
 /** One options-bag field, with the call that reaches it. */
 interface FieldCase {
   /** The entry point's exported name, for the test title only. */
@@ -67,6 +70,8 @@ interface FieldCase {
   readonly field: string;
   /** Extra options the field needs to be reached on a live path. */
   readonly context?: Record<string, number | boolean>;
+  /** The refusal of a fraction, when the field's reader states a narrower integer domain. */
+  readonly notInteger?: string;
   /** Runs the entry point with `options` merged over `context`. */
   readonly run: (options: Record<string, number | boolean>) => unknown;
 }
@@ -75,6 +80,7 @@ const CASES: readonly FieldCase[] = [
   {
     entry: 'meteringSpectrum',
     field: 'nFft',
+    notInteger: SPECTRUM_N_FFT_REFUSAL,
     run: (options) => meteringSpectrum(tone, sampleRate, options),
   },
   {
@@ -88,6 +94,7 @@ const CASES: readonly FieldCase[] = [
   {
     entry: 'meteringSpectrumFrame',
     field: 'nFft',
+    notInteger: SPECTRUM_N_FFT_REFUSAL,
     run: (options) => meteringSpectrumFrame(tone, sampleRate, options),
   },
   {
@@ -165,18 +172,19 @@ beforeAll(async () => {
 describe('the shared options-bag reader refuses a fractional value', () => {
   for (const testCase of CASES) {
     const { entry, field, context = {}, run } = testCase;
+    const notInteger = testCase.notInteger ?? `${field} must be an integer`;
     const floor = FLOOR[field] as number;
     const fractional = floor + 0.5;
 
     it(`${entry}: refuses ${field} = ${fractional} for not being an integer`, () => {
       const error = expectParameterRefusal(capture(() => run({ ...context, [field]: fractional })));
-      expect(error.message).toContain(`${field} must be an integer`);
+      expect(error.message).toContain(notInteger);
       // The range check is the reader's OTHER rejection and it fires on a
       // different input class. Without this, a range check that had started
       // refusing everything would satisfy the assertion above.
       expect(error.message).not.toContain('within [-2147483648, 2147483647]');
       // The message names the entry the caller used, then the field.
-      expect(error.message.startsWith(`${entry}: ${field} must be an integer`)).toBe(true);
+      expect(error.message.startsWith(`${entry}: ${notInteger}`)).toBe(true);
     });
 
     it(`${entry}: still accepts ${field} = ${floor}, the value ${fractional} truncated onto`, () => {
@@ -195,20 +203,15 @@ describe('the facade and the reader refuse the same inputs', () => {
   // re-drives the axis afterwards. `nFft` is the field to drive it on — the
   // same option name reaches a facade-checked entry point and a reader-only one.
   //
-  // The two layers reject for different REASONS at the ends of the range: the
-  // facade's integrality test passes 2**53 (it really is an integer) and the
-  // reader then refuses it for range. That is agreement about the input and
-  // disagreement about the responsible layer, which is what this asserts —
-  // equality of the refusal SETS, not of the messages.
+  // The facade refuses only the explicit 0; every other refused nFft is the
+  // reader's, in its even-integer domain text. What this asserts is equality of
+  // the refusal SETS across the two entry points, not of their messages.
   const PROBES: ReadonlyArray<{
     value: number;
     refused: boolean;
     why: string;
-    /**
-     * Who refuses on the facade layer: its integrality check (the default), its
-     * explicit-0 check, or the reader behind it (range).
-     */
-    facade?: 'range' | 'zero';
+    /** Set when the facade's explicit-0 check refuses rather than the reader. */
+    facade?: 'zero';
   }> = [
     { value: 1024, refused: false, why: 'an ordinary legal size' },
     {
@@ -221,13 +224,8 @@ describe('the facade and the reader refuse the same inputs', () => {
     { value: -0.5, refused: true, why: 'fractional, truncates onto the default' },
     { value: Number.NaN, refused: true, why: 'not finite' },
     { value: Number.POSITIVE_INFINITY, refused: true, why: 'not finite' },
-    { value: 2 ** 32, refused: true, why: 'integral but past the 32-bit range', facade: 'range' },
-    {
-      value: 2 ** 53,
-      refused: true,
-      why: 'integral, and the largest exact JS integer step',
-      facade: 'range',
-    },
+    { value: 2 ** 32, refused: true, why: 'integral but past the 32-bit range' },
+    { value: 2 ** 53, refused: true, why: 'integral, and the largest exact JS integer step' },
   ];
 
   const hits = new Float32Array(sampleRate).map((_, i) =>
@@ -248,14 +246,12 @@ describe('the facade and the reader refuse the same inputs', () => {
         // Both layers refuse as a RangeError and name the entry the caller used.
         expect(facadeError.message).toMatch(/^extractPercussiveEvents: /);
         expect(readerError.message).toMatch(/^meteringSpectrum: /);
-        if (facade === 'range') {
-          expect(facadeError.message).toContain(
-            'extractPercussiveEvents: nFft must be an integer in [-2147483648, 2147483647]',
-          );
-        } else if (facade === 'zero') {
+        if (facade === 'zero') {
           expect(facadeError.message).toContain('extractPercussiveEvents: nFft must not be 0');
         } else {
-          expect(facadeError.message).toContain('extractPercussiveEvents: nFft must be an integer');
+          expect(facadeError.message).toBe(
+            'extractPercussiveEvents: nFft must be an even integer in [4, 524288]',
+          );
         }
         expect(readerError.message).toContain('nFft');
       }
@@ -270,10 +266,10 @@ describe('a negative fraction is refused before it becomes the default', () => {
     (c) => c.field === 'nFft' || c.field === 'octaveFraction' || c.field === 'hopLength',
   );
 
-  for (const { entry, field, context = {}, run } of ZERO_IS_DEFAULT) {
+  for (const { entry, field, context = {}, run, notInteger } of ZERO_IS_DEFAULT) {
     it(`${entry}: refuses ${field} = -0.5 rather than reading it as 0`, () => {
       const error = expectParameterRefusal(capture(() => run({ ...context, [field]: -0.5 })));
-      expect(error.message).toContain(`${field} must be an integer`);
+      expect(error.message).toContain(notInteger ?? `${field} must be an integer`);
       // A truncated -0.5 is 0, which is non-negative, so the non-negativity
       // guard never fires on it. Seeing its message here would mean the
       // truncation happened and something further down caught the result.

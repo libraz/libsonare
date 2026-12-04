@@ -683,7 +683,7 @@ val js_read_audio_tags(val bytes) {
 }
 
 val js_encode_audio(val channels, const val& sample_rate_val, const val& options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   if (options.isNull() || options.isUndefined() || options.typeOf().as<std::string>() != "object" ||
       options.isArray() || val::global("ArrayBuffer").call<bool>("isView", options)) {
     throw WasmTypeError("options must be an object");

@@ -474,8 +474,8 @@ val js_plp(val onset_envelope, const val& sample_rate_val, const val& hop_length
 
 val js_onset_envelope(val samples, const val& sample_rate_val, const val& n_fft_val,
                       const val& hop_length_val, const val& n_mels_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const int n_mels = domainNumberFromVal<int>(n_mels_val, "nMels", kMelBandsDomain);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
@@ -489,8 +489,8 @@ val js_onset_envelope(val samples, const val& sample_rate_val, const val& n_fft_
 val js_onset_strength_multi(val samples, const val& sample_rate_val, const val& n_fft_val,
                             const val& hop_length_val, const val& n_mels_val,
                             const val& n_bands_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const int n_mels = domainNumberFromVal<int>(n_mels_val, "nMels", kMelBandsDomain);
   const int n_bands = domainNumberFromVal<int>(n_bands_val, "nBands", kOnsetCountDomain);

@@ -73,7 +73,7 @@ struct StereoInput {
 
 StereoInput loadStereoInput(const char* left_name, const char* right_name, val left_samples,
                             val right_samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   validateWasmFloat32ArrayPair(left_samples, "left", right_samples, "right", true);
   Audio left = loadValidatedAudio(left_name, left_samples, sample_rate);
   Audio right = loadValidatedAudio(right_name, right_samples, sample_rate);
@@ -152,8 +152,7 @@ val declickReportToVal(const mastering::repair::DeclickReport& report) {
 }  // namespace
 
 val js_mastering_repair_declick(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DeclickConfig cfg = readMasteringRepairDeclick(options);
   mastering::repair::DeclickReport report;
   Audio result = mastering::repair::declick(audio, cfg, &report);
@@ -321,8 +320,7 @@ val denoiseReportToVal(const mastering::repair::DenoiseReport& report) {
 }  // namespace
 
 val js_mastering_repair_denoise_classical(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DenoiseClassicalConfig cfg = validatedDenoiseConfig(options);
   mastering::repair::DenoiseReport report;
   Audio result = mastering::repair::denoise_classical(audio, cfg, &report);
@@ -360,7 +358,7 @@ val js_mastering_repair_denoise_classical_stereo(val left_samples, val right_sam
 // validation the C ABI would have done is loadValidatedChannelSet's here.
 val js_mastering_repair_denoise_classical_linked(val channels, const val& sample_rate_val,
                                                  val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::vector<Audio> loaded = loadValidatedChannelSet("channels", channels, sample_rate);
   const mastering::repair::DenoiseClassicalConfig cfg = validatedDenoiseConfig(options);
   const std::vector<const Audio*> pointers = channelSetPointers(loaded);
@@ -377,7 +375,7 @@ val js_mastering_repair_denoise_classical_linked(val channels, const val& sample
 // One repair analysis over any channel count. Returns the analysis JSON the facade parses.
 std::string js_mastering_repair_analyze(val channels, const val& sample_rate_val,
                                         const std::string& request_json) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::vector<Audio> loaded = loadValidatedChannelSet("channels", channels, sample_rate);
   std::vector<const float*> planes;
   for (const Audio& channel : loaded) planes.push_back(channel.data());
@@ -389,7 +387,7 @@ std::string js_mastering_repair_analyze(val channels, const val& sample_rate_val
 val js_mastering_repair_apply(val channels, const val& sample_rate_val,
                               const std::string& stages_json, val progress_callback,
                               val cancel_callback) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::vector<Audio> loaded = loadValidatedChannelSet("channels", channels, sample_rate);
   const std::size_t length = loaded.front().size();
   std::vector<const float*> planes;
@@ -453,8 +451,7 @@ val declipReportToVal(const mastering::repair::DeclipReport& report) {
 }  // namespace
 
 val js_mastering_repair_declip(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DeclipConfig cfg = readMasteringRepairDeclip(options);
   mastering::repair::DeclipReport report;
   Audio result = mastering::repair::declip(audio, cfg, &report);
@@ -562,8 +559,7 @@ val decrackleReportToVal(const mastering::repair::DecrackleReport& report) {
 }  // namespace
 
 val js_mastering_repair_decrackle(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DecrackleConfig cfg = readMasteringRepairDecrackle(options);
   mastering::repair::DecrackleReport report;
   Audio result = mastering::repair::decrackle(audio, cfg, &report);
@@ -616,8 +612,7 @@ val dehumReportToVal(const mastering::repair::DehumReport& report) {
 }  // namespace
 
 val js_mastering_repair_dehum(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DehumConfig cfg = readMasteringRepairDehum(options);
   mastering::repair::DehumReport report;
   Audio result = mastering::repair::dehum(audio, cfg, &report);
@@ -668,8 +663,7 @@ val dereverbReportToVal(const mastering::repair::DereverbReport& report) {
 }  // namespace
 
 val js_mastering_repair_dereverb_classical(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DereverbClassicalConfig cfg = validatedDereverbConfig(options);
   mastering::repair::DereverbReport report;
   Audio result = mastering::repair::dereverb_classical(audio, cfg, &report);
@@ -709,7 +703,7 @@ val js_mastering_repair_dereverb_classical_stereo(val left_samples, val right_sa
 // loadValidatedChannelSet's here.
 val js_mastering_repair_dereverb_classical_linked(val channels, const val& sample_rate_val,
                                                   val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::vector<Audio> loaded = loadValidatedChannelSet("channels", channels, sample_rate);
   const mastering::repair::DereverbClassicalConfig cfg = validatedDereverbConfig(options);
   const std::vector<const Audio*> pointers = channelSetPointers(loaded);
@@ -785,8 +779,7 @@ val trimReportToVal(const mastering::repair::TrimReport& report) {
 }  // namespace
 
 val js_mastering_repair_trim_silence(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::TrimSilenceConfig cfg =
       readTrimSilenceConfig(options, mastering::repair::TrimSilenceConfig{});
   mastering::repair::TrimReport report;
@@ -826,8 +819,7 @@ val js_mastering_repair_trim_silence_stereo(val left_samples, val right_samples,
 // ============================================================================
 
 val js_mastering_repair_detect_clicks(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DeclickConfig cfg = readMasteringRepairDeclick(options);
   return declickDetectionToVal(
       mastering::repair::detect_clicks(audio.data(), audio.size(), audio.sample_rate(), cfg));
@@ -835,8 +827,7 @@ val js_mastering_repair_detect_clicks(val samples, const val& sample_rate, val o
 
 // Pads a buffer shorter than nFft, as the repair does.
 val js_mastering_repair_detect_noise_floor(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DenoiseClassicalConfig cfg = validatedDenoiseConfig(options);
   return noiseDetectionToVal(
       mastering::repair::detect_noise_floor(audio.data(), audio.size(), audio.sample_rate(), cfg));
@@ -858,8 +849,7 @@ val js_mastering_repair_noise_band_bins(const val& n_fft_val, const val& sample_
 // clipThresholdDb is the only field that reaches the result; the rest are read so
 // the same config validation runs here as at the repair.
 val js_mastering_repair_detect_clipping(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DeclipConfig cfg = readMasteringRepairDeclip(options);
   return declipDetectionToVal(
       mastering::repair::detect_clipping(audio.data(), audio.size(), audio.sample_rate(), cfg));
@@ -868,8 +858,7 @@ val js_mastering_repair_detect_clipping(val samples, const val& sample_rate, val
 // Measured by the median criterion whatever `mode` says: wavelet shrinkage
 // removes crackle without ever deciding a sample is crackle.
 val js_mastering_repair_detect_crackle(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DecrackleConfig cfg = readMasteringRepairDecrackle(options);
   return crackleDetectionToVal(
       mastering::repair::detect_crackle(audio.data(), audio.size(), audio.sample_rate(), cfg));
@@ -878,8 +867,7 @@ val js_mastering_repair_detect_crackle(val samples, const val& sample_rate, val 
 // Always runs the estimation path, whatever `adaptive` says: the fixed path
 // notches the configured frequency without ever looking for hum.
 val js_mastering_repair_detect_hum(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DehumConfig cfg = readMasteringRepairDehum(options);
   return humDetectionToVal(
       mastering::repair::detect_hum(audio.data(), audio.size(), audio.sample_rate(), cfg));
@@ -887,8 +875,7 @@ val js_mastering_repair_detect_hum(val samples, const val& sample_rate, val opti
 
 // Pads a buffer shorter than nFft, as the repair does.
 val js_mastering_repair_detect_reverb(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::DereverbClassicalConfig cfg = validatedDereverbConfig(options);
   return reverbDetectionToVal(
       mastering::repair::detect_reverb(audio.data(), audio.size(), audio.sample_rate(), cfg));
@@ -897,8 +884,7 @@ val js_mastering_repair_detect_reverb(val samples, const val& sample_rate, val o
 // The range the repair would cut to, paddingSamples already inside it; a buffer
 // with nothing above the threshold reports (length, length).
 val js_mastering_repair_detect_trim_range(val samples, const val& sample_rate, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   const mastering::repair::TrimSilenceConfig cfg =
       readTrimSilenceConfig(options, mastering::repair::TrimSilenceConfig{});
   return trimRangeToVal(

@@ -221,6 +221,16 @@ export function assertAudioInput(
   assertSamples(samples, (options as { scanFinite?: boolean }).scanFinite !== false, argName);
 }
 
+/**
+ * The type half of {@link assertAudioInput}: a wrong-typed `samples` or `sampleRate` is a
+ * `TypeError`. An entry with further top-level fields runs this and their type checks first, so
+ * a shape refusal outranks the audio-domain `RangeError`.
+ */
+export function assertAudioInputShape(samples: unknown, sampleRate: unknown): void {
+  assertFloat32Array(samples, 'samples');
+  assertIntegerType(sampleRate, 'sampleRate');
+}
+
 /** {@link assertAudioInput} for an entry point that takes no sample rate. */
 export function assertAudioSamples(
   samples: unknown,
@@ -348,13 +358,11 @@ export interface PercussiveSeparationFields {
 /**
  * Check the percussive-event separation's framing and kernels for integrality.
  *
- * All four fields reach the module through one options-bag reader, which now
+ * All four fields reach the module through one options-bag reader, which
  * refuses a fractional value itself, so this is the diagnostic rather than the
- * guarantee: it fires first and names the function, where the reader can only
- * name the field. Both reject the same set, so they cannot disagree about an
- * input — only about how the message reads. Do not narrow this to fields the
- * reader misses; there are none, and a check scoped to a gap that no longer
- * exists is how a stale justification outlives its divergence.
+ * guarantee. Each field is checked here for its type and the 0 sentinel only: the
+ * reader refuses every other value in the field's domain text, which a 32-bit
+ * range check here would pre-empt.
  *
  * The fields are iterated rather than named at each call site so a new one is
  * visible here. Absence means the default, so an omitted field is not resolved.
@@ -364,11 +372,12 @@ export function assertPercussiveSeparation(options: PercussiveSeparationFields):
   for (const field of fields) {
     const value = options[field];
     if (value !== undefined) {
-      assertIntegerValue(value, field);
       // 0 is the native default, so an explicit 0 would separate on it while reporting success.
       if (value === 0) {
         throw refuse(`${field} must not be 0; omit it for the library value`);
       }
+      // The native reader refuses any other value in the field's own domain text.
+      assertIntegerType(value, field);
     }
   }
 }

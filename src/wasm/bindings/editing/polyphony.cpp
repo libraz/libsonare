@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -163,6 +164,21 @@ class PolyphonicAnalysisWasm {
     editing::note_model::validate_amplitude_envelope(replacement.amplitude_envelope.data(),
                                                      replacement.amplitude_envelope.size(),
                                                      "edit.amplitudeEnvelope");
+    // Render refuses on this predicate, so an edit stored here is one render accepts.
+    editing::note_model::NoteObject candidate = analysis_.notes[index];
+    candidate.edit = replacement;
+    try {
+      editing::note_model::validate_note_for_render(candidate);
+    } catch (const SonareParameterRefusal& e) {
+      throw e.respelled(
+          e.code(),
+          [](const std::string& subject) {
+            static constexpr std::string_view kNote = "note.";
+            if (subject.compare(0, kNote.size(), kNote) == 0) return subject.substr(kNote.size());
+            return subject;
+          },
+          e.caller_spelled());
+    }
     analysis_.notes[index].edit = std::move(replacement);
   }
 
@@ -254,7 +270,7 @@ class PolyphonicAnalysisWasm {
 };
 
 PolyphonicAnalysisWasm* createPolyphonicAnalysis(val samples, const val& sample_rate, val config) {
-  return new PolyphonicAnalysisWasm(samples, checkedIntFromVal(sample_rate, "sampleRate"), config);
+  return new PolyphonicAnalysisWasm(samples, sampleRateFromVal(sample_rate), config);
 }
 
 void registerPolyphonyBindings() {

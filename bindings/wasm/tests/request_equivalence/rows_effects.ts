@@ -5,6 +5,7 @@ import {
   ALT_SR,
   CLICKY,
   CLIPPED,
+  EMPTY,
   F0,
   HUMMED,
   PADDED,
@@ -26,7 +27,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { onsetSample: 2000, offsetSample: 8000, stretchRatio: 1.5 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { stretchRatio: Number.NaN },
     oneOf: [
       { fields: ['stretchRatio'], error: 'TypeError: noteStretch: stretchRatio must be a number' },
     ],
@@ -41,7 +42,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { onsetSample: 2000, offsetSample: 8000, targetOnsetSample: 4000 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { onsetSample: 0.5 },
     oneOf: [
       {
         fields: ['targetOnsetSample', 'targetOnsetSec'],
@@ -76,7 +77,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'median filtering in bins and frames reads no rate' },
   },
   {
@@ -88,7 +89,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'median filtering in bins and frames reads no rate' },
   },
   {
@@ -102,7 +103,7 @@ export const ROWS: Row[] = [
       ops: [{ startSample: 0, endSample: 12000, lowHz: 150, highHz: 2000, gainDb: -12 }],
       options: { nFft: 1024 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { nFft: 1000 },
     oneOf: [{ fields: ['ops'], error: 'TypeError: spectralEdit: ops must be an array' }],
   },
   {
@@ -131,7 +132,7 @@ export const ROWS: Row[] = [
       nFft: 1024,
       hopLength: 128,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { pitchSemitones: Number.NaN },
   },
   {
     name: 'pitchCorrectToMidi',
@@ -144,7 +145,7 @@ export const ROWS: Row[] = [
       currentMidi: 57,
       targetMidi: 59,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { targetMidi: Number.NaN },
   },
   {
     name: 'pitchCorrectTimevarying',
@@ -158,7 +159,7 @@ export const ROWS: Row[] = [
       hopLength: 256,
       options: { targetMidi: 59, retuneAmount: 0.5 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'voiceChange',
@@ -170,7 +171,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { pitchSemitones: 3, formantFactor: 1.2 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { formantFactor: Number.NaN },
   },
   {
     name: 'realtimeVoiceChangerRender',
@@ -182,7 +183,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       config: 'brightIdol',
     },
-    invalid: { sampleRate: 0 },
+    invalid: { config: 'noSuchPreset' },
   },
   {
     name: 'masteringRepairDereverbClassical',
@@ -190,7 +191,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { t60Sec: 1.2, nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { t60Sec: Number.NaN },
   },
   {
     name: 'masteringRepairDereverbConfigForRoom',
@@ -218,7 +219,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: CLICKY, sampleRate: ALT_SR, options: { lpcOrder: 4, maxClickSamples: 1 } },
-    invalid: { sampleRate: 0 },
+    invalid: { lpcOrder: -1 },
     inert: { sampleRate: 'clicks are found and refilled in samples' },
     controlBase: { lpcOrder: { options: { lpcOrder: 4 } } },
   },
@@ -232,7 +233,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { clipThresholdDb: -20, lpcOrder: 8 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { clipThresholdDb: 1 },
     inert: { sampleRate: 'clipped runs are found and refilled in samples' },
   },
   {
@@ -241,7 +242,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: CLICKY, sampleRate: ALT_SR, options: { threshold: 5 } },
-    invalid: { sampleRate: 0 },
+    invalid: { threshold: Number.NaN },
     inert: { sampleRate: 'crackle is found in samples' },
   },
   {
@@ -250,7 +251,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { reductionDb: 20, nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { reductionDb: Number.NaN },
     inert: { sampleRate: 'the STFT runs in bins and frames' },
   },
   {
@@ -259,7 +260,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: HUMMED, sampleRate: ALT_SR, options: { fundamentalHz: 60, harmonics: 2 } },
-    invalid: { sampleRate: 0 },
+    invalid: { fundamentalHz: Number.NaN },
   },
   {
     name: 'masteringRepairTrimSilence',
@@ -267,7 +268,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { paddingSamples: 300 } },
-    invalid: { sampleRate: 0 },
+    invalid: { paddingSamples: 0.5 },
     inert: { sampleRate: 'the threshold mode counts samples, not seconds' },
   },
 
@@ -282,7 +283,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       config: { lpcOrder: 4, maxClickSamples: 1 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { lpcOrder: -1 },
     inert: { sampleRate: 'clicks are found and refilled in samples' },
     controlBase: { lpcOrder: { config: { lpcOrder: 4 } } },
   },
@@ -297,7 +298,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       config: { clipThresholdDb: -20, lpcOrder: 8 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { clipThresholdDb: 1 },
     inert: { sampleRate: 'clipped runs are found and refilled in samples' },
   },
   {
@@ -306,7 +307,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'left right sampleRate ...config?',
     values: { left: CLICKY, right: CLICKY, sampleRate: ALT_SR, config: { threshold: 5 } },
-    invalid: { sampleRate: 0 },
+    invalid: { threshold: Number.NaN },
     inert: { sampleRate: 'crackle is found in samples' },
   },
   {
@@ -320,7 +321,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       config: { fundamentalHz: 60, harmonics: 2 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { fundamentalHz: Number.NaN },
   },
   {
     name: 'masteringRepairDenoiseClassicalStereo',
@@ -328,7 +329,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'left right sampleRate ...config?',
     values: { left: SIG, right: SIG2, sampleRate: ALT_SR, config: { reductionDb: 20, nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { reductionDb: Number.NaN },
     inert: { sampleRate: 'the STFT runs in bins and frames' },
   },
   {
@@ -337,7 +338,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'channels sampleRate ...config?',
     values: { channels: [SIG, SIG2], sampleRate: ALT_SR, config: { reductionDb: 20, nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { reductionDb: Number.NaN },
     inert: { sampleRate: 'the STFT runs in bins and frames' },
   },
   {
@@ -346,7 +347,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'left right sampleRate ...config?',
     values: { left: SIG, right: SIG2, sampleRate: ALT_SR, config: { t60Sec: 1.2, nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { t60Sec: Number.NaN },
   },
   {
     name: 'masteringRepairDereverbClassicalLinked',
@@ -354,7 +355,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'channels sampleRate ...config?',
     values: { channels: [SIG, SIG2], sampleRate: ALT_SR, config: { t60Sec: 1.2, nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { t60Sec: Number.NaN },
   },
   {
     name: 'masteringRepairDetectReverb',
@@ -362,7 +363,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { nFft: 512, lateDelayMs: 20 } },
-    invalid: { sampleRate: 0 },
+    invalid: { nFft: -1 },
   },
   {
     name: 'masteringRepairDetectClicks',
@@ -370,7 +371,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: CLICKY, sampleRate: ALT_SR, options: { maxClickSamples: 1 } },
-    invalid: { sampleRate: 0 },
+    invalid: { neighborRatio: Number.NaN },
     inert: { sampleRate: 'clicks are found in samples' },
   },
   {
@@ -379,7 +380,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: CLIPPED, sampleRate: ALT_SR, options: { clipThresholdDb: -20 } },
-    invalid: { sampleRate: 0 },
+    invalid: { clipThresholdDb: 1 },
     inert: { sampleRate: 'clipped runs are found in samples' },
   },
   {
@@ -388,7 +389,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: CLICKY, sampleRate: ALT_SR, options: { threshold: 5 } },
-    invalid: { sampleRate: 0 },
+    invalid: { threshold: Number.NaN },
     inert: { sampleRate: 'crackle is found in samples' },
   },
   {
@@ -397,7 +398,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { nFft: 512 } },
-    invalid: { sampleRate: 0 },
+    invalid: { nFft: -1 },
   },
   {
     name: 'masteringRepairDetectHum',
@@ -409,7 +410,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { fundamentalHz: 120, searchRangeHz: 10 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { fundamentalHz: Number.NaN },
   },
   {
     name: 'masteringRepairNoiseBandBins',
@@ -425,7 +426,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'left right sampleRate ...config?',
     values: { left: PADDED, right: PADDED, sampleRate: ALT_SR, config: { paddingSamples: 300 } },
-    invalid: { sampleRate: 0 },
+    invalid: { paddingSamples: 0.5 },
     inert: { sampleRate: 'the threshold mode counts samples, not seconds' },
   },
   {
@@ -434,7 +435,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: PADDED, sampleRate: ALT_SR, options: { paddingSamples: 300 } },
-    invalid: { sampleRate: 0 },
+    invalid: { thresholdDb: Number.NaN },
     inert: { sampleRate: 'the threshold mode counts samples, not seconds' },
   },
   {
@@ -443,7 +444,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'left right sampleRate ...config?',
     values: { left: PADDED, right: PADDED, sampleRate: ALT_SR, config: { paddingSamples: 300 } },
-    invalid: { sampleRate: 0 },
+    invalid: { thresholdDb: Number.NaN },
     inert: { sampleRate: 'the threshold mode counts samples, not seconds' },
   },
   {
@@ -452,7 +453,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { retuneAmount: 0.5 } },
-    invalid: { sampleRate: 0 },
+    invalid: { key: { root: 12, mode: 'minor' } },
   },
   {
     name: 'extractNotes',

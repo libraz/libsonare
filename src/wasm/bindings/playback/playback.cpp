@@ -112,7 +112,7 @@ class PlaybackRendererWasm {
  public:
   PlaybackRendererWasm(const std::string& config_json, const val& hrtf, const val& sample_rate_val,
                        const val& max_block_size_val) {
-    sample_rate_ = checkedIntFromVal(sample_rate_val, "sampleRate");
+    sample_rate_ = sampleRateFromVal(sample_rate_val);
     max_block_ = max_block_size_val.isUndefined() || max_block_size_val.isNull()
                      ? sonare::playback::kPlaybackRendererDefaultMaxBlock
                      : checkedIntFromVal(max_block_size_val, "maxBlockSize");
@@ -334,7 +334,7 @@ class PlaybackLoudnessMeterWasm {
  public:
   PlaybackLoudnessMeterWasm(const val& channels_val, const val& sample_rate_val) {
     channels_ = checkedIntFromVal(channels_val, "numChannels");
-    const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+    const int sample_rate = sampleRateFromVal(sample_rate_val);
     checkPlayback(sonare_playback_loudness_meter_create(channels_, sample_rate, &meter_));
   }
   ~PlaybackLoudnessMeterWasm() { sonare_playback_loudness_meter_destroy(meter_); }
@@ -376,7 +376,7 @@ PlaybackLoudnessMeterWasm* createPlaybackLoudnessMeter(val channels, val sample_
 val renderPlayback(val samples, val channels_val, val sample_rate_val,
                    const std::string& config_json, val hrtf, bool typed_document) {
   const int channels = checkedIntFromVal(channels_val, "numChannels");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   size_t frames = 0;
   const std::vector<float> input =
       loadPlaybackInterleaved(samples, channels, "numChannels", &frames);

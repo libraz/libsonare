@@ -219,6 +219,16 @@ describe('WASM estimateMeter', () => {
     expect(() => estimateMeter({ observations, downbeatWeight: Number.NaN })).toThrow(RangeError);
   });
 
+  it('refuses a fractional denominator or candidate numerator instead of rounding it', () => {
+    const observations = beatSeries(4, 8);
+    expect(() => estimateMeter({ observations, denominator: 4.4 })).toThrow(
+      new RangeError('estimateMeter: denominator must be a power of two in [1, 32]'),
+    );
+    expect(() => estimateMeter({ observations, candidateNumerators: [3.4, 4] })).toThrow(
+      new RangeError('estimateMeter: candidateNumerators[0] must be an integer in [2, 32]'),
+    );
+  });
+
   it('refuses empty accents, missing streams, malformed values, and mismatched lengths', () => {
     const observations = beatSeries(4, 8);
     expect(() =>

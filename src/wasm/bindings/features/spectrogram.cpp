@@ -83,8 +83,8 @@ std::vector<float> copy_checked_mel_input(const val& input, const char* subject,
 // Optional planes are returned only when requested.
 val js_stft(val samples, const val& sample_rate_val, const val& n_fft_val,
             const val& hop_length_val, const val& db_val, const val& phase_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const bool with_db = optionalBool(db_val, "db").value_or(false);
   const bool with_phase = optionalBool(phase_val, "phase").value_or(false);
@@ -168,14 +168,16 @@ val js_mel_spectrogram(val samples, const val& sample_rate_val, const val& n_fft
   (void)integerNumberFromVal(n_mels_val, "nMels");
   const float fmin = domainFloatFromVal(fmin_val, "fminHz");
   const float fmax = domainFloatFromVal(fmax_val, "fmaxHz");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
 
   MelConfig config;
   MelSpectrogram mel = withMelRefusalNames("mel_spectrogram", sonare_c_detail::kMelRangeNames, [&] {
     validate_offline_audio_extent("samples", length, sample_rate);
     auto data = copy_checked_mel_input(samples, "samples", length);
-    config.n_fft = checkedIntFromVal(n_fft_val, "nFft");
-    config.hop_length = checkedIntFromVal(hop_length_val, "hopLength");
+    // The Mel edges answer before the STFT geometry, as the C admission orders them.
+    validate_mel_bounds(fmin, fmax, sample_rate);
+    config.n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
+    config.hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
     config.n_mels = checkedIntFromVal(n_mels_val, "nMels");
     config.fmin = fmin;
     config.fmax = fmax;
@@ -209,9 +211,9 @@ val js_mel_spectrogram(val samples, const val& sample_rate_val, const val& n_fft
 val js_mfcc(val samples, const val& sample_rate_val, const val& n_fft_val,
             const val& hop_length_val, const val& n_mels_val, const val& n_mfcc_val,
             const val& fmin_val, const val& fmax_val, bool htk, const val& lifter_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
-  const int hop_length = checkedIntFromVal(hop_length_val, "hopLength");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  (void)integerNumberFromVal(n_fft_val, "nFft");
+  (void)integerNumberFromVal(hop_length_val, "hopLength");
   const int n_mels = checkedIntFromVal(n_mels_val, "nMels");
   const int n_mfcc = checkedIntFromVal(n_mfcc_val, "nMfcc");
   const float fmin = domainFloatFromVal(fmin_val, "fminHz");
@@ -219,8 +221,6 @@ val js_mfcc(val samples, const val& sample_rate_val, const val& n_fft_val,
   const double lifter = numberFromVal(lifter_val, "lifter");
 
   MelConfig config;
-  config.n_fft = n_fft;
-  config.hop_length = hop_length;
   config.n_mels = n_mels;
   config.fmin = fmin;
   config.fmax = fmax;
@@ -228,6 +228,11 @@ val js_mfcc(val samples, const val& sample_rate_val, const val& n_fft_val,
 
   MelSpectrogram mel = withMelRefusalNames("mfcc", sonare_c_detail::kMelRangeNames, [&] {
     const auto length = wasmFloat32ArrayLength(samples, "samples");
+    // The Mel edges answer before the STFT geometry, as the C admission orders them.
+    validate_offline_audio_extent("samples", length, sample_rate);
+    validate_mel_bounds(fmin, fmax, sample_rate);
+    config.n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
+    config.hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
     std::vector<float> data;
     sonare_c_detail::admit_forward_mel(
         length, sample_rate, config,
@@ -269,7 +274,7 @@ val js_mel_delta(val features, const val& n_features_val, const val& n_frames_va
 
 val js_reassigned_spectrogram(val samples, const val& sample_rate_val, const val& n_fft_val,
                               const val& hop_length_val, const val& ref_power_val, bool fill_nan) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const float ref_power = checkedFloatFromVal(ref_power_val, "refPower");

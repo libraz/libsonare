@@ -226,7 +226,7 @@ val warpAnchorToVal(const SonareProjectWarpAnchor& anchor) {
 
 val js_align_take_to_reference(val reference, val take, const val& sample_rate_val,
                                const val& take_sample_rate_val, val config) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int take_sample_rate = checkedIntFromVal(take_sample_rate_val, "takeSampleRate");
   // An omitted key keeps the init value; a written one, 0 included, is read literally and a value
   // outside the domain is refused under its key.

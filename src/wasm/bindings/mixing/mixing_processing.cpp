@@ -119,11 +119,9 @@ void MixerWasm::processStereoInto(val left_channels, val right_channels, val out
   for (int index = 0; index < count; ++index) {
     val left = left_channels[index];
     val right = right_channels[index];
-    const std::string at = "[" + std::to_string(index) + "]";
-    const std::string left_subject = "leftInputs" + at;
-    const std::string right_subject = "rightInputs" + at;
-    if (wasmFloat32ArrayLength(left, left_subject.c_str()) != length ||
-        wasmFloat32ArrayLength(right, right_subject.c_str()) != length) {
+    const auto element = static_cast<size_t>(index);
+    if (wasmFloat32ArrayLengthAt(left, "leftInputs", element) != length ||
+        wasmFloat32ArrayLengthAt(right, "rightInputs", element) != length) {
       throw WasmRangeError("all input and output channels must have the same length");
     }
     auto& left_dest = left_scratch_[static_cast<size_t>(index)];

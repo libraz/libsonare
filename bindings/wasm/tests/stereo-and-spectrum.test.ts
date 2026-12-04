@@ -181,18 +181,23 @@ describe('Spectrum meter wrapper (WASM)', () => {
     });
 
     for (const nFft of [2 ** 31, 2 ** 40, 3e9, 4294967295]) {
-      it(`${name} refuses nFft ${nFft} by naming the range, not the framing`, () => {
-        // Out of range, these reached the framing checks as INT_MAX and were
-        // refused for not being a power of two -- the right code for the wrong
-        // reason, and a rescue that disappears the moment that check moves.
+      it(`${name} refuses nFft ${nFft} in the option's own domain text`, () => {
+        // Out of range, these once reached the framing checks as INT_MAX; the reader now
+        // states the member's domain, power of two and range, before any narrowing.
         let message = '';
         try {
           run({ nFft });
         } catch (error) {
           message = (error as Error).message;
         }
-        expect(message).toContain('nFft must be an integer in [-2147483648, 2147483647]');
-        expect(message).not.toContain('power of two');
+        expect(message).toBe(`${name}: nFft must be a power of two in [2, 4194304]`);
+      });
+    }
+    for (const nFft of [1024.5, -2]) {
+      it(`${name} refuses nFft ${nFft} in the option's own domain text`, () => {
+        expect(() => run({ nFft })).toThrow(
+          new RangeError(`${name}: nFft must be a power of two in [2, 4194304]`),
+        );
       });
     }
   }

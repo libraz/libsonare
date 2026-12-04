@@ -1,8 +1,9 @@
 import { withEntry } from './internal/entry.js';
 import { sampleNeed, withHeapNeed } from './internal/memory_budget.js';
+import { isAbsent } from './internal/value_guards.js';
 import { projectModule } from './project_internal.js';
 import type { AlignTakeToReferenceRequest, AlignTakeToReferenceResult } from './project_types.js';
-import { assertAudioInput, requestObject } from './validation.js';
+import { assertAudioInput, assertSampleRate, requestObject } from './validation.js';
 
 /**
  * Aligns one take to a reference timeline and returns the warp anchors that place
@@ -70,6 +71,11 @@ export function alignTakeToReference(
     requestObject('alignTakeToReference', request, 'request', true);
     const takeSampleRate = request.takeSampleRate ?? request.sampleRate;
     assertAudioInput(request.reference, request.sampleRate, {}, 'reference');
+    // The take's rate is refused under the key it came from.
+    assertSampleRate(
+      takeSampleRate,
+      isAbsent(request.takeSampleRate) ? 'sampleRate' : 'takeSampleRate',
+    );
     assertAudioInput(request.take, takeSampleRate, {}, 'take');
     return withHeapNeed(
       sampleNeed(

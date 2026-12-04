@@ -248,7 +248,7 @@ mastering::api::MasteringChainConfig presetConfigWithOverrides(const val& preset
 
 val js_master_audio(val preset, val samples, const val& sample_rate_val, val overrides,
                     const val& progress_callback, const val& cancel_callback) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const bool has_progress = callbackGiven(progress_callback, "onProgress");
   const bool has_cancel = callbackGiven(cancel_callback, "cancel");
   std::vector<float> data = float32ArrayToVector(samples, "samples");
@@ -267,7 +267,7 @@ val js_master_audio(val preset, val samples, const val& sample_rate_val, val ove
 val js_master_audio_stereo(val preset, val left_samples, val right_samples,
                            const val& sample_rate_val, val overrides, const val& progress_callback,
                            const val& cancel_callback) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const bool has_progress = callbackGiven(progress_callback, "onProgress");
   const bool has_cancel = callbackGiven(cancel_callback, "cancel");
   validateWasmFloat32ArrayPair(left_samples, "left", right_samples, "right", true);
@@ -306,7 +306,7 @@ val js_mastering_stereo_analysis_names() {
 val js_mastering_process(std::string processor_name, val samples, const val& sample_rate_val,
                          val params) {
   wasmRefuseEmbeddedNul(processor_name, "processorName");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> data = float32ArrayToVector(samples, "samples");
   validate_offline_audio_input("samples", data.data(), data.size(), sample_rate);
   const auto parsed = masteringParamsFromObject(params);
@@ -331,7 +331,7 @@ val js_mastering_process(std::string processor_name, val samples, const val& sam
 val js_mastering_process_stereo(std::string processor_name, val left_samples, val right_samples,
                                 const val& sample_rate_val, val params) {
   wasmRefuseEmbeddedNul(processor_name, "processorName");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   validateWasmFloat32ArrayPair(left_samples, "left", right_samples, "right", true);
   std::vector<float> left = float32ArrayToVector(left_samples, "left");
   std::vector<float> right = float32ArrayToVector(right_samples, "right");
@@ -361,7 +361,7 @@ val js_mastering_pair_process(std::string processor_name, val source_samples, va
                               const val& sample_rate_val, const val& reference_sample_rate_val,
                               val params) {
   wasmRefuseEmbeddedNul(processor_name, "processorName");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int reference_sample_rate =
       checkedIntFromVal(reference_sample_rate_val, "referenceSampleRate");
   validateWasmFloat32ArrayPair(source_samples, "source", reference_samples, "reference", false);
@@ -469,7 +469,7 @@ std::string js_mastering_pair_analyze(std::string analysis_name, val source_samp
                                       val reference_samples, const val& sample_rate_val,
                                       const val& reference_sample_rate_val, val params) {
   wasmRefuseEmbeddedNul(analysis_name, "analysisName");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int reference_sample_rate =
       checkedIntFromVal(reference_sample_rate_val, "referenceSampleRate");
   validateWasmFloat32ArrayPair(source_samples, "source", reference_samples, "reference", false);
@@ -490,7 +490,7 @@ std::string js_mastering_pair_analyze_stereo(std::string analysis_name, val sour
                                              const val& sample_rate_val,
                                              const val& reference_sample_rate_val, val params) {
   wasmRefuseEmbeddedNul(analysis_name, "analysisName");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int reference_sample_rate =
       checkedIntFromVal(reference_sample_rate_val, "referenceSampleRate");
   validateWasmFloat32ArrayPair(source_left_samples, "sourceLeft", source_right_samples,
@@ -525,7 +525,7 @@ std::string js_mastering_pair_analyze_stereo(std::string analysis_name, val sour
 val js_mastering_ab_match_loudness(val source_samples, val reference_samples,
                                    const val& sample_rate_val,
                                    const val& reference_sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int reference_sample_rate =
       checkedIntFromVal(reference_sample_rate_val, "referenceSampleRate");
   validateWasmFloat32ArrayPair(source_samples, "source", reference_samples, "reference", false);
@@ -549,7 +549,7 @@ val js_mastering_ab_match_loudness_stereo(val source_left_samples, val source_ri
                                           val reference_left_samples, val reference_right_samples,
                                           const val& sample_rate_val,
                                           const val& reference_sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int reference_sample_rate =
       checkedIntFromVal(reference_sample_rate_val, "referenceSampleRate");
   validateWasmFloat32ArrayPair(source_left_samples, "sourceLeft", source_right_samples,
@@ -588,7 +588,7 @@ val js_mastering_ab_match_loudness_stereo(val source_left_samples, val source_ri
 std::string js_mastering_stereo_analyze(std::string analysis_name, val left_samples,
                                         val right_samples, const val& sample_rate_val, val params) {
   wasmRefuseEmbeddedNul(analysis_name, "analysisName");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   validateWasmFloat32ArrayPair(left_samples, "left", right_samples, "right", true);
   std::vector<float> left = float32ArrayToVector(left_samples, "left");
   std::vector<float> right = float32ArrayToVector(right_samples, "right");
@@ -659,7 +659,7 @@ mastering::assistant::AssistantConfig assistantConfigFromParams(val params_obj) 
 
 std::string js_mastering_assistant_suggest(val samples, const val& sample_rate_val,
                                            val params_obj) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> data = float32ArrayToVector(samples, "samples");
   validate_offline_audio_input("samples", data.data(), data.size(), sample_rate);
   const mastering::assistant::AssistantConfig config = assistantConfigFromParams(params_obj);
@@ -691,7 +691,7 @@ std::string js_mastering_chain_config_params(std::string document) {
 }
 
 std::string js_mastering_audio_profile(val samples, const val& sample_rate_val, val params_obj) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> data = float32ArrayToVector(samples, "samples");
   validate_offline_audio_input("samples", data.data(), data.size(), sample_rate);
   std::vector<mastering::api::Param> params = masteringParamsFromObject(params_obj);
@@ -704,7 +704,7 @@ std::string js_mastering_audio_profile(val samples, const val& sample_rate_val, 
 
 std::string js_mastering_assistant_suggest_stereo(val left_samples, val right_samples,
                                                   const val& sample_rate_val, val params_obj) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::vector<float> interleaved =
       interleaveValidatedPair("left", "right", left_samples, right_samples, sample_rate);
   const mastering::assistant::AssistantConfig config = assistantConfigFromParams(params_obj);
@@ -715,7 +715,7 @@ std::string js_mastering_assistant_suggest_stereo(val left_samples, val right_sa
 
 std::string js_mastering_audio_profile_stereo(val left_samples, val right_samples,
                                               const val& sample_rate_val, val params_obj) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::vector<float> interleaved =
       interleaveValidatedPair("left", "right", left_samples, right_samples, sample_rate);
   std::vector<mastering::api::Param> params = masteringParamsFromObject(params_obj);
@@ -755,7 +755,7 @@ std::vector<mastering::maximizer::StreamingPlatform> streamingPlatformsFromVal(v
 
 std::string js_mastering_streaming_preview(val samples, const val& sample_rate_val,
                                            val platforms_obj) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   const auto platforms = streamingPlatformsFromVal(platforms_obj);
   const auto results = platforms.empty()
@@ -766,7 +766,7 @@ std::string js_mastering_streaming_preview(val samples, const val& sample_rate_v
 
 std::string js_mastering_streaming_preview_stereo(val left_samples, val right_samples,
                                                   const val& sample_rate_val, val platforms_obj) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::vector<float> interleaved =
       interleaveValidatedPair("left", "right", left_samples, right_samples, sample_rate);
   const size_t frames = interleaved.size() / 2;

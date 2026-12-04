@@ -350,14 +350,15 @@ describe('WASM alignTakeToReference', () => {
 
     it('refuses a takeSampleRate it cannot use, the way sampleRate is refused', () => {
       for (const takeSampleRate of [0, -22050, 7999, 384001, 22050.5, Number.NaN]) {
-        expect(
-          () => alignTakeToReference({ reference, take, sampleRate, takeSampleRate }),
-          String(takeSampleRate),
-        ).toThrow(RangeError);
+        const call = () => alignTakeToReference({ reference, take, sampleRate, takeSampleRate });
+        expect(call, String(takeSampleRate)).toThrow(RangeError);
+        expect(call, String(takeSampleRate)).toThrow(
+          /^alignTakeToReference: takeSampleRate must be an integer in \[8000, 384000\]$/,
+        );
       }
       expect(() =>
         alignTakeToReference({ reference, take, sampleRate, takeSampleRate: '22050' as never }),
-      ).toThrow(TypeError);
+      ).toThrow(new TypeError('alignTakeToReference: takeSampleRate must be an integer'));
     });
   });
 

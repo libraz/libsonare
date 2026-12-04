@@ -115,7 +115,7 @@ std::vector<SonareMidiEventPod> takeTranscribeEvents(SonareTranscribeResult* res
 }  // namespace
 
 val js_transcribe(val samples, const val& sample_rate_val, const val& tempo_bpm_val, val config) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   // The C ABI's zero means detection; only an absent value selects it here.
   const bool detect_tempo = tempo_bpm_val.isUndefined() || tempo_bpm_val.isNull();
   const double supplied = detect_tempo ? 0.0 : numberFromVal(tempo_bpm_val, "tempoBpm");
@@ -161,7 +161,7 @@ val js_transcribe(val samples, const val& sample_rate_val, const val& tempo_bpm_
 uint32_t ProjectWasm::transcribeToClip(const val& clip_id_val, val samples,
                                        const val& sample_rate_val, val config) {
   const uint32_t clip_id = checkedUintFromVal(clip_id_val, "clipId");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const SonareTranscribeConfig resolved = transcribeConfigFromVal(config);
   const std::vector<float> buffer = float32ArrayToVector(samples, "samples");
 

@@ -374,9 +374,7 @@ class RealtimeVoiceChangerWrapper {
   val getMonoInputBuffer(const val& num_samples_val) {
     const int num_samples = checkedIntFromVal(num_samples_val, "numSamples");
     require_prepared();
-    if (num_samples <= 0 || num_samples > max_block_size_) {
-      throw WasmRangeError("out-of-range length");
-    }
+    sonare::util::check::integer_in_range(num_samples, 1, max_block_size_, "numSamples");
     ensure_mono_capacity(static_cast<size_t>(num_samples));
     return val(typed_memory_view(static_cast<size_t>(num_samples), mono_input_.data()));
   }
@@ -384,9 +382,7 @@ class RealtimeVoiceChangerWrapper {
   val getMonoOutputBuffer(const val& num_samples_val) {
     const int num_samples = checkedIntFromVal(num_samples_val, "numSamples");
     require_prepared();
-    if (num_samples <= 0 || num_samples > max_block_size_) {
-      throw WasmRangeError("out-of-range length");
-    }
+    sonare::util::check::integer_in_range(num_samples, 1, max_block_size_, "numSamples");
     ensure_mono_capacity(static_cast<size_t>(num_samples));
     return val(typed_memory_view(static_cast<size_t>(num_samples), mono_output_.data()));
   }
@@ -402,9 +398,7 @@ class RealtimeVoiceChangerWrapper {
   val getCarrierBuffer(const val& num_samples_val) {
     const int num_samples = checkedIntFromVal(num_samples_val, "numSamples");
     require_prepared();
-    if (num_samples <= 0 || num_samples > max_block_size_) {
-      throw WasmRangeError("out-of-range length");
-    }
+    sonare::util::check::integer_in_range(num_samples, 1, max_block_size_, "numSamples");
     ensure_mono_capacity(static_cast<size_t>(num_samples));
     return val(typed_memory_view(static_cast<size_t>(num_samples), carrier_.data()));
   }
@@ -413,13 +407,8 @@ class RealtimeVoiceChangerWrapper {
     const int num_frames = checkedIntFromVal(num_frames_val, "numFrames");
     const int num_channels = checkedIntFromVal(num_channels_val, "numChannels");
     require_prepared();
-    if (num_frames <= 0 || num_channels <= 0) {
-      throw WasmRangeError("bad dims");
-    }
-    if (num_frames > max_block_size_) {
-      throw WasmRangeError("frames exceed max block size");
-    }
-    require_prepared_channels(num_channels);
+    sonare::util::check::integer_in_range(num_frames, 1, max_block_size_, "numFrames");
+    require_prepared_channels(num_channels, "numChannels");
     ensure_interleaved_capacity(static_cast<size_t>(num_frames), num_channels);
     const size_t length = static_cast<size_t>(num_frames) * static_cast<size_t>(num_channels);
     return val(typed_memory_view(length, interleaved_input_.data()));
@@ -429,13 +418,8 @@ class RealtimeVoiceChangerWrapper {
     const int num_frames = checkedIntFromVal(num_frames_val, "numFrames");
     const int num_channels = checkedIntFromVal(num_channels_val, "numChannels");
     require_prepared();
-    if (num_frames <= 0 || num_channels <= 0) {
-      throw WasmRangeError("bad dims");
-    }
-    if (num_frames > max_block_size_) {
-      throw WasmRangeError("frames exceed max block size");
-    }
-    require_prepared_channels(num_channels);
+    sonare::util::check::integer_in_range(num_frames, 1, max_block_size_, "numFrames");
+    require_prepared_channels(num_channels, "numChannels");
     ensure_interleaved_capacity(static_cast<size_t>(num_frames), num_channels);
     const size_t length = static_cast<size_t>(num_frames) * static_cast<size_t>(num_channels);
     return val(typed_memory_view(length, interleaved_output_.data()));
@@ -455,22 +439,17 @@ class RealtimeVoiceChangerWrapper {
     const int channel = checkedIntFromVal(channel_val, "channel");
     const int num_frames = checkedIntFromVal(num_frames_val, "numFrames");
     require_prepared();
-    if (num_frames <= 0) {
-      throw WasmRangeError("bad frames");
-    }
-    if (num_frames > max_block_size_) {
-      throw WasmRangeError("frames exceed max block size");
-    }
-    if (channel < 0 || channel >= prepared_channels_) {
-      throw WasmRangeError("channel out of range");
-    }
+    sonare::util::check::integer_in_range(num_frames, 1, max_block_size_, "numFrames");
+    sonare::util::check::integer_in_range(channel, 0, prepared_channels_ - 1, "channel");
     ensure_interleaved_capacity(static_cast<size_t>(num_frames), prepared_channels_);
     return val(typed_memory_view(static_cast<size_t>(num_frames),
                                  planar_[static_cast<size_t>(channel)].data()));
   }
 
-  void processPreparedPlanar(const val& num_frames_val, const val& with_carrier_val) {
-    process_prepared_planar(num_frames_val, carrier_flag(with_carrier_val));
+  /// Processes the first @p num_channels_val planes, the ones the caller's buffer exposes.
+  void processPreparedPlanar(const val& num_frames_val, const val& num_channels_val,
+                             const val& with_carrier_val) {
+    process_prepared_planar(num_frames_val, num_channels_val, carrier_flag(with_carrier_val));
   }
 
  private:
@@ -546,13 +525,13 @@ class RealtimeVoiceChangerWrapper {
 
   void process_interleaved_into(val samples, const val& carrier, const val& channels_val,
                                 val output) {
-    const int channels = checkedIntFromVal(channels_val, "channels");
+    const int channels = checkedIntFromVal(channels_val, "numChannels");
     require_prepared();
     const int length = static_cast<int>(wasmFloat32ArrayLength(samples, "samples"));
-    if (channels <= 0 || length % channels != 0) {
-      throw WasmRangeError("invalid interleaved channel count");
+    require_prepared_channels(channels, "numChannels");
+    if (length % channels != 0) {
+      throw WasmRangeError("samples length must be a multiple of numChannels");
     }
-    require_prepared_channels(channels);
     if (static_cast<int>(wasmFloat32OutputLength(output, "output")) < length) {
       throw WasmRangeError("output buffer is too small");
     }
@@ -583,13 +562,11 @@ class RealtimeVoiceChangerWrapper {
   void process_prepared_mono(const val& num_samples_val, bool with_carrier) {
     const int num_samples = checkedIntFromVal(num_samples_val, "numSamples");
     require_prepared();
-    if (num_samples <= 0 || num_samples > max_block_size_) {
-      throw WasmRangeError("out-of-range length");
-    }
+    sonare::util::check::integer_in_range(num_samples, 1, max_block_size_, "numSamples");
     if (mono_input_.size() < static_cast<size_t>(num_samples) ||
         mono_output_.size() < static_cast<size_t>(num_samples) ||
         carrier_.size() < static_cast<size_t>(num_samples)) {
-      throw sonare::SonareException(sonare::ErrorCode::InvalidParameter,
+      throw sonare::SonareException(sonare::ErrorCode::InvalidState,
                                     "getMonoInputBuffer/getMonoOutputBuffer must be called first");
     }
     require_processed(changer_.process_block(mono_input_.data(),
@@ -602,20 +579,15 @@ class RealtimeVoiceChangerWrapper {
     const int num_frames = checkedIntFromVal(num_frames_val, "numFrames");
     const int num_channels = checkedIntFromVal(num_channels_val, "numChannels");
     require_prepared();
-    if (num_frames <= 0 || num_channels <= 0) {
-      throw WasmRangeError("bad dims");
-    }
-    if (num_frames > max_block_size_) {
-      throw WasmRangeError("frames exceed max block size");
-    }
-    require_prepared_channels(num_channels);
+    sonare::util::check::integer_in_range(num_frames, 1, max_block_size_, "numFrames");
+    require_prepared_channels(num_channels, "numChannels");
     const size_t frames = static_cast<size_t>(num_frames);
     const size_t channel_count = static_cast<size_t>(num_channels);
     const size_t length = frames * channel_count;
     if (interleaved_input_.size() < length || interleaved_output_.size() < length ||
         planar_.size() < channel_count || carrier_.size() < frames) {
       throw sonare::SonareException(
-          sonare::ErrorCode::InvalidParameter,
+          sonare::ErrorCode::InvalidState,
           "getInterleavedInputBuffer/getInterleavedOutputBuffer must be called first with "
           "matching dims");
     }
@@ -637,27 +609,25 @@ class RealtimeVoiceChangerWrapper {
     }
   }
 
-  void process_prepared_planar(const val& num_frames_val, bool with_carrier) {
+  void process_prepared_planar(const val& num_frames_val, const val& num_channels_val,
+                               bool with_carrier) {
     const int num_frames = checkedIntFromVal(num_frames_val, "numFrames");
+    const int num_channels = checkedIntFromVal(num_channels_val, "numChannels");
     require_prepared();
-    if (num_frames <= 0) {
-      throw WasmRangeError("bad frames");
+    sonare::util::check::integer_in_range(num_frames, 1, max_block_size_, "numFrames");
+    require_prepared_channels(num_channels, "numChannels");
+    const size_t channel_count = static_cast<size_t>(num_channels);
+    bool sized =
+        planar_.size() >= channel_count && carrier_.size() >= static_cast<size_t>(num_frames);
+    for (size_t ch = 0; sized && ch < channel_count; ++ch) {
+      sized = planar_[ch].size() >= static_cast<size_t>(num_frames);
     }
-    if (num_frames > max_block_size_) {
-      throw WasmRangeError("frames exceed max block size");
-    }
-    const size_t channel_count = static_cast<size_t>(prepared_channels_);
-    if (planar_.size() < channel_count || carrier_.size() < static_cast<size_t>(num_frames)) {
+    if (!sized) {
       throw sonare::SonareException(
-          sonare::ErrorCode::InvalidParameter,
+          sonare::ErrorCode::InvalidState,
           "getPlanarChannelBuffer must be called for each channel before processing");
     }
-    for (size_t ch = 0; ch < channel_count; ++ch) {
-      if (planar_[ch].size() < static_cast<size_t>(num_frames)) {
-        throw WasmRangeError("planar buffer too small for requested frames");
-      }
-    }
-    require_processed(changer_.process_block(channel_ptrs_.data(), prepared_channels_,
+    require_processed(changer_.process_block(channel_ptrs_.data(), num_channels,
                                              with_carrier ? carrier_.data() : nullptr, num_frames));
   }
 
@@ -689,7 +659,7 @@ class RealtimeVoiceChangerWrapper {
   void require_prepared() const {
     if (!prepared_) {
       throw sonare::SonareException(
-          sonare::ErrorCode::InvalidParameter,
+          sonare::ErrorCode::InvalidState,
           "RealtimeVoiceChanger.prepare() must be called before processing");
     }
   }
@@ -714,10 +684,8 @@ class RealtimeVoiceChangerWrapper {
   /// narrower layout (e.g. a mono block on a stereo-prepared instance) is safe.
   /// A count above the prepared maximum is rejected: it would exceed the
   /// allocated planar state the changer was configured for.
-  void require_prepared_channels(int channels) const {
-    if (channels < 1 || channels > prepared_channels_) {
-      throw WasmRangeError("channel count must be between 1 and the prepared layout");
-    }
+  void require_prepared_channels(int channels, const char* subject) const {
+    sonare::util::check::integer_in_range(channels, 1, prepared_channels_, subject);
   }
 
   editing::voice_changer::RealtimeVoiceChanger changer_;

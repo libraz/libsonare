@@ -465,7 +465,7 @@ describe('voice changer surface', () => {
       const a = changer();
       try {
         expect(caught(() => a.setConfig(config as RealtimeVoiceChangerConfig)).name).toBe(
-          'RangeError',
+          'TypeError',
         );
       } finally {
         a.destroy();

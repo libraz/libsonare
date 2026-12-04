@@ -73,8 +73,7 @@ std::string opPath(std::size_t index, const char* key) {
 // optional config bag { nFft, hopLength, window, healRadiusFrames }. Returns the
 // edited audio (same length/sample rate as the input) as a Float32Array.
 val js_spectral_edit(val samples, const val& sample_rate, val ops, val options) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   SpectralEditConfig config;
   if (!options.isUndefined() && !options.isNull()) {

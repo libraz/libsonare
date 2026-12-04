@@ -5,13 +5,31 @@ import type {
 } from '../public_types.js';
 import type { WasmRealtimeVoiceChangerPodConfig } from '../sonare.js';
 import { assertRetuneGrain } from '../validation.js';
-import { refuse, refuseType } from './entry.js';
+import { assertDeclaredKeys, refuse, refuseType } from './entry.js';
 import { isAbsent, isNonArrayObject } from './value_guards.js';
 import { checkedVoicePresetId, voicePresetOrdinal } from './voice_preset_ids.js';
 
-/** True for the flat config object (as opposed to a nested preset document). */
+/** The top-level keys a preset document declares; an object carrying none of them is a flat config. */
+const PRESET_DOCUMENT_KEYS: readonly string[] = [
+  'schemaVersion',
+  'id',
+  'name',
+  'description',
+  'category',
+  'dsp',
+  'macros',
+];
+
+/**
+ * True for the flat config object (as opposed to a nested preset document): it carries
+ * `retunePitchSemitones`, which the native reader dispatches on, or no preset-document key.
+ */
 function isFlatConfig(config: unknown): config is Record<string, unknown> {
-  return isNonArrayObject(config) && 'retunePitchSemitones' in config;
+  return (
+    isNonArrayObject(config) &&
+    ('retunePitchSemitones' in config ||
+      !Object.keys(config).some((key) => PRESET_DOCUMENT_KEYS.includes(key)))
+  );
 }
 
 let flatReference: RealtimeVoiceChangerConfig | undefined;
@@ -29,7 +47,9 @@ function flatConfigReference(): RealtimeVoiceChangerConfig {
  * field before native sees it.
  */
 function assertFlatConfigFields(config: Record<string, unknown>): void {
-  for (const [key, sample] of Object.entries(flatConfigReference())) {
+  const reference = flatConfigReference();
+  assertDeclaredKeys(config, [...Object.keys(reference), 'retuneGrainSizeSamples'], '');
+  for (const [key, sample] of Object.entries(reference)) {
     const value = config[key];
     if (key === 'retuneGrainSizeSamples') {
       continue;
@@ -64,8 +84,8 @@ function withRetuneGrain(config: Record<string, unknown>): Record<string, unknow
 export function podConfigToNative(
   input: RealtimeVoiceChangerConfig,
 ): WasmRealtimeVoiceChangerPodConfig {
+  assertFlatConfigFields(input as unknown as Record<string, unknown>);
   const config = withRetuneGrain(input as unknown as Record<string, unknown>);
-  assertFlatConfigFields(config);
   const steps = config.harmonySteps as unknown;
   if (!Array.isArray(steps)) {
     throw refuseType(`harmonySteps must be an array of three numbers`);

@@ -150,26 +150,31 @@ std::size_t wasmHeapElementCapacity(std::size_t element_bytes) {
 // A Proxy over an array passes the type checks and can report any `length`, so
 // the count is still checked as a safe integer before the budget. A typed array
 // is bounded only by what the heap could hold; a plain one by the element budget.
-static std::size_t budgetedLength(const val& arr, const char* subject, const char* length_key) {
+// The subject is a callable so a hot caller builds its name only when refusing.
+template <typename Subject>
+static std::size_t budgetedLengthNamedBy(const val& arr, const Subject& subject,
+                                         const char* length_key) {
   const val length_value = arr[length_key];
   const double length = length_value.isNumber() ? length_value.as<double>() : -1.0;
   constexpr double kMaxSafeInteger = 9007199254740991.0;
   if (!std::isfinite(length) || length < 0.0 || std::floor(length) != length ||
       length > kMaxSafeInteger) {
-    throw WasmRangeError(std::string(subject) +
-                         " length must be an integer in [0, 9007199254740991]");
+    throw WasmRangeError(subject() + " length must be an integer in [0, 9007199254740991]");
   }
   if (isTypedArray(arr)) {
     const double element_bytes = arr["BYTES_PER_ELEMENT"].as<double>();
     if (length >
         static_cast<double>(wasmHeapElementCapacity(static_cast<std::size_t>(element_bytes)))) {
-      throw SonareException(ErrorCode::OutOfMemory,
-                            std::string(subject) + " does not fit in the heap");
+      throw SonareException(ErrorCode::OutOfMemory, subject() + " does not fit in the heap");
     }
   } else if (length > static_cast<double>(kMaxWasmPlainArrayElements)) {
-    throw WasmRangeError(std::string(subject) + " exceeds the input length budget");
+    throw WasmRangeError(subject() + " exceeds the input length budget");
   }
   return static_cast<std::size_t>(length);
+}
+
+static std::size_t budgetedLength(const val& arr, const char* subject, const char* length_key) {
+  return budgetedLengthNamedBy(arr, [subject] { return std::string(subject); }, length_key);
 }
 
 std::size_t wasmArrayLength(const val& arr, const char* subject, const char* length_key) {
@@ -207,6 +212,17 @@ static void requireTypedOrPlainArray(const val& arr, const char* subject, const 
 std::size_t wasmFloat32ArrayLength(const val& arr, const char* subject) {
   requireTypedOrPlainArray(arr, subject, "Float32Array", "a");
   return budgetedLength(arr, subject, "length");
+}
+
+std::size_t wasmFloat32ArrayLengthAt(const val& arr, const char* list_subject, std::size_t index) {
+  const auto subject = [list_subject, index] {
+    return sonare::util::check::indexed_subject(list_subject, index);
+  };
+  if (arr.isNull() || arr.isUndefined() ||
+      !(arr.instanceof (val::global("Float32Array")) || isPlainArray(arr))) {
+    throw WasmTypeError(subject() + " must be a Float32Array");
+  }
+  return budgetedLengthNamedBy(arr, subject, "length");
 }
 
 std::size_t accumulateWasmFloat32ArrayLength(const val& arr, const char* array_subject,
@@ -399,7 +415,9 @@ bool isUint8ArrayView(const val& value) {
   const val descriptor = object.call<val>("getOwnPropertyDescriptor", typed_array_prototype,
                                           val::global("Symbol")["toStringTag"]);
   const val tag_getter = descriptor["get"];
-  return tag_getter.call<val>("call", value).as<std::string>() == "Uint8Array";
+  // A DataView is a view with no typed-array tag, so the getter answers undefined.
+  const val tag = tag_getter.call<val>("call", value);
+  return tag.isString() && tag.as<std::string>() == "Uint8Array";
 }
 
 std::vector<uint8_t> uint8ArrayToVector(val arr, const char* subject) {
@@ -602,6 +620,18 @@ int wholeHertzSampleRateFromVal(const val& value) {
   return static_cast<int>(sample_rate);
 }
 
+int sampleRateFromVal(const val& value) {
+  const double sample_rate = integerNumberFromVal(value, "sampleRate");
+  if (!(std::floor(sample_rate) == sample_rate &&
+        sample_rate >= static_cast<double>(std::numeric_limits<int>::min()) &&
+        sample_rate <= static_cast<double>(std::numeric_limits<int>::max()))) {
+    throw WasmRangeError("sampleRate " +
+                         sonare::util::refusal::integer_range_predicate(
+                             sonare::kMinAudioSampleRate, sonare::kMaxAudioSampleRate));
+  }
+  return static_cast<int>(sample_rate);
+}
+
 int resynthesisHopFromVal(const val& value) {
   const int hop_length = checkedIntFromVal(value, "hopLength");
   if (hop_length < 0) throw WasmRangeError("hopLength must be an integer in [1, 2147483647]");
@@ -638,6 +668,11 @@ Mode modeFromVal(const val& value, const char* what) {
 int intProperty(val object, const char* key, int default_value) {
   val value = typedPropertyValue(object, key, "number", key, true);
   return value.isUndefined() ? default_value : checkedIntFromVal(value, key);
+}
+
+int sampleRateProperty(val object, int default_value) {
+  val value = typedPropertyValue(object, "sampleRate", "number", "sampleRate", true);
+  return value.isUndefined() ? default_value : sampleRateFromVal(value);
 }
 
 int intInRangeOrAbsentProperty(val object, const char* key, int lo, int hi, int absent,
@@ -911,6 +946,33 @@ double domainCheckedNumber(const val& value, const char* key,
     throw refusal.as_caller_spelled();
   }
   return number;
+}
+
+int formedIntFromVal(const val& value, const char* key,
+                     const sonare::util::check::NumericDomain& domain, IntegerForm form) {
+  if (!value.isNumber()) {
+    throw WasmTypeError(std::string(key) + " must be an integer");
+  }
+  const double number = value.as<double>();
+  const auto lo = static_cast<long long>(*domain.lo);
+  const auto hi = static_cast<long long>(*domain.hi);
+  try {
+    // Outside the bounds (a fraction or a NaN included) the refusal states the form's own text.
+    if (!sonare::util::check::in_domain(number, domain)) {
+      throw sonare::SonareParameterRefusal::predicate(
+          ErrorCode::InvalidParameter, key,
+          form == IntegerForm::Even ? sonare::util::refusal::even_integer_predicate(lo, hi)
+                                    : sonare::util::refusal::power_of_two_predicate(lo, hi));
+    }
+    if (form == IntegerForm::Even) {
+      sonare::util::check::even_within(static_cast<long long>(number), domain, key);
+    } else {
+      sonare::util::check::power_of_two_within(static_cast<long long>(number), domain, key);
+    }
+  } catch (const sonare::SonareParameterRefusal& refusal) {
+    throw refusal.as_caller_spelled();
+  }
+  return static_cast<int>(number);
 }
 
 std::optional<float> optionalDomainNumber(const val& v, const char* key) {

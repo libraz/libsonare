@@ -8,7 +8,15 @@
  */
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { init, RealtimeVoiceChanger, voiceChangerAbiVersion } from '../src/index';
+import {
+  ErrorCode,
+  init,
+  isSonareError,
+  RealtimeVoiceChanger,
+  voiceChangerAbiVersion,
+} from '../src/index';
+import { nativeVoiceConfig } from '../src/internal/pod_config';
+import { getSonareModule } from '../src/module_state';
 
 const SR = 48000;
 const BLOCK = 128;
@@ -105,6 +113,79 @@ describe('RealtimeVoiceChanger prepared (zero-copy) API', () => {
       changer.processInterleavedInto(new Float32Array(BLOCK), 1, new Float32Array(BLOCK)),
     ).not.toThrow();
     changer.destroy();
+  });
+
+  it('processes only the planes a narrower planar buffer exposes', () => {
+    using changer = make(2);
+    const untouched = new Float32Array(BLOCK);
+    for (let i = 0; i < BLOCK; i++) {
+      untouched[i] = 0.25 * Math.sin((2 * Math.PI * 660 * i) / SR);
+    }
+    // Both buffers share the changer's planes, so the stereo one reads the plane the mono one hides.
+    const stereo = changer.createRealtimePlanarBuffer(BLOCK, 2);
+    stereo.channels[1].set(untouched);
+    const mono = changer.createRealtimePlanarBuffer(BLOCK, 1);
+    expect(mono.channels).toHaveLength(1);
+    mono.channels[0].set(untouched);
+    mono.process();
+    expect(Array.from(stereo.channels[1])).toEqual(Array.from(untouched));
+    expect(Array.from(mono.channels[0])).not.toEqual(Array.from(untouched));
+  });
+
+  it('names the refused prepared-buffer argument with its domain', () => {
+    using changer = make(2);
+    const refusal = (call: () => unknown): Error => {
+      try {
+        call();
+      } catch (error) {
+        return error as Error;
+      }
+      throw new Error('expected the call to throw');
+    };
+    const cases: Array<[() => unknown, string]> = [
+      [() => changer.createRealtimeMonoBuffer(0), 'numSamples must be an integer in [1, 128]'],
+      [
+        () => changer.createRealtimeMonoBuffer(BLOCK + 1),
+        'numSamples must be an integer in [1, 128]',
+      ],
+      [
+        () => changer.createRealtimeInterleavedBuffer(0, 2),
+        'numFrames must be an integer in [1, 128]',
+      ],
+      [
+        () => changer.createRealtimePlanarBuffer(BLOCK + 1, 2),
+        'numFrames must be an integer in [1, 128]',
+      ],
+    ];
+    for (const [call, text] of cases) {
+      const error = refusal(call);
+      expect(error).toBeInstanceOf(RangeError);
+      expect(error.message).toContain(text);
+    }
+    using narrow = make(1);
+    const wide = refusal(() =>
+      narrow.processInterleavedInto(new Float32Array(BLOCK * 2), 2, new Float32Array(BLOCK * 2)),
+    );
+    expect(wide).toBeInstanceOf(RangeError);
+    expect(wide.message).toContain('numChannels must be an integer in [1, 1]');
+  });
+
+  it('codes a prepared-buffer call before prepare as InvalidState', () => {
+    const native = getSonareModule().createRealtimeVoiceChanger(
+      nativeVoiceConfig('neutralMonitor'),
+    );
+    try {
+      let error: unknown;
+      try {
+        native.getPlanarChannelBuffer(0, BLOCK);
+      } catch (caught) {
+        error = caught;
+      }
+      expect(isSonareError(error)).toBe(true);
+      expect((error as { code: ErrorCode }).code).toBe(ErrorCode.InvalidState);
+    } finally {
+      native.delete();
+    }
   });
 
   it('accepts a narrower interleaved channel count than the prepared layout', () => {

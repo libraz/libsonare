@@ -476,11 +476,11 @@ export class RealtimeVoiceChanger {
       },
       process: () => {
         fresh();
-        this.changer.processPreparedPlanar(numFrames, undefined);
+        this.changer.processPreparedPlanar(numFrames, numChannels, undefined);
       },
       processWithCarrier: () => {
         fresh();
-        this.changer.processPreparedPlanar(numFrames, true);
+        this.changer.processPreparedPlanar(numFrames, numChannels, true);
       },
     };
   }

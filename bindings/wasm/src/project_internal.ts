@@ -912,6 +912,9 @@ export type NativeChordSymbol = Omit<ProjectChordSymbol, 'quality'> & { quality?
 export function projectKeySegmentsToNative(
   keys: ReadonlyArray<ProjectKeySegment>,
 ): NativeKeySegment[] {
+  if (!Array.isArray(keys)) {
+    throw refuseType('keys must be an array');
+  }
   requireListBudget(keys, 'keys');
   return keys.map((key: ProjectKeySegment, index) => {
     if (key === null || (typeof key !== 'object' && typeof key !== 'function')) {

@@ -107,8 +107,11 @@ describe('meteringSpectrum optional scalars', () => {
     expect(() => spectrum({ [field]: -5 })).toThrow(new RangeError(`meteringSpectrum: ${text}`));
   });
 
-  it.each(['nFft', 'octaveFraction'])('refuses a non-finite %s', (field) => {
-    const text = `meteringSpectrum: ${field} must be an integer in [-2147483648, 2147483647]`;
+  it.each([
+    ['nFft', 'nFft must be a power of two in [2, 4194304]'],
+    ['octaveFraction', 'octaveFraction must be an integer in [1, 2147483647]'],
+  ])('refuses a non-finite %s', (field, refusal) => {
+    const text = `meteringSpectrum: ${refusal}`;
     expect(() => spectrum({ [field]: Number.NaN })).toThrow(new RangeError(text));
     expect(() => spectrum({ [field]: Number.POSITIVE_INFINITY })).toThrow(new RangeError(text));
   });

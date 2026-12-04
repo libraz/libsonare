@@ -214,7 +214,7 @@ export class StreamingMasteringChain {
     }
     const module = getSonareModule();
     this.chainHandle = module.createStreamingMasteringChain(
-      chainConfigJson('config', chainConfig),
+      chainConfigJson('config', chainConfig, ''),
       options,
     );
     try {

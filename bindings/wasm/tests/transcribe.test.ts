@@ -715,6 +715,16 @@ describe('WASM Project.transcribeToClip', () => {
     }
   });
 
+  it('refuses an undeclared request key and leaves the clip as it was', () => {
+    const { project, clipId, sourceId } = projectWithSeededClip();
+    const before = storedEvents(project, sourceId);
+    const call = () =>
+      project.transcribeToClip({ clipId, samples, sampleRate, minNoteMS: 80 } as never);
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow(/: unknown key minNoteMS \(expected /);
+    expect(storedEvents(project, sourceId)).toEqual(before);
+  });
+
   it('accepts minNoteDivision on a project clip', () => {
     const { project, clipId } = projectWithSeededClip();
     expect(() =>

@@ -6,7 +6,12 @@
 import { describe, expect, it } from 'vitest';
 import * as sonare from '../src/index';
 import { unknownKeyError } from './_helpers';
-import { ALT_SR, overloadedFunctions, SIG2 } from './request_equivalence/harness';
+import {
+  ALT_SR,
+  INVALID_SAMPLE_RATE,
+  overloadedFunctions,
+  SIG2,
+} from './request_equivalence/harness';
 import { ROWS as ANALYSIS } from './request_equivalence/rows_analysis';
 import { ROWS as EFFECTS } from './request_equivalence/rows_effects';
 import { ROWS as FEATURES } from './request_equivalence/rows_features';
@@ -59,13 +64,13 @@ const SAMPLE_ONE_SHOT_ENTRIES: SampleOneShotEntry[] = [
 const SAMPLE_ONE_SHOT_ORDER_PROBES = [
   {
     name: 'unknown option before out-of-range sampleRate',
-    request: [{ samples: SIG2, sampleRate: 0, bogus: true }],
+    request: [{ samples: SIG2, ...INVALID_SAMPLE_RATE, bogus: true }],
     positional: [SIG2, 0, { bogus: true }],
     expected: 'unknown-key',
   },
   {
     name: 'wrong samples type before out-of-range sampleRate',
-    request: [{ samples: 'not samples', sampleRate: 0 }],
+    request: [{ samples: 'not samples', ...INVALID_SAMPLE_RATE }],
     positional: ['not samples', 0],
     expected: 'samples-type',
   },
@@ -147,7 +152,9 @@ describe('request-object equivalence', () => {
       }
       throw new Error('expected the call to throw');
     };
-    const requestError = thrownBy(() => sonare.analyzePolyphonic({ samples: SIG2, sampleRate: 0 }));
+    const requestError = thrownBy(() =>
+      sonare.analyzePolyphonic({ samples: SIG2, ...INVALID_SAMPLE_RATE }),
+    );
     const positionalError = thrownBy(() => sonare.analyzePolyphonic(SIG2, 0));
     expect(requestError).toBeInstanceOf(RangeError);
     expect(requestError.message).toContain('sampleRate');
@@ -229,7 +236,7 @@ describe('request-object equivalence', () => {
     {
       name: 'mixStereo strips shape',
       call: dynamicCall(sonare.mixStereo),
-      request: { strips: 'not strips', sampleRate: 0 },
+      request: { strips: 'not strips', ...INVALID_SAMPLE_RATE },
       message: 'mixStereo: strips must be an array',
     },
     {
@@ -249,7 +256,7 @@ describe('request-object equivalence', () => {
       call: dynamicCall(sonare.biquadFilter),
       request: {
         samples: SIG2,
-        sampleRate: 0,
+        sampleRate: ALT_SR,
         type: 'lowPass',
         cutoffHz: 1000,
         zeroPhase: 'yes',
@@ -259,25 +266,30 @@ describe('request-object equivalence', () => {
     {
       name: 'masterAudioStereo required selector',
       call: dynamicCall(sonare.masterAudioStereo),
-      request: { left: SIG2, right: SIG2, sampleRate: 0 },
+      request: { left: SIG2, right: SIG2, ...INVALID_SAMPLE_RATE },
       message: 'masterAudioStereo: give preset or overrides',
     },
     {
       name: 'masteringRepairApply stages shape',
       call: dynamicCall(sonare.masteringRepairApply),
-      request: { channels: [SIG2], sampleRate: 0, stages: 'not stages' },
+      request: { channels: [SIG2], ...INVALID_SAMPLE_RATE, stages: 'not stages' },
       message: 'masteringRepairApply: stages must be an array',
     },
     {
       name: 'roomMorphStereo receiverSpacingM type',
       call: dynamicCall(sonare.roomMorphStereo),
-      request: { left: SIG2, right: SIG2, sampleRate: 0, receiverSpacingM: 'not a number' },
+      request: {
+        left: SIG2,
+        right: SIG2,
+        ...INVALID_SAMPLE_RATE,
+        receiverSpacingM: 'not a number',
+      },
       message: 'roomMorphStereo: receiverSpacingM must be a number',
     },
     {
       name: 'fourierTempogram center type',
       call: dynamicCall(sonare.fourierTempogram),
-      request: { onsetEnvelope: SIG2, sampleRate: 0, center: 'yes' },
+      request: { onsetEnvelope: SIG2, ...INVALID_SAMPLE_RATE, center: 'yes' },
       message: 'fourierTempogram: center must be a boolean',
     },
     {
@@ -315,7 +327,7 @@ describe('request-object equivalence', () => {
     {
       name: 'restoreVocalEditSession state type',
       call: dynamicCall(sonare.restoreVocalEditSession),
-      request: { samples: SIG2, sampleRate: 0, state: 'bad' },
+      request: { samples: SIG2, sampleRate: ALT_SR, state: 'bad' },
       message: 'restoreVocalEditSession: state must be a Uint8Array',
     },
     {

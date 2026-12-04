@@ -1,7 +1,7 @@
 /** Request-object equivalence rows for whole-track analysis and transcription. */
 
 import * as sonare from '../../src/index';
-import { ALT_SR, IR, type Row, SIG, SR, TWO_NOTES } from './harness';
+import { ALT_SR, EMPTY, IR, PROGRESS, type Row, SIG, SR, TWO_NOTES } from './harness';
 
 export const ROWS: Row[] = [
   {
@@ -13,7 +13,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'detectKey',
@@ -21,7 +21,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, useHpss: true } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'detectKeyCandidates',
@@ -29,7 +29,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, useHpss: true } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'detectOnsets',
@@ -37,7 +37,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, backtrack: true } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'detectBeats',
@@ -48,7 +48,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'detectDownbeats',
@@ -59,7 +59,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'detectChords',
@@ -67,7 +67,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256 } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'chordFunctionalAnalysis',
@@ -84,7 +84,7 @@ export const ROWS: Row[] = [
       // to merge; at A440 it reads as two.
       options: { minDurationSec: 0.6, tuningCents: 0 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { keyRoot: 12 },
     oneOf: [
       {
         fields: ['keyRoot'],
@@ -97,8 +97,12 @@ export const ROWS: Row[] = [
     fn: sonare.analyze,
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
-    values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, bpmMin: 170 } },
-    invalid: { sampleRate: 0 },
+    values: {
+      samples: SIG,
+      sampleRate: ALT_SR,
+      options: { hopLength: 256, bpmMin: 170, onProgress: PROGRESS },
+    },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'analyzeImpulseResponse',
@@ -106,7 +110,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate nOctaveBands? minDecayDb?',
     values: { samples: IR, sampleRate: ALT_SR, nOctaveBands: 3, minDecayDb: 15 },
-    invalid: { sampleRate: 0 },
+    invalid: { minDecayDb: Number.NaN },
   },
   {
     name: 'detectAcoustic',
@@ -114,7 +118,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: IR, sampleRate: ALT_SR, options: { nOctaveBands: 3 } },
-    invalid: { sampleRate: 0 },
+    invalid: { nOctaveBands: -1 },
   },
   {
     name: 'estimateRoom',
@@ -122,7 +126,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: IR, sampleRate: ALT_SR, options: { referenceAbsorption: 0.5 } },
-    invalid: { sampleRate: 0 },
+    invalid: { referenceAbsorption: Number.NaN },
   },
   {
     name: 'roomGeometryFromEstimate',
@@ -149,7 +153,7 @@ export const ROWS: Row[] = [
       sampleRate: SR,
       options: { wet: 0.3 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { wet: Number.NaN },
   },
   {
     name: 'analyzeBpm',
@@ -157,7 +161,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, maxCandidates: 1 } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'analyzeRhythm',
@@ -165,7 +169,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256 } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'analyzeDynamics',
@@ -173,7 +177,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, windowSec: 0.2 } },
-    invalid: { sampleRate: 0 },
+    invalid: { windowSec: Number.NaN },
   },
   {
     name: 'analyzeTimbre',
@@ -181,7 +185,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 256, nMfcc: 20 } },
-    invalid: { sampleRate: 0 },
+    invalid: { nMfcc: -1 },
   },
   {
     name: 'transcribe',

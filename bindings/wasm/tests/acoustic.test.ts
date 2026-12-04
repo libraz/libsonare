@@ -101,6 +101,22 @@ describe('geometric room acoustics', () => {
     );
   });
 
+  it('reads a null materialPreset or mode as absent', () => {
+    const samples = new Float32Array(4000);
+    samples[0] = 1.0;
+    const room = { lengthM: 7, widthM: 5, heightM: 3, maxSec: 0.2 };
+    const absent = synthesizeRir({ sampleRate: 48000, ...room });
+    const nulled = synthesizeRir({ sampleRate: 48000, ...room, materialPreset: null as never });
+    expect(Array.from(nulled.rir)).toEqual(Array.from(absent.rir));
+    const morphed = roomMorph(samples, 48000, room);
+    const morphedNull = roomMorph(samples, 48000, { ...room, materialPreset: null as never });
+    expect(Array.from(morphedNull.audio)).toEqual(Array.from(morphed.audio));
+    expect(estimateRoom(absent.rir, 48000, { mode: null as never })).toEqual(
+      estimateRoom(absent.rir, 48000),
+    );
+    expect(() => estimateRoom(absent.rir, 48000, { mode: 3 as never })).toThrow(TypeError);
+  });
+
   it('refuses a seed that is not a uint32 instead of taking the default', () => {
     const samples = new Float32Array(4000);
     samples[0] = 1.0;

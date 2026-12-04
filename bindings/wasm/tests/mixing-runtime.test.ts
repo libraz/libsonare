@@ -83,6 +83,24 @@ describe('Mixer runtime controls (WASM)', () => {
     expect(call).toThrow(/^mixStereo: strips\[1\]\.pan must be finite and in \[-1, 1\]$/);
   });
 
+  it('names a non-finite or overflowing strip member by its strip path', () => {
+    const channel = new Float32Array(64).fill(0.1);
+    const strip = { left: channel, right: channel };
+    for (const [key, value] of [
+      ['faderDb', Number.NaN],
+      ['pan', Number.POSITIVE_INFINITY],
+      ['width', 1e39],
+    ] as const) {
+      const call = () => mixStereo({ strips: [{ ...strip, [key]: value }], sampleRate: 48000 });
+      expect(call).toThrow(RangeError);
+      expect(call).toThrow(
+        new RangeError(
+          `mixStereo: strips[0].${key} must be finite and in [-3.4028235e38, 3.4028235e38]`,
+        ),
+      );
+    }
+  });
+
   it('keeps refused strip fields from the C record', () => {
     using mixer = new Mixer({ sampleRate: SR, maxBlockSize: BLOCK });
     mixer.addStrip('source');

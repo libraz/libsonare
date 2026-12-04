@@ -117,6 +117,23 @@ describe('WASM analyze() downbeats and meter options', () => {
       expect(() => analyze(samples, SR, { meterDenominator: 3 })).toThrow();
     });
 
+    it('refuses fractional integer options instead of rounding them', () => {
+      expect(() => analyze(samples, SR, { nFft: 2048.4 })).toThrow(
+        new RangeError('analyze: nFft must be an even integer in [2, 524288]'),
+      );
+      expect(() => analyze(samples, SR, { meterDenominator: 4.3 })).toThrow(
+        new RangeError('analyze: meterDenominator must be a power of two in [1, 32]'),
+      );
+      expect(() => analyze(samples, SR, { meterCandidateNumerators: [3.4, 4] })).toThrow(
+        new RangeError('analyze: meterCandidateNumerators[0] must be an integer in [2, 32]'),
+      );
+      for (const bad of [[1], [33]]) {
+        expect(() => analyze(samples, SR, { meterCandidateNumerators: bad })).toThrow(
+          new RangeError('analyze: meterCandidateNumerators[0] must be an integer in [2, 32]'),
+        );
+      }
+    });
+
     it('rejects a non-positive tempoUpdateIntervalBeats', () => {
       expect(() => analyze(samples, SR, { tempoUpdateIntervalBeats: 0 })).toThrow();
     });

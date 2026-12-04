@@ -92,6 +92,19 @@ describe('Sonare WASM Project', () => {
     return project;
   }
 
+  it('refuses key annotations that are not an array before reading a length', () => {
+    const project = new Project();
+    try {
+      for (const value of [Number.NaN, -1, 0, 1e30, { length: 1 }]) {
+        expect(() => project.annotateKeys(value as never)).toThrow(
+          new TypeError('Project.annotateKeys: keys must be an array'),
+        );
+      }
+    } finally {
+      project.destroy();
+    }
+  });
+
   it('requires the start of a key annotation and accepts explicit zero', () => {
     const project = new Project();
     try {

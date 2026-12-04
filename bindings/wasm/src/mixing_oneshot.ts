@@ -8,7 +8,7 @@ import { getSonareModule } from './module_state.js';
 import type { MixResult, MixSceneDocument, MixScenePreset, PanMode } from './public_types.js';
 import {
   assertAudioInput,
-  assertNumber,
+  assertFloatValue,
   assertSampleRate,
   requestOnly,
   requireBoolean,
@@ -128,7 +128,7 @@ export function mixStereo(...args: unknown[]): MixResult {
       const given: Record<string, unknown> = {};
       for (const key of STRIP_NUMBER_KEYS) {
         if (!isAbsent(strip[key])) {
-          assertNumber(strip[key], `${path}.${key}`);
+          assertFloatValue(strip[key], `${path}.${key}`);
           given[key] = strip[key];
         }
       }

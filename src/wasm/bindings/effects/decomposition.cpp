@@ -76,7 +76,7 @@ val js_decompose(val s, const val& n_features_val, const val& n_frames_val,
 // so every returned component keeps the source's phase and is directly
 // listenable. Returns { components: Float32Array[], w, h }.
 val js_decompose_stems(val samples, const val& sample_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   const DecomposeStemsConfig config = readDecomposeStemsConfig(options);
 
@@ -103,7 +103,7 @@ val js_decompose_stems(val samples, const val& sample_rate_val, val options) {
 // Returns { components: Float32Array[][], w, h } where components[k][c] is
 // component k's signal on channel c.
 val js_decompose_stems_linked(val channels, const val& sample_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::vector<Audio> loaded = loadValidatedChannelSet("channels", channels, sample_rate);
   const DecomposeStemsConfig config = readDecomposeStemsConfig(options);
 
@@ -173,8 +173,7 @@ val js_remix(val samples, val intervals, const val& sample_rate, const val& alig
   // Validate finite samples, non-empty input, and the sample-rate range up front
   // so js_remix rejects exactly what the C ABI's run_offline (sonare_remix) does,
   // rather than copying NaN/Inf through or silently accepting a bad rate.
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   // Sample indices must survive as exact integers: converting through float32
   // would round any boundary above 2^24 (16,777,216) and silently misalign the
   // slice. Read the Int32Array straight into int32 storage instead.
@@ -198,8 +197,7 @@ val js_remix(val samples, val intervals, const val& sample_rate, const val& alig
 val js_remix_aligned_intervals(val samples, val intervals, const val& sample_rate,
                                const val& align_zeros_val) {
   const bool align_zeros = alignZerosFromVal(align_zeros_val);
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   std::vector<int32_t> interval_ints = int32ArrayToVector(intervals, "intervals");
   if (interval_ints.size() % 2 != 0) {
     throw WasmRangeError("intervals must be (start, end) pairs");

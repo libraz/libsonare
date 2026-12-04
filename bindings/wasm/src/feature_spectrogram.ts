@@ -26,6 +26,7 @@ import type { WasmChromaResult } from './sonare.js';
 import type { OptionsOf } from './validation.js';
 import {
   assertAudioInput,
+  assertAudioInputShape,
   assertClosedToken,
   assertFiniteScalar,
   assertFloat32Array,
@@ -328,10 +329,10 @@ export interface BiquadFilterRequest {
 export function biquadFilter(request: BiquadFilterRequest): Float32Array {
   return withEntry('biquadFilter', () => {
     const r = requestOnly<BiquadFilterRequest>('biquadFilter', [request]);
-    assertFloat32Array(r.samples, 'samples');
+    assertAudioInputShape(r.samples, r.sampleRate);
     const zeroPhase = optionalBoolean(r.zeroPhase, 'zeroPhase', false);
-    assertSampleRate(r.sampleRate);
     assertClosedToken(r.type, BIQUAD_FILTER_TYPES, 'type');
+    assertAudioInput(r.samples, r.sampleRate, r);
     const { samples, sampleRate } = r;
     return withMonoHeap(samples, sampleRate, 3, () =>
       getSonareModule().biquadFilter(

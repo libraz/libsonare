@@ -492,6 +492,9 @@ inline std::size_t wasmArrayLength(const val& arr, const std::string& path) {
 std::size_t wasmPlaneListLength(const val& list, const char* subject);
 /// Reads the length of an input sample buffer: a Float32Array or a plain array.
 std::size_t wasmFloat32ArrayLength(const val& arr, const char* subject);
+/// wasmFloat32ArrayLength for element @p index of @p list_subject, naming it
+/// "<list_subject>[index]" without building that name unless it refuses.
+std::size_t wasmFloat32ArrayLengthAt(const val& arr, const char* list_subject, std::size_t index);
 /// Reads the length of an output buffer the binding writes into with `set`, so
 /// only a Float32Array is taken.
 std::size_t wasmFloat32OutputLength(const val& arr, const char* subject);
@@ -662,6 +665,11 @@ int checkedIntFromVal(const val& value, const char* key);
 /// @brief Reads a sample rate that must be an integer in the supported audio range.
 /// @throws WasmTypeError for a non-number, WasmRangeError otherwise.
 int wholeHertzSampleRateFromVal(const val& value);
+/// @brief Reads an audio sample rate whose range the downstream check owns: a value no C `int`
+///        holds (a fraction included) cites the audio sample-rate domain; any other integer
+///        passes through, so the refusal order of the call is unchanged.
+/// @throws WasmTypeError for a non-number, WasmRangeError otherwise.
+int sampleRateFromVal(const val& value);
 /// @brief Reads the hop of a resynthesizing call for the core: 0 (which the facades
 ///        send for an omitted hop) is the automatic hop, a quarter of n_fft; a
 ///        negative value is refused in the C ABI's words.
@@ -684,6 +692,10 @@ Mode modeFromVal(const val& value, const char* what);
 /// @throws WasmArgumentError naming @p key, for a wrong-typed
 ///         value and for one @ref checkedIntFromVal refuses.
 int intProperty(val object, const char* key, int default_value);
+/// @brief Options-bag sibling of @ref sampleRateFromVal for the `sampleRate` key: absent or
+///        null takes @p default_value.
+/// @throws WasmTypeError for a non-number, WasmRangeError for a value no C `int` holds.
+int sampleRateProperty(val object, int default_value);
 /// @brief Integer in [@p lo, @p hi] whose absence the C ABI spells as @p absent: absent or
 ///        null returns @p absent, and any other value outside the range, @p absent
 ///        included, is a WasmRangeError naming @p key.
@@ -869,6 +881,22 @@ template <typename T>
 std::optional<T> optionalDomainValue(const val& value, const std::string& path,
                                      const sonare::util::check::NumericDomain& domain) {
   return optionalDomainValue<T>(value, path.data(), domain);
+}
+/// @brief The condition an integer member's core check states beyond its domain's bounds.
+enum class IntegerForm { Even, PowerOfTwo };
+/// @brief Reads an int whose core check asks for @p form inside @p domain, so a fraction, a NaN
+///        or a value outside the bounds is refused in that check's own text, never rounded.
+/// @details @p domain must be a closed integer domain inside int.
+/// @throws WasmTypeError naming @p key when @p value is not a number.
+int formedIntFromVal(const val& value, const char* key,
+                     const sonare::util::check::NumericDomain& domain, IntegerForm form);
+/// @brief Optional sibling of @ref formedIntFromVal: omitted, `undefined` or `null` is
+///        std::nullopt.
+inline std::optional<int> optionalFormedInt(const val& value, const char* key,
+                                            const sonare::util::check::NumericDomain& domain,
+                                            IntegerForm form) {
+  if (value.isUndefined() || value.isNull()) return std::nullopt;
+  return formedIntFromVal(value, key, domain, form);
 }
 /// @brief Boolean sibling of optionalNumber.
 /// @throws WasmArgumentError naming @p key when @p v is present

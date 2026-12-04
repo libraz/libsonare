@@ -1612,6 +1612,7 @@ export interface WasmRealtimeEngine {
   warpVoiceCapacity: () => number;
   setClipPagePrefetchFrames: (frames: number) => void;
   clipPagePrefetchFrames: () => number;
+  checkCaptureBuffer: (numChannels: number, capacityFrames: number) => void;
   setCaptureBuffer: (numChannels: number, capacityFrames: number) => void;
   armCapture: (armed: boolean) => void;
   setCapturePunch: (startSample: number, endSample: number, enabled: boolean) => void;
@@ -2456,6 +2457,7 @@ export interface SonareModule {
     nFft: number,
     hopLength: number,
   ) => Float32Array;
+  checkPitchShift: (samples: Float32Array, sampleRate: number, pitchSemitones: number) => void;
   pitchCorrectToMidi: (
     samples: Float32Array,
     sampleRate: number,
@@ -3933,7 +3935,12 @@ export interface WasmRealtimeVoiceChanger {
     withCarrier: boolean | undefined,
   ) => void;
   getPlanarChannelBuffer: (channel: number, numFrames: number) => Float32Array;
-  processPreparedPlanar: (numFrames: number, withCarrier: boolean | undefined) => void;
+  /** Processes the first `numChannels` planes, the ones the caller's buffer exposes. */
+  processPreparedPlanar: (
+    numFrames: number,
+    numChannels: number,
+    withCarrier: boolean | undefined,
+  ) => void;
   delete: () => void;
 }
 

@@ -1,7 +1,7 @@
 /** Request-object equivalence rows for mastering, metering and mixing. */
 
 import * as sonare from '../../src/index';
-import { ALT_SR, PROGRESS, type Row, SIG, SIG2 } from './harness';
+import { ALT_SR, EMPTY, PROGRESS, type Row, SIG, SIG2 } from './harness';
 
 export const ROWS: Row[] = [
   {
@@ -71,7 +71,7 @@ export const ROWS: Row[] = [
       ceilingDbtp: -3,
       truePeakOversample: 2,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { targetLufs: Number.NaN },
     defaults: { truePeakOversample: 4 },
   },
   {
@@ -198,7 +198,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate targetLufs?',
     values: { samples: SIG, sampleRate: ALT_SR, targetLufs: -13 },
-    invalid: { sampleRate: 0 },
+    invalid: { targetLufs: Number.NaN },
   },
   {
     name: 'masteringAudioProfile',
@@ -206,7 +206,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate nFft? hopLength?',
     values: { samples: SIG, sampleRate: ALT_SR, nFft: 1024, hopLength: 256 },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'masteringStreamingPreview',
@@ -218,7 +218,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       platforms: [{ name: 'quiet', targetLufs: -24, ceilingDbtp: -3 }],
     },
-    invalid: { sampleRate: 0 },
+    invalid: { platforms: [{ name: 'quiet', targetLufs: Number.NaN, ceilingDbtp: -3 }] },
   },
   {
     name: 'streamingLoudnessGain',
@@ -230,7 +230,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       config: { loudness: { targetLufs: -18 } },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { config: { loudness: { targetLufs: Number.NaN } } },
   },
   {
     name: 'masteringDynamicsCompressor',
@@ -238,7 +238,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { thresholdDb: -30, ratio: 6 } },
-    invalid: { sampleRate: 0 },
+    invalid: { ratio: Number.NaN },
   },
   {
     name: 'masteringDynamicsGate',
@@ -246,7 +246,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { thresholdDb: -20, rangeDb: -30 } },
-    invalid: { sampleRate: 0 },
+    invalid: { thresholdDb: Number.NaN },
   },
   {
     name: 'masteringDynamicsTransientShaper',
@@ -254,7 +254,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { attackGainDb: 6, sustainGainDb: -3 } },
-    invalid: { sampleRate: 0 },
+    invalid: { attackGainDb: Number.NaN },
   },
   {
     name: 'meteringPeakDb',
@@ -265,7 +265,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'a sample peak reads no rate' },
   },
   {
@@ -277,7 +277,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'a whole-buffer RMS reads no rate' },
   },
   {
@@ -290,7 +290,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { thresholdDb: -20, frameLength: 256, hopLength: 64 },
     },
-    invalid: { options: { hopLength: 0 } },
+    invalid: { hopLength: 0 },
     inert: { sampleRate: 'frames are counted in samples' },
   },
   {
@@ -302,7 +302,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'a peak-to-RMS ratio reads no rate' },
   },
   {
@@ -314,7 +314,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
     inert: { sampleRate: 'a mean reads no rate' },
   },
   {
@@ -327,7 +327,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { oversampleFactor: 2 },
     },
-    invalid: { options: { oversampleFactor: 3 } },
+    invalid: { oversampleFactor: 3 },
     inert: { sampleRate: 'oversampling is rate-relative' },
     defaults: { oversampleFactor: 4 },
   },
@@ -341,7 +341,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { thresholdDb: -20, minRegionSamples: 2 },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { thresholdDb: Number.NaN },
     inert: { sampleRate: 'clipped regions are counted in samples' },
     defaults: { thresholdDb: 20 * Math.log10(0.999), minRegionSamples: 1 },
   },
@@ -351,7 +351,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { windowSec: 0.1, hopSec: 0.05 } },
-    invalid: { sampleRate: 0 },
+    invalid: { windowSec: Number.NaN },
   },
   {
     name: 'meteringStereoCorrelation',
@@ -363,7 +363,7 @@ export const ROWS: Row[] = [
       right: SIG2,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { left: EMPTY },
   },
   {
     name: 'meteringStereoWidth',
@@ -375,7 +375,7 @@ export const ROWS: Row[] = [
       right: SIG2,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { left: EMPTY },
   },
   {
     name: 'meteringVectorscope',
@@ -383,7 +383,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'left right sampleRate ...options?',
     values: { left: SIG, right: SIG2, sampleRate: ALT_SR, options: { maxPoints: 64 } },
-    invalid: { sampleRate: 0 },
+    invalid: { maxPoints: 0.5 },
   },
   {
     name: 'meteringPhaseScope',
@@ -391,7 +391,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'left right sampleRate ...options?',
     values: { left: SIG, right: SIG2, sampleRate: ALT_SR, options: { maxPoints: 64 } },
-    invalid: { sampleRate: 0 },
+    invalid: { maxPoints: 0.5 },
   },
   {
     name: 'meteringSpectrum',
@@ -403,7 +403,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { nFft: 1024, applyOctaveSmoothing: true },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { nFft: -1 },
   },
   {
     name: 'meteringSpectrumFrame',
@@ -411,7 +411,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { startSample: 4096, nFft: 1024 } },
-    invalid: { sampleRate: 0 },
+    invalid: { startSample: 0.5 },
   },
   {
     name: 'waveformPeaks',
@@ -441,6 +441,6 @@ export const ROWS: Row[] = [
       ],
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { strips: [{ left: SIG, right: SIG2, pan: 2 }] },
   },
 ];

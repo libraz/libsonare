@@ -113,10 +113,12 @@ const METHOD_SHAPES = [
   'transcribeToClip',
   'vocalApply',
   'vocalRender',
+  'vocalRenderAsync',
+  'vocalRenderJob',
 ];
 
 // Option bags trailing positional arguments; each entry's own test file carries its unknown-key case.
-const TRAILING_OPTION_SHAPES = ['bindWebMidi', 'webMidiEventContextTime'];
+const TRAILING_OPTION_SHAPES = ['bindWebMidi', 'downmix', 'webMidiEventContextTime'];
 
 const names = (Object.keys(REQUEST_SHAPES) as RequestFn[])
   .filter((name) => !METHOD_SHAPES.includes(name) && !TRAILING_OPTION_SHAPES.includes(name))

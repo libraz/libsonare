@@ -21,8 +21,8 @@ using editing::event_model::PercussiveEvent;
 editing::event_model::PercussiveSeparationConfig percussiveSeparationFromVal(val options) {
   editing::event_model::PercussiveSeparationConfig separation;
   if (hasProperty(options, "nFft")) {
-    separation.n_fft = intProperty(options, "nFft", separation.n_fft);
-    sonare::util::check::even_within(separation.n_fft, sonare::kColaNFftDomain, "nFft");
+    separation.n_fft =
+        formedIntFromVal(options["nFft"], "nFft", sonare::kColaNFftDomain, IntegerForm::Even);
   }
   if (hasProperty(options, "hopLength")) {
     separation.hop_length =
@@ -86,7 +86,7 @@ PercussiveEvent renderablePercussiveEventFromVal(const val& row, const std::stri
 // writes an edited set back over the audio they were measured against. Both
 // mirror the C ABI's validation even though they call the core directly.
 val js_extract_percussive_events(val samples, const val& sample_rate, val options) {
-  const int rate = checkedIntFromVal(sample_rate, "sampleRate");
+  const int rate = sampleRateFromVal(sample_rate);
   editing::event_model::PercussiveEventExtractorConfig config;
   config.separation = percussiveSeparationFromVal(options);
 
@@ -117,7 +117,7 @@ val js_extract_percussive_events(val samples, const val& sample_rate, val option
 }
 
 val js_render_percussive_events(val samples, const val& sample_rate, val events, val options) {
-  const int rate = checkedIntFromVal(sample_rate, "sampleRate");
+  const int rate = sampleRateFromVal(sample_rate);
   editing::event_model::PercussiveEventRenderConfig config;
   config.separation = percussiveSeparationFromVal(options);
   config.fade_ms = floatProperty(options, "fadeMs", config.fade_ms);

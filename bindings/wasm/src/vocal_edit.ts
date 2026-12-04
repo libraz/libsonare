@@ -42,6 +42,7 @@ import type {
 import type { SonareModule } from './sonare.js';
 import {
   assertAudioInput,
+  assertAudioInputShape,
   requestObject,
   requireSampleBound,
   resolveSampleBound,
@@ -636,6 +637,7 @@ export function createVocalEditSession(request: VocalCreateRequest): VocalEditSe
 export function restoreVocalEditSession(request: VocalRestoreRequest): VocalEditSession {
   return withEntry('restoreVocalEditSession', () => {
     requestObject('restoreVocalEditSession', request, 'request', true);
+    assertAudioInputShape(request.samples, request.sampleRate);
     if (!(request.state instanceof Uint8Array)) {
       throw refuseType('state must be a Uint8Array');
     }
@@ -974,12 +976,13 @@ export class VocalRenderSnapshot {
   /** Renders the requested range synchronously. */
   render(request: VocalRenderRequest): VocalRenderResult {
     const handle = this.native();
+    requestObject('vocalRender', request, 'request', true);
     const cancel = request.cancel;
     if (cancel !== undefined) {
       if (typeof cancel !== 'function') {
         throw refuseType('cancel must be a function');
       }
-      return renderUntilCancelled(this.beginRenderJob(request), cancel);
+      return renderUntilCancelled(this.startRenderJob(request), cancel);
     }
     const normalized = normalizeRequest(request, this.outputLengthSamples, this.sampleRate);
     return copyRender(
@@ -996,6 +999,13 @@ export class VocalRenderSnapshot {
 
   /** Starts an incremental render that the caller advances with {@link VocalRenderJob.next}. */
   beginRenderJob(request: VocalRenderJobRequest): VocalRenderJob {
+    this.native();
+    requestObject('vocalRenderJob', request, 'request', true);
+    return this.startRenderJob(request);
+  }
+
+  /** Starts a render job from a request whose keys the public entry has already checked. */
+  private startRenderJob(request: VocalRenderJobRequest): VocalRenderJob {
     const handle = this.native();
     const normalized = normalizeRequest(request, this.outputLengthSamples, this.sampleRate);
     return new VocalRenderJobHandle(
@@ -1019,10 +1029,11 @@ export class VocalRenderSnapshot {
     let job: VocalRenderJob;
     try {
       this.native();
+      requestObject('vocalRenderAsync', request, 'request', true);
       if (request.signal?.aborted) {
         throw codedError(ErrorCode.Cancelled, 'The render was cancelled');
       }
-      job = this.beginRenderJob(request);
+      job = this.startRenderJob(request);
     } catch (error) {
       return Promise.reject(error);
     }

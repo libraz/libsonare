@@ -19,7 +19,7 @@
 // ============================================================================
 
 val js_lufs(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   metering::LufsResult result = metering::lufs(audio);
   val out = val::object();
@@ -33,13 +33,13 @@ val js_lufs(val samples, const val& sample_rate_val) {
 }
 
 val js_momentary_lufs(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   return vectorToFloat32Array(metering::momentary_lufs(audio));
 }
 
 val js_short_term_lufs(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   return vectorToFloat32Array(metering::short_term_lufs(audio));
 }
@@ -50,7 +50,7 @@ val js_short_term_lufs(val samples, const val& sample_rate_val) {
 // { integratedLufs, momentaryLufs, shortTermLufs, loudnessRange }.
 val js_lufs_interleaved(val samples, const val& channels_val, const val& sample_rate_val) {
   const int channels = checkedIntFromVal(channels_val, "channels");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   // Derive the per-channel frame count from the interleaved buffer length so the
   // JS/Python facades share one (samples, channels, sampleRate) signature. The
   // shared helper validates the buffer and rejects a length that is not a whole
@@ -77,7 +77,7 @@ val js_lufs_interleaved(val samples, const val& channels_val, const val& sample_
 // one. Returns { momentary, shortTerm }.
 val js_lufs_series_interleaved(val samples, const val& channels_val, const val& sample_rate_val) {
   const int channels = checkedIntFromVal(channels_val, "channels");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   size_t frames = 0;
   std::vector<float> data =
       loadValidatedInterleaved("samples", samples, channels, sample_rate, &frames);
@@ -94,7 +94,7 @@ val js_lufs_series_interleaved(val samples, const val& channels_val, const val& 
 // EBU R128 / Tech 3342 Loudness Range (LRA) in LU for a mono buffer. Mirrors
 // the C ABI sonare_ebur128_loudness_range_lu.
 float js_ebur128_loudness_range_lu(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   return metering::ebur128_loudness_range_lu(audio);
 }
@@ -104,13 +104,13 @@ float js_ebur128_loudness_range_lu(val samples, const val& sample_rate_val) {
 // ============================================================================
 
 float js_metering_peak_db(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   return metering::peak_db(audio);
 }
 
 float js_metering_rms_db(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   return metering::rms_db(audio);
 }
@@ -118,7 +118,7 @@ float js_metering_rms_db(val samples, const val& sample_rate_val) {
 float js_metering_silence_ratio(val samples, const val& sample_rate_val,
                                 const val& threshold_db_val, const val& frame_length_val,
                                 const val& hop_length_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const float threshold_db = checkedFloatFromVal(threshold_db_val, "thresholdDb");
   const int frame_length = checkedIntFromVal(frame_length_val, "frameLength");
   const int hop_length = checkedIntFromVal(hop_length_val, "hopLength");
@@ -127,14 +127,14 @@ float js_metering_silence_ratio(val samples, const val& sample_rate_val,
 }
 
 float js_metering_crest_factor_db(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   return metering::crest_factor_db(audio);
 }
 
 float js_metering_crest_factor_db_stereo(val left_samples, val right_samples,
                                          const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   validateWasmFloat32ArrayPair(left_samples, "left", right_samples, "right", true);
   std::vector<float> left = float32ArrayToVector(left_samples, "left");
   std::vector<float> right = float32ArrayToVector(right_samples, "right");
@@ -149,14 +149,14 @@ float js_metering_crest_factor_db_stereo(val left_samples, val right_samples,
 }
 
 float js_metering_dc_offset(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   return metering::dc_offset(audio);
 }
 
 float js_metering_true_peak_db(val samples, const val& sample_rate_val,
                                const val& oversample_factor_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int oversample_factor = checkedIntFromVal(oversample_factor_val, "oversampleFactor");
   if (oversample_factor != 0) {
     sonare::util::check::one_of(oversample_factor, std::array<int, 5>{1, 2, 4, 8, 16},
@@ -169,7 +169,7 @@ float js_metering_true_peak_db(val samples, const val& sample_rate_val,
 
 val js_metering_detect_clipping(val samples, const val& sample_rate_val, const val& threshold_val,
                                 const val& min_region_samples_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   // Absent is the C ABI's NaN, the library's clip level; a written NaN is refused.
   const float threshold_db =
       optionalDomainValue<float>(threshold_val, "thresholdDb", metering::kClippingThresholdDbDomain)
@@ -202,7 +202,7 @@ val js_metering_detect_clipping(val samples, const val& sample_rate_val, const v
 val js_metering_dynamic_range(val samples, const val& sample_rate_val, const val& window_sec_val,
                               const val& hop_sec_val, const val& low_percentile_val,
                               const val& high_percentile_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const float window_sec = checkedFloatFromVal(window_sec_val, "windowSec");
   const float hop_sec = checkedFloatFromVal(hop_sec_val, "hopSec");
   const float low_percentile = checkedFloatFromVal(low_percentile_val, "lowPercentile");
@@ -268,7 +268,7 @@ val phaseScopeToVal(const metering::PhaseScopeResult& result) {
 }  // namespace
 
 float js_metering_stereo_correlation(val left, val right, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> l;
   std::vector<float> r;
   ensureStereoPair("left", "right", left, right, sample_rate, &l, &r);
@@ -276,7 +276,7 @@ float js_metering_stereo_correlation(val left, val right, const val& sample_rate
 }
 
 float js_metering_stereo_width(val left, val right, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> l;
   std::vector<float> r;
   ensureStereoPair("left", "right", left, right, sample_rate, &l, &r);
@@ -287,7 +287,7 @@ float js_metering_stereo_width(val left, val right, const val& sample_rate_val) 
 // per input sample). Mirrors the C ABI sonare_metering_vectorscope.
 val js_metering_vectorscope(val left, val right, const val& sample_rate_val,
                             const val& max_points_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::size_t max_points =
       static_cast<std::size_t>(checkedUintFromVal(max_points_val, "maxPoints"));
   std::vector<float> l;
@@ -312,7 +312,7 @@ val js_metering_vectorscope(val left, val right, const val& sample_rate_val,
 // signal. Mirrors the C ABI sonare_metering_phase_scope.
 val js_metering_phase_scope(val left, val right, const val& sample_rate_val,
                             const val& max_points_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::size_t max_points =
       static_cast<std::size_t>(checkedUintFromVal(max_points_val, "maxPoints"));
   std::vector<float> l;
@@ -327,18 +327,20 @@ val js_metering_phase_scope(val left, val right, const val& sample_rate_val,
 void readSpectrumOptions(val options, metering::SpectrumConfig* cfg) {
   namespace check = sonare::util::check;
   if (hasProperty(options, "nFft")) {
-    const int n = checkedIntFromVal(options["nFft"], "nFft");
-    if (n != 0) check::power_of_two_within(n, sonare_c_detail::kSpectrumNFftDomain, "nFft");
-    if (n > 0) cfg->n_fft = n;
+    const val n_fft = options["nFft"];
+    if (!(n_fft.isNumber() && n_fft.as<double>() == 0.0)) {
+      cfg->n_fft = formedIntFromVal(n_fft, "nFft", sonare_c_detail::kSpectrumNFftDomain,
+                                    IntegerForm::PowerOfTwo);
+    }
   }
   cfg->apply_octave_smoothing =
       boolProperty(options, "applyOctaveSmoothing", cfg->apply_octave_smoothing);
   if (hasProperty(options, "octaveFraction")) {
-    const int f = checkedIntFromVal(options["octaveFraction"], "octaveFraction");
-    if (f != 0) {
-      check::integer_within(f, sonare_c_detail::kSpectrumOctaveFractionDomain, "octaveFraction");
+    const val fraction = options["octaveFraction"];
+    if (!(fraction.isNumber() && fraction.as<double>() == 0.0)) {
+      cfg->octave_fraction = domainNumberFromVal<int>(
+          fraction, "octaveFraction", sonare_c_detail::kSpectrumOctaveFractionDomain);
     }
-    if (f > 0) cfg->octave_fraction = f;
   }
   if (hasProperty(options, "dbRef")) {
     const float db_ref = domainFloatFromVal(options["dbRef"], "dbRef");
@@ -353,7 +355,7 @@ void readSpectrumOptions(val options, metering::SpectrumConfig* cfg) {
 }
 
 val js_metering_spectrum(val samples, const val& sample_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   metering::SpectrumConfig cfg;
   if (!options.isUndefined() && !options.isNull()) {
@@ -376,7 +378,7 @@ val js_metering_spectrum(val samples, const val& sample_rate_val, val options) {
 // sonare_metering_spectrum_frame.
 val js_metering_spectrum_frame(val samples, const val& sample_rate_val, double frame_offset_arg,
                                val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   // Declared double and checked here rather than taken as a size_t: embind
   // converts a positional size_t by a JS numeric rule that WRAPS, and the core's
   // clamp only catches an offset past the end. A wrap lands INSIDE the buffer --

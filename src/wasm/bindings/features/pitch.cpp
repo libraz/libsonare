@@ -37,7 +37,7 @@ template <typename PitchFn>
 val run_pitch_track(const char* name, val samples, const val& sample_rate_val,
                     const val& frame_length_val, const val& hop_length_val, const val& fmin_val,
                     const val& fmax_val, const val& threshold_val, bool fill_na, PitchFn pitch) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int frame_length =
       domainNumberFromVal<int>(frame_length_val, "frameLength", kPitchCountDomain);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kPitchCountDomain);
@@ -148,7 +148,7 @@ float js_pitch_tuning(val frequencies, const val& resolution_val, const val& bin
 float js_estimate_tuning(val samples, const val& sample_rate_val, const val& n_fft_val,
                          const val& hop_length_val, const val& resolution_val,
                          const val& bins_per_octave_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const int bins_per_octave =
@@ -187,7 +187,7 @@ float js_reference_hz_to_tuning(const val& hz_val, const val& a4_val) {
 val js_piptrack(val samples, const val& sample_rate_val, const val& n_fft_val,
                 const val& hop_length_val, const val& fmin_val, const val& fmax_val,
                 const val& threshold_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const float fmin = checkedFloatFromVal(fmin_val, "fminHz");

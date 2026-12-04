@@ -9,8 +9,11 @@
  * - both forms return the same result for non-default values, and for the
  *   required arguments alone (so the two forms share their defaults);
  * - every optional field the row passes moves the positional result when it is
- *   omitted (the control that makes a dropped field visible in the equality);
- * - an invalid value is refused with the same error name and message by both.
+ *   omitted, and the call without it still succeeds (the control that makes a
+ *   dropped field visible in the equality);
+ * - a function-specific invalid value is refused with the same error name and
+ *   message by both, and so is the shared invalid sample rate;
+ * - a progress callback receives the same sequence of calls in both forms.
  *
  * The inventory is read from the sources, so an overload with no row fails.
  */
@@ -24,6 +27,10 @@ import * as sonare from '../../src/index';
 await sonare.init();
 
 export const SR = 22050;
+/** An empty buffer, the invalid input of a function with no option to probe. */
+export const EMPTY = new Float32Array(0);
+/** The invalid sample rate every row with a sample rate is also probed with. */
+export const INVALID_SAMPLE_RATE = { sampleRate: 0 };
 /** A sample rate no function defaults to, so passing it is observable. */
 export const ALT_SR = 32000;
 
@@ -165,7 +172,10 @@ export interface Row {
   /** Request fields (positional order for a legacy row); `?` marks optional, `...` a spread. */
   params: string;
   values: Args;
-  /** Overrides both forms must refuse with the same error. */
+  /**
+   * Overrides both forms must refuse with the same error. They name a field the
+   * function owns: the shared sample-rate refusal is probed separately.
+   */
   invalid: Args;
   /** Request field name for a positional parameter spelled differently. */
   rename?: Record<string, string>;
@@ -173,7 +183,8 @@ export interface Row {
   inert?: Record<string, string>;
   /**
    * Per-field overrides of the values the control drops the field from, for a
-   * field another passed field can mask (a floor that hides a clamp).
+   * field another passed field can mask (a floor that hides a clamp) or whose
+   * default another passed field refuses.
    */
   controlBase?: Record<string, Args>;
   /**
@@ -234,13 +245,13 @@ function requestOf(row: Row, specs: Spec[], values: Args): Args {
   return request;
 }
 
-type Outcome = { value: unknown; progressed: boolean } | { error: string };
+type Outcome = { value: unknown; progress: unknown[][] } | { error: string };
 
 /** Replace each PROGRESS slot (top level or one level into an object) with a recorder. */
-function materialize(values: Args): { values: Args; progressed: () => boolean } {
-  let calls = 0;
-  const recorder = () => {
-    calls += 1;
+function materialize(values: Args): { values: Args; progress: unknown[][] } {
+  const progress: unknown[][] = [];
+  const recorder = (...args: unknown[]) => {
+    progress.push(args);
   };
   const swap = (value: unknown): unknown => {
     if (value === PROGRESS) {
@@ -256,7 +267,7 @@ function materialize(values: Args): { values: Args; progressed: () => boolean } 
     return value;
   };
   const swapped = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, swap(v)]));
-  return { values: swapped, progressed: () => calls > 0 };
+  return { values: swapped, progress };
 }
 
 async function run(
@@ -265,7 +276,7 @@ async function run(
   values: Args,
   form: 'positional' | 'request',
 ): Promise<Outcome> {
-  const { values: live, progressed } = materialize(values);
+  const { values: live, progress } = materialize(values);
   const call = row.fn as (...args: unknown[]) => unknown;
   try {
     const request = requestOf(row, specs, live);
@@ -278,7 +289,7 @@ async function run(
     } else {
       value = await call(...positionalArgs(specs, live));
     }
-    return { value, progressed: progressed() };
+    return { value, progress };
   } catch (error) {
     return { error: `${(error as Error).name}: ${(error as Error).message}` };
   }
@@ -307,7 +318,19 @@ function fieldsOf(row: Row, specs: Spec[]): Field[] {
       fields.push({ param: spec.name });
     }
   }
-  return fields.filter((field) => !(row.inert && (field.key ?? field.param) in row.inert));
+  // A field that is the only spelling its oneOf group passes is required, and that case
+  // expects its omission to be refused.
+  const passed = new Set(fields.map((field) => field.key ?? field.param));
+  const required = new Set(
+    (row.oneOf ?? []).flatMap((group) => {
+      const given = group.fields.filter((name) => passed.has(name));
+      return given.length === 1 ? given : [];
+    }),
+  );
+  return fields.filter((field) => {
+    const label = field.key ?? field.param;
+    return !(row.inert && label in row.inert) && !required.has(label);
+  });
 }
 
 /**
@@ -457,23 +480,26 @@ export function describeRows(rows: Row[]): void {
 
     it('moves the result for every field it passes', async () => {
       const full = await run(row, specs, row.values, 'positional');
+      expect(full).not.toHaveProperty('error');
       const unmoved: string[] = [];
+      const refusedWhenOmitted: string[] = [];
       for (const field of fieldsOf(row, specs)) {
         const label = field.key ?? field.param;
         const masked = { ...row.values, ...row.controlBase?.[label] };
         const reference = row.controlBase?.[label]
           ? await run(row, specs, masked, 'positional')
           : full;
-        if (
-          isDeepStrictEqual(
-            await run(row, specs, without(row, masked, field), 'positional'),
-            reference,
-          )
-        ) {
+        // A refused reference or omission would compare unequal without carrying the field.
+        expect(reference, `${label} control base`).not.toHaveProperty('error');
+        const omitted = await run(row, specs, without(row, masked, field), 'positional');
+        if ('error' in omitted) {
+          refusedWhenOmitted.push(label);
+        } else if (isDeepStrictEqual(omitted, reference)) {
           unmoved.push(label);
         }
       }
       expect(unmoved.join(', ')).toBe('');
+      expect(refusedWhenOmitted.join(', ')).toBe('');
     });
 
     it(
@@ -481,11 +507,21 @@ export function describeRows(rows: Row[]): void {
         ? 'refuses an invalid value identically in both forms'
         : 'refuses an invalid value',
       async () => {
-        const bad = { ...row.values, ...row.invalid };
+        expect(Object.keys(row.invalid)).not.toEqual(Object.keys(INVALID_SAMPLE_RATE));
+        const bad = withFields(specs, row.values, row.invalid);
         const positional = await run(row, specs, bad, 'positional');
         expect(positional).toHaveProperty('error');
         expect(await run(row, specs, bad, 'request')).toEqual(positional);
       },
     );
+
+    if (hasPositional && specs.some((spec) => !spec.spread && spec.name === 'sampleRate')) {
+      it('treats the shared invalid sample rate identically in both forms', async () => {
+        const bad = withFields(specs, row.values, INVALID_SAMPLE_RATE);
+        expect(await run(row, specs, bad, 'request')).toEqual(
+          await run(row, specs, bad, 'positional'),
+        );
+      });
+    }
   });
 }

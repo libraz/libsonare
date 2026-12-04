@@ -73,7 +73,7 @@ val makeDynamicsResult(const std::vector<float>& samples, int latency_samples) {
 }  // namespace
 
 val js_mastering_dynamics_compressor(val samples, const val& sample_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> data = float32ArrayToVector(samples, "samples");
   validate_offline_audio_input("samples", data.data(), data.size(), sample_rate);
   mastering::dynamics::CompressorConfig cfg;
@@ -120,7 +120,7 @@ val js_mastering_dynamics_compressor(val samples, const val& sample_rate_val, va
 }
 
 val js_mastering_dynamics_gate(val samples, const val& sample_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> data = float32ArrayToVector(samples, "samples");
   validate_offline_audio_input("samples", data.data(), data.size(), sample_rate);
   mastering::dynamics::GateConfig cfg;
@@ -154,7 +154,7 @@ val js_mastering_dynamics_gate(val samples, const val& sample_rate_val, val opti
 }
 
 val js_mastering_dynamics_transient_shaper(val samples, const val& sample_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> data = float32ArrayToVector(samples, "samples");
   validate_offline_audio_input("samples", data.data(), data.size(), sample_rate);
   mastering::dynamics::TransientShaperConfig cfg;

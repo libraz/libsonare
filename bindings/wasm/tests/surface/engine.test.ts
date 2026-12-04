@@ -832,7 +832,7 @@ describe('capture', () => {
         TypeError,
       );
       expect(() => engine.configureCapture({ capacityFrames: 128, numChannels: 0 })).toThrow(
-        /numChannels must be an integer in \[1, 2147483647\]/,
+        /numChannels must be an integer in \[1, 64\]/,
       );
       expect(() =>
         engine.configureCapture({ capacityFrames: 128, bufferFrames: 1 } as never),

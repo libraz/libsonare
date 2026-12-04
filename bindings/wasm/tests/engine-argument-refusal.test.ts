@@ -321,6 +321,19 @@ describe('setMarkers refuses a marker id outside the uint32 ids from 1', () => {
       );
     });
   });
+
+  it('names the later duplicate in a large marker list and accepts the list without it', () => {
+    withEngine((engine) => {
+      const count = 50000;
+      const markers = Array.from({ length: count }, (_, i) => ({ id: i + 1, ppq: i }));
+      expect(() => engine.setMarkers([...markers, { id: count, ppq: count }])).toThrow(
+        new RangeError(
+          `RealtimeEngine.setMarkers: markers[${count}].id must be unique across markers`,
+        ),
+      );
+      expect(engine.setMarkers(markers)).toHaveLength(count);
+    });
+  });
 });
 
 // RED WHEN: a patch with no caller path refuses its routing count without naming the field, or

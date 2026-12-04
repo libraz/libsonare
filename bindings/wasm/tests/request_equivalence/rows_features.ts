@@ -5,6 +5,7 @@ import {
   ALT_SR,
   CHROMA,
   CQT,
+  EMPTY,
   ENV,
   LONG,
   LONG8,
@@ -41,7 +42,7 @@ export const ROWS: Row[] = [
       phase: 0.5,
       amplitude: 0.3,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { durationSec: Number.NaN },
     defaults: { sampleRate: 22050 },
   },
   {
@@ -50,7 +51,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'fminHz? fmaxHz? sampleRate? durationSec? linear?',
     values: { fminHz: 200, fmaxHz: 2000, sampleRate: ALT_SR, durationSec: 0.2, linear: true },
-    invalid: { sampleRate: 0 },
+    invalid: { durationSec: Number.NaN },
     defaults: { sampleRate: 22050 },
   },
   {
@@ -65,7 +66,7 @@ export const ROWS: Row[] = [
       frequencyHz: 2000,
       clickDurationSec: 0.05,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { frequencyHz: Number.NaN },
     defaults: { sampleRate: 22050 },
     oneOf: [{ fields: ['times'], error: 'TypeError: clicks: times must be a Float32Array' }],
   },
@@ -253,7 +254,8 @@ export const ROWS: Row[] = [
     },
     invalid: { winLength: 0 },
     defaults: { sampleRate: 22050 },
-    controlBase: { norm: { mode: undefined } },
+    // An uncentred default window is longer than the envelope, so the control centres it.
+    controlBase: { norm: { mode: undefined }, winLength: { center: undefined } },
     inert: {
       sampleRate: 'the lag axis is in frames',
       hopLength: 'the lag axis is in frames',
@@ -381,7 +383,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'channels sampleRate',
     values: { channels: [SIG, SIG2], sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { channels: [EMPTY, EMPTY] },
   },
   {
     name: 'lufsSeriesMultichannel',
@@ -389,7 +391,7 @@ export const ROWS: Row[] = [
     form: 'requestOnly',
     params: 'channels sampleRate',
     values: { channels: [SIG, SIG2], sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { channels: [EMPTY, EMPTY] },
   },
   {
     name: 'ebur128LoudnessRangeLu',
@@ -397,7 +399,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: LONG, sampleRate: ALT_SR },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'nnlsChroma',
@@ -409,7 +411,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { hopLength: 1024, enableStftBlend: false },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'cqt',
@@ -515,7 +517,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: LONG8, sampleRate: ALT_SR, options: { hopLength: 1024, minSectionSec: 1 } },
-    invalid: { sampleRate: 0 },
+    invalid: { hopLength: -1 },
   },
   {
     name: 'analyzeMelody',
@@ -523,7 +525,7 @@ export const ROWS: Row[] = [
     form: 'sampleOptions',
     params: 'samples sampleRate ...options?',
     values: { samples: SIG, sampleRate: ALT_SR, options: { hopLength: 128, f0MinHz: 150 } },
-    invalid: { sampleRate: 0 },
+    invalid: { f0MinHz: Number.NaN },
   },
   {
     name: 'onsetStrengthMulti',
@@ -554,6 +556,8 @@ export const ROWS: Row[] = [
     },
     invalid: { winLength: 0 },
     defaults: { sampleRate: 22050 },
+    // An uncentred default window is longer than the envelope, so the control centres it.
+    controlBase: { winLength: { center: undefined } },
     inert: {
       sampleRate: 'the frequency axis is in frames',
       hopLength: 'the frequency axis is in frames',
@@ -592,7 +596,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'momentaryLufs',
@@ -603,7 +607,7 @@ export const ROWS: Row[] = [
       samples: SIG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'shortTermLufs',
@@ -614,7 +618,7 @@ export const ROWS: Row[] = [
       samples: LONG,
       sampleRate: ALT_SR,
     },
-    invalid: { sampleRate: 0 },
+    invalid: { samples: EMPTY },
   },
   {
     name: 'piptrack',
@@ -754,7 +758,7 @@ export const ROWS: Row[] = [
       sampleRate: ALT_SR,
       options: { format: 'wav', bitDepth: 24, tags: { title: 'request equivalence' } },
     },
-    invalid: { sampleRate: 0 },
+    invalid: { bitDepth: 0 },
     oneOf: [{ fields: ['format'], error: 'TypeError: encodeAudio: format is required' }],
   },
   {

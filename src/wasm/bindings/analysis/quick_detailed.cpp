@@ -4,6 +4,7 @@
 #ifdef __EMSCRIPTEN__
 
 #include "analysis/bpm_analyzer.h"
+#include "core/spectrum.h"
 #include "wasm/bindings/common/common.h"
 
 // ============================================================================
@@ -19,11 +20,10 @@ val js_analyze_bpm(val samples, const val& sample_rate, const val& bpm_min_val,
   BpmConfig config;
   if (const auto v = optionalNumber(bpm_min_val, "bpmMin")) config.bpm_min = *v;
   if (const auto v = optionalNumber(bpm_max_val, "bpmMax")) config.bpm_max = *v;
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kBpmCountDomain);
   const int max_candidates = checkedIntFromVal(max_candidates_val, "maxCandidates");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   config.n_fft = n_fft;
   config.hop_length = hop_length;
   // The analyzer clamps what these refuse; the rule is the one the C ABI applies.
@@ -59,10 +59,9 @@ val js_analyze_rhythm(val samples, const val& sample_rate, const val& bpm_min_va
   if (const auto v = optionalNumber(bpm_min_val, "bpmMin")) config.bpm_min = *v;
   if (const auto v = optionalNumber(bpm_max_val, "bpmMax")) config.bpm_max = *v;
   if (const auto v = optionalNumber(start_bpm_val, "startBpm")) config.start_bpm = *v;
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kBpmCountDomain);
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   config.n_fft = n_fft;
   config.hop_length = hop_length;
   validate_rhythm_config(config);
@@ -94,8 +93,7 @@ val js_analyze_dynamics(val samples, const val& sample_rate, const val& window_s
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kDynamicsHopDomain);
   const float compression_threshold = domainNumberFromVal<float>(
       compression_threshold_val, "compressionThresholdDb", kDynamicsCompressionThresholdDomain);
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   DynamicsConfig config;
   config.window_sec = window_sec;
   config.hop_length = hop_length;
@@ -121,14 +119,13 @@ val js_analyze_dynamics(val samples, const val& sample_rate, const val& window_s
 val js_analyze_timbre(val samples, const val& sample_rate, const val& n_fft_val,
                       const val& hop_length_val, const val& n_mels_val, const val& n_mfcc_val,
                       const val& window_sec_val) {
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kTimbreCountDomain);
   const int n_mels = domainNumberFromVal<int>(n_mels_val, "nMels", kTimbreCountDomain);
   const int n_mfcc = domainNumberFromVal<int>(n_mfcc_val, "nMfcc", kTimbreCountDomain);
   const float window_sec =
       domainNumberFromVal<float>(window_sec_val, "windowSec", kTimbreWindowSecDomain);
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   TimbreConfig config;
   config.n_fft = n_fft;
   config.hop_length = hop_length;
@@ -166,7 +163,7 @@ val js_analyze_timbre(val samples, const val& sample_rate, const val& n_fft_val,
 }
 
 val js_detect_key_candidates_default(val samples, const val& sample_rate) {
-  const int rate = checkedIntFromVal(sample_rate, "sampleRate");
+  const int rate = sampleRateFromVal(sample_rate);
   std::vector<float> data = float32ArrayToVector(samples, "samples");
   const auto candidates = quick::detect_key_candidates(data.data(), data.size(), rate, KeyConfig{});
   val out = val::array();

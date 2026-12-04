@@ -47,8 +47,8 @@ void checkPunchWindow(int64_t start, int64_t end, bool enabled, const char* star
 
 }  // namespace
 
-void RealtimeEngineWasm::setCaptureBuffer(const val& num_channels_val,
-                                          const val& capacity_frames_val) {
+void RealtimeEngineWasm::checkCaptureBuffer(const val& num_channels_val,
+                                            const val& capacity_frames_val) const {
   const int num_channels = checkedIntFromVal(num_channels_val, "numChannels");
   const int capacity_frames = checkedIntFromVal(capacity_frames_val, "capacityFrames");
   sonare::util::check::integer_within(num_channels, sonare_c_detail::kEngineCaptureChannelsDomain,
@@ -57,6 +57,13 @@ void RealtimeEngineWasm::setCaptureBuffer(const val& num_channels_val,
       capacity_frames, sonare_c_detail::kEngineCaptureCapacityFramesDomain, "capacityFrames");
   sonare_c_detail::check_capture_samples_fit(num_channels, capacity_frames, "numChannels",
                                              "capacityFrames");
+}
+
+void RealtimeEngineWasm::setCaptureBuffer(const val& num_channels_val,
+                                          const val& capacity_frames_val) {
+  checkCaptureBuffer(num_channels_val, capacity_frames_val);
+  const int num_channels = checkedIntFromVal(num_channels_val, "numChannels");
+  const int capacity_frames = checkedIntFromVal(capacity_frames_val, "capacityFrames");
   allocatePlanes(capture_storage_, capture_ptrs_, num_channels, capacity_frames);
   engine_.set_capture_segment(
       {capture_ptrs_.data(), num_channels, static_cast<int64_t>(capacity_frames)});
@@ -119,7 +126,8 @@ val RealtimeEngineWasm::capturedAudio() const {
 }
 
 void registerRealtimeEngineCapture(class_<RealtimeEngineWasm>& cls) {
-  cls.function("setCaptureBuffer", &RealtimeEngineWasm::setCaptureBuffer)
+  cls.function("checkCaptureBuffer", &RealtimeEngineWasm::checkCaptureBuffer)
+      .function("setCaptureBuffer", &RealtimeEngineWasm::setCaptureBuffer)
       .function("armCapture", &RealtimeEngineWasm::armCapture)
       .function("setCapturePunch", &RealtimeEngineWasm::setCapturePunch)
       .function("setCaptureSource", &RealtimeEngineWasm::setCaptureSource)

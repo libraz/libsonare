@@ -590,6 +590,7 @@ export class Mixer {
    * @throws If the id is already taken; RangeError if `truePeakOversample` is not 4 or 8 (omit for the default)
    */
   addStrip(id: string, metering: StripMeteringOptions = {}): number {
+    assertString(id, 'id');
     assertStripMetering(metering);
     this.mixer.addStrip(id, metering);
     return this.mixer.stripById(id);
@@ -601,11 +602,13 @@ export class Mixer {
    * dirty; call {@link compile} (or {@link processStereo}) to rebuild.
    */
   addBus(id: string, role?: MixBusRole): void {
+    assertString(id, 'id');
     this.mixer.addBus(id, requireToken(role, 'role', MIX_BUS_ROLES, 'aux'));
   }
 
   /** Remove a bus by id. Marks the routing graph dirty. */
   removeBus(id: string): void {
+    assertString(id, 'id');
     this.mixer.removeBus(id);
   }
 
@@ -622,6 +625,8 @@ export class Mixer {
    * leaves the topology unchanged.
    */
   setOutputBus(sourceId: string, busId: string): void {
+    assertString(sourceId, 'sourceId');
+    assertString(busId, 'busId');
     this.mixer.setOutputBus(sourceId, busId);
   }
 
@@ -635,21 +640,25 @@ export class Mixer {
    * strip ids governed by the group (may be empty).
    */
   addVcaGroup(id: string, gainDb = 0.0, members: string[] = []): void {
+    assertString(id, 'id');
     this.mixer.addVcaGroup(id, gainDb, members);
   }
 
   /** Set an existing VCA group's gain in dB. */
   setVcaGroupGainDb(id: string, gainDb: number): void {
+    assertString(id, 'id');
     this.mixer.setVcaGroupGainDb(id, gainDb);
   }
 
   /** Replace an existing VCA group's strip membership. */
   setVcaGroupMembers(id: string, members: string[]): void {
+    assertString(id, 'id');
     this.mixer.setVcaGroupMembers(id, members);
   }
 
   /** Remove a VCA group by id. */
   removeVcaGroup(id: string): void {
+    assertString(id, 'id');
     this.mixer.removeVcaGroup(id);
   }
 
@@ -863,6 +872,7 @@ export class Mixer {
 
   /** Read the post-insert meter for a compiled bus, including master. */
   busMeter(busId: string): MixMeterSnapshot {
+    assertString(busId, 'busId');
     return mixMeterSnapshotFromNative(this.mixer.busMeter(busId));
   }
 
@@ -918,6 +928,7 @@ export class Mixer {
    * @param busId - Bus id, as passed to {@link addBus} or declared in scene JSON
    */
   busNonFiniteDiscardCount(busId: string): number {
+    assertString(busId, 'busId');
     return this.mixer.busNonFiniteDiscardCount(busId);
   }
 

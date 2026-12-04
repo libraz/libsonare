@@ -91,3 +91,55 @@ describe('configureCapture applies the record offset and the punch window togeth
     }
   });
 });
+
+describe('configureCapture bounds the capture buffer before allocating it', () => {
+  it('refuses a channel count, a frame count or their product past its ceiling', () => {
+    const engine = new RealtimeEngine({ sampleRate: 48000, maxBlockSize: 128 });
+    const prefix = 'RealtimeEngine.configureCapture: ';
+    try {
+      expect(() => engine.configureCapture({ numChannels: 65, capacityFrames: 128 })).toThrow(
+        new RangeError(`${prefix}numChannels must be an integer in [1, 64]`),
+      );
+      expect(() => engine.configureCapture({ capacityFrames: 500000001 })).toThrow(
+        new RangeError(`${prefix}capacityFrames must be an integer in [1, 500000000]`),
+      );
+      expect(() => engine.configureCapture({ numChannels: 2, capacityFrames: 250000001 })).toThrow(
+        new RangeError(
+          `${prefix}numChannels times capacityFrames must be at most 500000000 samples`,
+        ),
+      );
+      expect(() => engine.configureCapture({ numChannels: 1, capacityFrames: 128 })).not.toThrow();
+    } finally {
+      engine.destroy();
+    }
+  });
+});
+
+describe('configureCapture applies a setup whole or not at all', () => {
+  it('leaves the record offset, punch and source unchanged when the buffer is refused', () => {
+    const engine = new RealtimeEngine({ sampleRate: 48000, maxBlockSize: 128 });
+    try {
+      engine.configureCapture({ capacityFrames: 128, recordOffsetSamples: 7 });
+      const before = engine.captureStatus();
+      for (const buffer of [
+        { numChannels: 65, capacityFrames: 128 },
+        { numChannels: 2, capacityFrames: 250000001 },
+      ]) {
+        expect(() =>
+          engine.configureCapture({
+            ...buffer,
+            source: 'input',
+            recordOffsetSamples: 480,
+            punch: { startSample: 0, endSample: 1000 },
+          }),
+        ).toThrow(RangeError);
+        expect(engine.captureStatus()).toEqual(before);
+      }
+      expect(before.recordOffsetSamples).toBe(7);
+      expect(before.punchEnabled).toBe(false);
+      expect(before.source).toBe('output');
+    } finally {
+      engine.destroy();
+    }
+  });
+});

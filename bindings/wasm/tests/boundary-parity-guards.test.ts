@@ -7,6 +7,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  biquadFilter,
   init,
   masterAudio,
   masterAudioStereo,
@@ -15,6 +16,7 @@ import {
   RealtimeEngine,
   realtimeVoiceChangerRender,
   remix,
+  restoreVocalEditSession,
 } from '../src/index';
 
 const SR = 22050;
@@ -67,6 +69,19 @@ describe('phaseVocoder speedRatio guard matches the C ABI (no upper cap)', () =>
     expect(() =>
       phaseVocoder({ samples: sine(), sampleRate: SR, speedRatio: Number.POSITIVE_INFINITY }),
     ).toThrow(/phaseVocoder: speedRatio must be finite/);
+  });
+  it('refuses a slow speedRatio whose output passes the offline limit before stretching', () => {
+    const call = () => phaseVocoder({ samples: sine(4096), sampleRate: SR, speedRatio: 1e-6 });
+    expect(call).toThrow(RangeError);
+    expect(call).toThrow(
+      /^phaseVocoder: speedRatio must keep the output inside the offline buffer limit$/,
+    );
+  });
+  it('keeps the output at ceil(length / speedRatio) samples', () => {
+    expect(phaseVocoder({ samples: sine(4097), sampleRate: SR, speedRatio: 0.5 })).toHaveLength(
+      8194,
+    );
+    expect(phaseVocoder({ samples: sine(4097), sampleRate: SR, speedRatio: 3 })).toHaveLength(1366);
   });
 });
 
@@ -281,5 +296,27 @@ describe('setClipPagePrefetchFrames rejects a value the int64 cast cannot take',
     const engine = new RealtimeEngine({ sampleRate: 48000, maxBlockSize: 128 });
     engine.setClipPagePrefetchFrames(4096);
     expect(engine.clipPagePrefetchFrames).toBe(4096);
+  });
+});
+
+describe('a wrong-typed entry field is refused before the audio-domain check', () => {
+  const empty = new Float32Array(0);
+  const cases: Array<[string, () => unknown]> = [
+    [
+      'biquadFilter',
+      () => biquadFilter({ samples: empty, sampleRate: SR, type: 7 as never, cutoffHz: 100 }),
+    ],
+    [
+      'phaseVocoder',
+      () => phaseVocoder({ samples: empty, sampleRate: SR, speedRatio: 'x' as never }),
+    ],
+    [
+      'restoreVocalEditSession',
+      () => restoreVocalEditSession({ samples: empty, sampleRate: SR, state: 5 as never }),
+    ],
+  ];
+  it.each(cases)('%s reports the wrong-typed field, not the empty samples', (_entry, call) => {
+    expect(call).toThrow(TypeError);
+    expect(call).not.toThrow(/samples must be a non-empty buffer/);
   });
 });

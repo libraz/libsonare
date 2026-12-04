@@ -283,12 +283,34 @@ describe('feature entry points share one nFft rule', () => {
     expect(() => featureEntryPoints[name]({})).not.toThrow();
   });
 
-  it.each(entryPointNames)('%s reports a fractional nFft as a RangeError, as Node does', (name) => {
-    // The same class the odd-nFft case below gets: both are numbers outside the
-    // domain, and reporting one as a TypeError said the value had the wrong kind.
-    expect(() => featureEntryPoints[name]({ nFft: 2048.9 })).toThrow(RangeError);
-    expect(() => featureEntryPoints[name]({ nFft: 2048.9 })).toThrow(/nFft must be an integer/);
-  });
+  const forwardEntryPointNames = [
+    'stft',
+    'melSpectrogram',
+    'mfcc',
+    'chroma',
+    'onsetStrength',
+    'onsetStrengthMulti',
+  ];
+  const inverseEntryPointNames = ['melToAudio', 'griffinLim', 'mfccToAudio'];
+
+  it.each(forwardEntryPointNames)(
+    '%s states the even STFT domain for a fractional nFft',
+    (name) => {
+      expect(() => featureEntryPoints[name]({ nFft: 2048.9 })).toThrow(
+        new RangeError(`${name}: nFft must be an even integer in [2, 524288]`),
+      );
+    },
+  );
+
+  it.each(inverseEntryPointNames)(
+    '%s reports a fractional nFft as a RangeError, as Node does',
+    (name) => {
+      // The same class the odd-nFft case below gets: both are numbers outside the
+      // domain, and reporting one as a TypeError said the value had the wrong kind.
+      expect(() => featureEntryPoints[name]({ nFft: 2048.9 })).toThrow(RangeError);
+      expect(() => featureEntryPoints[name]({ nFft: 2048.9 })).toThrow(/nFft must be an integer/);
+    },
+  );
 
   it.each(entryPointNames)('%s reports a fractional hopLength as a RangeError', (name) => {
     expect(() => featureEntryPoints[name]({ hopLength: 512.5 })).toThrow(RangeError);

@@ -12,6 +12,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  Audio,
   dbToAmplitude,
   detectChords,
   ErrorCode,
@@ -38,6 +39,7 @@ import {
   midiToHz,
   mixingScenePreset,
   mixStereo,
+  Project,
   RealtimeEngine,
   realtimeVoiceChangerRender,
   renderPlayback,
@@ -329,6 +331,23 @@ describe('argument refusal classes shared with the Node surface', () => {
     refused(
       () => masteringRepairDereverbConfigForRoom({ estimate: {}, bogus: 1 } as never),
       'bogus',
+    );
+  });
+
+  it('refuses a wrong-typed string or bytes argument as a TypeError naming it', () => {
+    const refusedAs = (call: () => unknown, text: string) => {
+      const error = thrown(call);
+      expect(error).toBeInstanceOf(TypeError);
+      expect((error as Error).message).toContain(text);
+    };
+    refusedAs(() => Project.fromJson(42 as never), 'document must be a string');
+    refusedAs(() => Project.fromJsonWithDiagnostics(42 as never), 'document must be a string');
+    using mixer = new Mixer({ sampleRate: 48000, maxBlockSize: 256 });
+    refusedAs(() => mixer.addStrip(42 as never), 'id must be a string');
+    refusedAs(() => mixer.addBus(42 as never), 'id must be a string');
+    refusedAs(
+      () => Audio.fromMemory(new DataView(new ArrayBuffer(16)) as never),
+      'data must be a Uint8Array',
     );
   });
 });

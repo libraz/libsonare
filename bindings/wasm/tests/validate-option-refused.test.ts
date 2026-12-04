@@ -200,7 +200,7 @@ const ROSTER: Record<string, keyof typeof RECIPES> = {
   onsetStrength: 'mono',
   onsetStrengthMulti: 'mono',
   percussive: 'mono',
-  phaseVocoder: 'mono',
+  phaseVocoder: 'phaseVocoder',
   piptrack: 'mono',
   pitchCorrectTimevarying: 'mono',
   pitchCorrectToMidi: 'mono',

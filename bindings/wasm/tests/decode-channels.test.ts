@@ -142,6 +142,15 @@ describe('downmix', () => {
     expect(() => downmix(stereo, 'mono', { includeLfe: 'yes' as never })).toThrow(TypeError);
   });
 
+  it('refuses an option key it does not declare instead of ignoring it', () => {
+    const surround = Array.from({ length: 6 }, () => plane(0.1));
+    const call = () => downmix(surround, 'stereo', { includeLFE: true } as never);
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow(
+      new TypeError('downmix: unknown key includeLFE (expected includeLfe, normalize)'),
+    );
+  });
+
   it('copies on an identical layout and folds an unmodelled count by mean', () => {
     const stereo = [plane(0.25), plane(-0.5)];
     expect(downmix(stereo, 'stereo').map((p) => Array.from(p))).toEqual(

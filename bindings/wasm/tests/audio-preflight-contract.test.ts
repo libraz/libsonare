@@ -677,3 +677,43 @@ describe('wrong-typed arguments are TypeErrors that name the argument', () => {
     }
   });
 });
+
+describe('a wrong-typed or missing field is a TypeError before the audio-domain RangeError', () => {
+  beforeAll(async () => {
+    await sonare.init();
+  });
+
+  const empty = new Float32Array(0);
+
+  it.each([
+    ['biquadFilter', () => sonare.biquadFilter({ samples: empty, sampleRate: SR } as never)],
+    [
+      'biquadFilter',
+      () =>
+        sonare.biquadFilter({
+          samples: empty,
+          sampleRate: SR,
+          type: 'lowPass',
+          zeroPhase: 'yes',
+        } as never),
+    ],
+    [
+      'biquadFilter',
+      () => sonare.biquadFilter({ samples: empty, sampleRate: SR, type: 5 } as never),
+    ],
+    ['phaseVocoder', () => sonare.phaseVocoder({ samples: empty, sampleRate: SR } as never)],
+    ['phaseVocoder', () => sonare.phaseVocoder(empty, SR, { speedRatio: 'fast' } as never)],
+    [
+      'restoreVocalEditSession',
+      () => sonare.restoreVocalEditSession({ samples: empty, sampleRate: SR, state: 'x' } as never),
+    ],
+  ])('%s', (_name, call) => {
+    expect(call).toThrow(TypeError);
+  });
+
+  it('empty samples with every other field well-typed is still the RangeError', () => {
+    expect(() =>
+      sonare.biquadFilter({ samples: empty, sampleRate: SR, type: 'lowPass', cutoffHz: 1000 }),
+    ).toThrow(new RangeError('biquadFilter: samples must be a non-empty buffer'));
+  });
+});

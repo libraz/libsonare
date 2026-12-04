@@ -2722,8 +2722,10 @@ export class RealtimeEngine {
     if (resize && current !== undefined && native.captureStatus().armed) {
       throw invalidState('the capture buffer cannot be resized while armed');
     }
-    // The one step the engine can still refuse, applied whole or not at all, so a refused
-    // setup leaves the engine as it was.
+    // Every refusal comes before the first write, so a refused setup leaves the engine as it was.
+    if (resize) {
+      native.checkCaptureBuffer(numChannels, options.capacityFrames);
+    }
     withRespelled(punch?.respelled ?? {}, () =>
       native.setCaptureTiming(offset, punch?.start ?? 0, punch?.end ?? 0, punch !== undefined),
     );

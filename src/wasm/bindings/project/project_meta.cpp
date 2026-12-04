@@ -86,6 +86,9 @@ void refuseUnknownAnnotationKeys(const val& row, const char* array_subject, size
 void ProjectWasm::annotateKeys(val keys) {
   std::vector<SonareProjectKeySegment> segments;
   if (!keys.isUndefined() && !keys.isNull()) {
+    if (!val::global("Array").call<bool>("isArray", keys)) {
+      throw WasmTypeError("keys must be an array");
+    }
     const size_t count = wasmArrayLength(keys, "keys");
     segments.reserve(count);
     for (size_t i = 0; i < count; ++i) {

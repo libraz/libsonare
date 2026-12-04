@@ -153,6 +153,7 @@ import {
   noteSegments,
   noteTargetsFromSmf,
   onsetStrengthMulti,
+  Project,
   pcen,
   perNoteControllerName,
   piptrack,
@@ -721,6 +722,42 @@ describe('a scene insert refusal reaches the caller with its document path untou
   }
 });
 
+type ProjectEnumCase = {
+  id: string;
+  document: Record<string, unknown>;
+  accepted?: boolean;
+  message?: string;
+};
+type ProjectEnumSection = { code_name: string; cases: ProjectEnumCase[] };
+
+describe('a project document enum token is refused as a document error with the corpus text', () => {
+  beforeAll(async () => {
+    await init();
+  });
+  const section = (corpus as unknown as { project_document_enum_tokens: ProjectEnumSection })
+    .project_document_enum_tokens;
+  for (const testCase of section.cases) {
+    it(testCase.id, () => {
+      const call = () => Project.fromJson(JSON.stringify(testCase.document));
+      if (testCase.accepted) {
+        call().destroy();
+        return;
+      }
+      let caught: unknown;
+      try {
+        call().destroy();
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(SonareError);
+      expect((caught as SonareError).codeName).toBe(section.code_name);
+      const message = (caught as Error).message;
+      expect(message.startsWith('Project.fromJson: ')).toBe(true);
+      expect(message.endsWith(testCase.message as string)).toBe(true);
+    });
+  }
+});
+
 type InsertUnknownKeyCase = {
   id: string;
   processor: string;
@@ -1212,7 +1249,7 @@ type PublicResultEntry =
   | 'sonare_mastering_repair_trim_silence_stereo'
   | 'sonare_normalize_stereo'
   | 'sonare_normalize_rms_stereo'
-  | 'sonare_mastering_process'
+  | 'sonare_mastering_normalize_loudness'
   | 'sonare_mastering_apply_processor'
   | 'sonare_mastering_apply_processor_stereo'
   | 'sonare_mastering_apply_pair_processor'
@@ -2149,7 +2186,7 @@ const publicResultCalls: Record<
   sonare_master_audio: (samples, sampleRate) => masterAudio({ samples, sampleRate, overrides: {} }),
   sonare_master_audio_stereo: (samples, sampleRate) =>
     masterAudioStereo({ left: samples, right: samples, sampleRate, overrides: {} }),
-  sonare_mastering_process: (samples, sampleRate) =>
+  sonare_mastering_normalize_loudness: (samples, sampleRate) =>
     masteringNormalizeLoudness({ samples, sampleRate }),
   sonare_mastering_apply_processor: (samples, sampleRate) =>
     masteringApplyProcessor({ processor: 'utility.gain', samples, sampleRate }),

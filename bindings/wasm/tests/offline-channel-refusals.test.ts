@@ -211,10 +211,23 @@ describe('offline channel-count refusals (WASM)', () => {
           new RangeError(`RealtimeEngine.${method}: numChannels must be an integer in [1, 64]`),
         );
         expect(() => engine[method](2, 0)).toThrow(
-          new RangeError(
-            `RealtimeEngine.${method}: maxFrames must be an integer in [1, 2147483647]`,
-          ),
+          new RangeError(`RealtimeEngine.${method}: maxFrames must be an integer in [1, 1048576]`),
         );
+        expect(() => engine[method](2, 2_000_000)).toThrow(
+          new RangeError(`RealtimeEngine.${method}: maxFrames must be an integer in [1, 1048576]`),
+        );
+      }
+    } finally {
+      engine.destroy();
+    }
+  });
+
+  it('accepts the plane capacity at both ends of the block-size domain', () => {
+    const engine = makeEngine(1);
+    try {
+      for (const method of ['prepareChannels', 'prepareMonitorChannels'] as const) {
+        expect(() => engine[method](1, 128)).not.toThrow();
+        expect(() => engine[method](1, 1 << 20)).not.toThrow();
       }
     } finally {
       engine.destroy();

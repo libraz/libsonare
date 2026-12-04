@@ -47,8 +47,8 @@ val segment_matrix_result(std::vector<float> values, int rows, int cols) {
 
 val js_spectral_centroid(val samples, const val& sample_rate_val, const val& n_fft_val,
                          const val& hop_length_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
 
@@ -64,8 +64,8 @@ val js_spectral_centroid(val samples, const val& sample_rate_val, const val& n_f
 
 val js_spectral_bandwidth(val samples, const val& sample_rate_val, const val& n_fft_val,
                           const val& hop_length_val, const val& p_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const float p = checkedFloatFromVal(p_val, "p");
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
@@ -82,8 +82,8 @@ val js_spectral_bandwidth(val samples, const val& sample_rate_val, const val& n_
 
 val js_spectral_rolloff(val samples, const val& sample_rate_val, const val& n_fft_val,
                         const val& hop_length_val, const val& roll_percent_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const float roll_percent = checkedFloatFromVal(roll_percent_val, "rollPercent");
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
@@ -100,8 +100,8 @@ val js_spectral_rolloff(val samples, const val& sample_rate_val, const val& n_ff
 
 val js_spectral_flatness(val samples, const val& sample_rate_val, const val& n_fft_val,
                          const val& hop_length_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
 
@@ -117,8 +117,8 @@ val js_spectral_flatness(val samples, const val& sample_rate_val, const val& n_f
 
 val js_spectral_flux(val samples, const val& sample_rate_val, const val& n_fft_val,
                      const val& hop_length_val, const val& lag_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const int lag = domainNumberFromVal<int>(lag_val, "lag", kOnsetCountDomain);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
@@ -130,7 +130,7 @@ val js_spectral_flux(val samples, const val& sample_rate_val, const val& n_fft_v
 
 val js_zero_crossing_rate(val samples, const val& sample_rate_val, const val& frame_length_val,
                           const val& hop_length_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int frame_length =
       domainNumberFromVal<int>(frame_length_val, "frameLength", kSpectralCountDomain);
   const int hop_length =
@@ -142,7 +142,7 @@ val js_zero_crossing_rate(val samples, const val& sample_rate_val, const val& fr
 
 val js_rms_energy(val samples, const val& sample_rate_val, const val& frame_length_val,
                   const val& hop_length_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int frame_length =
       domainNumberFromVal<int>(frame_length_val, "frameLength", kSpectralCountDomain);
   const int hop_length =
@@ -159,8 +159,8 @@ val js_rms_energy(val samples, const val& sample_rate_val, const val& frame_leng
 val js_spectral_contrast(val samples, const val& sample_rate_val, const val& n_fft_val,
                          const val& hop_length_val, const val& n_bands_val, const val& fmin_val,
                          const val& quantile_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const int n_bands = domainNumberFromVal<int>(n_bands_val, "nBands", kSpectralCountDomain);
   const float fmin = checkedFloatFromVal(fmin_val, "fminHz");
@@ -192,8 +192,8 @@ val js_spectral_contrast(val samples, const val& sample_rate_val, const val& n_f
 // high-to-low).
 val js_poly_features(val samples, const val& sample_rate_val, const val& n_fft_val,
                      const val& hop_length_val, const val& order_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kStftHopDomain);
   const int order = domainNumberFromVal<int>(order_val, "order", kSpectralOrderDomain);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);

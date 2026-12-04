@@ -388,6 +388,9 @@ class RealtimeEngineWasm {
   double clipPagePrefetchFrames() const;
 
   // ---- Capture / recording (realtime_engine_capture.cpp) ---------------
+  /// Refuses a capture buffer shape setCaptureBuffer would refuse, without touching the engine.
+  void checkCaptureBuffer(const emscripten::val& num_channels_val,
+                          const emscripten::val& capacity_frames_val) const;
   void setCaptureBuffer(const emscripten::val& num_channels_val,
                         const emscripten::val& capacity_frames_val);
   void armCapture(bool armed);

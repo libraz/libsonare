@@ -91,7 +91,7 @@ void ProjectWasm::setSourceAudio(const val& source_id_val, val audio, const val&
                                  const val& sample_rate_val) {
   const uint32_t source_id = checkedUintFromVal(source_id_val, "sourceId");
   const int channels = checkedIntFromVal(channels_val, "channels");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const std::vector<float> samples = float32ArrayToVector(audio, "audio");
   if (channels <= 0 || samples.size() % static_cast<size_t>(channels) != 0) {
     throw WasmRangeError("audio length must be a multiple of channels");

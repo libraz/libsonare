@@ -29,6 +29,25 @@ describe('boundary regressions (WASM)', () => {
     }
   });
 
+  it('cites the audio sample-rate domain for a rate no C int holds on direct module calls', () => {
+    const module = getSonareModule();
+    const samples = new Float32Array(4096).fill(0.1);
+    const domain = 'sampleRate must be an integer in [8000, 384000]';
+    for (const rate of [44100.5, Number.NaN, 2 ** 31]) {
+      for (const call of [
+        () => module.fade(samples, rate, 0, 0),
+        () => module.masteringDynamicsCompressor(samples, rate, {}),
+        () => module.stft(samples, rate, 1024, 256, false, false),
+        () => module.encodeAudio([samples], rate, { format: 'wav' } as never),
+        // The options-bag read answers first, ahead of the room geometry.
+        () => module.synthesizeRir?.({ sampleRate: rate } as never),
+      ]) {
+        expect(call).toThrow(RangeError);
+        expect(call).toThrow(domain);
+      }
+    }
+  });
+
   it('rejects inverse matrix products over the shared audio-buffer cap before copying', () => {
     const module = getSonareModule();
     const tiny = new Float32Array(1);

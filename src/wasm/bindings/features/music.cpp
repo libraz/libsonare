@@ -38,11 +38,10 @@ val meanEnergyToVal(const Chroma& chroma) {
 }  // namespace
 
 val js_chroma(val samples, const val& sample_rate, const val& n_fft, const val& hop_length) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   ChromaConfig config;
-  config.n_fft = checkedIntFromVal(n_fft, "nFft");
+  config.n_fft = formedIntFromVal(n_fft, "nFft", kStftNFftDomain, IntegerForm::Even);
   config.hop_length = domainNumberFromVal<int>(hop_length, "hopLength", kStftHopDomain);
 
   Chroma chroma = Chroma::compute(audio, config);
@@ -78,8 +77,7 @@ val js_chroma_cens(val samples, const val& sample_rate, const val& hop_length, c
                    const val& bins_per_octave_val) {
   const int bins_per_octave =
       domainNumberFromVal<int>(bins_per_octave_val, "binsPerOctave", kChromaBinsPerOctaveDomain);
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   ChromaCensConfig config;
   config.base = make_chroma_cqt_config(
@@ -93,8 +91,7 @@ val js_chroma_cqt(val samples, const val& sample_rate, const val& hop_length, co
                   const val& bins_per_octave_val) {
   const int bins_per_octave =
       domainNumberFromVal<int>(bins_per_octave_val, "binsPerOctave", kChromaBinsPerOctaveDomain);
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   const ChromaCqtConfig config = make_chroma_cqt_config(
       domainNumberFromVal<int>(hop_length, "hopLength", kCqtHopLengthDomain),
@@ -105,8 +102,7 @@ val js_chroma_cqt(val samples, const val& sample_rate, const val& hop_length, co
 
 val js_bass_chroma(val samples, const val& sample_rate, const val& hop_length,
                    const val& n_chroma) {
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   BassChromaConfig config;
   config.cqt.hop_length = domainNumberFromVal<int>(hop_length, "hopLength", kCqtHopLengthDomain);
@@ -121,8 +117,7 @@ val js_nnls_chroma(val samples, const val& sample_rate, bool enable_stft_blend,
                              ? val(constants::kDefaultHopLength)
                              : hop_length_val;
   const float stft_blend_weight = checkedFloatFromVal(stft_blend_weight_val, "stftBlendWeight");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   NnlsChromaConfig config = NnlsChromaConfig::fast(
       domainNumberFromVal<int>(hop_length, "hopLength", kNnlsHopLengthDomain));
@@ -159,8 +154,7 @@ val js_analyze_sections(val samples, const val& sample_rate, const val& n_fft_va
   if (!threshold_val.isUndefined() && !threshold_val.isNull()) {
     config.boundary_threshold = checkedFloatFromVal(threshold_val, "threshold");
   }
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
   // The request keys, as the Node addon reports them through the C entry.
   sonare::util::check::with_camel_paths(
       [&] { validate_section_config(config); },
@@ -195,7 +189,7 @@ val js_analyze_sections(val samples, const val& sample_rate, const val& n_fft_va
 // The options bag seeds itself from BoundaryConfig, so an omitted field takes
 // the core's own default rather than a restated copy of it.
 val js_detect_boundaries(val samples, const val& sample_rate, val options) {
-  const int sr = checkedIntFromVal(sample_rate, "sampleRate");
+  const int sr = sampleRateFromVal(sample_rate);
 
   BoundaryConfig config;
   if (!options.isUndefined() && !options.isNull()) {
@@ -281,8 +275,7 @@ val js_analyze_melody(val samples, const val& sample_rate, const val& fmin_val, 
   const float fmax = checkedFloatFromVal(fmax_val, "f0MaxHz");
   const float threshold =
       domainNumberFromVal<float>(threshold_val, "threshold", kMelodyThresholdDomain);
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   MelodyConfig config;
   config.fmin = fmin;
@@ -337,8 +330,7 @@ val cqtResultToVal(const CqtResult& result, float gamma = 0.0f) {
 val js_cqt(val samples, const val& sample_rate, const val& hop_length, const val& fmin_val,
            const val& n_bins, const val& bins_per_octave, const val& filter_scale_val) {
   const float fmin = checkedFloatFromVal(fmin_val, "fminHz");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   CqtConfig config;
   config.hop_length = domainNumberFromVal<int>(hop_length, "hopLength", kCqtHopLengthDomain);
@@ -356,8 +348,7 @@ val js_cqt(val samples, const val& sample_rate, const val& hop_length, const val
 val js_pseudo_cqt(val samples, const val& sample_rate, const val& hop_length, const val& fmin_val,
                   const val& n_bins, const val& bins_per_octave, const val& filter_scale_val) {
   const float fmin = checkedFloatFromVal(fmin_val, "fminHz");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   CqtConfig config;
   config.hop_length = domainNumberFromVal<int>(hop_length, "hopLength", kCqtHopLengthDomain);
@@ -375,8 +366,7 @@ val js_pseudo_cqt(val samples, const val& sample_rate, const val& hop_length, co
 val js_hybrid_cqt(val samples, const val& sample_rate, const val& hop_length, const val& fmin_val,
                   const val& n_bins, const val& bins_per_octave, const val& filter_scale_val) {
   const float fmin = checkedFloatFromVal(fmin_val, "fminHz");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   CqtConfig config;
   config.hop_length = domainNumberFromVal<int>(hop_length, "hopLength", kCqtHopLengthDomain);
@@ -395,8 +385,7 @@ val js_vqt(val samples, const val& sample_rate, const val& hop_length, const val
            const val& n_bins, const val& bins_per_octave, const val& filter_scale_val,
            const val& gamma_val) {
   const float fmin = checkedFloatFromVal(fmin_val, "fminHz");
-  Audio audio =
-      loadValidatedAudio("samples", samples, checkedIntFromVal(sample_rate, "sampleRate"));
+  Audio audio = loadValidatedAudio("samples", samples, sampleRateFromVal(sample_rate));
 
   VqtConfig config;
   config.hop_length = domainNumberFromVal<int>(hop_length, "hopLength", kCqtHopLengthDomain);

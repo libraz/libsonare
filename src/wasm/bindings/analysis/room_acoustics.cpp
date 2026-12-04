@@ -39,7 +39,7 @@ val acousticParametersToVal(const AcousticParameters& params) {
 
 val js_analyze_impulse_response(val samples, const val& sample_rate_val,
                                 const val& n_octave_bands_val, const val& min_decay_db_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int n_octave_bands =
       domainNumberFromVal<int>(n_octave_bands_val, "nOctaveBands", kAcousticBandCountDomain);
   AcousticConfig config;
@@ -55,7 +55,7 @@ val js_analyze_impulse_response(val samples, const val& sample_rate_val,
 val js_detect_acoustic(val samples, const val& sample_rate_val, const val& n_octave_bands_val,
                        const val& n_third_octave_subbands_val, const val& min_decay_db_val,
                        const val& noise_floor_margin_db_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const int n_octave_bands =
       domainNumberFromVal<int>(n_octave_bands_val, "nOctaveBands", kAcousticBandCountDomain);
   const int n_third_octave_subbands = domainNumberFromVal<int>(
@@ -212,7 +212,7 @@ val diagnosticsArray(const std::vector<sonare::Diagnostic>& diagnostics) {
 }
 
 val js_synthesize_rir(val opts) {
-  const int sample_rate = intProperty(opts, "sampleRate", 48000);
+  const int sample_rate = sampleRateProperty(opts, 48000);
   validateAcousticSampleRate(sample_rate);
   sonare::acoustic::RirSynthConfig config;
   config.ism_order = intProperty(opts, "ismOrder", config.ism_order);
@@ -246,7 +246,7 @@ val js_synthesize_rir(val opts) {
 }
 
 val js_estimate_room(val samples, const val& sample_rate_val, val opts) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   validateAcousticSampleRate(sample_rate);
   Audio audio = loadAcousticAudio("samples", samples, sample_rate);
   // As the C ABI reads its struct: an omitted key keeps the library default and a given
@@ -339,7 +339,7 @@ static sonare::effects::acoustic::RoomMorphConfig roomMorphConfigFromVal(
 }
 
 val js_room_morph(val samples, const val& sample_rate_val, val opts) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   validateAcousticSampleRate(sample_rate);
   Audio audio = loadAcousticAudio("samples", samples, sample_rate);
   // The config's own validation runs inside the respelling, so it refuses in the request's keys.
@@ -361,7 +361,7 @@ val js_room_morph(val samples, const val& sample_rate_val, val opts) {
 }
 
 val js_room_morph_stereo(val left, val right, const val& sample_rate_val, val opts) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   validateAcousticSampleRate(sample_rate);
   std::vector<float> left_data = float32ArrayToVector(left, "left");
   std::vector<float> right_data = float32ArrayToVector(right, "right");

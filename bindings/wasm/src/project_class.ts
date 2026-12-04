@@ -153,6 +153,7 @@ import {
   assertPositiveFloatValue,
   assertSampleRate,
   assertSamples,
+  assertString,
   assertU7,
   assertU32,
   C_INT_MAX,
@@ -639,6 +640,7 @@ export class Project {
    * malformed, surfacing the joined diagnostic messages.
    */
   static fromJson(document: string): Project {
+    assertString(document, 'document');
     const project = new Project();
     // Replace the freshly-created empty handle with the deserialized one. If
     // fromJson throws (malformed JSON) the empty handle is released first so no
@@ -661,6 +663,7 @@ export class Project {
    * successful loads, such as dangling source references preserved for repair.
    */
   static fromJsonWithDiagnostics(document: string): ProjectDeserializeResult {
+    assertString(document, 'document');
     const project = new Project();
     const restored = (() => {
       try {
@@ -1156,14 +1159,16 @@ export class Project {
    * @throws {RangeError} on empty `samples`, a non-finite sample, or a
    *   `sampleRate` outside `[8000, 384000]`
    * @throws {RangeError} on an option outside its domain
+   * @throws {TypeError} on a request key it does not declare
    * @throws {RangeError} when `clipId` is unknown or not a MIDI clip
    * @throws {SonareError} `NotSupported` when the library was built without the pitch
    *   editor
    */
   transcribeToClip(request: ProjectTranscribeRequest): number {
-    assertSamples(request.samples, true);
-    assertSampleRate(request.sampleRate);
-    const { clipId, samples, sampleRate, ...options } = request;
+    const checked = requestObject('transcribeToClip', request, 'request', true);
+    assertSamples(checked.samples, true);
+    assertSampleRate(checked.sampleRate);
+    const { clipId, samples, sampleRate, ...options } = checked;
     return withMonoHeap(samples, sampleRate, 1, () =>
       this.native.transcribeToClip(clipId, samples, sampleRate, options),
     );

@@ -670,7 +670,7 @@ val capabilitiesToVal(const SonareVocalCapabilities& capabilities) {
 }
 
 val js_vocal_edit_session_create(val samples, const val& sample_rate_value, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_value, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_value);
   std::vector<float> source = float32ArrayToVector(samples, "samples");
   CreateStorage storage;
   const SonareVocalCreateOptions parsed = optionsFromVal(options, &storage);
@@ -684,7 +684,7 @@ val js_vocal_edit_session_create(val samples, const val& sample_rate_value, val 
 
 double js_vocal_edit_session_restore(val samples, const val& sample_rate_value, val state,
                                      val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_value, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_value);
   std::vector<float> source = float32ArrayToVector(samples, "samples");
   std::vector<uint8_t> bytes = byteArray(state, "state");
   SonareVocalRestoreOptions parsed{};

@@ -16,6 +16,7 @@ import type { Matrix2D } from './public_types.js';
 import type { OptionsOf } from './validation.js';
 import {
   assertAudioInput,
+  assertAudioInputShape,
   assertFiniteScalar,
   assertInt32,
   assertIntegerValue,
@@ -478,8 +479,9 @@ export function phaseVocoder(
 export function phaseVocoder(...args: unknown[]): Float32Array {
   return withEntry('phaseVocoder', () => {
     const r = sampleOneShot<PhaseVocoderRequest>('phaseVocoder', args);
-    assertAudioInput(r.samples, r.sampleRate, r);
+    assertAudioInputShape(r.samples, r.sampleRate);
     assertNumber(r.speedRatio, 'speedRatio');
+    assertAudioInput(r.samples, r.sampleRate, r);
     // Matches the addon. A finite value too wide for a float is not covered here
     // and cannot be — it is still finite to Number.isFinite; the core's own guard
     // refuses the infinity it becomes.

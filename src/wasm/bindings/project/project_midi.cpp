@@ -579,7 +579,7 @@ SonareProjectTempoOptions tempoOptionsFrom(val options) {
 }  // namespace
 
 val ProjectWasm::analyzeTempo(val audio, const val& sample_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   std::vector<float> samples = float32ArrayToVector(audio, "samples");
   SonareProjectTempoCandidate candidates[SONARE_PROJECT_MAX_TEMPO_CANDIDATES]{};
   size_t count = 0;
@@ -611,7 +611,7 @@ val ProjectWasm::analyzeTempo(val audio, const val& sample_rate_val, val options
 
 val ProjectWasm::autoTempo(val audio, const val& sample_rate_val, const val& candidate_index_val,
                            bool apply_time_signatures, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const size_t candidate_index = checkedSizeTFromVal(candidate_index_val, "candidateIndex");
   std::vector<float> samples = float32ArrayToVector(audio, "samples");
   const SonareProjectTempoOptions resolved = tempoOptionsFrom(options);

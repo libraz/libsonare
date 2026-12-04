@@ -42,6 +42,41 @@ function suppliedOneFrameRequest<L extends object = VocalSessionLimits>(limits?:
   };
 }
 
+const PERSIST_SAMPLES = 4096;
+const PERSIST_HOP = 128;
+const PERSIST_FRAME = 256;
+
+/** A session over a supplied 440 Hz analysis whose f0 plane is a recognisable run in its state bytes. */
+function persistedRequest() {
+  const count = Math.ceil(PERSIST_SAMPLES / PERSIST_HOP) + 1;
+  return {
+    samples: tone(PERSIST_SAMPLES, 440),
+    sampleRate: SAMPLE_RATE,
+    frameLengthSamples: PERSIST_FRAME,
+    hopLengthSamples: PERSIST_HOP,
+    analysis: {
+      frameOriginSample: 0,
+      samplesPerFrame: PERSIST_HOP,
+      frameLengthSamples: PERSIST_FRAME,
+      f0Hz: new Float32Array(count).fill(440),
+      voiced: new Uint8Array(count).fill(1),
+      algorithmId: 'libsonare.pyin',
+      algorithmVersion: 1,
+    },
+  };
+}
+
+/**
+ * Where the analysis digest and the amplitude block sit in persisted state bytes: the digest
+ * (32 bytes) and a u64 frame count precede the f0 plane, and the amplitude plane follows it.
+ */
+function analysisOffsets(state: Uint8Array): { digestAt: number; amplitudeAt: number } {
+  const f0 = persistedRequest().analysis.f0Hz;
+  const at = Buffer.from(state).indexOf(Buffer.from(f0.buffer, f0.byteOffset, f0.byteLength));
+  expect(at).toBeGreaterThan(40);
+  return { digestAt: at - 8 - 32, amplitudeAt: at + f0.byteLength };
+}
+
 describe('WASM vocal edit facade', () => {
   beforeAll(async () => {
     await init();
@@ -223,6 +258,45 @@ describe('WASM vocal edit facade', () => {
         restored.destroy();
       }
     } finally {
+      session.destroy();
+    }
+  });
+
+  it('refuses an undeclared request or range key on every render entry', async () => {
+    const session = createVocalEditSession({ samples: tone(4096), sampleRate: SAMPLE_RATE });
+    const snapshot = session.captureRenderSnapshot();
+    type Loose = Parameters<typeof snapshot.render>[0];
+    const misspelledRange = { range: { start: 100 } } as unknown as Loose;
+    const unknownTop = { requestId: '1', rangee: {} } as unknown as Loose;
+    const rangeKeys =
+      /unknown key range\.start \(expected endSample, endSec, startSample, startSec\)/;
+    try {
+      for (const call of [
+        (r: Loose) => snapshot.render(r),
+        (r: Loose) => snapshot.beginRenderJob(r),
+      ]) {
+        expect(() => call(misspelledRange)).toThrow(TypeError);
+        expect(() => call(misspelledRange)).toThrow(rangeKeys);
+        expect(() => call(unknownTop)).toThrow(TypeError);
+        expect(() => call(unknownTop)).toThrow(/unknown key rangee /);
+        expect(() => call(undefined as unknown as Loose)).toThrow(/request must be an object$/);
+      }
+      expect(() => snapshot.beginRenderJob({ cancel: () => false } as unknown as Loose)).toThrow(
+        /unknown key cancel \(expected range, requestId\)/,
+      );
+      expect(() =>
+        snapshot.render({ signal: new AbortController().signal } as unknown as Loose),
+      ).toThrow(/unknown key signal \(expected cancel, range, requestId\)/);
+      await expect(snapshot.renderAsync(misspelledRange)).rejects.toBeInstanceOf(TypeError);
+      await expect(snapshot.renderAsync(misspelledRange)).rejects.toThrow(rangeKeys);
+      await expect(snapshot.renderAsync(unknownTop)).rejects.toThrow(/unknown key rangee /);
+      await expect(
+        snapshot.renderAsync({ cancel: () => false } as unknown as Loose),
+      ).rejects.toThrow(/unknown key cancel \(expected range, requestId, signal\)/);
+      const cancelled = snapshot.render({ requestId: '2', cancel: () => false });
+      expect(cancelled.samples).toEqual(snapshot.render({ requestId: '2' }).samples);
+    } finally {
+      snapshot.destroy();
       session.destroy();
     }
   });
@@ -417,6 +491,63 @@ describe('WASM vocal edit facade', () => {
       expect(() =>
         restoreVocalEditSession({ samples: tone(512), sampleRate: SAMPLE_RATE, state: bad }),
       ).toThrow(expect.objectContaining({ code: ErrorCode.InvalidFormat }));
+    }
+  });
+
+  it('refuses a persisted amplitude block of the wrong length as InvalidFormat', () => {
+    const request = persistedRequest();
+    const session = createVocalEditSession(request);
+    const state = session.exportState();
+    session.destroy();
+    const { amplitudeAt } = analysisOffsets(state);
+    const shortened = new Uint8Array([
+      ...state.slice(0, amplitudeAt),
+      ...state.slice(amplitudeAt + 4),
+    ]);
+    expect(() =>
+      restoreVocalEditSession({
+        samples: request.samples,
+        sampleRate: SAMPLE_RATE,
+        state: shortened,
+      }),
+    ).toThrow(expect.objectContaining({ code: ErrorCode.InvalidFormat }));
+  });
+
+  it('refuses a persisted state with an altered analysis digest as InvalidFormat', () => {
+    const request = persistedRequest();
+    const session = createVocalEditSession(request);
+    const state = session.exportState();
+    session.destroy();
+    const { digestAt } = analysisOffsets(state);
+    const tampered = state.slice();
+    tampered[digestAt] = (tampered[digestAt] ?? 0) ^ 0xff;
+    let caught: unknown;
+    try {
+      restoreVocalEditSession({
+        samples: request.samples,
+        sampleRate: SAMPLE_RATE,
+        state: tampered,
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toEqual(expect.objectContaining({ code: ErrorCode.InvalidFormat }));
+    expect(caught).not.toBeInstanceOf(RangeError);
+  });
+
+  it('refuses a note id the session does not hold as an argument, not as a state', () => {
+    const session = createVocalEditSession({ samples: tone(512), sampleRate: SAMPLE_RATE });
+    try {
+      const ids = session.notes().notes.map((note) => note.id);
+      const unknown = Math.max(...ids) + 1000;
+      expect(() => session.evaluatePitch(unknown)).toThrow(RangeError);
+      const draft = session.beginEdit();
+      expect(() => draft.apply({ operations: [{ kind: 'reset', noteIds: [unknown] }] })).toThrow(
+        RangeError,
+      );
+      draft.cancel();
+    } finally {
+      session.destroy();
     }
   });
 

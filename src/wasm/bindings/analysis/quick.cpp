@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 #include "analysis/analysis_json.h"
 #include "analysis/chord_analyzer.h"
@@ -18,6 +19,7 @@
 #include "analysis/music_analyzer.h"
 #include "analysis/onset_analyzer.h"
 #include "c_api/sonare_c_internal.h"
+#include "core/spectrum.h"
 #include "util/constants.h"
 #include "util/numeric_validation.h"
 #include "util/zero_is_default.h"
@@ -319,7 +321,7 @@ val analysisResultToVal(const AnalysisResult& result) {
 
 val js_detect_bpm(val samples, const val& sample_rate_val, const val& bpm_min_val,
                   const val& bpm_max_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   BpmConfig config;
   if (const auto v = optionalNumber(bpm_min_val, "bpmMin")) config.bpm_min = *v;
   if (const auto v = optionalNumber(bpm_max_val, "bpmMax")) config.bpm_max = *v;
@@ -331,7 +333,7 @@ val js_detect_bpm(val samples, const val& sample_rate_val, const val& bpm_min_va
 }
 
 val js_detect_key(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   Key key = quick::detect_key(audio.data(), audio.size(), sample_rate);
 
@@ -391,6 +393,16 @@ KeyConfig makeKeyConfig(int n_fft, int hop_length, bool use_hpss, bool loudness_
   return config;
 }
 
+// The key-detection members a caller spells differently from camel_path of the core name.
+constexpr std::array<sonare::util::check::MemberKey, 2> kKeyDetectionKeys{
+    {{"high_pass_hz", "chromaHighPassHz"}, {"tuning", "tuningCents"}}};
+
+/// Runs @p call with the core's key-detection refusals respelled to the caller's keys.
+template <typename Call>
+auto withKeyDetectionKeys(Call&& call) -> decltype(call()) {
+  return sonare::util::check::with_camel_paths(std::forward<Call>(call), kKeyDetectionKeys);
+}
+
 struct KeyDetectionInput {
   Audio audio;
   KeyConfig config;
@@ -404,14 +416,16 @@ KeyDetectionInput loadKeyDetectionInput(val samples, const val& sample_rate_val,
                                         const val& high_pass_hz_val, val modes,
                                         const val& profile_type_val, const std::string& genre_hint,
                                         const val& tuning_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length = domainNumberFromVal<int>(hop_length_val, "hopLength", kKeyHopLengthDomain);
   const int profile_type = checkedIntFromVal(profile_type_val, "profileType");
   const float high_pass_hz = checkedFloatFromVal(high_pass_hz_val, "chromaHighPassHz");
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
-  KeyConfig config = makeKeyConfig(n_fft, hop_length, use_hpss, loudness_weighted, high_pass_hz,
-                                   modes, profile_type, genre_hint);
+  KeyConfig config = withKeyDetectionKeys([&] {
+    return makeKeyConfig(n_fft, hop_length, use_hpss, loudness_weighted, high_pass_hz, modes,
+                         profile_type, genre_hint);
+  });
   config.tuning = tuningFromVal(tuning_val, "tuningCents").value();
   return {std::move(audio), std::move(config), sample_rate};
 }
@@ -426,8 +440,10 @@ val js_detect_key_with_options(val samples, const val& sample_rate_val, const va
                                                use_hpss, loudness_weighted, high_pass_hz_val, modes,
                                                profile_type_val, genre_hint, tuning_val);
   float tuning_used = 0.0f;
-  Key key =
-      quick::detect_key(in.audio.data(), in.audio.size(), in.sample_rate, in.config, &tuning_used);
+  const Key key = withKeyDetectionKeys([&] {
+    return quick::detect_key(in.audio.data(), in.audio.size(), in.sample_rate, in.config,
+                             &tuning_used);
+  });
 
   val result = keyToVal(key);
   result.set("tuningCents", tuning_used * sonare::constants::kCentsPerSemitone);
@@ -441,8 +457,10 @@ val js_detect_key_candidates(val samples, const val& sample_rate_val, const val&
   KeyDetectionInput in = loadKeyDetectionInput(samples, sample_rate_val, n_fft_val, hop_length_val,
                                                use_hpss, loudness_weighted, high_pass_hz_val, modes,
                                                profile_type_val, genre_hint, tuning_val);
-  const auto candidates =
-      quick::detect_key_candidates(in.audio.data(), in.audio.size(), in.sample_rate, in.config);
+  const auto candidates = withKeyDetectionKeys([&] {
+    return quick::detect_key_candidates(in.audio.data(), in.audio.size(), in.sample_rate,
+                                        in.config);
+  });
   val out = val::array();
   for (size_t i = 0; i < candidates.size(); ++i) {
     val candidate = val::object();
@@ -454,7 +472,7 @@ val js_detect_key_candidates(val samples, const val& sample_rate_val, const val&
 }
 
 val js_detect_onsets(val samples, const val& sample_rate_val, val options) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   OnsetDetectConfig config;
   config.n_fft = intProperty(options, "nFft", config.n_fft);
@@ -483,7 +501,7 @@ val js_detect_onsets(val samples, const val& sample_rate_val, val options) {
 
 val js_detect_beats(val samples, const val& sample_rate_val, const val& bpm_min_val,
                     const val& bpm_max_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   BpmConfig tempo;
   if (const auto v = optionalNumber(bpm_min_val, "bpmMin")) tempo.bpm_min = *v;
   if (const auto v = optionalNumber(bpm_max_val, "bpmMax")) tempo.bpm_max = *v;
@@ -497,7 +515,7 @@ val js_detect_beats(val samples, const val& sample_rate_val, const val& bpm_min_
 }
 
 val js_detect_downbeats(val samples, const val& sample_rate_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
   std::vector<float> downbeats = quick::detect_downbeats(audio.data(), audio.size(), sample_rate);
   return vectorToFloat32Array(downbeats);
@@ -551,8 +569,8 @@ val js_detect_chords(val samples, const val& sample_rate_val, const val& min_dur
                      bool use_beat_sync, bool use_hmm, const val& hmm_beam_width_val,
                      bool use_key_context, const val& key_root_val, const val& key_mode_val,
                      bool detect_inversions, const val& chroma_method_val, const val& tuning_val) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length =
       domainNumberFromVal<int>(hop_length_val, "hopLength", kChordHopLengthDomain);
   const int hmm_beam_width =
@@ -596,8 +614,8 @@ val js_chord_functional_analysis(val samples, const val& key_root_val, const val
                                  const val& tuning_val) {
   const int key_root = checkedIntFromVal(key_root_val, "keyRoot");
   const int key_mode = checkedIntFromVal(key_mode_val, "keyMode");
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
-  const int n_fft = checkedIntFromVal(n_fft_val, "nFft");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
+  const int n_fft = formedIntFromVal(n_fft_val, "nFft", kStftNFftDomain, IntegerForm::Even);
   const int hop_length =
       domainNumberFromVal<int>(hop_length_val, "hopLength", kChordHopLengthDomain);
   const int hmm_beam_width =
@@ -635,25 +653,18 @@ val js_chord_functional_analysis(val samples, const val& key_root_val, const val
   return out;
 }
 
-// Reads an optional JS number into a config field. Field semantics (positive
-// ranges, even sizes, powers of two, ...) stay with the core validators, so
-// what this owns is the JS-number narrowing: a non-finite or out-of-range
-// Number must not reach a static_cast to int/float. An undefined or null value
-// leaves the core default in place.
+// Reads an optional JS number into a floating-point config field. Field ranges
+// stay with the core validators; what this owns is the narrowing, so a
+// non-finite or out-of-range Number never reaches a static_cast. An undefined or
+// null value leaves the core default in place. Integer members read through the
+// domain readers instead, which refuse a fraction rather than rounding it.
 template <typename Field>
 void setNumberOption(const val& options, const char* key, Field* field) {
+  static_assert(std::is_floating_point_v<Field>, "integer members read through a domain reader");
   const val value = options[key];
   if (value.isUndefined() || value.isNull()) return;
-  const double raw =
-      std::is_integral_v<Field> ? integerNumberFromVal(value, key) : numberFromVal(value, key);
   Field converted{};
-  bool converted_ok = false;
-  if constexpr (std::is_integral_v<Field>) {
-    converted_ok = sonare::numeric::checked_round_cast(raw, &converted);
-  } else {
-    converted_ok = sonare::numeric::checked_float_cast(raw, &converted);
-  }
-  if (!converted_ok) {
+  if (!sonare::numeric::checked_float_cast(numberFromVal(value, key), &converted)) {
     throw WasmRangeError(std::string(key) + " must be a finite in-range number");
   }
   *field = converted;
@@ -662,7 +673,8 @@ void setNumberOption(const val& options, const char* key, Field* field) {
 // Reads a meter candidate-numerator list from a JS array-like. The entry-count
 // bound is applied to the JS length before any element is read, because the
 // core can only see the vector after the whole array has been converted; the
-// non-empty rule and the [2, 32] per-entry range stay with the core validators.
+// non-empty rule stays with the core validators while each entry is read against
+// its [2, 32] domain, so a fraction is refused rather than rounded.
 // @p subject names the field, e.g. "meterCandidateNumerators".
 std::vector<int> meterCandidateNumeratorsFromVal(const val& numerators, const char* subject) {
   const std::size_t length = wasmArrayLength(numerators, subject);
@@ -672,13 +684,10 @@ std::vector<int> meterCandidateNumeratorsFromVal(const val& numerators, const ch
   }
   std::vector<int> out;
   out.reserve(length);
-  for (int i = 0; i < static_cast<int>(length); ++i) {
-    int converted = 0;
-    const double raw = integerNumberFromVal(numerators[i], subject);
-    if (!sonare::numeric::checked_round_cast(raw, &converted)) {
-      throw WasmRangeError(std::string(subject) + " entries must be finite in-range numbers");
-    }
-    out.push_back(converted);
+  for (std::size_t i = 0; i < length; ++i) {
+    const std::string element = sonare::util::check::indexed_subject(subject, i);
+    out.push_back(domainNumberFromVal<int>(numerators[static_cast<unsigned>(i)], element,
+                                           sonare::kMeterCandidateNumeratorDomain));
   }
   return out;
 }
@@ -694,7 +703,8 @@ MusicAnalyzerConfig musicAnalyzerConfigFromVal(const val& options) {
   auto set_domain = [&](const char* key, int& field, const sonare::util::check::NumericDomain& d) {
     field = optionalDomainValue<int>(options[key], key, d).value_or(field);
   };
-  set_number("nFft", config.n_fft);
+  config.n_fft = optionalFormedInt(options["nFft"], "nFft", kStftNFftDomain, IntegerForm::Even)
+                     .value_or(config.n_fft);
   set_domain("hopLength", config.hop_length, kMusicCountDomain);
   set_number("bpmMin", config.bpm_min);
   set_number("bpmMax", config.bpm_max);
@@ -711,7 +721,9 @@ MusicAnalyzerConfig musicAnalyzerConfigFromVal(const val& options) {
   set_bool("adaptiveTempo", config.adaptive_tempo);
   set_domain("tempoUpdateIntervalBeats", config.tempo_update_interval_beats, kMusicCountDomain);
   set_bool("computeTempoCurve", config.compute_tempo_curve);
-  set_number("meterDenominator", config.meter_denominator);
+  config.meter_denominator = optionalFormedInt(options["meterDenominator"], "meterDenominator",
+                                               kMeterDenominatorDomain, IntegerForm::PowerOfTwo)
+                                 .value_or(config.meter_denominator);
   const val tuning = options["tuningCents"];
   if (!tuning.isUndefined() && !tuning.isNull()) {
     config.tuning = tuningFromVal(tuning, "tuningCents").value();
@@ -745,7 +757,7 @@ MusicAnalyzerConfig musicAnalyzerConfigFromVal(const val& options) {
 
 val js_analyze(val samples, const val& sample_rate_val, val options, const val& progress_callback,
                const val& cancel_callback) {
-  const int sample_rate = checkedIntFromVal(sample_rate_val, "sampleRate");
+  const int sample_rate = sampleRateFromVal(sample_rate_val);
   const bool has_progress = callbackGiven(progress_callback, "onProgress");
   const bool has_cancel = callbackGiven(cancel_callback, "cancel");
   Audio audio = loadValidatedAudio("samples", samples, sample_rate);
@@ -766,7 +778,7 @@ val js_analyze(val samples, const val& sample_rate_val, val options, const val& 
   }
   const auto result = analyzer.analyze_cancellable();
   if (!result) {
-    throw SonareException(ErrorCode::Cancelled, "analysis cancelled");
+    throw SonareException(ErrorCode::Cancelled, "analysis was cancelled");
   }
   return analysisResultToVal(*result);
 }
@@ -812,7 +824,9 @@ val js_estimate_meter(val accent, val has_attack, val low_frequency_energy, val 
     config.candidate_numerators =
         meterCandidateNumeratorsFromVal(candidate_numerators, "candidateNumerators");
   }
-  setNumberOption(options, "denominator", &config.denominator);
+  config.denominator = optionalFormedInt(options["denominator"], "denominator",
+                                         kMeterDenominatorDomain, IntegerForm::PowerOfTwo)
+                           .value_or(config.denominator);
   setNumberOption(options, "downbeatWeight", &config.downbeat_weight);
   setNumberOption(options, "measureWeight", &config.measure_weight);
   setNumberOption(options, "subdivisionWeight", &config.subdivision_weight);
