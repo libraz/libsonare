@@ -11,6 +11,7 @@
 #include <limits>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "analysis/analysis_json.h"
@@ -549,6 +550,50 @@ TEST_CASE("sonare_audio_file_num_channels reports source channels", "[c_api][aud
 
   cleanup();
 }
+
+#if !defined(SONARE_WITH_FFMPEG)
+TEST_CASE("file probes and loads refuse one input with one class and subject",
+          "[c_api][audio_io][audio_io_refusal_parity]") {
+  const std::string flac_path = "test_c_api_uncompiled_format.flac";
+  const std::string unknown_path = "test_c_api_unknown_format.bin";
+  {
+    std::ofstream flac(flac_path, std::ios::binary);
+    REQUIRE(flac.is_open());
+    flac.write("fLaC\0\0\0\x22", 8);
+    std::ofstream unknown(unknown_path, std::ios::binary);
+    REQUIRE(unknown.is_open());
+    unknown.write("not audio", 9);
+  }
+  const auto refusal = [](SonareError code) {
+    return std::make_pair(code, std::string(sonare_last_error_message()));
+  };
+  SonareAudioFileOptions channel;
+  sonare_audio_file_options_init(&channel);
+  channel.channel_index = 0;
+  for (const std::string& path : {flac_path, unknown_path}) {
+    CAPTURE(path);
+    SonareAudio* audio = nullptr;
+    const auto downmix = refusal(sonare_audio_from_file(path.c_str(), nullptr, &audio));
+    CHECK(audio == nullptr);
+    const auto selected = refusal(sonare_audio_from_file(path.c_str(), &channel, &audio));
+    CHECK(audio == nullptr);
+    int channels = 7;
+    const auto probed = refusal(sonare_audio_file_num_channels(path.c_str(), &channels));
+    CHECK(channels == 0);
+    CHECK(selected == downmix);
+    CHECK(probed.first == downmix.first);
+    if (path == flac_path) {
+      CHECK(downmix.first == SONARE_ERROR_NOT_SUPPORTED);
+      CHECK(downmix.second.find("path ") == 0);
+      CHECK(probed.second == downmix.second);
+    } else {
+      CHECK(downmix.first == SONARE_ERROR_INVALID_FORMAT);
+    }
+  }
+  std::remove(flac_path.c_str());
+  std::remove(unknown_path.c_str());
+}
+#endif
 #endif
 
 TEST_CASE("C pitch shift rejects an unsupported shifted rate before allocating",

@@ -8,11 +8,16 @@
 #include <vector>
 
 #include "core/fft.h"
+#include "core/spectrum.h"
 
 namespace sonare::rt {
 
+/// Largest partition a convolver admits. It transforms 2 * partition points per block, so this
+/// keeps that transform within kMaxStftNFft.
+inline constexpr int kMaxFirPartitionSize = kMaxStftNFft / 2;
+
 struct PartitionedConvolverConfig {
-  /// Processing block size and FIR partition size in samples.
+  /// Processing block size and FIR partition size in samples, in [1, kMaxFirPartitionSize].
   int partition_size = 256;
 };
 

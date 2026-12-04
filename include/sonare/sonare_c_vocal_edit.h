@@ -340,7 +340,8 @@ void sonare_vocal_analysis_init(SonareVocalAnalysis* analysis);
 void sonare_vocal_create_options_init(SonareVocalCreateOptions* options);
 /// @brief Sets @p options to the default runtime limits; NULL is ignored.
 void sonare_vocal_restore_options_init(SonareVocalRestoreOptions* options);
-/// @brief Sets @p edit to an identity edit (no target, no gain, 12 semitone correction limit).
+/// @brief Sets @p edit to defaults (no target, no gain, 12 semitone correction limit) with no
+///   destination span; set destination_start_sample and destination_length_samples before use.
 void sonare_vocal_note_edit_init(SonareVocalNoteEdit* edit);
 /// @brief Sets @p operation to defaults, including an initialized nested edit and transition.
 void sonare_vocal_operation_init(SonareVocalOperation* operation);
@@ -530,8 +531,9 @@ SonareError sonare_vocal_session_export_state(const SonareVocalSession* session,
 ///   sonare_vocal_session_destroy, which accepts NULL.
 /// @param options Runtime limits, or NULL for the defaults sonare_vocal_restore_options_init
 ///   writes (the same defaults sonare_vocal_create_options_init writes).
-/// @return SONARE_ERROR_INVALID_FORMAT for malformed SVE1 data, or SONARE_ERROR_INVALID_STATE
-///   when the exported state does not match the supplied source audio.
+/// @return SONARE_ERROR_INVALID_FORMAT for malformed SVE1 data, or SONARE_ERROR_INVALID_PARAMETER
+///   (reason SONARE_VOCAL_REASON_SOURCE_MISMATCH) when the supplied source audio is not the
+///   audio the state was exported from.
 SonareError sonare_vocal_session_restore(const float* samples, int64_t frames, int channels,
                                          int sample_rate, const uint8_t* state, uint64_t size,
                                          const SonareVocalRestoreOptions* options,

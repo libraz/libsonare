@@ -3,13 +3,18 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <catch2/matchers/catch_matchers_predicate.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <cmath>
+#include <limits>
+#include <string>
 #include <vector>
 
 #include "core/audio.h"
 #include "core/spectrum.h"
 #include "feature/spectral.h"
 #include "util/constants.h"
+#include "util/exception.h"
 
 using namespace sonare;
 using namespace sonare::constants;
@@ -71,4 +76,36 @@ TEST_CASE("poly_features raw-pointer overload matches", "[poly_features][unit]")
   for (size_t i = 0; i < c_obj.size(); ++i) {
     REQUIRE_THAT(c_obj[i], WithinAbs(c_raw[i], 1e-5f));
   }
+}
+
+TEST_CASE("poly_features refuses an order with more coefficients than bins",
+          "[poly_features][unit]") {
+  // n_fft = 8 gives 5 bins, so a degree-4 fit is determined and a degree-5 fit is not.
+  const int n_bins = 5;
+  const int n_frames = 3;
+  std::vector<float> magnitude(static_cast<size_t>(n_bins * n_frames));
+  for (size_t i = 0; i < magnitude.size(); ++i) magnitude[i] = 0.5f + 0.1f * static_cast<float>(i);
+  const auto fit = poly_features(magnitude.data(), n_bins, n_frames, 22050, 8, n_bins - 1);
+  REQUIRE(fit.size() == static_cast<size_t>(n_bins * n_frames));
+  for (float v : fit) CHECK(std::isfinite(v));
+  for (int order : {n_bins, std::numeric_limits<int>::max()}) {
+    CAPTURE(order);
+    CHECK_THROWS_MATCHES(
+        poly_features(magnitude.data(), n_bins, n_frames, 22050, 8, order), SonareException,
+        Catch::Matchers::Predicate<SonareException>([](const SonareException& error) {
+          return error.code() == ErrorCode::InvalidParameter &&
+                 std::string(error.what()).find("order must be less than n_bins") !=
+                     std::string::npos;
+        }));
+  }
+
+  Audio audio = make_tone(440.0f, 22050, 0.05f);
+  StftConfig cfg;
+  cfg.n_fft = 16;
+  cfg.hop_length = 8;
+  Spectrogram spec = Spectrogram::compute(audio, cfg);
+  CHECK(poly_features(spec, audio.sample_rate(), 8).size() ==
+        static_cast<size_t>(9 * spec.n_frames()));
+  CHECK_THROWS_WITH(poly_features(spec, audio.sample_rate(), std::numeric_limits<int>::max()),
+                    Catch::Matchers::ContainsSubstring("order must be at most n_fft / 2"));
 }

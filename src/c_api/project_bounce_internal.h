@@ -30,8 +30,7 @@ inline SonareError refuse_state_with_diagnostic(const char* message,
   });
   std::string detail = message;
   if (error != diagnostics.end() && !error->message.empty()) detail += ": " + error->message;
-  sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_STATE, detail.c_str());
-  return SONARE_ERROR_INVALID_STATE;
+  return refuse_with(SONARE_ERROR_INVALID_STATE, detail.c_str());
 }
 
 inline bool checked_nonnegative_add(int64_t lhs, int64_t rhs, int64_t* out) noexcept {

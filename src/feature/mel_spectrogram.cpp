@@ -3,6 +3,7 @@
 #include <Eigen/Core>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <memory>
 
@@ -152,13 +153,26 @@ std::vector<float> MelSpectrogram::delta(const float* features, int n_features, 
   int half_width = width / 2;
   std::vector<float> out(n_features * n_frames, 0.0f);
 
+  // Offsets past n_frames - 1 read both clamped edges, so they are summed in closed form.
+  const int looped_width = std::min(half_width, n_frames - 1);
+  const auto offsets = static_cast<uint64_t>(half_width);
+  const auto looped = static_cast<uint64_t>(looped_width);
+
   // Compute denominator for the centered first-order regression (Savitzky-Golay
   // polyorder=1, deriv=1): weight at offset i is i / (2 * sum_{1..h} i^2).
   float denom = 0.0f;
-  for (int i = 1; i <= half_width; ++i) {
-    denom += static_cast<float>(i * i);
+  for (int i = 1; i <= looped_width; ++i) {
+    denom += static_cast<float>(i) * static_cast<float>(i);
+  }
+  if (offsets > looped) {
+    const auto square_sum = [](double m) { return m * (m + 1.0) * (2.0 * m + 1.0) / 6.0; };
+    denom += static_cast<float>(square_sum(static_cast<double>(offsets)) -
+                                square_sum(static_cast<double>(looped)));
   }
   denom *= 2.0f;
+  // sum_{i = looped + 1}^{half_width} i, exact in 64 bits for any int width.
+  const double clamped_offset_sum =
+      static_cast<double>((offsets - looped) * (offsets + looped + 1) / 2);
 
   // librosa uses scipy.signal.savgol_filter(..., mode='interp'): the first and
   // last half_width frames are not edge-clamped but evaluated from a degree-1
@@ -203,10 +217,14 @@ std::vector<float> MelSpectrogram::delta(const float* features, int n_features, 
         continue;
       }
       float sum = 0.0f;
-      for (int i = 1; i <= half_width; ++i) {
+      for (int i = 1; i <= looped_width; ++i) {
         int t_plus = std::min(t + i, n_frames - 1);
         int t_minus = std::max(t - i, 0);
         sum += static_cast<float>(i) * (row[t_plus] - row[t_minus]);
+      }
+      if (offsets > looped) {
+        sum += static_cast<float>(clamped_offset_sum *
+                                  static_cast<double>(row[n_frames - 1] - row[0]));
       }
       out[k * n_frames + t] = sum / denom;
     }

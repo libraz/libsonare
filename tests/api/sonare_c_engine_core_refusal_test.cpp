@@ -11,6 +11,7 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <vector>
 
 #include "util/refusal_predicates.h"
 
@@ -431,6 +432,33 @@ TEST_CASE("engine marker refusals", "[c_api][engine_refusal]") {
   CHECK(last_message() ==
         "the marker end_marker_id names must be after the marker "
         "start_marker_id names");
+  sonare_engine_destroy(engine);
+}
+
+TEST_CASE("engine marker id uniqueness scales to a long marker list", "[c_api][engine_refusal]") {
+  SonareEngine* engine = make_engine();
+  constexpr size_t kCount = 200000;
+  std::vector<SonareEngineMarker> markers(kCount);
+  for (size_t i = 0; i < kCount; ++i) {
+    markers[i].id = static_cast<uint32_t>(kCount - i);
+    markers[i].ppq = static_cast<double>(i);
+  }
+  REQUIRE(sonare_engine_set_markers(engine, markers.data(), markers.size()) == SONARE_OK);
+  size_t count = 0;
+  REQUIRE(sonare_engine_marker_count(engine, &count) == SONARE_OK);
+  CHECK(count == kCount);
+
+  constexpr size_t kDuplicate = kCount - 3;
+  std::vector<SonareEngineMarker> refused_list = markers;
+  for (auto& marker : refused_list) marker.ppq += 1.0;
+  refused_list[kDuplicate].id = refused_list[17].id;
+  CHECK(sonare_engine_set_markers(engine, refused_list.data(), refused_list.size()) ==
+        SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() ==
+        "markers[" + std::to_string(kDuplicate) + "].id must be unique across markers");
+  SonareEngineMarker stored{};
+  REQUIRE(sonare_engine_marker_by_index(engine, 0, &stored) == SONARE_OK);
+  CHECK(stored.ppq == 0.0);
   sonare_engine_destroy(engine);
 }
 

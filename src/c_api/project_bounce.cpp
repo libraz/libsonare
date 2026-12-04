@@ -114,12 +114,6 @@ sonare::engine::MetronomeConfig bounce_metronome(const SonareEngineMetronomeConf
           config->click_sec};
 }
 
-// An INVALID_STATE return that says what the project state could not support.
-SonareError refuse_state(const char* message) {
-  sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_STATE, message);
-  return SONARE_ERROR_INVALID_STATE;
-}
-
 // The subject naming one hosted instrument as the caller's array spells it.
 std::string instrument_subject(size_t index) {
   return "options.instruments[" + std::to_string(index) + "]";
@@ -142,9 +136,11 @@ SonareError hosted_instrument_bind_error(const sonare::engine::RealtimeEngine& p
       check::refuse(instrument_subject(index).c_str(),
                     "must be preparable at the bounce's sample rate and block size");
     case sonare::engine::MidiInstrumentBindStatus::kPreparationFailed:
-      return refuse_state("the hosted instruments could not be prepared for the bounce");
+      return refuse_with(SONARE_ERROR_INVALID_STATE,
+                         "the hosted instruments could not be prepared for the bounce");
     default:
-      return SONARE_ERROR_OUT_OF_MEMORY;
+      return refuse_with(SONARE_ERROR_OUT_OF_MEMORY,
+                         "the hosted instruments could not be bound for the bounce");
   }
 }
 
@@ -352,7 +348,8 @@ SonareError do_project_bounce(SonareProject* project, const SonareProjectBounceO
         return hosted_instrument_bind_error(probe, i);
       }
       if (!hosted.apply_controls())
-        return refuse_state("the instrument controls could not be applied");
+        return refuse_with(SONARE_ERROR_INVALID_STATE,
+                           "the instrument controls could not be applied");
       const bool replay = derive_length && hosted.instrument->tail_follows_events();
       int latency = 0;
       int tail = 0;
@@ -381,13 +378,14 @@ SonareError do_project_bounce(SonareProject* project, const SonareProjectBounceO
   // arrangement (musical end + the longest instrument release tail).
   int64_t arrangement_frames = 0;
   if (!arrangement_end_frames(*compiled.timeline, &arrangement_frames)) {
-    return refuse_state(
+    return refuse_with(
+        SONARE_ERROR_INVALID_STATE,
         "the arrangement's end must fit in a 64-bit sample count at the bounce's sample rate");
   }
   int64_t mixer_input_frames = arrangement_frames;
   if (mixer_input_frames > 0 &&
       !checked_nonnegative_add(mixer_input_frames, instrument_tail, &mixer_input_frames)) {
-    return refuse_state(kTailOverflow);
+    return refuse_with(SONARE_ERROR_INVALID_STATE, kTailOverflow);
   }
   int64_t frames = derive_length ? 0 : std::max<int64_t>(0, opts.total_frames - count_in_frames);
   if (derive_length) {
@@ -398,7 +396,7 @@ SonareError do_project_bounce(SonareProject* project, const SonareProjectBounceO
     }
     frames = arrangement_frames;
     if (frames > 0 && !checked_nonnegative_add(frames, instrument_tail, &frames)) {
-      return refuse_state(kTailOverflow);
+      return refuse_with(SONARE_ERROR_INVALID_STATE, kTailOverflow);
     }
 #if defined(SONARE_WITH_MIXING)
     if (frames > 0 && mixer_required) {
@@ -413,7 +411,8 @@ SonareError do_project_bounce(SonareProject* project, const SonareProjectBounceO
       if (!mixer_delay.valid ||
           !checked_nonnegative_add(frames, static_cast<int64_t>(mixer_delay.tail_samples),
                                    &frames)) {
-        return refuse_state("the mix's latency and tail must fit in a 64-bit sample count");
+        return refuse_with(SONARE_ERROR_INVALID_STATE,
+                           "the mix's latency and tail must fit in a 64-bit sample count");
       }
     }
 #endif
@@ -510,7 +509,7 @@ SonareError do_project_bounce(SonareProject* project, const SonareProjectBounceO
   std::vector<std::vector<float>> channels;
   if (!render_timeline(*compiled.timeline, /*keep=*/{}, instruments, sample_rate, block_size,
                        /*num_channels=*/2, render_frames, &channels)) {
-    return refuse_state("the timeline could not be rendered");
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the timeline could not be rendered");
   }
 
   std::unique_ptr<float[]> interleaved(new float[total]);
@@ -587,18 +586,24 @@ class RenderPathDump {
 
 // Applies the project's rig entries for @p destination_id to its instrument: the
 // destination default first, then each part, so a part overrides the default.
-// False when the instrument refuses an entry.
-bool apply_project_part_rigs(const SonareProject* project, uint32_t destination_id,
-                             sonare::midi::MidiInstrument* instrument) {
+// NOT_SUPPORTED, naming the destination and part, when the instrument refuses an entry.
+SonareError apply_project_part_rigs(const SonareProject* project, uint32_t destination_id,
+                                    sonare::midi::MidiInstrument* instrument) {
   const auto& entries = project->history.project().part_rigs();
   for (const bool defaults : {true, false}) {
     for (const arr::ProjectPartRig& entry : entries) {
       if (entry.destination_id != destination_id) continue;
       if ((entry.part == sonare::midi::kPartRigAllParts) != defaults) continue;
-      if (!instrument->set_part_rig(entry.part, entry.rig)) return false;
+      if (!instrument->set_part_rig(entry.part, entry.rig)) {
+        const std::string part =
+            defaults ? std::string("every part") : "part " + std::to_string(entry.part);
+        return refuse_with(SONARE_ERROR_NOT_SUPPORTED,
+                           "the part rig of destination " + std::to_string(destination_id) + " " +
+                               part + " is not supported by its bounce instrument");
+      }
     }
   }
-  return true;
+  return SONARE_OK;
 }
 
 // Resets a replayed instrument on every exit from the probe. The normal path
@@ -770,8 +775,10 @@ SonareError collect_bounce_instruments(const SonareProject* project,
       out->synths.back()->set_sample_bank(
           std::shared_ptr<const sonare::midi::synth::SampleBank>(sample_bank->bank));
     }
-    if (!apply_project_part_rigs(project, destination, out->synths.back().get())) {
-      return SONARE_ERROR_NOT_SUPPORTED;
+    if (const SonareError err =
+            apply_project_part_rigs(project, destination, out->synths.back().get());
+        err != SONARE_OK) {
+      return err;
     }
     out->hosted.push_back({destination, out->synths.back().get()});
     return SONARE_OK;
@@ -792,10 +799,9 @@ SonareError collect_bounce_instruments(const SonareProject* project,
                            const std::optional<std::string>& uri, const std::string& subject) {
     auto font = project->sound_font(uri);
     if (uri && !font) {
-      sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_STATE,
-                                      ("unresolved SoundFont URI '" + *uri + "'").c_str(),
-                                      sonare::ErrorReason::UnresolvedSoundFont);
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_with(SONARE_ERROR_INVALID_STATE,
+                         ("unresolved SoundFont URI '" + *uri + "'").c_str(),
+                         sonare::ErrorReason::UnresolvedSoundFont);
     }
     auto player_config = sonare_c_detail::sf2_player_config_from_c(config, subject);
 #if defined(SONARE_WITH_MASTERING)
@@ -813,8 +819,10 @@ SonareError collect_bounce_instruments(const SonareProject* project,
     auto player = std::make_unique<sonare::midi::synth::Sf2Player>(std::move(player_config));
     player->set_soundfont(std::move(font));
     out->sf2_players.push_back(std::move(player));
-    if (!apply_project_part_rigs(project, destination, out->sf2_players.back().get())) {
-      return SONARE_ERROR_NOT_SUPPORTED;
+    if (const SonareError err =
+            apply_project_part_rigs(project, destination, out->sf2_players.back().get());
+        err != SONARE_OK) {
+      return err;
     }
     out->hosted.push_back({destination, out->sf2_players.back().get()});
     return SONARE_OK;
@@ -974,9 +982,7 @@ SonareError add_bounce_count_in(std::unique_ptr<float[]>* out, size_t* samples, 
       const int n = static_cast<int>(std::min<int64_t>(frames - first, block_size));
       std::fill_n(plane, n, 0.0f);
       if (!metronome.process(&plane, 1, n, first)) {
-        sonare_c_detail::set_last_error(SONARE_ERROR_UNKNOWN,
-                                        "the bounce click event list overflowed");
-        return SONARE_ERROR_UNKNOWN;
+        return refuse_with(SONARE_ERROR_UNKNOWN, "the bounce click event list overflowed");
       }
       for (int i = 0; i < n; ++i) {
         const size_t offset = static_cast<size_t>(first + i) * channels;

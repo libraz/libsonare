@@ -506,10 +506,9 @@ TEST_CASE("SidechainRouter honours or refuses a long lookahead, never clamps it"
   router.prepare(48000.0, 64);
   REQUIRE(router.latency_samples() == 96000);
 
-  // Past the int sample count the limiters refuse; so does the router.
+  // Past the shared lookahead ceiling the limiters refuse; so does the router.
   config.lookahead_ms = 1.0e9f;
-  SidechainRouter oversized(config);
-  REQUIRE_THROWS_AS(oversized.prepare(48000.0, 64), sonare::SonareException);
+  REQUIRE_THROWS_AS(SidechainRouter{config}, sonare::SonareException);
 }
 
 TEST_CASE("SidechainRouter lookahead applies the current key's gain to the delayed main",

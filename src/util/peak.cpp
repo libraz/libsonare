@@ -9,6 +9,7 @@
 #include <limits>
 
 #include "util/exception.h"
+#include "util/sliding_window.h"
 
 namespace sonare {
 
@@ -28,32 +29,27 @@ std::vector<int> peak_pick(const float* x, std::size_t n, int pre_max, int post_
   }
 
   const int N = static_cast<int>(n);
+  // librosa's x[i - pre_max : i + post_max] slice (high end exclusive); a NaN neighbour never
+  // exceeds x[i], so it is mapped below every ordered value.
+  const std::vector<float> window_max =
+      sliding_window_max(n, static_cast<std::size_t>(pre_max),
+                         static_cast<std::size_t>(post_max) - 1, [x](std::size_t k) {
+                           return std::isnan(x[k]) ? -std::numeric_limits<float>::infinity() : x[k];
+                         });
+  SlidingWindowSum average_window([x](std::size_t k) { return static_cast<double>(x[k]); });
   // Wide so the distance i - last_peak from the -wait-1 sentinel cannot overflow int.
   int64_t last_peak = -static_cast<int64_t>(wait) - 1;  // allows the first candidate
   for (int i = 0; i < N; ++i) {
-    // Local max window, matching librosa's x[i - pre_max : i + post_max] slice:
-    // the high end i + post_max is EXCLUSIVE, so the inclusive upper index is
-    // i + post_max - 1 (an inclusive i + post_max would scan one sample too far
-    // and pass spurious peaks on a plateau's trailing edge).
-    const int max_lo = pre_max >= i ? 0 : i - pre_max;
-    const int max_remaining = N - 1 - i;
-    const int max_hi = post_max - 1 >= max_remaining ? N - 1 : i + post_max - 1;
-    bool is_max = true;
-    for (int k = max_lo; k <= max_hi; ++k) {
-      if (x[k] > x[i]) {
-        is_max = false;
-        break;
-      }
-    }
-    if (!is_max) continue;
+    // A NaN x[i] has no ordered value above it, so it stays a candidate.
+    if (window_max[static_cast<std::size_t>(i)] > x[i]) continue;
 
     // Moving average baseline over librosa's x[i - pre_avg : i + post_avg] slice
     // (high end exclusive -> inclusive i + post_avg - 1).
     const int avg_lo = pre_avg >= i ? 0 : i - pre_avg;
     const int avg_remaining = N - 1 - i;
     const int avg_hi = post_avg - 1 >= avg_remaining ? N - 1 : i + post_avg - 1;
-    double sum = 0.0;
-    for (int k = avg_lo; k <= avg_hi; ++k) sum += x[k];
+    const double sum =
+        average_window.sum(static_cast<std::size_t>(avg_lo), static_cast<std::size_t>(avg_hi) + 1);
     const int avg_count = avg_hi - avg_lo + 1;
     const float avg = static_cast<float>(sum / static_cast<double>(avg_count));
 
@@ -71,28 +67,10 @@ std::vector<int> peak_pick(const std::vector<float>& x, int pre_max, int post_ma
 }
 
 std::vector<float> sliding_max(const float* x, std::size_t n, std::size_t radius) {
-  std::vector<float> y(n);
-  if (n == 0) return y;
-  if (x == nullptr) {
+  if (n > 0 && x == nullptr) {
     throw SonareException(ErrorCode::InvalidParameter, "null input with non-zero length");
   }
-  // Indices whose values are decreasing, from window[head]; the head is the window maximum.
-  // Each index is pushed once, so a vector with a moving head is the whole queue.
-  std::vector<std::size_t> window;
-  window.reserve(n);
-  std::size_t head = 0;
-  std::size_t next = 0;  // next index to push
-  for (std::size_t i = 0; i < n; ++i) {
-    const std::size_t hi = (radius >= n - 1 - i) ? n - 1 : i + radius;
-    for (; next <= hi; ++next) {
-      while (window.size() > head && x[window.back()] <= x[next]) window.pop_back();
-      window.push_back(next);
-    }
-    const std::size_t lo = (i > radius) ? i - radius : 0;
-    while (window[head] < lo) ++head;
-    y[i] = x[window[head]];
-  }
-  return y;
+  return sliding_window_max(n, radius, radius, [x](std::size_t k) { return x[k]; });
 }
 
 std::vector<float> sliding_max_without_lone_peaks(const float* x, std::size_t n, std::size_t radius,

@@ -101,7 +101,8 @@ std::vector<float> spectral_contrast(const Spectrogram& spec, int sr, int n_band
 /// @brief Computes polynomial coefficients fit to each frame's spectrum.
 /// @param spec Spectrogram
 /// @param sr Sample rate in Hz
-/// @param order Polynomial order (default 1 = linear fit; coefficients high-to-low)
+/// @param order Polynomial order (default 1 = linear fit; coefficients high-to-low), at most
+///              `n_fft / 2`; a degree with more coefficients than bins is refused
 /// @return Row-major matrix [(order + 1) x n_frames]
 std::vector<float> poly_features(const Spectrogram& spec, int sr, int order = 1);
 
@@ -111,8 +112,10 @@ std::vector<float> poly_features(const Spectrogram& spec, int sr, int order = 1)
 /// @param n_frames Number of time frames
 /// @param sr Sample rate in Hz
 /// @param n_fft FFT size used to produce @p magnitude
-/// @param order Polynomial order
+/// @param order Polynomial order, less than @p n_bins
 /// @return Row-major matrix [(order + 1) x n_frames]
+/// @throw sonare::SonareException (InvalidParameter) for an @p order of @p n_bins or more, or
+///        one whose fit or output would pass resource::kMaxOfflineAudioSamples elements.
 std::vector<float> poly_features(const float* magnitude, int n_bins, int n_frames, int sr,
                                  int n_fft, int order = 1);
 

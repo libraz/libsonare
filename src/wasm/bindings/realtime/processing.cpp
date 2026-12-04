@@ -10,6 +10,7 @@
 #include "c_api/engine_config_domains.h"
 #include "realtime_engine_wasm.h"
 #include "sonare/sonare_c_types_engine.h"
+#include "streaming/realtime_limits.h"
 #include "util/refusal_predicates.h"
 #include "util/resource_limits.h"
 
@@ -234,7 +235,7 @@ void RealtimeEngineWasm::prepareChannels(const val& num_channels_val, const val&
   const int num_channels = checkedIntFromVal(num_channels_val, "numChannels");
   const int max_frames = checkedIntFromVal(max_frames_val, "maxFrames");
   sonare::util::check::integer_in_range(num_channels, 1, kMaxPreparedChannels, "numChannels");
-  sonare::util::check::integer_at_least(max_frames, 1, "maxFrames");
+  sonare::util::check::integer_within(max_frames, sonare::kRealtimeBlockSizeDomain, "maxFrames");
   prepared_channels_ = num_channels;
   prepared_capacity_ = max_frames;
   allocatePlanes(prepared_storage_, prepared_ptrs_, num_channels, max_frames);
@@ -284,7 +285,7 @@ void RealtimeEngineWasm::prepareMonitorChannels(const val& num_channels_val,
   const int num_channels = checkedIntFromVal(num_channels_val, "numChannels");
   const int max_frames = checkedIntFromVal(max_frames_val, "maxFrames");
   sonare::util::check::integer_in_range(num_channels, 1, kMaxPreparedChannels, "numChannels");
-  sonare::util::check::integer_at_least(max_frames, 1, "maxFrames");
+  sonare::util::check::integer_within(max_frames, sonare::kRealtimeBlockSizeDomain, "maxFrames");
   monitor_channels_ = num_channels;
   monitor_capacity_ = max_frames;
   allocatePlanes(monitor_storage_, monitor_ptrs_, num_channels, max_frames);

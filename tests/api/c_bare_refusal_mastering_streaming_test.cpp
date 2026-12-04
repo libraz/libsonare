@@ -49,7 +49,6 @@ TEST_CASE("the streaming chain refuses a NULL handle by name", "[c_api][masterin
   float sample = 0.0f;
   size_t written = 7;
   int max_block = 7;
-  size_t count = 7;
 
   REQUIRE(sonare_streaming_mastering_chain_prepare(nullptr, 48000, 0, 1) ==
           SONARE_ERROR_INVALID_PARAMETER);
@@ -74,9 +73,34 @@ TEST_CASE("the streaming chain refuses a NULL handle by name", "[c_api][masterin
   REQUIRE(sonare_streaming_mastering_chain_max_block_size(nullptr, &max_block) ==
           SONARE_ERROR_INVALID_PARAMETER);
   REQUIRE(last_message() == "handle must not be NULL");
+}
+
+TEST_CASE("the streaming chain counters leave the thread's error record untouched",
+          "[c_api][mastering][streaming]") {
+  PreparedChain prepared;
+  size_t count = 7;
+  REQUIRE(sonare_streaming_mastering_chain_reset(nullptr) == SONARE_ERROR_INVALID_PARAMETER);
+  const std::string recorded = last_message();
+  REQUIRE(recorded == "handle must not be NULL");
+
   REQUIRE(sonare_streaming_mastering_chain_non_finite_substitution_count(nullptr, &count) ==
           SONARE_ERROR_INVALID_PARAMETER);
-  REQUIRE(last_message() == "handle must not be NULL");
+  CHECK(count == 0);
+  REQUIRE(sonare_streaming_mastering_chain_non_finite_substitution_count(prepared.chain, nullptr) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+  REQUIRE(sonare_streaming_mastering_chain_non_finite_discard_count(nullptr, &count) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() == recorded);
+  CHECK(sonare_last_error_code() == SONARE_ERROR_INVALID_PARAMETER);
+
+  count = 7;
+  REQUIRE(sonare_streaming_mastering_chain_non_finite_substitution_count(prepared.chain, &count) ==
+          SONARE_OK);
+  CHECK(count == 0);
+  REQUIRE(sonare_streaming_mastering_chain_non_finite_discard_count(prepared.chain, &count) ==
+          SONARE_OK);
+  CHECK(last_message() == recorded);
+  CHECK(sonare_last_error_code() == SONARE_ERROR_INVALID_PARAMETER);
 }
 
 TEST_CASE("the streaming chain process entries state their buffer refusals",

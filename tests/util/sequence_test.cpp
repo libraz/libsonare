@@ -502,3 +502,24 @@ TEST_CASE("viterbi rejects dimensions that overflow int indexing", "[util][seque
   std::vector<float> trans{0.9f, 0.1f, 0.1f, 0.9f};
   REQUIRE_NOTHROW(viterbi(log_prob.data(), 2, 3, trans.data(), nullptr));
 }
+
+TEST_CASE("dtw refuses a metric it does not compute", "[util][sequence][dtw]") {
+  const std::vector<float> X{0.0f, 1.0f, 2.0f};
+  for (const char* metric : {"minkowski", "Euclidean", ""}) {
+    CAPTURE(metric);
+    try {
+      dtw(X.data(), 1, 3, X.data(), 1, 3, metric);
+      FAIL("an unknown metric was accepted");
+    } catch (const SonareException& error) {
+      CHECK(error.code() == ErrorCode::InvalidParameter);
+      CHECK(std::string(error.what())
+                .find("metric must be one of euclidean, cosine, manhattan, chebyshev") !=
+            std::string::npos);
+    }
+    // Refused before the extents are read, so an empty sequence is refused all the same.
+    CHECK_THROWS_AS(dtw(X.data(), 1, 0, X.data(), 1, 0, metric), SonareException);
+  }
+  for (const char* metric : {"euclidean", "cosine", "manhattan", "chebyshev"}) {
+    CHECK(dtw(X.data(), 1, 3, X.data(), 1, 3, metric).accumulated_cost.size() == 9);
+  }
+}

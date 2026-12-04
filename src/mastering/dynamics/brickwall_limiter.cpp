@@ -187,7 +187,7 @@ std::vector<rt::ParamDescriptor> BrickwallLimiter::parameter_descriptors() const
 
 void BrickwallLimiter::validate_config(const BrickwallLimiterConfig& config) {
   check::at_most(config.ceiling_db, 0.0, "ceiling_db");
-  check::at_least(config.lookahead_ms, 0.0, "lookahead_ms");
+  check::within(config.lookahead_ms, kLookaheadMsDomain, "lookahead_ms");
   check::at_least(config.release_ms, 0.0, "release_ms");
 }
 

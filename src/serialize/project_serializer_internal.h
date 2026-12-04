@@ -111,8 +111,14 @@ uint32_t uint_or(const Value& obj, const std::string& path, const char* key, uin
 int int_or(const Value& obj, const std::string& path, const char* key, int fallback);
 int8_t int8_or(const Value& obj, const std::string& path, const char* key, int8_t fallback);
 bool parse_uint32_key(const std::string& key, uint32_t* out);
+/// A string field the document carries; one holding an embedded NUL is refused, because no
+/// C-string setter can store it.
 std::string str_or(const Value& obj, const std::string& path, const char* key,
                    const std::string& fallback);
+/// Whether @p value holds an embedded NUL.
+bool contains_nul(const std::string& value) noexcept;
+/// Returns @p value, or throws InvalidFormat naming @p at when it holds an embedded NUL.
+const std::string& refuse_embedded_nul(const std::string& value, const std::string& at);
 bool bool_or(const Value& obj, const std::string& path, const char* key, bool fallback);
 
 /// The enumerator the token at @p key names, or @p fallback when the key is absent. A number
@@ -140,8 +146,7 @@ Value enum_token(Enum value) {
   }
   return Value(std::string(name));
 }
-uint32_t midi_word_or_warn(const Value& obj, const std::string& path, const char* key,
-                           uint32_t clip_id, BoundedDiagnostics* diagnostics);
+uint32_t midi_word_or(const Value& obj, const std::string& path, const char* key);
 // Container readers: NULL when absent, InvalidFormat when present with the wrong type.
 const Array* array_at(const Value& obj, const std::string& path, const char* key);
 const Value* object_value_at(const Value& obj, const std::string& path, const char* key);

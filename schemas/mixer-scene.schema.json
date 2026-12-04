@@ -271,8 +271,9 @@
           "default": 0
         },
         "sourceLayout": {
-          "description": "Channel layout of the source feeding this strip. Written only when it is not the stereo default.",
+          "description": "Channel layout of the source feeding this strip. Every mixer mixes a strip from a stereo source, so the loader refuses any other layout and the writer never emits the field.",
           "enum": ["mono", "stereo", "5.1", "7.1"],
+          "not": { "enum": ["mono", "5.1", "7.1"] },
           "default": "stereo"
         },
         "surroundPan": { "$ref": "#/$defs/surroundPan" },

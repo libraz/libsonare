@@ -179,7 +179,7 @@ inline const NumericDomainRow kAnalysisDomainRows[] = {
     {"plp", "win_length", sonare::kTempogramWinLengthDomain, "within_work_size_limit"},
     {"poly_features", "hop_length", sonare::kStftHopDomain, nullptr},
     {"poly_features", "n_fft", sonare::kStftNFftDomain, "even"},
-    {"poly_features", "order", sonare::kSpectralOrderDomain, nullptr},
+    {"poly_features", "order", sonare::kSpectralOrderDomain, "at_most_half_n_fft"},
     {"polyphonic_analyze", "config.max_refine_hz", kPolyphonicMaxRefineHzDomain, nullptr},
     {"polyphonic_analyze", "config.reattack_ratio", kReattackRatioDomain, nullptr},
     {"polyphonic_analyze", "config.win_length",

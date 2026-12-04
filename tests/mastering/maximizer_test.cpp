@@ -13,6 +13,9 @@
 
 #include "mastering/api/internal_processor_runner.h"
 #include "mastering/api/named_processor.h"
+#include "mastering/dynamics/lookahead_validation.h"
+#include "mastering/dynamics/sidechain_router.h"
+#include "mastering/dynamics/transient_shaper.h"
 #include "mastering/maximizer/adaptive_release.h"
 #include "mastering/maximizer/loudness_optimize.h"
 #include "mastering/maximizer/soft_knee_max.h"
@@ -1416,6 +1419,114 @@ TEST_CASE("Prepared limiters reject unrepresentable lookahead without changing c
   sonare::mastering::dynamics::Limiter inner;
   check(inner);
 }
+
+namespace {
+
+// Runs @p operation and returns the refusal text, or an empty string when nothing was refused
+// as InvalidParameter.
+template <typename Operation>
+std::string invalid_parameter_text(Operation&& operation) {
+  try {
+    operation();
+  } catch (const SonareException& error) {
+    if (error.code() == ErrorCode::InvalidParameter) return error.what();
+  }
+  return {};
+}
+
+}  // namespace
+
+TEST_CASE("Every lookahead stage refuses a lookahead past the shared ceiling",
+          "[maximizer][limiter][lookahead]") {
+  namespace dyn = sonare::mastering::dynamics;
+  using dyn::kMaxLookaheadMs;
+  const std::string expected = "lookahead_ms must be finite and in [0, 5000]";
+  REQUIRE(kMaxLookaheadMs == 5000.0);
+  for (const float lookahead_ms : {5000.5f, 1.0e6f}) {
+    CAPTURE(lookahead_ms);
+    // Construction refuses before any prepare() has sized a delay line.
+    dyn::LimiterConfig limiter;
+    limiter.lookahead_ms = lookahead_ms;
+    CHECK(invalid_parameter_text([&] { (void)dyn::Limiter{limiter}; }) == expected);
+    dyn::BrickwallLimiterConfig brick;
+    brick.lookahead_ms = lookahead_ms;
+    CHECK(invalid_parameter_text([&] { (void)dyn::BrickwallLimiter{brick}; }) == expected);
+    dyn::TransientShaperConfig shaper;
+    shaper.lookahead_ms = lookahead_ms;
+    CHECK(invalid_parameter_text([&] { (void)dyn::TransientShaper{shaper}; }) == expected);
+    dyn::SidechainRouterConfig router;
+    router.lookahead_ms = lookahead_ms;
+    CHECK(invalid_parameter_text([&] { (void)dyn::SidechainRouter{router}; }) == expected);
+    MaximizerConfig maximizer;
+    maximizer.lookahead_ms = lookahead_ms;
+    CHECK(invalid_parameter_text([&] { (void)Maximizer{maximizer}; }) == expected);
+    TruePeakLimiterConfig peak;
+    peak.lookahead_ms = lookahead_ms;
+    CHECK(invalid_parameter_text([&] { (void)TruePeakLimiter{peak}; }) == expected);
+    AdaptiveReleaseConfig adaptive;
+    adaptive.lookahead_ms = lookahead_ms;
+    CHECK(invalid_parameter_text([&] { (void)AdaptiveRelease{adaptive}; }) == expected);
+
+    // A prepared stage refuses the same value in set_config and keeps its delay line.
+    dyn::Limiter prepared;
+    prepared.prepare(48000.0, 32, 1);
+    const int latency = prepared.latency_samples();
+    dyn::LimiterConfig changed = prepared.config();
+    changed.lookahead_ms = lookahead_ms;
+    CHECK(invalid_parameter_text([&] { prepared.set_config(changed); }) == expected);
+    CHECK(prepared.latency_samples() == latency);
+  }
+}
+
+TEST_CASE("A lookahead at the shared ceiling prepares, and no sample rate stretches it further",
+          "[maximizer][limiter][lookahead]") {
+  namespace dyn = sonare::mastering::dynamics;
+  using dyn::kMaxLookaheadMs;
+  using dyn::kMaxLookaheadSamples;
+  dyn::LimiterConfig config;
+  config.lookahead_ms = static_cast<float>(kMaxLookaheadMs);
+  dyn::Limiter limiter(config);
+  limiter.prepare(8000.0, 32, 1);
+  CHECK(limiter.latency_samples() == 40000);
+
+  TruePeakLimiterConfig peak_config;
+  peak_config.lookahead_ms = static_cast<float>(kMaxLookaheadMs);
+  TruePeakLimiter peak(peak_config);
+  peak.prepare(8000.0, 32, 1);
+  CHECK(peak.latency_samples() >= 40000);
+
+  // Past kMaxAudioSampleRate the prepare refuses the rate, and the sample ceiling refuses alone.
+  REQUIRE(kMaxLookaheadSamples == 1920000);
+  dyn::Limiter fast(config);
+  CHECK(invalid_parameter_text([&] { fast.prepare(768000.0, 32, 1); }) ==
+        "sample_rate must round into [1, 384000]");
+  CHECK(fast.latency_samples() == 0);
+  CHECK(invalid_parameter_text([&] {
+          (void)dyn::checked_lookahead_samples(768000.0, static_cast<float>(kMaxLookaheadMs));
+        }) == "lookahead_ms must keep the lookahead at most 1920000 samples at sample_rate");
+}
+
+#if defined(SONARE_WITH_MIXING)
+TEST_CASE("TruePeakLimiter sizes its lookahead delay lines by the prepared channel count",
+          "[maximizer][lookahead]") {
+  TruePeakLimiterConfig config;
+  config.lookahead_ms = 100.0f;
+  config.oversample_factor = 16;
+  // One channel of the oversampled lookahead line: 100 ms at 48 kHz, 16x, as float.
+  constexpr long long kOversampledLineBytes = 4800LL * 16LL * 4LL;
+  const auto prepared_peak = [&](int channels) {
+    TruePeakLimiter limiter(config);
+    sonare::test::PeakLiveBytesGuard guard;
+    limiter.prepare(48000.0, 64, channels);
+    return guard.peak();
+  };
+  const long long one_channel_peak = prepared_peak(1);
+  const long long eight_channel_peak = prepared_peak(8);
+  CHECK(one_channel_peak > kOversampledLineBytes);
+  // Lines sized for a fixed 64 channels would make both prepares hold the same footprint.
+  CHECK(eight_channel_peak - one_channel_peak > 6 * kOversampledLineBytes);
+}
+#endif
 
 namespace {
 

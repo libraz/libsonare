@@ -9,6 +9,7 @@
 #if defined(SONARE_WITH_MASTERING) && defined(SONARE_WITH_ARRANGEMENT)
 #include "c_api/checked_insert.h"
 #endif
+#include "mixing/api/scene.h"
 #include "mixing/panner.h"
 #include "util/parameter_checks.h"
 
@@ -248,11 +249,15 @@ SonareError sonare_project_add_track(SonareProject* project, const SonareProject
   SONARE_C_TRY
   if (desc->name) track.name = desc->name;
   auto command = std::make_unique<arr::AddTrack>(std::move(track));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the track add edit was not applied");
+  }
   // The command may be evicted immediately when the byte cap is tiny. Read
   // the committed model instead of dereferencing a command that may already
   // have been destroyed.
-  if (project->history.project().tracks().empty()) return SONARE_ERROR_INVALID_STATE;
+  if (project->history.project().tracks().empty()) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the project holds no track after the add");
+  }
   *out_track_id = project->history.project().tracks().back().id;
   return SONARE_OK;
   SONARE_C_CATCH
@@ -275,7 +280,9 @@ SonareError sonare_project_set_overlap_policy(SonareProject* project, uint32_t o
   }
   SONARE_C_TRY
   auto command = std::make_unique<arr::SetOverlapPolicy>(policy);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the overlap policy edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -318,7 +325,9 @@ SonareError sonare_project_set_tempo_segments(SonareProject* project,
     previous_start_ppq = in.start_ppq;
   }
   auto command = std::make_unique<arr::SetTempoSegment>(std::move(out));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the tempo segment edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -369,7 +378,9 @@ SonareError sonare_project_set_time_signatures(SonareProject* project,
     previous_start_ppq = in.start_ppq;
   }
   auto command = std::make_unique<arr::SetTimeSignatureSegment>(std::move(out));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the time signature edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -393,9 +404,11 @@ SonareError sonare_project_set_marker(SonareProject* project, const SonareProjec
   auto command =
       std::make_unique<arr::SetMarker>(marker->id, marker->ppq, name != nullptr ? name : "",
                                        marker->kind, marker->key_fifths, marker->key_minor != 0);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the marker edit was not applied");
+  }
   if (marker->id == 0 && project->history.project().markers().empty()) {
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the project holds no marker after the add");
   }
   *out_marker_id = marker->id != 0 ? marker->id : project->history.project().markers().back().id;
   return SONARE_OK;
@@ -421,7 +434,9 @@ SonareError sonare_project_set_mixer_scene_json(SonareProject* project, const ch
   sonare_c_detail::clear_last_diagnostics();
   if (document == nullptr) {
     auto command = std::make_unique<arr::SetScene>(std::nullopt);
-    if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+    if (!project->history.apply(std::move(command))) {
+      return refuse_with(SONARE_ERROR_INVALID_STATE, "the mixer scene clear edit was not applied");
+    }
     return SONARE_OK;
   }
   sonare::mixing::api::Scene scene;
@@ -431,15 +446,17 @@ SonareError sonare_project_set_mixer_scene_json(SonareProject* project, const ch
     // Malformed JSON is INVALID_FORMAT at every other C-ABI JSON entry point;
     // without this arm it reached SONARE_C_CATCH's std::exception tail as
     // SONARE_ERROR_UNKNOWN.
-    set_last_error(SONARE_ERROR_INVALID_FORMAT, ex.what());
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_with(SONARE_ERROR_INVALID_FORMAT, ex.what());
   }
+  sonare::mixing::api::refuse_scene_routing_cycle(scene);
 #if defined(SONARE_WITH_MASTERING)
   sonare::mastering::api::validate_scene_insert_params(scene, "",
                                                        project->history.project().sample_rate());
 #endif
   auto command = std::make_unique<arr::SetScene>(std::move(scene));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the mixer scene edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -462,7 +479,9 @@ SonareError sonare_project_set_track_kind(SonareProject* project, uint32_t track
   }
   SONARE_C_TRY
   auto command = std::make_unique<arr::SetTrackKind>(track_id, track_kind);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the track kind edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -513,7 +532,9 @@ SonareError sonare_project_set_warp_map(SonareProject* project,
   map.name = desc->name ? desc->name : "";
   map.anchors = std::move(anchors);
   auto command = std::make_unique<arr::SetWarpMap>(std::move(map));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the warp map edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -532,7 +553,9 @@ SonareError sonare_project_remove_warp_map(SonareProject* project, uint32_t warp
   }
   SONARE_C_TRY
   auto command = std::make_unique<arr::RemoveWarpMap>(warp_ref_id);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the warp map removal edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -549,7 +572,10 @@ SonareError sonare_project_set_track_midi_destination(SonareProject* project, ui
   if (const SonareError err = require_track(project, track_id); err != SONARE_OK) return err;
   SONARE_C_TRY
   auto command = std::make_unique<arr::SetTrackMidiDestination>(track_id, destination_id);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "the track MIDI destination edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -570,7 +596,9 @@ SonareError sonare_project_set_track_gain(SonareProject* project, uint32_t track
   }
   SONARE_C_TRY
   auto command = std::make_unique<arr::SetTrackGain>(track_id, gain);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the track gain edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -586,7 +614,9 @@ SonareError sonare_project_set_track_mute(SonareProject* project, uint32_t track
   if (const SonareError err = require_track(project, track_id); err != SONARE_OK) return err;
   SONARE_C_TRY
   auto command = std::make_unique<arr::SetTrackMute>(track_id, mute != 0);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the track mute edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -602,7 +632,9 @@ SonareError sonare_project_set_track_solo(SonareProject* project, uint32_t track
   if (const SonareError err = require_track(project, track_id); err != SONARE_OK) return err;
   SONARE_C_TRY
   auto command = std::make_unique<arr::SetTrackSolo>(track_id, solo != 0);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the track solo edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -624,7 +656,9 @@ SonareError sonare_project_set_track_pan(SonareProject* project, uint32_t track_
   }
   SONARE_C_TRY
   auto command = std::make_unique<arr::SetTrackPan>(track_id, pan);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the track pan edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -656,7 +690,9 @@ SonareError sonare_project_remove_track(SonareProject* project, uint32_t track_i
     commands.push_back(sonare_project_make_remove_audio_content_command(
         &project->audio, std::move(orphaned_audio_contents)));
   }
-  if (!project->history.apply_transaction(std::move(commands))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply_transaction(std::move(commands))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the track removal edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -674,7 +710,9 @@ SonareError sonare_project_rename_track(SonareProject* project, uint32_t track_i
   SONARE_C_TRY
   auto command =
       std::make_unique<arr::RenameTrack>(track_id, name ? std::string(name) : std::string());
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the track rename edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -697,7 +735,9 @@ SonareError sonare_project_set_track_route(SonareProject* project, uint32_t trac
   auto command = std::make_unique<arr::SetTrackRoute>(
       track_id, channel_strip_ref ? std::string(channel_strip_ref) : std::string(),
       output_target ? std::string(output_target) : std::string());
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the track route edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -848,9 +888,8 @@ SonareError sonare_project_add_automation_lane(SonareProject* project, uint32_t 
   const uint32_t lane_id = project->history.project().next_automation_lane_id();
   auto command = std::make_unique<arr::AddAutomationLane>(track_id, std::move(lane));
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE,
-                   "desc target conflicts with an automation lane already on this track");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc target conflicts with an automation lane already on this track");
   }
   if (out_lane_id) *out_lane_id = lane_id;
   return SONARE_OK;
@@ -881,9 +920,8 @@ SonareError sonare_project_edit_automation_lane(SonareProject* project, uint32_t
   }
   auto command = std::make_unique<arr::EditAutomationLane>(track_id, lane_id, std::move(lane));
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE,
-                   "desc target conflicts with an automation lane already on this track");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc target conflicts with an automation lane already on this track");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -902,7 +940,10 @@ SonareError sonare_project_remove_automation_lane(SonareProject* project, uint32
   SONARE_C_TRY
   require_lane(*project->history.project().find_track(track_id), lane_id);
   auto command = std::make_unique<arr::RemoveAutomationLane>(track_id, lane_id);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "the automation lane removal edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -916,7 +957,13 @@ SonareError sonare_project_undo(SonareProject* project) {
 #if defined(SONARE_WITH_ARRANGEMENT)
   SONARE_C_REQUIRE_NONNULL(project);
   SONARE_C_TRY
-  return project->history.undo() ? SONARE_OK : SONARE_ERROR_INVALID_STATE;
+  if (!project->history.can_undo()) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the project has no edit to undo");
+  }
+  if (!project->history.undo()) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the project edit could not be undone");
+  }
+  return SONARE_OK;
   SONARE_C_CATCH
 #else
   return sonare_c_detail::refuse_not_compiled_in(sonare_c_detail::Feature::kArrangement, project);
@@ -928,7 +975,13 @@ SonareError sonare_project_redo(SonareProject* project) {
 #if defined(SONARE_WITH_ARRANGEMENT)
   SONARE_C_REQUIRE_NONNULL(project);
   SONARE_C_TRY
-  return project->history.redo() ? SONARE_OK : SONARE_ERROR_INVALID_STATE;
+  if (!project->history.can_redo()) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the project has no edit to redo");
+  }
+  if (!project->history.redo()) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the project edit could not be redone");
+  }
+  return SONARE_OK;
   SONARE_C_CATCH
 #else
   return sonare_c_detail::refuse_not_compiled_in(sonare_c_detail::Feature::kArrangement, project);

@@ -5,10 +5,13 @@
 #include <cmath>
 #include <complex>
 #include <limits>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "core/spectrum.h"
 #include "mastering/api/named_processor.h"
+#include "mastering/common/log_bands.h"
 #include "mastering/common/loudness_measure.h"
 #include "mastering/eq/equalizer.h"
 #include "mastering/match/ab_switcher.h"
@@ -17,6 +20,7 @@
 #include "mastering/match/reference_spectrum.h"
 #include "mastering/match/tonal_balance.h"
 #include "rt/biquad_design.h"
+#include "rt/partitioned_convolver.h"
 #include "support/audio_fixtures.h"
 #include "util/constants.h"
 #include "util/db.h"
@@ -620,6 +624,22 @@ TEST_CASE("TonalBalance can summarize log-frequency bands", "[mastering][match]"
   REQUIRE_THAT(balance[1].deviation_db, WithinAbs(-2.0f, 0.001f));
 }
 
+TEST_CASE("TonalBalance log bands refuse a split past the shared band ceiling by name",
+          "[mastering][match][size-admission]") {
+  ReferenceSpectrum source{{100.0f, 200.0f}, {-10.0f, -20.0f}, 48000};
+  ReferenceSpectrum reference{{100.0f, 200.0f}, {-15.0f, -18.0f}, 48000};
+  for (const int count : {0, sonare::mastering::kMaxLogBandsPerOctave + 1}) {
+    CAPTURE(count);
+    try {
+      (void)tonal_balance_log_bands(source, reference, count, 100.0f, 400.0f);
+      FAIL("a band split outside the ceiling was accepted");
+    } catch (const sonare::SonareException& error) {
+      CHECK(error.code() == sonare::ErrorCode::InvalidParameter);
+      CHECK(std::string(error.what()) == "bands_per_octave must be an integer in [1, 131072]");
+    }
+  }
+}
+
 TEST_CASE("TonalBalance leaves a deviation over a silent reference band to the two band levels",
           "[mastering][match]") {
   constexpr float kNone = -std::numeric_limits<float>::infinity();
@@ -895,5 +915,36 @@ TEST_CASE("Mastering match preserves the calling entry's sample-rate domain",
         sonare::mastering::api::apply_named_pair_processor("match.abCrossfade", source.data(),
                                                            reference.data(), source.size(), kRate),
         "sample_rate must be an integer in [8000, 384000]");
+  }
+}
+
+TEST_CASE("MatchEq FIR configuration refuses a transform past the STFT ceiling by name",
+          "[mastering][match][size-admission]") {
+  REQUIRE_NOTHROW(validate_config(MatchEqFirConfig{}));
+  MatchEqFirConfig at_ceiling;
+  at_ceiling.fft_size = kMaxStftNFft;
+  REQUIRE_NOTHROW(validate_config(at_ceiling));
+  for (const int fft_size : {kMaxStftNFft * 2, 1 << 30}) {
+    CAPTURE(fft_size);
+    MatchEqFirConfig config;
+    config.fft_size = fft_size;
+    try {
+      validate_config(config);
+      FAIL("a transform past the ceiling was accepted");
+    } catch (const SonareException& error) {
+      CHECK(error.code() == ErrorCode::InvalidParameter);
+      CHECK(std::string(error.what()) == "fft_size must be a power of two in [1, 524288]");
+    }
+  }
+  MatchEqFirConfig long_kernel;
+  long_kernel.kernel_size = long_kernel.fft_size + 1;
+  REQUIRE_THROWS_AS(validate_config(long_kernel), SonareException);
+  MatchEqFirConfig wide_partition;
+  wide_partition.partition_size = sonare::rt::kMaxFirPartitionSize + 1;
+  try {
+    validate_config(wide_partition);
+    FAIL("a partition past the ceiling was accepted");
+  } catch (const SonareException& error) {
+    CHECK(std::string(error.what()) == "partition_size must be an integer in [0, 262144]");
   }
 }

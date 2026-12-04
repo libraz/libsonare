@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 #include "core/audio.h"
 #include "engine/clip_page_limits.h"
@@ -18,6 +19,7 @@
 #include "mixing/alignment_delay.h"
 #include "streaming/realtime_limits.h"
 #include "util/parameter_checks.h"
+#include "util/resource_limits.h"
 
 namespace sonare_c_detail {
 
@@ -35,12 +37,26 @@ inline constexpr sonare::util::check::NumericDomain kEngineGraphNodePortsDomain 
 inline constexpr sonare::util::check::NumericDomain kEngineParameterIdDomain =
     sonare::util::check::integer_domain_of<uint32_t>(1);
 
-/// @brief What a capture buffer's num_channels accepts.
+/// @brief What a capture buffer's num_channels accepts: the engine's channel ceiling.
 inline constexpr sonare::util::check::NumericDomain kEngineCaptureChannelsDomain =
-    sonare::util::check::integer_domain_of<int>(1);
-/// @brief What a capture buffer's capacity_frames accepts.
+    sonare::util::check::integer_domain(
+        1, static_cast<long long>(sonare::engine::RealtimeEngine::kMaxAudioChannels));
+/// @brief What a capture buffer's capacity_frames accepts: the offline audio ceiling.
 inline constexpr sonare::util::check::NumericDomain kEngineCaptureCapacityFramesDomain =
-    sonare::util::check::integer_domain_of<int64_t>(1);
+    sonare::util::check::integer_domain(
+        1, static_cast<long long>(sonare::resource::kMaxOfflineAudioSamples));
+
+/// @brief Refuses a capture buffer holding more than kMaxOfflineAudioSamples samples in total.
+///        Both counts must already lie in their domains.
+inline void check_capture_samples_fit(int num_channels, int64_t capacity_frames,
+                                      const char* channels_subject, const char* frames_subject) {
+  const auto ceiling = static_cast<long long>(sonare::resource::kMaxOfflineAudioSamples);
+  if (static_cast<long long>(capacity_frames) > ceiling / num_channels) {
+    sonare::util::check::refuse_relation(
+        {channels_subject, frames_subject},
+        "{0} times {1} must be at most " + std::to_string(ceiling) + " samples");
+  }
+}
 /// @brief What the capture punch window's start_sample accepts.
 inline constexpr sonare::util::check::NumericDomain kEngineCapturePunchStartDomain =
     sonare::util::check::integer_domain_of<int64_t>(0);

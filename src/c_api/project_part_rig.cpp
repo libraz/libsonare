@@ -82,7 +82,9 @@ SonareError sonare_project_set_part_rig(SonareProject* project, uint32_t destina
   }
 #endif
   auto command = std::make_unique<arr::SetPartRig>(destination_id, part, std::move(rig));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the part rig edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -140,7 +142,9 @@ SonareError sonare_project_clear_part_rig(SonareProject* project, uint32_t desti
   }
   SONARE_C_TRY
   auto command = std::make_unique<arr::ClearPartRig>(destination_id, part);
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the part rig clear edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else

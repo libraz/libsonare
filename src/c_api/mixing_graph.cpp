@@ -378,15 +378,7 @@ SonareBusDsp& bus_dsp_for(SonareMixer* mixer, const std::string& bus_id) {
 // Prefers role == "master", else id == "master", else the implicit "master".
 std::string resolve_master_bus_id(const std::vector<sonare::mixing::api::Bus>& buses,
                                   bool* implicit) {
-  if (implicit != nullptr) *implicit = false;
-  for (const auto& bus : buses) {
-    if (bus.role == sonare::mixing::api::bus_role::kMaster) return bus.id;
-  }
-  for (const auto& bus : buses) {
-    if (bus.id == "master") return bus.id;
-  }
-  if (implicit != nullptr) *implicit = true;
-  return "master";
+  return sonare::mixing::api::master_bus_id(buses, implicit);
 }
 
 std::vector<std::string> undeclared_send_notes(const SonareMixer* mixer) {
@@ -871,6 +863,16 @@ void build_and_compile(SonareMixer* mixer) {
   // sonare_mixer_from_scene_json); they persist across graph rebuilds, so no
   // node or edge is needed here.
 
+  // The stored topology as a scene, so the loop check is the one every scene loader runs.
+  sonare::mixing::api::Scene topology;
+  topology.strips.reserve(mixer->strips.size());
+  for (const auto& strip : mixer->strips) {
+    topology.strips.push_back(strip->scene_strip);
+    topology.strips.back().id = strip->id;
+  }
+  topology.buses = mixer->buses;
+  topology.connections = mixer->connections;
+  sonare::mixing::api::refuse_scene_routing_cycle(topology);
   graph.prepare(static_cast<double>(mixer->sample_rate), mixer->max_block_size);
 
   const sonare::graph::Node* master_node = graph.node(master_id);

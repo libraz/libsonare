@@ -69,15 +69,28 @@ TEST_CASE("capture buffer refuses its members by name", "[c_api][engine_refusal]
 
   buffer = SonareEngineCaptureBuffer{planes, 0, 16};
   CHECK(sonare_engine_set_capture_buffer(engine, &buffer) == SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(last_message() == "buffer.num_channels must be an integer in [1, 2147483647]");
+  CHECK(last_message() == "buffer.num_channels must be an integer in [1, 64]");
 
   buffer = SonareEngineCaptureBuffer{planes, 1, 0};
   CHECK(sonare_engine_set_capture_buffer(engine, &buffer) == SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(last_message() == "buffer.capacity_frames must be an integer of at least 1");
+  CHECK(last_message() == "buffer.capacity_frames must be an integer in [1, 500000000]");
 
   buffer = SonareEngineCaptureBuffer{planes, 2, 16};
   CHECK(sonare_engine_set_capture_buffer(engine, &buffer) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(last_message() == "buffer.channels[1] must not be NULL");
+  sonare_engine_destroy(engine);
+}
+
+TEST_CASE("capture buffer refuses more samples than the offline ceiling by name",
+          "[c_api][engine_refusal]") {
+  SonareEngine* engine = make_engine();
+  float plane[16] = {};
+  float* planes[2] = {plane, plane};
+  SonareEngineCaptureBuffer buffer{planes, 2, 250000001};
+
+  CHECK(sonare_engine_set_capture_buffer(engine, &buffer) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() ==
+        "buffer.num_channels times buffer.capacity_frames must be at most 500000000 samples");
   sonare_engine_destroy(engine);
 }
 

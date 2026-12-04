@@ -184,9 +184,8 @@ void TruePeakLimiter::prepare(double sample_rate, int max_block_size) {
 
 void TruePeakLimiter::prepare(double sample_rate, int max_block_size, int max_channels) {
   validate_prepare_args(sample_rate, max_block_size, max_channels, "TruePeakLimiter");
-  const int lookahead_samples = dynamics::checked_lookahead_samples(
-      sample_rate, config_.lookahead_ms,
-      std::numeric_limits<int>::max() / config_.oversample_factor - 1);
+  const int lookahead_samples =
+      dynamics::checked_lookahead_samples(sample_rate, config_.lookahead_ms);
   sample_rate_ = sample_rate;
   max_block_size_ = max_block_size;
   max_working_channels_ = max_channels;
@@ -199,11 +198,8 @@ void TruePeakLimiter::prepare(double sample_rate, int max_block_size, int max_ch
       static_cast<size_t>(std::max(1, lookahead_samples_ + 1) * oversampler_.factor()));
   const size_t max_oversampled_samples = static_cast<size_t>(std::max(0, max_block_size_)) *
                                          static_cast<size_t>(oversampler_.factor());
-  // Scratch buffers scale with the caller's actual channel bound. Offline
-  // mastering is mono/stereo, while the two-argument prepare() above keeps the
-  // 64-channel realtime capacity. Lookahead remains sized to the realtime
-  // channel ceiling because its per-channel state must survive live routing
-  // changes without allocation on the audio thread.
+  // Every per-channel buffer scales with the caller's channel bound, which process() refuses
+  // to exceed; the two-argument prepare() above keeps the 64-channel realtime capacity.
   const size_t working_channels = static_cast<size_t>(max_working_channels_);
   oversampled_buffers_.assign(working_channels, std::vector<float>(max_oversampled_samples, 0.0f));
   limited_oversampled_buffers_.assign(working_channels,
@@ -228,11 +224,11 @@ void TruePeakLimiter::prepare(double sample_rate, int max_block_size, int max_ch
   // latency_samples() below.
   const int detect_only_lookahead_samples =
       std::max(lookahead_samples_, 0) + std::max(oversampler_.latency_samples(), 0);
-  lookahead_.assign(dynamics::kRealtimePreparedChannels, {});
+  lookahead_.assign(working_channels, {});
   for (auto& buffer : lookahead_) {
     buffer.prepare(static_cast<size_t>(detect_only_lookahead_samples));
   }
-  oversampled_lookahead_.assign(dynamics::kRealtimePreparedChannels, {});
+  oversampled_lookahead_.assign(working_channels, {});
   for (auto& buffer : oversampled_lookahead_) {
     buffer.prepare(
         static_cast<size_t>(std::max(lookahead_samples_, 0) * std::max(oversampler_.factor(), 1)));
@@ -478,9 +474,7 @@ void TruePeakLimiter::reset() {
 void TruePeakLimiter::set_config(const TruePeakLimiterConfig& config) {
   validate_config(config);
   if (prepared_) {
-    (void)dynamics::checked_lookahead_samples(
-        sample_rate_, config.lookahead_ms,
-        std::numeric_limits<int>::max() / config.oversample_factor - 1);
+    (void)dynamics::checked_lookahead_samples(sample_rate_, config.lookahead_ms);
   }
   rt::apply_config_diff(config_, config, [this](const rt::ConfigDiff<TruePeakLimiterConfig>& diff) {
     if (!prepared_) return;
@@ -548,7 +542,7 @@ bool TruePeakLimiter::parameter_is_realtime_safe(unsigned int param_id) const no
 
 void TruePeakLimiter::validate_config(const TruePeakLimiterConfig& config) {
   check::at_most(config.ceiling_dbtp, 0.0, "ceiling_dbtp");
-  check::at_least(config.lookahead_ms, 0.0, "lookahead_ms");
+  check::within(config.lookahead_ms, dynamics::kLookaheadMsDomain, "lookahead_ms");
   check::at_least(config.release_ms, 0.0, "release_ms");
   static constexpr std::array<int, 5> kOversampleFactors = {1, 2, 4, 8, 16};
   check::one_of(config.oversample_factor, kOversampleFactors, "oversample_factor");

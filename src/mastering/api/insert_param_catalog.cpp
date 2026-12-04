@@ -229,7 +229,7 @@ bool read_chain_only_config(const ParamMap& params) {
   }
   SONARE_FIELDS_LOUDNESS(X)
 #undef X
-  // The chain caps the kernel at kMaxFirKernelSize, which the multiband insert does not.
+  // The chain refuses a kernel outside [1, kMaxFirKernelSize] whatever the crossover mode.
   const std::string fir_key = "dynamics.multibandComp.crossover.firKernelSize";
   int fir_kernel_size = defaults.dynamics.multiband_comp.config.crossover.fir_kernel_size;
   detail::read_field(params, fir_key.c_str(), fir_kernel_size, detail::kSamples);

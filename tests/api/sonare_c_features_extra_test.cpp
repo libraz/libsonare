@@ -1157,3 +1157,39 @@ TEST_CASE("C MFCC-to-Mel output stays empty on the final allocation failure",
   CHECK(out.n_frames == 0);
 }
 #endif
+
+TEST_CASE("freeing stream frames keeps the error record of the failed read", "[c_api][streaming]") {
+  const auto expect_record_kept = [](const auto& free_frames) {
+    const std::string message = sonare_last_error_message();
+    const SonareError code = sonare_last_error_code();
+    const size_t subjects = sonare_last_refusal_subject_count();
+    REQUIRE(code == SONARE_ERROR_INVALID_PARAMETER);
+    REQUIRE(subjects == 1);
+    const std::string subject = sonare_last_refusal_subject(0);
+    const char* entry = sonare_last_refusal_entry();
+    REQUIRE(entry != nullptr);
+    const std::string entry_key = entry;
+    free_frames();
+    CHECK(sonare_last_error_message() == message);
+    CHECK(sonare_last_error_code() == code);
+    REQUIRE(sonare_last_refusal_subject_count() == subjects);
+    CHECK(sonare_last_refusal_subject(0) == subject);
+    REQUIRE(sonare_last_refusal_entry() != nullptr);
+    CHECK(sonare_last_refusal_entry() == entry_key);
+  };
+
+  SonareStreamFrames floats{};
+  REQUIRE(sonare_stream_analyzer_read_frames(nullptr, 1, &floats) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+  expect_record_kept([&] { sonare_free_stream_frames(&floats); });
+
+  SonareStreamFramesU8 u8{};
+  REQUIRE(sonare_stream_analyzer_read_quantized_frames_u8(nullptr, nullptr, 1, &u8) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+  expect_record_kept([&] { sonare_free_stream_frames_u8(&u8); });
+
+  SonareStreamFramesI16 i16{};
+  REQUIRE(sonare_stream_analyzer_read_quantized_frames_i16(nullptr, nullptr, 1, &i16) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+  expect_record_kept([&] { sonare_free_stream_frames_i16(&i16); });
+}

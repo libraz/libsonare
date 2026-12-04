@@ -248,7 +248,7 @@ std::vector<rt::ParamDescriptor> Limiter::parameter_descriptors() const {
 }
 
 void Limiter::validate_config(const LimiterConfig& config) {
-  check::at_least(config.lookahead_ms, 0.0, "lookahead_ms");
+  check::within(config.lookahead_ms, kLookaheadMsDomain, "lookahead_ms");
   check::at_least(config.release_ms, 0.0, "release_ms");
   // A non-finite threshold becomes a non-finite ceiling (db_to_linear) and poisons every gain.
   check::finite_float(config.threshold_db, "threshold_db");

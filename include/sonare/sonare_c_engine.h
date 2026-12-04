@@ -31,6 +31,7 @@ extern "C" {
 /// - Transport / tempo / loop: `sonare_engine_play`, `sonare_engine_stop`,
 ///   `sonare_engine_seek_sample`, `sonare_engine_seek_ppq`,
 ///   `sonare_engine_set_tempo`, `sonare_engine_set_time_signature`,
+///   `sonare_engine_set_tempo_segments`, `sonare_engine_set_time_signature_segments`,
 ///   `sonare_engine_set_loop`, `sonare_engine_seek_marker`,
 ///   `sonare_engine_set_loop_from_markers`. A loop wrap or seek sends note-offs
 ///   for the clip notes still sounding, plus CC64=0, CC121, CC123 and pitch-bend
@@ -957,8 +958,8 @@ SonareError sonare_engine_set_clip_page_prefetch_frames(SonareEngine* engine, in
 /// @brief Reads back the clip-page look-ahead window in timeline frames.
 SonareError sonare_engine_clip_page_prefetch_frames(SonareEngine* engine, int64_t* out_frames);
 /// @brief Sets the caller-owned buffer capture records into.
-/// @return SONARE_ERROR_INVALID_PARAMETER for a NULL buffer or channel, or a non-positive channel
-///         count or capacity.
+/// @return SONARE_ERROR_INVALID_PARAMETER for a NULL buffer or channel, a channel count outside
+///         [1, 64], a capacity outside [1, 500000000], or more than 500000000 samples in total.
 SonareError sonare_engine_set_capture_buffer(SonareEngine* engine,
                                              const SonareEngineCaptureBuffer* buffer);
 /// @brief Arms (non-zero) or disarms (0) capture into the buffer set by
@@ -2265,8 +2266,11 @@ static_assert(offsetof(SonareLiveSessionStatus, output_latency_ms) == 6u * sizeo
 void sonare_live_session_config_init(SonareLiveSessionConfig* config);
 /// @brief Opens selected devices and starts driving @p engine.
 /// @details Requires audio input or output. MIDI capture requires audio output.
-///   Default devices are resolved once. If startup fails after engine preparation,
-///   the negotiated format and reset transport remain on the engine.
+///   Default devices are resolved once. Opening re-prepares the engine at the negotiated
+///   rate and block size only: the command and telemetry capacities and channel bound of
+///   the host's last @ref sonare_engine_prepare stay, the clip-page look-ahead keeps its
+///   duration, and the tempo and time-signature maps carry over. If startup fails after
+///   engine preparation, the negotiated format and reset transport remain on the engine.
 ///   If the engine refuses preparation, the error preserves the engine's cause.
 ///   macOS provides CoreAudio and CoreMIDI. Other platforms report NOT_SUPPORTED.
 ///   Destroy the engine and its session on the control thread, without concurrent calls.

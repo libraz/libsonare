@@ -216,9 +216,9 @@ Fixture make_fixture() {
 
   // MIDI content store for the MIDI clip.
   MidiClipEventList events;
-  events.push_back({0.0, 0x90403C, 0x00000040});
-  events.push_back({240.0, 0x80403C, 0x00000000});
-  events.push_back({480.0, 0x90443C, 0x0000007F});
+  events.push_back({0.0, 0x2090403C, 0x00000040});
+  events.push_back({240.0, 0x2080403C, 0x00000000});
+  events.push_back({480.0, 0x2090443C, 0x0000007F});
   f.midi.events[mclip_id] = events;
   (void)aclip_id;
 
@@ -273,7 +273,6 @@ Fixture make_fixture() {
   // their defaults because the project serializer's local scene walker dropped
   // them).
   s.vca_offset_db = -1.25f;
-  s.source_layout = ChannelLayout::FivePointOne;
   s.surround_pan.azimuth = 0.5f;
   s.surround_pan.divergence = 0.3f;
   s.surround_pan.lfe = 0.2f;
@@ -1799,27 +1798,29 @@ TEST_CASE("wrong-typed scene enum fields are refused by name", "[serialize]") {
   }
 }
 
-TEST_CASE("out-of-range MIDI data word is clamped with a warning, not silently zeroed",
-          "[serialize]") {
-  // word0 below zero clamps to 0; word1 above uint32 max clamps to 0xFFFFFFFF.
-  const std::string in =
-      "{\"version\": 7, \"sources\": [{\"id\": 1, \"kind\": \"audio\"}], \"tracks\": [{\"id\": "
-      "1}], "
-      "\"clips\": [{\"id\": 3, \"trackId\": 1, \"sourceId\": 1, \"lengthPpq\": 1}], "
-      "\"midiContent\": {\"3\": [{\"ppq\": 0.0, \"word0\": -1.0, "
-      "\"word1\": 5000000000.0}]}}";
-  auto result = project_from_json(in);
-  REQUIRE(result.ok());
-  REQUIRE(result.midi.events.count(3) == 1);
-  const auto& events = result.midi.events.at(3);
-  REQUIRE(events.size() == 1);
-  CHECK(events[0].word0 == 0u);
-  CHECK(events[0].word1 == 0xFFFFFFFFu);
-  int warnings = 0;
-  for (const auto& d : result.diagnostics) {
-    if (d.code == "midi_word_out_of_range") ++warnings;
+TEST_CASE("an out-of-range MIDI data word is refused rather than clamped", "[serialize]") {
+  const auto document = [](const char* words) {
+    return std::string(R"({"version":7,"sources":[{"id":1,"kind":"midi","name":""}],)"
+                       R"("tracks":[{"id":1,"kind":"midi"}],)"
+                       R"("clips":[{"id":3,"trackId":1,"sourceId":1,"lengthPpq":1}],)"
+                       R"("midiContent":{"3":[{"ppq":0.0,)") +
+           words + "}]}}";
+  };
+  const struct {
+    const char* words;
+    const char* field;
+  } cases[] = {
+      {R"("word0":-1.0,"word1":0)", "midiContent.3[0].word0"},
+      {R"("word0":546323556,"word1":5000000000.0)", "midiContent.3[0].word1"},
+  };
+  for (const auto& c : cases) {
+    INFO(c.words);
+    const auto result = project_from_json(document(c.words));
+    REQUIRE_FALSE(result.ok());
+    REQUIRE_FALSE(result.diagnostics.empty());
+    CHECK(result.diagnostics.back().code == "invalid_format");
+    CHECK(result.diagnostics.back().message.find(c.field) != std::string::npos);
   }
-  CHECK(warnings == 2);
 }
 
 TEST_CASE("out-of-range MIDI content keys are ignored instead of truncating to uint32",
@@ -2754,8 +2755,9 @@ TEST_CASE("a loaded position is never one the C ABI setters would reject", "[ser
   // Zero is a legal position; only negatives are rejected.
   const auto ok =
       project_from_json(R"({"version":7,"tempoSegments":[{"startPpq":0.0,"bpm":120.0}],)"
-                        R"("markers":[{"id":1,"ppq":0.0}],"sources":[{"id":1,"kind":"audio"}],)"
-                        R"("tracks":[{"id":1,"automationLanes":[)"
+                        R"("markers":[{"id":1,"ppq":0.0}],)"
+                        R"("sources":[{"id":1,"kind":"midi","name":""}],)"
+                        R"("tracks":[{"id":1,"kind":"midi","automationLanes":[)"
                         R"({"targetParamId":7,"points":[{"ppq":0.0,"value":0.5}]}]}],)"
                         R"("clips":[{"id":1,"trackId":1,"sourceId":1,"lengthPpq":1}],)"
                         R"("midiContent":{"1":[{"ppq":0.0,"word0":546323556,"word1":0}]}})");
@@ -2889,13 +2891,14 @@ TEST_CASE("invalid assist sidecar identity and regions are rejected", "[serializ
       empty_module.diagnostics.begin(), empty_module.diagnostics.end(),
       [](const serialize::Diagnostic& d) { return d.code == "invalid_assist_sidecar_module_id"; }));
 
+  // Every decoded string refuses an embedded NUL, so the reader refuses it naming the field.
   const auto embedded_nul =
       project_from_json(R"({"version":7,"assistSidecars":[{"moduleId":"bad\u0000id"}]})");
   REQUIRE_FALSE(embedded_nul.ok());
   REQUIRE(embedded_nul.has_error());
-  CHECK(std::any_of(
-      embedded_nul.diagnostics.begin(), embedded_nul.diagnostics.end(),
-      [](const serialize::Diagnostic& d) { return d.code == "invalid_assist_sidecar_module_id"; }));
+  CHECK(embedded_nul.diagnostics.back().code == "invalid_format");
+  CHECK(embedded_nul.diagnostics.back().message.find("assistSidecars[0].moduleId") !=
+        std::string::npos);
 
   struct RegionCase {
     const char* json_field;
@@ -3151,8 +3154,8 @@ TEST_CASE("orphan MIDI event lists and dangling SysEx handles are dropped on loa
                         R"("tracks":[{"id":1,"kind":"midi"}],)"
                         R"("clips":[{"id":1,"trackId":1,"sourceId":1,"lengthPpq":4}],)"
                         R"("midiContent":{"1":[{"ppq":0.0,"word0":546323556,"word1":0},)"
-                        R"({"ppq":0.5,"word0":0,"word1":0,"sysexHandle":7},)"
-                        R"({"ppq":1.0,"word0":0,"word1":0,"sysexHandle":9}],)"
+                        R"({"ppq":0.5,"word0":805306368,"word1":0,"sysexHandle":7},)"
+                        R"({"ppq":1.0,"word0":805306368,"word1":0,"sysexHandle":9}],)"
                         R"("2":[{"ppq":0.0,"word0":546323556,"word1":0}],)"
                         R"("__sysexPayloads":{"7":"AQI="}}})");
   REQUIRE(result.ok());
@@ -3250,7 +3253,8 @@ TEST_CASE("a built-in assist module id in its earlier spelling is refused naming
 TEST_CASE("earlier MIDI event fields are refused with the accepted field list",
           "[serialize][project-unknown-keys]") {
   const auto document = [](const std::string& event) {
-    return R"({"version":7,"sources":[{"id":1,"kind":"audio"}],"tracks":[{"id":1}],)"
+    return R"({"version":7,"sources":[{"id":1,"kind":"midi","name":""}],)"
+           R"("tracks":[{"id":1,"kind":"midi"}],)"
            R"("clips":[{"id":1,"trackId":1,"sourceId":1,"lengthPpq":1}],)"
            R"("midiContent":{"1":[)" +
            event + "]}}";
@@ -3299,4 +3303,155 @@ TEST_CASE("project JSON keeps a tempo and meter map that starts after zero", "[s
   CHECK(result.project->time_signatures()[0].start_ppq == 0.5);
   CHECK(result.project->time_signatures()[0].time_sig.numerator == 3);
   CHECK(result.project->time_signatures()[0].time_sig.denominator == 4);
+}
+
+TEST_CASE("a loaded MIDI event is one the event setters could have stored", "[serialize]") {
+  const auto document = [](const char* source_kind, const char* events) {
+    const bool midi = std::string(source_kind) == "midi";
+    return std::string(R"({"version":7,"sources":[{"id":1,"kind":")") + source_kind +
+           (midi ? R"(","name":"")" : R"(")") + R"(}],"tracks":[{"id":1,"kind":")" + source_kind +
+           R"("}],"clips":[{"id":1,"trackId":1,"sourceId":1,"lengthPpq":4}],)"
+           R"("midiContent":{"1":[)" +
+           events + R"(],"__sysexPayloads":{"7":"AQI="}}})";
+  };
+  struct Case {
+    const char* what;
+    const char* source_kind;
+    const char* events;
+    const char* code;
+  };
+  const Case cases[] = {
+      {"utility message type", "midi", R"({"ppq":0.0,"word0":1,"word1":0})", "invalid_midi_event"},
+      {"SysEx handle on a channel-voice message", "midi",
+       R"({"ppq":0.0,"word0":546323556,"word1":0,"sysexHandle":7})", "invalid_midi_event"},
+      {"Data64 message without a handle", "midi", R"({"ppq":0.0,"word0":805306368,"word1":0})",
+       "invalid_midi_event"},
+      {"Data64 message with bits 16-23 set", "midi",
+       R"({"ppq":0.0,"word0":805371904,"word1":0,"sysexHandle":7})", "invalid_midi_event"},
+      {"Data64 message with a non-zero word1", "midi",
+       R"({"ppq":0.0,"word0":805306368,"word1":1,"sysexHandle":7})", "invalid_midi_event"},
+      {"position beyond the public ceiling", "midi",
+       R"({"ppq":1.000001e12,"word0":546323556,"word1":0})", "invalid_midi_event_ppq"},
+      {"events on a clip whose source is audio", "audio",
+       R"({"ppq":0.0,"word0":546323556,"word1":0})", "invalid_midi_event_clip"},
+  };
+  for (const Case& c : cases) {
+    INFO(c.what);
+    const auto result = project_from_json(document(c.source_kind, c.events));
+    REQUIRE_FALSE(result.ok());
+    REQUIRE_FALSE(result.diagnostics.empty());
+    CHECK(result.diagnostics.back().severity == serialize::DiagnosticSeverity::kError);
+    CHECK(result.diagnostics.back().code == c.code);
+  }
+
+  const auto accepted = project_from_json(
+      document("midi", R"({"ppq":0.0,"word0":546323556,"word1":0},)"
+                       R"({"ppq":1e12,"word0":805306368,"word1":0,"sysexHandle":7})"));
+  REQUIRE(accepted.ok());
+  REQUIRE(accepted.midi.events.count(1) == 1);
+  CHECK(accepted.midi.events.at(1).size() == 2);
+  const auto reloaded = project_from_json(project_to_json(*accepted.project, accepted.midi));
+  REQUIRE(reloaded.ok());
+  CHECK(reloaded.midi.events.at(1).size() == 2);
+}
+
+TEST_CASE("a loaded string never carries an embedded NUL", "[serialize]") {
+  const struct {
+    const char* json;
+    const char* path;
+  } cases[] = {
+      {R"({"version":7,"tracks":[{"id":1,"name":"a\u0000b"}]})", "tracks[0].name"},
+      {R"({"version":7,"tracks":[{"id":1,"outputTarget":"bus\u0000"}]})", "tracks[0].outputTarget"},
+      {R"({"version":7,"markers":[{"id":1,"ppq":0.0,"name":"\u0000"}]})", "markers[0].name"},
+      {R"({"version":7,"annotation":{"sections":[{"startPpq":0.0,"endPpq":4.0,)"
+       R"("label":"verse\u0000"}]}})",
+       "annotation.sections[0].label"},
+  };
+  for (const auto& c : cases) {
+    INFO(c.path);
+    const auto result = project_from_json(c.json);
+    REQUIRE_FALSE(result.ok());
+    REQUIRE_FALSE(result.diagnostics.empty());
+    CHECK(result.diagnostics.back().code == "invalid_format");
+    CHECK(result.diagnostics.back().message.find(c.path) != std::string::npos);
+    CHECK(result.diagnostics.back().message.find("embedded NUL") != std::string::npos);
+  }
+}
+
+TEST_CASE("a loaded annotation section is one the section setter admits", "[serialize]") {
+  const struct {
+    const char* json;
+    const char* code;
+  } cases[] = {
+      {R"({"version":7,"annotation":{"sections":[{"startPpq":4.0,"endPpq":2.0,"label":"v"}]}})",
+       "invalid_annotation_section_span"},
+      {R"({"version":7,"annotation":{"sections":[{"startPpq":0.0,"endPpq":2e12,"label":"v"}]}})",
+       "invalid_annotation_section_span"},
+      {R"({"version":7,"annotation":{"sections":[{"startPpq":0.0,"endPpq":4.0,"label":" \t"}]}})",
+       "invalid_annotation_section_label"},
+  };
+  for (const auto& c : cases) {
+    INFO(c.json);
+    const auto result = project_from_json(c.json);
+    REQUIRE_FALSE(result.ok());
+    REQUIRE_FALSE(result.diagnostics.empty());
+    CHECK(result.diagnostics.back().code == c.code);
+  }
+  const auto accepted = project_from_json(
+      R"({"version":7,"annotation":{"sections":[{"startPpq":0.0,"endPpq":1e12,"label":"v"}]}})");
+  REQUIRE(accepted.ok());
+  CHECK(accepted.project->annotation().sections.size() == 1);
+}
+
+TEST_CASE("a loaded position past the public ppq ceiling is refused", "[serialize]") {
+  const std::string clip =
+      R"({"version":7,"sources":[{"id":1,"kind":"audio"}],"tracks":[{"id":1}],"clips":[{"id":1,)"
+      R"("trackId":1,"sourceId":1,)";
+  const struct {
+    std::string json;
+    const char* code;
+  } cases[] = {
+      {R"({"version":7,"markers":[{"id":1,"ppq":2e12}]})", "invalid_marker_ppq"},
+      {clip + R"("lengthPpq":1,"startPpq":2e12}]})", "invalid_clip_ppq"},
+      {clip + R"("lengthPpq":2e12}]})", "invalid_clip_ppq"},
+      {clip + R"("lengthPpq":1,"sourceOffsetPpq":2e12}]})", "invalid_clip_ppq"},
+      {clip + R"("lengthPpq":1,"fadeIn":{"lengthPpq":2e12}}]})", "invalid_clip_fade_ppq"},
+      {clip + R"("lengthPpq":1,"loopMode":"loop","loopLengthPpq":2e12}]})",
+       "invalid_clip_loop_ppq"},
+      {clip + R"("lengthPpq":1,"loopCrossfadePpq":2e12}]})", "invalid_clip_loop_ppq"},
+      {clip + R"("lengthPpq":1,"takes":[{"id":1,"sourceOffsetPpq":2e12}]}]})",
+       "invalid_clip_take_ppq"},
+      {clip + R"("lengthPpq":1,"compSegments":[{"startPpq":0,"endPpq":2e12}]}]})",
+       "invalid_clip_comp_segment_ppq"},
+      {R"({"version":7,"tracks":[{"id":1,"automationLanes":[)"
+       R"({"targetParamId":7,"points":[{"ppq":2e12,"value":0.5}]}]}]})",
+       "invalid_automation_breakpoint_ppq"},
+      {R"({"version":7,"annotation":{"keys":[{"startPpq":0.0,"endPpq":2e12}]}})",
+       "invalid_annotation_key_span"},
+      {R"({"version":7,"annotation":{"chords":[{"startPpq":0.0,"endPpq":2e12}]}})",
+       "invalid_annotation_chord_span"},
+      {R"({"version":7,"assistSidecars":[{"moduleId":"m","schemaVersion":1,"targetTrackId":3,)"
+       R"("regionStartPpq":0.0,"regionEndPpq":2e12,"payloadB64":"YQ=="}]})",
+       "invalid_assist_sidecar_region_end_ppq"},
+  };
+  for (const auto& c : cases) {
+    INFO(c.json);
+    const auto result = project_from_json(c.json);
+    REQUIRE_FALSE(result.ok());
+    REQUIRE_FALSE(result.diagnostics.empty());
+    CHECK(result.diagnostics.back().code == c.code);
+  }
+
+  const auto at_bound = project_from_json(
+      R"({"version":7,"markers":[{"id":1,"ppq":1e12}],)"
+      R"("sources":[{"id":1,"kind":"audio"}],"tracks":[{"id":1,"automationLanes":[)"
+      R"({"targetParamId":7,"points":[{"ppq":1e12,"value":0.5}]}]}],)"
+      R"("clips":[{"id":1,"trackId":1,"sourceId":1,"startPpq":1e12,"lengthPpq":1e12,)"
+      R"("sourceOffsetPpq":1e12}],)"
+      R"("annotation":{"keys":[{"startPpq":0.0,"endPpq":1e12}],)"
+      R"("chords":[{"startPpq":0.0,"endPpq":1e12}]},)"
+      R"("assistSidecars":[{"moduleId":"m","schemaVersion":1,"targetTrackId":1,)"
+      R"("regionStartPpq":1e12,"regionEndPpq":1e12,"payloadB64":"YQ=="}]})");
+  REQUIRE(at_bound.ok());
+  CHECK(at_bound.project->clips().size() == 1);
 }

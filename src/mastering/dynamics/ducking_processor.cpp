@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "mastering/dynamics/channel_limits.h"
+#include "mastering/dynamics/lookahead_validation.h"
 #include "rt/scoped_no_denormals.h"
 #include "util/exception.h"
 #include "util/parameter_checks.h"
@@ -80,7 +81,7 @@ std::vector<rt::ParamDescriptor> DuckingProcessor::parameter_descriptors() const
 }
 
 SidechainRouterConfig DuckingProcessor::to_router_config(const DuckingConfig& config) {
-  check::at_least(config.lookahead_ms, 0.0, "lookahead_ms");
+  check::within(config.lookahead_ms, kLookaheadMsDomain, "lookahead_ms");
   SidechainRouterConfig router_config;
   router_config.threshold_db = config.threshold_db;
   router_config.ratio = config.ratio;

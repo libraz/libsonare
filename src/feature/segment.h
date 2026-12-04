@@ -7,12 +7,17 @@
 #include <vector>
 
 #include "util/parameter_checks.h"
+#include "util/resource_limits.h"
 
 namespace sonare {
 
 /// @brief What the feature-row count of a recurrence matrix or agglomerative clustering accepts.
 inline constexpr util::check::NumericDomain kSegmentFeatureRowsDomain =
     util::check::integer_domain_of<int>(0);
+
+/// @brief What path_enhance's filter count accepts.
+inline constexpr util::check::NumericDomain kPathEnhanceFilterCountDomain =
+    util::check::integer_domain(1, resource::kMaxPathEnhanceFilters);
 
 /// @brief Cross-similarity matrix between two feature matrices.
 /// @details Mirrors `librosa.segment.cross_similarity`.
@@ -29,7 +34,7 @@ inline constexpr util::check::NumericDomain kSegmentFeatureRowsDomain =
 ///          return the dense similarity matrix (mode="connectivity") or use
 ///          `k = 2 * ceil(sqrt(Y_cols))` for bandwidth estimation
 ///          (mode="affinity").
-/// @param metric "cosine" or "euclidean".
+/// @param metric "cosine" or "euclidean"; any other token is refused (InvalidParameter).
 /// @param mode "connectivity" returns raw similarity (cosine) or negative
 ///             distance (euclidean) values, top-k trimmed when `k > 0`.
 ///             "affinity" returns librosa's `exp(-d / bandwidth)` affinity
@@ -38,6 +43,8 @@ inline constexpr util::check::NumericDomain kSegmentFeatureRowsDomain =
 ///             excluded from the neighbour set when X and Y alias.
 /// @return Row-major matrix. Shape is [X_cols x Y_cols] for connectivity mode
 ///         and [Y_cols x X_cols] for affinity mode (matching librosa).
+/// @throw sonare::SonareException (InvalidParameter) naming @p X_cols when the similarity
+///        matrix would pass resource::kMaxOfflineAudioSamples elements.
 std::vector<float> cross_similarity(const float* X, int X_rows, int X_cols, const float* Y,
                                     int Y_rows, int Y_cols, int k = 0,
                                     const std::string& metric = "cosine",
@@ -47,7 +54,8 @@ std::vector<float> cross_similarity(const float* X, int X_rows, int X_cols, cons
 /// @details Wraps @ref cross_similarity with `X == Y`. When `sym=true` the
 /// returned matrix is symmetrised. `width` excludes the |i - j| < width band
 /// from neighbours (matches librosa). Mode "affinity" applies librosa's
-/// Gaussian kernel `exp(-d / bandwidth)`.
+/// Gaussian kernel `exp(-d / bandwidth)`. @p metric is "cosine" or "euclidean", and a @p cols
+/// whose cols x cols matrix would pass resource::kMaxOfflineAudioSamples elements is refused.
 std::vector<float> recurrence_matrix(const float* data, int rows, int cols, int k = 0,
                                      int width = 1, bool sym = false,
                                      const std::string& metric = "euclidean",
@@ -100,7 +108,13 @@ std::vector<int> agglomerative(const float* data, int rows, int cols, int k,
 
 /// @brief Enhances diagonals in a recurrence matrix via Gaussian smoothing
 ///        along the diagonal direction.
+/// @details The result is the cellwise maximum over @p n_filters sheared diagonal filters; a
+///          non-finite cell is carried, and a cell any filter reads NaN from is NaN.
 /// @return Row-major [n x n] enhanced matrix.
+/// @throw sonare::SonareException (InvalidParameter) for a @p win above `2 * n - 1`, past
+///        which a tap can no longer land inside the matrix, an @p n whose `n * n` matrix passes
+///        resource::kMaxOfflineAudioSamples, or an @p n_filters outside
+///        @ref kPathEnhanceFilterCountDomain.
 std::vector<float> path_enhance(const float* rec, int n, int win, int max_ratio = 2,
                                 int min_ratio = 0, int n_filters = 7);
 

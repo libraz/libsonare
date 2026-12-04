@@ -69,6 +69,9 @@ class BinauralRenderer {
   /// Control thread. Resamples @p hrtf to @p sample_rate when the rates
   /// differ, builds the reflection ring from the image sources of @p room and
   /// synthesizes the late-reverberation IRs. @p slots is the bus slot set.
+  /// @p sample_rate must round into [1, kMaxAudioSampleRate] and @p max_block_size lie in
+  /// [1, kMaxRealtimeBlockSize] (InvalidParameter); an HRTF whose ITD exceeds 5 ms at
+  /// @p sample_rate is refused as InvalidFormat. Either refusal keeps the prior preparation.
   void prepare(double sample_rate, int max_block_size, const HrtfSet& hrtf,
                const HeadphoneSlotSet& slots, RoomPreset room);
   /// Realtime.

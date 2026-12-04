@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <initializer_list>
@@ -25,6 +26,7 @@
 #include "support/float_roundoff.h"
 #include "util/constants.h"
 #include "util/db.h"
+#include "util/dsp_primitives.h"
 #include "util/exception.h"
 #include "util/math_utils.h"
 #include "util/resource_limits.h"
@@ -1172,6 +1174,76 @@ TEST_CASE("dynamic range rejects non-finite and overflowing configuration", "[me
   metering::DynamicRangeConfig huge;
   huge.window_sec = std::numeric_limits<float>::max();
   REQUIRE_THROWS_AS(metering::dynamic_range(audio, huge), SonareException);
+}
+
+namespace {
+
+// The direct per-window level: every window's samples rescanned.
+float direct_window_level_db(const std::vector<float>& samples, size_t start, size_t length) {
+  return amplitude_to_level_db(rms(samples.data() + start, length));
+}
+
+void require_same_level(float actual, float expected) {
+  if (std::isinf(expected)) {
+    REQUIRE(actual == expected);
+  } else {
+    // Exact window sums differ from a sequential double sum only below float resolution.
+    REQUIRE_THAT(actual, WithinAbs(expected, 1e-4f));
+  }
+}
+
+}  // namespace
+
+TEST_CASE("dynamic range window levels match a direct per-window computation", "[meter]") {
+  // Loud noise, digital silence and noise 120 dB down, so a window leaving a loud stretch
+  // must leave no residue behind in a quiet or silent one.
+  constexpr int kRate = 8000;
+  std::vector<float> samples(static_cast<size_t>(kRate) * 6, 0.0f);
+  uint32_t state = 12345u;
+  for (size_t i = 0; i < samples.size(); ++i) {
+    state = state * 1664525u + 1013904223u;
+    const float noise = static_cast<float>(state >> 8) / 16777216.0f - 0.5f;
+    const size_t second = i / kRate;
+    samples[i] = second == 1 || second == 4 ? 0.0f : second == 2 ? 1e-6f * noise : noise;
+  }
+  const Audio audio = Audio::from_buffer(samples.data(), samples.size(), kRate);
+  metering::DynamicRangeConfig config;
+  config.window_sec = 0.5f;
+  config.hop_sec = 1.0f / static_cast<float>(kRate);
+  const auto result = metering::dynamic_range(audio, config);
+
+  const size_t window = kRate / 2;
+  REQUIRE(result.window_rms_db.size() == samples.size() - window + 1);
+  for (size_t start = 0; start < result.window_rms_db.size(); start += 7) {
+    INFO("window start " << start);
+    require_same_level(result.window_rms_db[start], direct_window_level_db(samples, start, window));
+  }
+  REQUIRE(std::isinf(result.window_rms_db[kRate + 1]));
+}
+
+TEST_CASE("dynamic range work does not grow with the window over hop ratio", "[meter]") {
+  // One-sample hop under a 30 s window: a per-window rescan would cost 240000 samples per hop.
+  constexpr int kRate = 8000;
+  std::vector<float> samples(static_cast<size_t>(kRate) * 120);
+  for (size_t i = 0; i < samples.size(); ++i) {
+    samples[i] = 0.5f * std::sin(0.01f * static_cast<float>(i)) * (i % 3000 < 1500 ? 1.0f : 0.1f);
+  }
+  const Audio audio = Audio::from_buffer(samples.data(), samples.size(), kRate);
+  metering::DynamicRangeConfig config;
+  config.window_sec = 30.0f;
+  config.hop_sec = 1.0f / static_cast<float>(kRate);
+
+  const auto begin = std::chrono::steady_clock::now();
+  const auto result = metering::dynamic_range(audio, config);
+  const double seconds =
+      std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+
+  const size_t window = static_cast<size_t>(kRate) * 30;
+  REQUIRE(result.window_rms_db.size() == samples.size() - window + 1);
+  for (size_t start = 0; start < result.window_rms_db.size(); start += 50000) {
+    require_same_level(result.window_rms_db[start], direct_window_level_db(samples, start, window));
+  }
+  REQUIRE(seconds < 5.0);
 }
 
 TEST_CASE("spectrum identifies dominant sine frequency", "[meter]") {

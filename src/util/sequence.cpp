@@ -21,6 +21,9 @@ DtwMetric parse_dtw_metric(const std::string& metric) {
   if (metric == "cosine") return DtwMetric::Cosine;
   if (metric == "manhattan") return DtwMetric::Manhattan;
   if (metric == "chebyshev") return DtwMetric::Chebyshev;
+  if (metric != "euclidean") {
+    util::check::refuse("metric", "must be one of euclidean, cosine, manhattan, chebyshev");
+  }
   return DtwMetric::Euclidean;
 }
 
@@ -98,6 +101,7 @@ DtwResult dtw(const float* X, int X_rows, int X_cols, const float* Y, int Y_rows
     throw SonareException(ErrorCode::InvalidParameter, "null input");
   if (X_rows != Y_rows)
     throw SonareException(ErrorCode::InvalidParameter, "feature dims must match");
+  const DtwMetric resolved_metric = parse_dtw_metric(metric);
   if (X_cols <= 0 || Y_cols <= 0) return {};
   // The accumulation and backpointer matrices are indexed with the int
   // expression `i * Y_cols + j`; reject a cell count that would overflow int
@@ -133,7 +137,6 @@ DtwResult dtw(const float* X, int X_rows, int X_cols, const float* Y, int Y_rows
   // Each local cost is consumed by the single cell that owns it, so it is
   // derived in place instead of materialised into an [X_cols x Y_cols] cache.
   // Only the cosine norms are worth hoisting, and they are one value per column.
-  const DtwMetric resolved_metric = parse_dtw_metric(metric);
   const bool cosine = resolved_metric == DtwMetric::Cosine;
   std::vector<float> X_norms;
   std::vector<float> Y_norms;

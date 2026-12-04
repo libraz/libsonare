@@ -554,6 +554,49 @@ TEST_CASE("the edit is the one thing a host writes, and it reaches the render",
     CHECK(std::equal(again.begin(), again.end(), unedited.begin()));
   }
 
+  SECTION("an edit render would refuse is refused when set, keeping the stored edit") {
+    SonareNoteEdit kept;
+    sonare_note_edit_init(&kept);
+    kept.gain_db = -3.0f;
+    REQUIRE(sonare_polyphonic_set_note_edit(handle.get(), 0, &kept, nullptr, 0) == SONARE_OK);
+    const std::vector<float> before = render(handle.get());
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    struct Case {
+      float SonareNoteEdit::*field;
+      float value;
+      const char* subject;
+    };
+    const Case cases[] = {
+        {&SonareNoteEdit::pitch_semitones, nan, "edit.pitch_semitones"},
+        {&SonareNoteEdit::gain_db, nan, "edit.gain_db"},
+        {&SonareNoteEdit::gain_db, 1000.0f, "edit.gain_db"},
+        {&SonareNoteEdit::formant_semitones, nan, "edit.formant_semitones"},
+        {&SonareNoteEdit::vibrato_depth_change, nan, "edit.vibrato_depth_change"},
+        {&SonareNoteEdit::drift_change, nan, "edit.drift_change"},
+    };
+    for (const Case& c : cases) {
+      CAPTURE(c.subject, c.value);
+      SonareNoteEdit bad;
+      sonare_note_edit_init(&bad);
+      bad.*c.field = c.value;
+      REQUIRE(sonare_polyphonic_set_note_edit(handle.get(), 0, &bad, nullptr, 0) ==
+              SONARE_ERROR_INVALID_PARAMETER);
+      CHECK(std::string(sonare_last_error_message()).find(c.subject) == 0);
+      CHECK(notes_of(handle.get())[0].edit.gain_db == kept.gain_db);
+    }
+    const float overflow_envelope[] = {std::numeric_limits<float>::max()};
+    SonareNoteEdit loud;
+    sonare_note_edit_init(&loud);
+    loud.gain_db = 20.0f;
+    REQUIRE(sonare_polyphonic_set_note_edit(handle.get(), 0, &loud, overflow_envelope, 1) ==
+            SONARE_ERROR_INVALID_PARAMETER);
+    CHECK(std::string(sonare_last_error_message()).find("amplitude_envelope") == 0);
+    // Nothing late: the stored edit still renders as it did before the refusals.
+    const std::vector<float> after = render(handle.get());
+    REQUIRE(after.size() == before.size());
+    CHECK(std::equal(after.begin(), after.end(), before.begin()));
+  }
+
   SECTION("an edit is replaced rather than merged") {
     SonareNoteEdit edit;
     sonare_note_edit_init(&edit);

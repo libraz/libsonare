@@ -311,10 +311,9 @@ class RehydrateScope {
 };
 
 SonareError refuse_during_rehydrate() {
-  sonare_c_detail::set_last_error(
+  return refuse_with(
       SONARE_ERROR_INVALID_STATE,
       "vocal edits cannot change a project while sonare_project_rehydrate_vocal_edits runs on it");
-  return SONARE_ERROR_INVALID_STATE;
 }
 
 /// The envelope of `key` whose derived source is the current binding, if any.
@@ -463,9 +462,18 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
   }
   double target_offset = 0.0;
   const SourceId bound_source_id = resolved_source(*clip, desc->take_id, &target_offset);
-  if (!valid_id(bound_source_id) || clip->length_ppq != desc->expected_clip_length_ppq ||
-      target_offset != desc->expected_source_offset_ppq) {
-    return SONARE_ERROR_INVALID_STATE;
+  if (!valid_id(bound_source_id)) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.take_id resolves to no source on the clip");
+  }
+  if (clip->length_ppq != desc->expected_clip_length_ppq) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.expected_clip_length_ppq does not match the clip's current length");
+  }
+  if (target_offset != desc->expected_source_offset_ppq) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.expected_source_offset_ppq does not match the clip's current source "
+                       "offset");
   }
   const Key key{desc->clip_id, desc->take_id};
   // A derived binding is re-edited from its root original, which its envelope names.
@@ -473,39 +481,49 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
   const SourceId original_source_id =
       derived_binding.has_value() ? derived_binding->original_source_id : bound_source_id;
   const auto refuse_derived_state = []() {
-    sonare_c_detail::set_last_error(
-        SONARE_ERROR_INVALID_STATE,
-        "vocal edit state was authored against a derived source; restore the session against "
-        "the original source and apply again");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "vocal edit state was authored against a derived source; restore the "
+                       "session against the original source and apply again");
   };
   if (original_source_id != desc->expected_source_id) {
     if (derived_binding.has_value() && desc->expected_source_id == bound_source_id) {
       return refuse_derived_state();
     }
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.expected_source_id does not match the clip's original source");
   }
   if (clip->loop_mode != arr::LoopMode::kOff || clip->warp_ref_id != 0 ||
       clip->warp_mode != arr::WarpMode::kOff || !clip->comp_segments.empty() ||
       !clip->comp_render_parts.empty()) {
-    return SONARE_ERROR_NOT_SUPPORTED;
+    return refuse_with(SONARE_ERROR_NOT_SUPPORTED,
+                       "desc.clip_id names a looped, warped or comped clip, which vocal edits do "
+                       "not support");
   }
   const AudioSourceRef* original_ref = audio_source(model, original_source_id);
   const auto original_pcm_it = project->audio.sources.find(original_source_id);
   if (original_ref == nullptr || original_pcm_it == project->audio.sources.end() ||
       original_pcm_it->second.channels.size() != 1) {
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "the clip's original source holds no mono audio in the project");
   }
   const auto& original_pcm = original_pcm_it->second.channels.front();
-  if (original_pcm.size() != static_cast<size_t>(desc->expected_source_sample_count) ||
-      original_pcm_it->second.sample_rate !=
-          static_cast<double>(desc->expected_source_sample_rate) ||
-      !finite_pcm(original_pcm)) {
-    return SONARE_ERROR_INVALID_STATE;
+  if (original_pcm.size() != static_cast<size_t>(desc->expected_source_sample_count)) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.expected_source_sample_count does not match the original source");
+  }
+  if (original_pcm_it->second.sample_rate !=
+      static_cast<double>(desc->expected_source_sample_rate)) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.expected_source_sample_rate does not match the original source");
+  }
+  if (!finite_pcm(original_pcm)) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "the clip's original source holds a non-finite sample");
   }
   const auto original_digest = digest_samples(original_pcm);
   if (!digest_equal(desc->expected_source_sha256, original_digest)) {
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.expected_source_sha256 does not match the original source");
   }
 
   const auto persisted = sonare::editing::vocal_edit::decode_vocal_state(
@@ -522,12 +540,19 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
                                        persisted.committed_revision,
                                        original_digest,
                                        {},
-                                       {}}) ||
-      desc->render_token.revision != persisted.committed_revision ||
+                                       {}})) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.sve1 was not authored against the clip's original source");
+  }
+  if (desc->render_token.revision != persisted.committed_revision ||
       desc->render_token.draft_id != 0 || desc->render_token.generation != 0 ||
-      desc->render_token.profile_id != static_cast<uint32_t>(persisted.render_settings.profile) ||
-      persisted.output_length_samples != static_cast<int64_t>(desc->expected_source_sample_count)) {
-    return SONARE_ERROR_INVALID_STATE;
+      desc->render_token.profile_id != static_cast<uint32_t>(persisted.render_settings.profile)) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.render_token does not name the committed render of desc.sve1");
+  }
+  if (persisted.output_length_samples != static_cast<int64_t>(desc->expected_source_sample_count)) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "desc.sve1 renders a length other than desc.expected_source_sample_count");
   }
   std::vector<float> rendered(
       desc->rendered_mono, desc->rendered_mono + static_cast<size_t>(desc->rendered_sample_count));
@@ -538,7 +563,7 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
   const SourceId derived_source_id = model.next_source_id();
   if (!valid_id(derived_source_id) || model.find_source(derived_source_id) != nullptr ||
       project->audio.sources.find(derived_source_id) != project->audio.sources.end()) {
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the project has no source id left to assign");
   }
 
   arr::AudioSourceRef derived_ref;
@@ -613,9 +638,11 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
   commands.push_back(
       arr::vocal_sidecar::make_upsert_command(arr::vocal_sidecar::encode_envelope(key, envelope)));
   if (std::any_of(commands.begin(), commands.end(),
-                  [](const arr::EditCommandPtr& command) { return command == nullptr; }) ||
-      !project->history.apply_transaction(std::move(commands))) {
-    return SONARE_ERROR_INVALID_STATE;
+                  [](const arr::EditCommandPtr& command) { return command == nullptr; })) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the vocal edit could not be built");
+  }
+  if (!project->history.apply_transaction(std::move(commands))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the vocal edit was not applied");
   }
   *result = prepared_result;
   return SONARE_OK;
@@ -791,7 +818,9 @@ SonareError sonare_project_rehydrate_vocal_edits(SonareProject* project,
   for (const arr::AssistSidecar& sidecar : sidecars) {
     const auto key = arr::vocal_sidecar::parse_key(sidecar.module_id);
     if (!key.has_value()) continue;
-    if (cancel != nullptr && cancel(user_data) != 0) return SONARE_ERROR_CANCELLED;
+    if (cancel != nullptr && cancel(user_data) != 0) {
+      return refuse_with(SONARE_ERROR_CANCELLED, "vocal edit rehydrate was cancelled");
+    }
     SonareProjectVocalRehydrateItem item;
     init_value(&item);
     item.clip_id = key->clip_id;
@@ -934,7 +963,9 @@ SonareError sonare_project_rehydrate_vocal_edits(SonareProject* project,
       item.reason = SONARE_VOCAL_REASON_UNSUPPORTED;
     }
     items.push_back(item);
-    if (cancel != nullptr && cancel(user_data) != 0) return SONARE_ERROR_CANCELLED;
+    if (cancel != nullptr && cancel(user_data) != 0) {
+      return refuse_with(SONARE_ERROR_CANCELLED, "vocal edit rehydrate was cancelled");
+    }
   }
 
   const auto& live_sidecars = project->history.project().assist_sidecars();
@@ -946,10 +977,9 @@ SonareError sonare_project_rehydrate_vocal_edits(SonareProject* project,
                           lhs.schema_version == rhs.schema_version && lhs.payload == rhs.payload;
                  });
   if (!unchanged) {
-    sonare_c_detail::set_last_error(
+    return refuse_with(
         SONARE_ERROR_INVALID_STATE,
         "project vocal edits changed during rehydrate; staged results were discarded");
-    return SONARE_ERROR_INVALID_STATE;
   }
   const auto source_ref_matches = [](const AudioSourceRef& lhs, const AudioSourceRef& rhs) {
     return lhs.id == rhs.id && lhs.uri == rhs.uri && lhs.channel_count == rhs.channel_count &&
@@ -1015,10 +1045,9 @@ SonareError sonare_project_rehydrate_vocal_edits(SonareProject* project,
     return true;
   };
   if (!ready_state_unchanged()) {
-    sonare_c_detail::set_last_error(
+    return refuse_with(
         SONARE_ERROR_INVALID_STATE,
         "project vocal sources changed during rehydrate; staged results were discarded");
-    return SONARE_ERROR_INVALID_STATE;
   }
   auto output = std::unique_ptr<SonareProjectVocalRehydrateItem[]>(
       new SonareProjectVocalRehydrateItem[items.size()]);

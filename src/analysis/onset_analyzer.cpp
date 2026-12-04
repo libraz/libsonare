@@ -1,6 +1,11 @@
 #include "analysis/onset_analyzer.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <vector>
 
 #include "analysis/analysis_rate.h"
 #include "analysis/event_time_refinement.h"
@@ -9,6 +14,7 @@
 #include "feature/onset.h"
 #include "util/constants.h"
 #include "util/exception.h"
+#include "util/sliding_window.h"
 
 namespace sonare {
 
@@ -74,6 +80,28 @@ void OnsetAnalyzer::detect_onsets() {
   // Track last onset frame for wait constraint
   int last_onset_frame = -config_.wait - 1;
 
+  // Window maxima ending at and starting from each frame; a NaN neighbour never dominates.
+  const float* strength = onset_strength_.data();
+  const auto ordered = [strength](std::size_t k) {
+    return std::isnan(strength[k]) ? -std::numeric_limits<float>::infinity() : strength[k];
+  };
+  const auto frames = static_cast<std::size_t>(n_frames);
+  const std::vector<float> left_max =
+      config_.pre_max > 0
+          ? sliding_window_max(frames, static_cast<std::size_t>(config_.pre_max) - 1, 0, ordered)
+          : std::vector<float>();
+  const std::vector<float> right_max =
+      config_.post_max > 0
+          ? sliding_window_max(frames, 0, static_cast<std::size_t>(config_.post_max) - 1, ordered)
+          : std::vector<float>();
+  SlidingWindowSum pre_window([strength](std::size_t k) { return strength[k]; });
+  SlidingWindowSum post_window([strength](std::size_t k) { return strength[k]; });
+  const auto window_mean = [](auto& window, int64_t lo, int64_t hi) {
+    if (hi <= lo) return 0.0f;
+    const double sum = window.sum(static_cast<std::size_t>(lo), static_cast<std::size_t>(hi));
+    return static_cast<float>(sum / static_cast<double>(hi - lo));
+  };
+
   // Peak picking with local max constraint
   for (int i = config_.pre_max; i < n_frames - config_.post_max; ++i) {
     // Check wait constraint: skip if too close to last onset
@@ -84,42 +112,19 @@ void OnsetAnalyzer::detect_onsets() {
     // Check if above threshold
     if (current <= threshold) continue;
 
-    // Check if local maximum. Use a strict comparison on the left and a
-    // non-strict one on the right so a flat-topped peak (a plateau of equal
-    // values) yields exactly its first frame as the onset, instead of being
-    // rejected entirely because an equal neighbour exists. This matches
-    // librosa's peak picking (and the in-repo onset reference convention
-    // `x[i] > x[i-1] && x[i] >= x[i+1]`).
-    bool is_max = true;
-    for (int j = i - config_.pre_max; j <= i + config_.post_max; ++j) {
-      if (j == i) continue;
-      const bool dominated =
-          (j < i) ? (onset_strength_[j] >= current) : (onset_strength_[j] > current);
-      if (dominated) {
-        is_max = false;
-        break;
-      }
-    }
+    // Strict on the left and non-strict on the right, so a plateau yields its first frame, as
+    // librosa's peak picking (`x[i] > x[i-1] && x[i] >= x[i+1]`) does.
+    const auto k = static_cast<std::size_t>(i);
+    if (config_.pre_max > 0 && left_max[k - 1] >= current) continue;
+    if (config_.post_max > 0 && right_max[k + 1] > current) continue;
 
-    if (!is_max) continue;
-
-    // Compute local average for adaptive thresholding
-    float pre_avg = 0.0f;
-    int pre_count = 0;
-    for (int j = std::max(0, i - config_.pre_avg - config_.pre_max); j < i - config_.pre_max; ++j) {
-      pre_avg += onset_strength_[j];
-      pre_count++;
-    }
-    if (pre_count > 0) pre_avg /= static_cast<float>(pre_count);
-
-    float post_avg = 0.0f;
-    int post_count = 0;
-    for (int j = i + config_.post_max + 1;
-         j < std::min(n_frames, i + config_.post_max + config_.post_avg + 1); ++j) {
-      post_avg += onset_strength_[j];
-      post_count++;
-    }
-    if (post_count > 0) post_avg /= static_cast<float>(post_count);
+    // Local averages before and after the peak window, from exact window sums.
+    const int64_t pre_hi = static_cast<int64_t>(i) - config_.pre_max;
+    const int64_t pre_lo = std::max<int64_t>(0, pre_hi - config_.pre_avg);
+    const float pre_avg = window_mean(pre_window, pre_lo, pre_hi);
+    const int64_t post_lo = static_cast<int64_t>(i) + config_.post_max + 1;
+    const int64_t post_hi = std::min<int64_t>(n_frames, post_lo + config_.post_avg);
+    const float post_avg = window_mean(post_window, post_lo, post_hi);
 
     // Check if significantly above local average
     float local_avg = (pre_avg + post_avg) / 2.0f;

@@ -375,4 +375,9 @@ inline bool sf2_table_records_fit(
          total <= limits.max_table_records;
 }
 
+/// @brief Upper bound on path_enhance's filter count. librosa defaults to 7; at the default
+/// tempo-ratio range [1/2, 2] a window of up to 65 taps rasterises to at most 872 distinct
+/// kernels, so further filters only repeat one already applied.
+inline constexpr int kMaxPathEnhanceFilters = 1024;
+
 }  // namespace sonare::resource

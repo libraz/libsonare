@@ -520,13 +520,14 @@ SonareError sonare_project_add_audio_source(SonareProject* project, const char* 
   }
   const arr::SourceId source_id = project->history.project().next_source_id();
   if (!valid_next_id(source_id)) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the project has no source id left to assign");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the project has no source id left to assign");
   }
   arr::AudioSourceRef source;
   source.uri = uri;
   auto command = std::make_unique<arr::AttachAudioSource>(std::move(source));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the audio source attach edit was not applied");
+  }
   *out_source_id = source_id;
   return SONARE_OK;
   SONARE_C_CATCH
@@ -556,12 +557,10 @@ SonareError sonare_project_relink_source(SonareProject* project, uint32_t source
     case arr::RelinkSourceError::kNotAudioSource:
       return refuse_unknown("source_id", "an audio source");
     case arr::RelinkSourceError::kNullAudioContentStore:
-      set_last_error(SONARE_ERROR_INVALID_STATE, "the source relink edit could not be built");
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_with(SONARE_ERROR_INVALID_STATE, "the source relink edit could not be built");
   }
   if (!project->history.apply_transaction(std::move(relink.commands))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -608,9 +607,8 @@ SonareError sonare_project_add_clip(SonareProject* project, const SonareProjectC
   const arr::SourceId source_id = project->history.project().next_source_id();
   const arr::ClipId clip_id = project->history.project().next_clip_id();
   if (!valid_next_id(source_id) || !valid_next_id(clip_id)) {
-    set_last_error(SONARE_ERROR_INVALID_STATE,
-                   "the project has no source or clip id left to assign");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "the project has no source or clip id left to assign");
   }
 
   std::vector<arr::EditCommandPtr> commands;
@@ -657,8 +655,7 @@ SonareError sonare_project_add_clip(SonareProject* project, const SonareProjectC
         make_store_audio_content_command(&project->audio, std::move(audio_contents)));
   }
   if (!project->history.apply_transaction(std::move(commands))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   *out_clip_id = clip_id;
   return SONARE_OK;
@@ -704,8 +701,7 @@ SonareError sonare_project_set_source_audio(SonareProject* project, uint32_t sou
   auto content =
       make_replace_audio_content_command(&project->audio, source_id, std::move(contents));
   if (!content) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the audio content edit could not be built");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the audio content edit could not be built");
   }
   // The source's channel and rate hints describe the content, so they move with
   // it in the same undoable step.
@@ -717,8 +713,7 @@ SonareError sonare_project_set_source_audio(SonareProject* project, uint32_t sou
   commands.push_back(
       std::make_unique<arr::ReplaceSource>(source_id, arr::ClipSource{std::move(replacement)}));
   if (!project->history.apply_transaction(std::move(commands))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -754,8 +749,7 @@ SonareError sonare_project_set_audio_source_metadata(SonareProject* project, uin
   auto command =
       std::make_unique<arr::ReplaceSource>(source_id, arr::ClipSource{std::move(replacement)});
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -821,8 +815,7 @@ SonareError sonare_project_add_loop_recording_takes(SonareProject* project,
     return refuse_subject("desc.loop_length_ppq", "is shorter than one project sample");
   }
   if (!(project->history.project().sample_rate() > 0.0)) {
-    set_last_error(SONARE_ERROR_INVALID_PARAMETER, "the project sample rate is not positive");
-    return SONARE_ERROR_INVALID_PARAMETER;
+    return refuse_with(SONARE_ERROR_INVALID_PARAMETER, "the project sample rate is not positive");
   }
   const double loop_audio_frames_f =
       static_cast<double>(loop_project_samples) *
@@ -862,9 +855,8 @@ SonareError sonare_project_add_loop_recording_takes(SonareProject* project,
   const auto reserved_id = std::numeric_limits<uint32_t>::max();
   if (!valid_next_id(first_source_id) || !valid_next_id(clip_id) ||
       take_count > static_cast<size_t>(reserved_id - first_source_id)) {
-    set_last_error(SONARE_ERROR_INVALID_STATE,
-                   "the project has too few free source or clip ids left for the takes");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "the project has too few free source or clip ids left for the takes");
   }
 
   std::vector<arr::SourceId> source_ids;
@@ -894,8 +886,7 @@ SonareError sonare_project_add_loop_recording_takes(SonareProject* project,
     audio_contents.emplace(source_id, std::move(samples));
   }
   if (source_ids.empty()) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "no take could be built from desc.audio_frames");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "no take could be built from desc.audio_frames");
   }
 
   arr::EditClip clip;
@@ -918,8 +909,7 @@ SonareError sonare_project_add_loop_recording_takes(SonareProject* project,
   commands.push_back(std::move(command));
   commands.push_back(make_store_audio_content_command(&project->audio, std::move(audio_contents)));
   if (!project->history.apply_transaction(std::move(commands))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   *out_clip_id = clip_id;
   if (out_take_count) *out_take_count = source_ids.size();
@@ -955,9 +945,8 @@ SonareError sonare_project_add_midi_clip(SonareProject* project, double start_pp
   const arr::SourceId source_id = project->history.project().next_source_id();
   const arr::ClipId clip_id = project->history.project().next_clip_id();
   if (!valid_next_id(track_id) || !valid_next_id(source_id) || !valid_next_id(clip_id)) {
-    set_last_error(SONARE_ERROR_INVALID_STATE,
-                   "the project has no track, source or clip id left to assign");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "the project has no track, source or clip id left to assign");
   }
 
   std::vector<arr::EditCommandPtr> commands;
@@ -982,8 +971,7 @@ SonareError sonare_project_add_midi_clip(SonareProject* project, double start_pp
   commands.push_back(std::move(add_clip));
 
   if (!project->history.apply_transaction(std::move(commands))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   *out_track_id = track_id;
   *out_clip_id = clip_id;
@@ -1016,13 +1004,11 @@ SonareError sonare_project_split_clip(SonareProject* project, uint32_t clip_id, 
   }
   auto command = std::make_unique<arr::SplitClip>(clip_id, split_ppq);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   if (out_new_clip_id) {
     if (project->history.project().clips().empty()) {
-      set_last_error(SONARE_ERROR_INVALID_STATE, "the project holds no clip after the split");
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_with(SONARE_ERROR_INVALID_STATE, "the project holds no clip after the split");
     }
     *out_new_clip_id = project->history.project().clips().back().id;
   }
@@ -1055,8 +1041,7 @@ SonareError sonare_project_trim_clip(SonareProject* project, uint32_t clip_id, d
   }
   auto command = std::make_unique<arr::TrimClip>(clip_id, new_start_ppq, new_length_ppq);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1087,8 +1072,7 @@ SonareError sonare_project_move_clip(SonareProject* project, uint32_t clip_id, d
   }
   auto command = std::make_unique<arr::MoveClip>(clip_id, new_start_ppq, new_track_id);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1119,8 +1103,7 @@ SonareError sonare_project_set_clip_warp_ref(SonareProject* project, uint32_t cl
   }
   auto command = std::make_unique<arr::SetClipWarpRef>(clip_id, warp_ref_id);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1161,8 +1144,7 @@ SonareError sonare_project_set_clip_warp_mode(SonareProject* project, uint32_t c
   }
   auto command = std::make_unique<arr::SetClipWarpMode>(clip_id, arr_mode);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1211,8 +1193,7 @@ SonareError sonare_project_set_clip_takes(SonareProject* project, uint32_t clip_
   }
   auto command = std::make_unique<arr::SetClipTakes>(clip_id, std::move(arr_takes), active_take_id);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_PARAMETER, "the takes were not applied to the clip");
-    return SONARE_ERROR_INVALID_PARAMETER;
+    return refuse_with(SONARE_ERROR_INVALID_PARAMETER, "the takes were not applied to the clip");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1255,9 +1236,8 @@ SonareError sonare_project_set_clip_comp_segments(SonareProject* project, uint32
   }
   auto command = std::make_unique<arr::SetClipCompSegments>(clip_id, std::move(arr_segments));
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_PARAMETER,
-                   "the comp segments were not applied to the clip");
-    return SONARE_ERROR_INVALID_PARAMETER;
+    return refuse_with(SONARE_ERROR_INVALID_PARAMETER,
+                       "the comp segments were not applied to the clip");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1295,8 +1275,7 @@ SonareError sonare_project_remove_clip(SonareProject* project, uint32_t clip_id)
         make_remove_audio_content_command(&project->audio, std::move(orphaned_audio_contents)));
   }
   if (!project->history.apply_transaction(std::move(commands))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1323,8 +1302,7 @@ SonareError sonare_project_set_clip_gain(SonareProject* project, uint32_t clip_i
   }
   auto command = std::make_unique<arr::SetClipGain>(clip_id, gain);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1361,8 +1339,7 @@ SonareError sonare_project_set_clip_fade(SonareProject* project, uint32_t clip_i
   }
   auto command = std::make_unique<arr::SetClipFade>(clip_id, in_fade, out_fade);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1400,8 +1377,7 @@ SonareError sonare_project_set_clip_loop(SonareProject* project, uint32_t clip_i
   auto command =
       std::make_unique<arr::SetClipLoop>(clip_id, mode, loop_length_ppq, loop_crossfade_ppq);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1433,8 +1409,7 @@ SonareError sonare_project_set_clip_source(SonareProject* project, uint32_t clip
   }
   auto command = std::make_unique<arr::SetClipSource>(clip_id, source_id);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   return SONARE_OK;
   SONARE_C_CATCH
@@ -1463,13 +1438,12 @@ SonareError sonare_project_duplicate_clip(SonareProject* project, uint32_t clip_
   }
   auto command = std::make_unique<arr::DuplicateClip>(clip_id, new_start_ppq);
   if (!project->history.apply(std::move(command))) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the edit was not applied");
   }
   if (out_new_clip_id) {
     if (project->history.project().clips().empty()) {
-      set_last_error(SONARE_ERROR_INVALID_STATE, "the project holds no clip after the duplicate");
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_with(SONARE_ERROR_INVALID_STATE,
+                         "the project holds no clip after the duplicate");
     }
     *out_new_clip_id = project->history.project().clips().back().id;
   }

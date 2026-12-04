@@ -224,6 +224,19 @@ const std::vector<std::string>& scene_schema_paths();
 Scene scene_from_value(const SONARE_JSON_NAMESPACE::Value& value,
                        const std::string& root_path = std::string());
 
+/// The master bus id of @p buses: the bus with role "master", else the one with id "master",
+/// else the implicit "master" a mixer synthesizes (@p implicit, when non-null, is set true only
+/// then).
+std::string master_bus_id(const std::vector<Bus>& buses, bool* implicit = nullptr);
+
+/// Refuses a scene whose routing loops back on itself, as InvalidFormat naming the path of the
+/// first authored edge that closes the loop (`connections[i]`,
+/// `strips[i].sends[j].destinationBusId`, `strips[i]` or `buses[i]` `.inserts[k].sidechainKey`)
+/// under @p root_path. The default routes a mixer adds (a strip or an implicit send bus with no
+/// main connection feeds the master) are edges too. Ids the scene does not declare are not
+/// refused here.
+void refuse_scene_routing_cycle(const Scene& scene, const std::string& root_path = std::string());
+
 /// Reads one strip's settings object, bare, in the shape a scene holds at `strips[i]`, with the
 /// scene walker's own field checks. Every refusal, malformed JSON included, is InvalidParameter
 /// naming its path under @p root.

@@ -10,12 +10,13 @@
 #include <new>
 #include <vector>
 
+#include "core/audio.h"
 #include "playback/binaural.h"
 #include "playback/shrf_fixture.h"
+#include "streaming/realtime_limits.h"
 #include "util/exception.h"
 
 #if defined(SONARE_WITH_MIXING)
-#include "core/audio.h"
 #include "support/alloc_guard.h"
 #endif
 
@@ -163,16 +164,20 @@ bool derived_block_limit_rejects(const HrtfSet& hrtf, const HeadphoneSlotSet& sl
   return rejected;
 }
 
+// The document reaches the renderer through the loader, so either layer may refuse it.
 bool oversized_itd_rejects(float itd, const HeadphoneSlotSet& slots) {
-  const HrtfSet oversized_hrtf = make_hrtf(itd, true);
   BinauralRenderer renderer;
 
   bool rejected = false;
   {
     sonare::test::AllocationFailureGuard guard(kLargeAllocationThreshold);
-    rejected = rejects_invalid_parameter([&] {
+    try {
+      const HrtfSet oversized_hrtf = make_hrtf(itd, true);
       renderer.prepare(kSampleRate, kBlockSize, oversized_hrtf, slots, RoomPreset::None);
-    });
+    } catch (const sonare::SonareException& error) {
+      rejected = error.code() == sonare::ErrorCode::InvalidFormat;
+    } catch (...) {
+    }
   }
   return rejected;
 }
@@ -226,11 +231,47 @@ TEST_CASE("Binaural allocation guard blocks a large copy through a public API",
   REQUIRE(allocation_guard_blocks_large_audio_copy());
 }
 
-TEST_CASE("Binaural prepare rejects ITD values before integer conversion or history allocation",
+TEST_CASE("Binaural prepare refuses an ITD past the physical ceiling as a document defect",
           "[playback][binaural][validation][binaural_prepare_domain]") {
   const HeadphoneSlotSet slots = headphone_slots(InputLayout::Stereo);
   REQUIRE(allocation_guard_blocks_large_audio_copy());
   CHECK(oversized_itd_rejects(std::numeric_limits<float>::max(), slots));
   CHECK(oversized_itd_rejects(1073741824.0f, slots));
+  CHECK(oversized_itd_rejects(5.0e8f, slots));
+  CHECK(oversized_itd_rejects(1.0e5f, slots));
 }
 #endif
+
+TEST_CASE("Binaural prepare admits an ITD at the physical ceiling and refuses one past it",
+          "[playback][binaural][validation][binaural_prepare_domain]") {
+  const HeadphoneSlotSet slots = headphone_slots(InputLayout::Stereo);
+  // 5 ms at the fixture's own rate, so the ITD reaches the host rate unscaled.
+  const HrtfSet probe = make_hrtf();
+  REQUIRE(probe.sample_rate() == static_cast<int>(kSampleRate));
+  const float ceiling = static_cast<float>(kSampleRate) * 0.005f;
+  const HrtfSet at_ceiling_hrtf = make_hrtf(ceiling, true);
+  BinauralRenderer at_ceiling;
+  REQUIRE_NOTHROW(
+      at_ceiling.prepare(kSampleRate, kBlockSize, at_ceiling_hrtf, slots, RoomPreset::None));
+  BinauralRenderer past;
+  try {
+    past.prepare(kSampleRate, kBlockSize, make_hrtf(ceiling + 2.0f, true), slots, RoomPreset::None);
+    FAIL("an ITD past the ceiling was accepted");
+  } catch (const sonare::SonareException& error) {
+    CHECK(error.code() == sonare::ErrorCode::InvalidFormat);
+  }
+}
+
+TEST_CASE("Binaural prepare refuses a rate or block past the realtime ceilings",
+          "[playback][binaural][validation][binaural_prepare_domain]") {
+  const HrtfSet hrtf = make_hrtf();
+  const HeadphoneSlotSet slots = headphone_slots(InputLayout::Stereo);
+  BinauralRenderer renderer;
+  CHECK(rejects_invalid_parameter([&] {
+    renderer.prepare(static_cast<double>(sonare::kMaxAudioSampleRate) + 1.0, kBlockSize, hrtf,
+                     slots, RoomPreset::None);
+  }));
+  CHECK(rejects_invalid_parameter([&] {
+    renderer.prepare(kSampleRate, sonare::kMaxRealtimeBlockSize + 1, hrtf, slots, RoomPreset::None);
+  }));
+}

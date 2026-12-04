@@ -327,6 +327,24 @@ SonareError refuse_null_when_count(const char* param, const char* count) noexcep
   }
 }
 
+SonareError refuse_with(SonareError code, const char* message,
+                        std::optional<sonare::ErrorReason> reason) noexcept {
+  set_last_error(code, message, reason);
+  return code;
+}
+
+SonareError refuse_with(SonareError code, const std::string& message,
+                        std::optional<sonare::ErrorReason> reason) noexcept {
+  return refuse_with(code, message.c_str(), reason);
+}
+
+SonareError refuse_with(SonareError code, const std::string& message,
+                        const sonare::SonareParameterRefusal& refusal,
+                        std::optional<sonare::ErrorReason> reason) noexcept {
+  set_last_error_with_refusal(code, message.c_str(), refusal, reason);
+  return code;
+}
+
 SonareError validate_audio_params(const char* name, const float* samples, size_t length,
                                   int sample_rate) noexcept {
   clear_last_error();

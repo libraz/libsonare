@@ -79,6 +79,8 @@ void RealtimeEngine::reset_to_unprepared() noexcept {
   // so clearing it is what turns every audio entry point into a clean refusal.
   max_block_size_ = 0;
   prepared_channels_ = static_cast<int>(kMaxAudioChannels);
+  prepared_command_capacity_ = kDefaultCommandCapacity;
+  prepared_telemetry_capacity_ = kDefaultTelemetryCapacity;
   sample_rate_ = constants::kDefaultDawSampleRate;
 
   // Release the channel-planar scratch and drop every pointer into it. A vector
@@ -137,6 +139,8 @@ bool RealtimeEngine::prepare_impl(double sample_rate, int max_block_size, size_t
   telemetry_capacity = std::min(telemetry_capacity, kMaxTelemetryCapacity);
   max_block_size_ = std::max(max_block_size, 1);
   prepared_channels_ = std::clamp(max_channels, 1, static_cast<int>(kMaxAudioChannels));
+  prepared_command_capacity_ = command_capacity;
+  prepared_telemetry_capacity_ = telemetry_capacity;
   sample_rate_ = sample_rate;
   tempo_map_.prepare(sample_rate);
   publish_tempo_map_snapshot();

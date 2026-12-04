@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "util/exception.h"
+#include "util/parameter_checks.h"
 
 namespace sonare::rt {
 
@@ -116,12 +117,7 @@ void PartitionedConvolver::process_block(const float* input, float* output) noex
 }
 
 void PartitionedConvolver::validate_config() const {
-  if (config_.partition_size <= 0) {
-    throw SonareException(ErrorCode::InvalidParameter, "partition_size must be positive");
-  }
-  if (config_.partition_size > std::numeric_limits<int>::max() / 2) {
-    throw SonareException(ErrorCode::InvalidParameter, "partition_size must be <= INT_MAX / 2");
-  }
+  util::check::integer_in_range(config_.partition_size, 1, kMaxFirPartitionSize, "partition_size");
 }
 
 void PartitionedConvolver::rebuild_fft() {

@@ -3,11 +3,14 @@
 
 #include "feature/mel_spectrogram.h"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <chrono>
 #include <cmath>
 #include <limits>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -34,6 +37,24 @@ Audio create_test_audio(int sr = 22050, float duration = 0.5f) {
   }
 
   return Audio::from_vector(std::move(samples), sr);
+}
+
+/// @brief The edge-clamped delta regression summed term by term over every offset.
+std::vector<float> direct_clamped_delta(const std::vector<float>& row, int width) {
+  const int n_frames = static_cast<int>(row.size());
+  const int half_width = width / 2;
+  float denom = 0.0f;
+  for (int i = 1; i <= half_width; ++i) denom += static_cast<float>(i) * static_cast<float>(i);
+  denom *= 2.0f;
+  std::vector<float> out(row.size());
+  for (int t = 0; t < n_frames; ++t) {
+    float sum = 0.0f;
+    for (int i = 1; i <= half_width; ++i) {
+      sum += static_cast<float>(i) * (row[std::min(t + i, n_frames - 1)] - row[std::max(t - i, 0)]);
+    }
+    out[static_cast<size_t>(t)] = sum / denom;
+  }
+  return out;
 }
 
 }  // namespace
@@ -478,4 +499,42 @@ TEST_CASE("mfcc and delta refuse a member by its name", "[mel_spectrogram]") {
                     "n_features must be an integer in [1, 2147483647]");
   CHECK_THROWS_WITH(MelSpectrogram::delta(features.data(), 4, 0, 3),
                     "n_frames must be an integer in [1, 2147483647]");
+}
+
+TEST_CASE("MelSpectrogram delta with a width past the signal clamps every offset to the edges",
+          "[mel_spectrogram]") {
+  std::mt19937 rng(17);
+  std::uniform_real_distribution<float> value(-4.0f, 4.0f);
+  for (int n_frames : {1, 2, 5, 12}) {
+    std::vector<float> row(static_cast<size_t>(n_frames));
+    for (float& v : row) v = value(rng);
+    for (int width = n_frames + 1 + (n_frames % 2); width <= 6 * n_frames + 7; width += 2) {
+      CAPTURE(n_frames, width);
+      if (width < 3) continue;
+      const auto got = MelSpectrogram::delta(row.data(), 1, n_frames, width);
+      const auto expected = direct_clamped_delta(row, width);
+      for (int t = 0; t < n_frames; ++t) {
+        CAPTURE(t);
+        if (width <= 2 * n_frames - 1) {
+          // No offset reaches past both edges, so the regression is summed term by term.
+          CHECK(got[static_cast<size_t>(t)] == expected[static_cast<size_t>(t)]);
+        } else {
+          CHECK_THAT(got[static_cast<size_t>(t)],
+                     WithinAbs(expected[static_cast<size_t>(t)], 1e-5));
+        }
+      }
+    }
+  }
+}
+
+TEST_CASE("MelSpectrogram delta work does not grow with the width", "[mel_spectrogram]") {
+  std::vector<float> row(100);
+  for (size_t t = 0; t < row.size(); ++t) row[t] = static_cast<float>(t % 7) - 3.0f;
+  const auto start = std::chrono::steady_clock::now();
+  const auto d = MelSpectrogram::delta(row.data(), 1, 100, std::numeric_limits<int>::max());
+  const double seconds =
+      std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  CHECK(seconds < 5.0);
+  REQUIRE(d.size() == row.size());
+  for (float v : d) CHECK(std::isfinite(v));
 }

@@ -65,7 +65,7 @@ constexpr int kChordChromaHopMultiplier = 4;
 /// measured plateau (0.08-0.16); the frame path keeps the decoder's default weight.
 constexpr float kBeatChordEmissionWeight = 17.0f;
 
-/// @brief Frames this far below the loudest chord-chroma frame are treated as silence.
+/// @brief Frames this far below the chord-chroma reference level are treated as silence.
 /// @details Constant-Q leakage into a rest sits near -45 dB; frame normalisation would
 /// otherwise lift it to the level of a sounding chord.
 constexpr float kChordChromaFloorDb = -40.0f;
@@ -94,7 +94,10 @@ struct ChordChromaConfig {
 /// @details Optional HPSS, then the high-pass, then `chroma_cqt` at 36 bins per octave over
 /// 7 octaves from C1 (tuning applied to fmin), optionally averaged frame by frame with the
 /// same transform of the pre-emphasised signal over the lowest 4 octaves. Frames below
-/// @ref chord_constants::kChordChromaFloorDb of the loudest frame are zero.
+/// @ref chord_constants::kChordChromaFloorDb of the reference level, or below
+/// constants::kEpsilon, are zero. The reference is the highest local peak of the frame peaks
+/// once the @ref kReferenceIgnoredTopEvents largest are set aside (the loudest frame when there
+/// are no more peaks than that), so a single transient does not set it.
 /// @throws SonareException(InvalidParameter) on empty audio, a non-positive hop, a tuning
 ///         outside [-0.5, 0.5) or a negative or non-finite high-pass cutoff.
 Chroma chord_chroma(const Audio& audio, const ChordChromaConfig& config = ChordChromaConfig());

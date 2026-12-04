@@ -22,6 +22,8 @@
 #include "feature/tonnetz.h"
 #include "mastering/api/chain.h"
 #include "mastering/assistant/audio_profile.h"
+#include "mastering/common/log_bands.h"
+#include "mastering/dynamics/lookahead_validation.h"
 #include "mastering/eq/eq_band_domains.h"
 #include "mastering/eq/equalizer.h"
 #include "mastering/repair/declick.h"
@@ -98,16 +100,18 @@ inline const NumericDomainRow kMasteringDomainRows[] = {
     {"lufs_interleaved", "num_channels", kInterleavedChannelsDomain, nullptr},
     {"lufs_series_interleaved", "num_channels", kInterleavedChannelsDomain, nullptr},
     {"mastering_analyze_stereo", "params.bandsPerOctave",
-     sonare::mastering::stereo::kMonoCompatBandsPerOctaveDomain, nullptr},
+     sonare::mastering::kLogBandsPerOctaveDomain, nullptr},
     {"mastering_apply_pair_processor_stereo", "reference_sample_rate",
      sonare::kAudioSampleRateDomain, nullptr},
     {"mastering_apply_pair_processor_stereo", "sample_rate", sonare::kAudioSampleRateDomain,
      nullptr},
     {"mastering_apply_processor", "params.bitDepth",
      sonare::mastering::saturation::kBitCrusherBitDepthDomain, nullptr},
+    {"mastering_apply_processor", "params.lookaheadMs",
+     sonare::mastering::dynamics::kLookaheadMsDomain, nullptr},
     {"mastering_apply_processor_stereo", "params.bitDepth",
      sonare::mastering::saturation::kBitCrusherBitDepthDomain, nullptr},
-    {"mastering_apply_processor_stereo", "params.delay_samples",
+    {"mastering_apply_processor_stereo", "params.delaySamples",
      sonare::mastering::stereo::kPhaseAlignDelaySamplesDomain, nullptr},
     {"mastering_audio_profile", "params.hopLength",
      sonare::mastering::assistant::kAudioProfileHopLengthDomain, nullptr},
@@ -303,7 +307,7 @@ inline const NumericDomainRow kMasteringDomainRows[] = {
     {"segment_path_enhance", "min_ratio", kPathEnhanceMinRatioDomain, nullptr},
     {"segment_path_enhance", "n", kSegmentMatrixExtentDomain, nullptr},
     {"segment_path_enhance", "n_filters", kPathEnhanceFilterCountDomain, nullptr},
-    {"segment_path_enhance", "win", kPathEnhanceWindowDomain, nullptr},
+    {"segment_path_enhance", "win", kPathEnhanceWindowDomain, "at_most_twice_n_minus_one"},
     {"segment_recurrence_matrix", "cols", kSegmentMatrixExtentDomain, nullptr},
     {"segment_recurrence_matrix", "k", kSegmentNeighbourCountDomain, nullptr},
     {"segment_recurrence_matrix", "rows", kSegmentMatrixExtentDomain, nullptr},

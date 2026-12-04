@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <initializer_list>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -168,6 +169,31 @@ inline bool has_allowed_keys(const sonare::util::json::Value& object,
     }
   }
   return true;
+}
+
+/// @brief Throws the unknown-key refusal, under @p code, of the first key of @p object outside
+///        @p keys, listing @p keys sorted; annotation keys pass. @p object must be an object and
+///        @p path is already in the caller's spelling.
+template <typename Keys>
+inline void refuse_undeclared_keys(const sonare::util::json::Value& object, const Keys& keys,
+                                   std::string_view path, ErrorCode code) {
+  for (const auto& [key, _value] : object.as_object()) {
+    if (is_annotation_key(key) ||
+        std::find(std::begin(keys), std::end(keys), std::string_view(key)) != std::end(keys)) {
+      continue;
+    }
+    throw SonareParameterRefusal::unknown(
+        code, child_path(path, key),
+        expected_keys(std::vector<std::string>(std::begin(keys), std::end(keys))))
+        .as_caller_spelled();
+  }
+}
+
+/// @brief @ref refuse_undeclared_keys over a braced key list.
+inline void refuse_undeclared_keys(const sonare::util::json::Value& object,
+                                   std::initializer_list<std::string_view> keys,
+                                   std::string_view path, ErrorCode code) {
+  refuse_undeclared_keys<std::initializer_list<std::string_view>>(object, keys, path, code);
 }
 
 /// @brief Confirms the object at @p path holds @p key (presence only; type is unchecked).

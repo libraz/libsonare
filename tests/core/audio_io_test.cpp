@@ -1835,8 +1835,20 @@ TEST_CASE("load_audio_interleaved keeps FFmpeg formats unavailable without FFmpe
     out.write(payload, static_cast<std::streamsize>(sizeof(payload) - 1));
   }
 
-  REQUIRE_THROWS_WITH(load_audio_interleaved(tmp_path),
-                      Catch::Matchers::ContainsSubstring("WAV and MP3 only"));
+  // The interleaved and planar loaders refuse the same file with the same message.
+  const auto message_of = [](auto&& load) {
+    try {
+      load();
+    } catch (const SonareException& error) {
+      CHECK(error.code() == ErrorCode::InvalidFormat);
+      return std::string(error.what());
+    }
+    FAIL("the unsupported file was loaded");
+    return std::string();
+  };
+  const std::string interleaved = message_of([&] { (void)load_audio_interleaved(tmp_path); });
+  CHECK_THAT(interleaved, Catch::Matchers::ContainsSubstring("Supported: WAV, MP3"));
+  CHECK(interleaved == message_of([&] { (void)load_audio(tmp_path); }));
   std::remove(tmp_path.c_str());
 }
 #endif  // !SONARE_WITH_FFMPEG

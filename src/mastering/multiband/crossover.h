@@ -26,6 +26,10 @@ enum class CrossoverMode {
   FirLinearPhase,
 };
 
+/// Largest linear-phase FIR kernel a crossover builds, at every entry that configures one; the
+/// kernel is convolved per split and per channel on every block.
+inline constexpr int kMaxFirKernelSize = 65'535;
+
 struct CrossoverConfig {
   std::vector<float> cutoffs_hz{120.0f, 2000.0f};
   CrossoverSlope slope = CrossoverSlope::LR4;

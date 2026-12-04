@@ -325,6 +325,16 @@ class RealtimeEngine : private ClipPageRequestSink {
                size_t telemetry_capacity = kDefaultTelemetryCapacity,
                int max_channels = kDefaultMaxChannels);
   double sample_rate() const noexcept { return sample_rate_; }
+  /// @brief The command capacity, telemetry capacity and channel bound of the last committed
+  ///        @ref prepare, after clamping; the library defaults while the engine is unprepared.
+  struct PreparedCapacities {
+    size_t command_capacity = kDefaultCommandCapacity;
+    size_t telemetry_capacity = kDefaultTelemetryCapacity;
+    int max_channels = kDefaultMaxChannels;
+  };
+  PreparedCapacities prepared_capacities() const noexcept {
+    return {prepared_command_capacity_, prepared_telemetry_capacity_, prepared_channels_};
+  }
   /// Sample rate of the currently installed compiled timeline, or 0 when no
   /// timeline rate is locking preparation. Set by a successful apply; cleared by
   /// a timeline clear or once both clip domains are emptied.
@@ -2054,6 +2064,8 @@ class RealtimeEngine : private ClipPageRequestSink {
   // per-block loop performs no heap allocation.
   std::vector<float*> render_block_channels_{};
   int prepared_channels_ = static_cast<int>(kMaxAudioChannels);
+  size_t prepared_command_capacity_ = kDefaultCommandCapacity;
+  size_t prepared_telemetry_capacity_ = kDefaultTelemetryCapacity;
   std::vector<float> input_capture_storage_{};
   std::array<float*, kMaxAudioChannels> input_capture_channels_{};
 #if defined(SONARE_WITH_ARRANGEMENT)

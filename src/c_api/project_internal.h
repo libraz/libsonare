@@ -429,18 +429,21 @@ SonareError make_smf_clip_from_events(
     std::map<uint32_t, sonare::midi::SysExHandle>* exported_handles, size_t max_output_events,
     sonare::midi::MidiClip* out) {
   *out = {};
+  const auto refuse_clip = [&clip](SonareError code, const char* what) {
+    return refuse_with(code, "MIDI clip " + std::to_string(clip.id) + " " + what);
+  };
   if (!std::isfinite(clip.start_ppq) || !std::isfinite(clip.length_ppq) ||
       !std::isfinite(clip.source_offset_ppq) || clip.start_ppq < 0.0 || clip.length_ppq <= 0.0 ||
       clip.source_offset_ppq < 0.0) {
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_clip(SONARE_ERROR_INVALID_FORMAT, "has a non-finite or negative placement");
   }
   if (clip.loop_mode == arr::LoopMode::kLoop &&
       (!std::isfinite(clip.loop_length_ppq) || clip.loop_length_ppq < 0.0)) {
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_clip(SONARE_ERROR_INVALID_FORMAT, "has a non-finite or negative loop length");
   }
   const double clip_end = clip.end_ppq();
   if (!std::isfinite(clip_end) || !(clip_end > clip.start_ppq)) {
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_clip(SONARE_ERROR_INVALID_FORMAT, "does not end after its start");
   }
 
   const bool looping = clip.loop_mode == arr::LoopMode::kLoop && clip.loop_length_ppq > 0.0;
@@ -449,7 +452,7 @@ SonareError make_smf_clip_from_events(
     if (!sonare::numeric::checked_ceil_ratio(clip.length_ppq, clip.loop_length_ppq,
                                              kMaxMidiExportLoopIterations, &loop_iterations) ||
         loop_iterations == 0) {
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_clip(SONARE_ERROR_INVALID_STATE, "loops more often than MIDI export allows");
     }
   }
 
@@ -457,7 +460,9 @@ SonareError make_smf_clip_from_events(
   for (const arr::MidiClipEvent& event : events) {
     if (!std::isfinite(event.ppq) || event.ppq < clip.source_offset_ppq) continue;
     const double rebased = event.ppq - clip.source_offset_ppq;
-    if (!std::isfinite(rebased)) return SONARE_ERROR_INVALID_FORMAT;
+    if (!std::isfinite(rebased))
+      return refuse_clip(SONARE_ERROR_INVALID_FORMAT,
+                         "holds an event whose source-relative position is not finite");
     if ((looping && rebased < clip.loop_length_ppq) || (!looping && rebased < clip.length_ppq)) {
       ++eligible_events;
     }
@@ -465,7 +470,8 @@ SonareError make_smf_clip_from_events(
   size_t projected_events = 0;
   if (!sonare::numeric::checked_size_product(eligible_events, loop_iterations, max_output_events,
                                              &projected_events)) {
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_clip(SONARE_ERROR_INVALID_STATE,
+                       "expands to more events than MIDI export allows");
   }
 
   std::vector<sonare::midi::MidiClipEvent> expanded;
@@ -492,12 +498,14 @@ SonareError make_smf_clip_from_events(
             static_cast<long double>(iteration) * static_cast<long double>(clip.loop_length_ppq);
         const double loop_start = static_cast<double>(loop_start_wide);
         if (!std::isfinite(loop_start) || (have_previous && !(loop_start > previous_loop_start))) {
-          return SONARE_ERROR_INVALID_FORMAT;
+          return refuse_clip(SONARE_ERROR_INVALID_FORMAT,
+                             "has a loop start that is not representable");
         }
         if (loop_start >= clip_end) break;
         const double ppq = loop_start + rebased;
         if (!std::isfinite(ppq) || (have_previous && !(ppq > previous_event_ppq))) {
-          return SONARE_ERROR_INVALID_FORMAT;
+          return refuse_clip(SONARE_ERROR_INVALID_FORMAT,
+                             "has a looped event position that is not representable");
         }
         previous_loop_start = loop_start;
         previous_event_ppq = ppq;
@@ -517,7 +525,9 @@ SonareError make_smf_clip_from_events(
         continue;
       }
       const double ppq = clip.start_ppq + rebased;
-      if (!std::isfinite(ppq) || ppq < clip.start_ppq) return SONARE_ERROR_INVALID_FORMAT;
+      if (!std::isfinite(ppq) || ppq < clip.start_ppq)
+        return refuse_clip(SONARE_ERROR_INVALID_FORMAT,
+                           "holds an event that cannot be placed after the clip start");
       sonare::midi::MidiClipEvent out_event;
       out_event.ppq = ppq;
       fill_ump_from_arr_event(event, midi, export_store, exported_handles, &out_event.ump);
@@ -607,7 +617,7 @@ SonareError install_imported_midi(
   uint32_t next_marker_id = project->history.project().next_marker_id();
   for (const auto& marker : markers) {
     if (next_marker_id == std::numeric_limits<uint32_t>::max()) {
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_with(SONARE_ERROR_INVALID_STATE, "the project has no marker id left to assign");
     }
     commands.push_back(std::make_unique<arr::SetMarker>(next_marker_id, marker.ppq, marker.text,
                                                         static_cast<uint8_t>(marker.kind),
@@ -622,7 +632,10 @@ SonareError install_imported_midi(
   uint32_t next_sysex_handle = 1;
   for (const auto& [handle, payload] : project->history.midi_content().sysex_payloads) {
     (void)payload;
-    if (handle == std::numeric_limits<uint32_t>::max()) return SONARE_ERROR_INVALID_STATE;
+    if (handle == std::numeric_limits<uint32_t>::max()) {
+      return refuse_with(SONARE_ERROR_INVALID_STATE,
+                         "the project has no SysEx handle left to assign");
+    }
     next_sysex_handle = std::max(next_sysex_handle, handle + 1);
   }
   std::map<uint32_t, uint32_t> imported_sysex_handles;
@@ -697,7 +710,8 @@ SonareError install_imported_midi(
       if (event.ump.sysex_handle != 0) {
         if (next_sysex_handle == std::numeric_limits<uint32_t>::max() &&
             imported_sysex_handles.find(event.ump.sysex_handle) == imported_sysex_handles.end()) {
-          return SONARE_ERROR_INVALID_STATE;
+          return refuse_with(SONARE_ERROR_INVALID_STATE,
+                             "the project has no SysEx handle left to assign");
         }
         auto [it, inserted] =
             imported_sysex_handles.emplace(event.ump.sysex_handle, next_sysex_handle);
@@ -715,11 +729,12 @@ SonareError install_imported_midi(
   }
   if (!imported_midi_persistence_preflight(project->history.project(),
                                            project->history.midi_content(), commands)) {
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_with(SONARE_ERROR_INVALID_FORMAT,
+                       "the imported MIDI cannot be persisted in a project document");
   }
   if (!project->history.apply_transaction(std::move(commands))) {
     rollback_to_depth(project, rollback_depth);
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the MIDI import edit was not applied");
   }
   if (out_first_clip_id) *out_first_clip_id = first_clip;
   return SONARE_OK;

@@ -116,9 +116,10 @@ bool render_event_before(const MidiEvent& a, const MidiEvent& b) noexcept;
 void sort_render_events_stable(std::vector<MidiEvent>& events);
 
 /// Pointer-range overload for fixed-capacity buffers that are not std::vector.
-/// Allocation-free (binary insertion sort, in place) so it is safe to call on
-/// the audio thread -- unlike the std::vector overload, which uses
-/// std::stable_sort and may request a temporary heap buffer.
+/// Allocation-free, so it is safe to call on the audio thread -- unlike the
+/// std::vector overload, which uses std::stable_sort and may request a temporary
+/// heap buffer. Same order as that overload; O(n log n) up to 1024 events (an
+/// index sort over a stack array), O(n log^2 n) beyond (in-place run merges).
 void sort_render_events_stable(MidiEvent* events, size_t count);
 
 /// Loop policy for a scheduled MIDI clip.

@@ -1,6 +1,7 @@
 #include <sonare/sonare_c.h>
 #include <sonare/sonare_c_vocal_edit.h>
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -266,7 +267,7 @@ TEST_CASE("vocal C state restores exact source and reports digest mismatch", "[v
   f.samples[0] = -0.0f;
   restored = reinterpret_cast<SonareVocalSession*>(static_cast<uintptr_t>(1));
   CHECK(sonare_vocal_session_restore(f.samples.data(), 3200, 1, 16000, state.data, state.size,
-                                     nullptr, &restored) == SONARE_ERROR_INVALID_STATE);
+                                     nullptr, &restored) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(restored == nullptr);
   SonareVocalErrorDetail detail;
   sonare_vocal_error_detail_init(&detail);
@@ -324,7 +325,25 @@ TEST_CASE("vocal C restore classifies malformed SVE1 as a document refusal",
     size = malformed.size();
     field = "note_id";
     message = "note ID high-water is behind persisted notes";
-    reason = SONARE_VOCAL_REASON_INVALID_STATE;
+  }
+  SECTION("corrupt persisted amplitude") {
+    namespace vocal = sonare::editing::vocal_edit;
+    auto persisted = vocal::decode_vocal_state(malformed);
+    REQUIRE(!persisted.analysis.amplitude.empty());
+    persisted.analysis.amplitude[0] = persisted.analysis.amplitude[0] * 2.0f + 0.5f;
+    malformed = vocal::encode_vocal_state(persisted);
+    size = malformed.size();
+    field = "analysis.amplitude";
+    message = "analysis amplitude does not match supplied source";
+  }
+  SECTION("altered analysis digest") {
+    namespace vocal = sonare::editing::vocal_edit;
+    const auto digest = vocal::decode_vocal_state(malformed).analysis.digest;
+    const auto at = std::search(malformed.begin(), malformed.end(), digest.begin(), digest.end());
+    REQUIRE(at != malformed.end());
+    *at ^= 0xFFu;
+    field = "analysis.digest";
+    message = "does not match the analysis values";
   }
   auto* restored = reinterpret_cast<SonareVocalSession*>(static_cast<uintptr_t>(1));
   CHECK(sonare_vocal_session_restore(f.samples.data(), 3200, 1, 16000, malformed.data(), size,
@@ -546,6 +565,107 @@ TEST_CASE("vocal error detail has a valid header on a fresh thread", "[vocal_c_a
 }
 
 #if defined(SONARE_WITH_PITCH_EDITOR)
+TEST_CASE("vocal C restore accepts a persisted amplitude differing in its last bits",
+          "[vocal_c_api][vocal_state_format]") {
+  namespace vocal = sonare::editing::vocal_edit;
+  VocalFixture f;
+  auto session = f.create();
+  SonareVocalStateBytes state;
+  sonare_vocal_state_bytes_init(&state);
+  REQUIRE(sonare_vocal_session_export_state(session.get(), &state) == SONARE_OK);
+  auto persisted =
+      vocal::decode_vocal_state(std::vector<uint8_t>(state.data, state.data + state.size));
+  sonare_free_vocal_state_bytes(&state);
+  bool moved = false;
+  for (float& value : persisted.analysis.amplitude) {
+    if (value <= 0.0f) continue;
+    value = std::nextafter(value, 1.0f);
+    moved = true;
+  }
+  REQUIRE(moved);
+  const auto bytes = vocal::encode_vocal_state(persisted);
+  SonareVocalSession* restored = nullptr;
+  CHECK(sonare_vocal_session_restore(f.samples.data(), 3200, 1, 16000, bytes.data(), bytes.size(),
+                                     nullptr, &restored) == SONARE_OK);
+  sonare_vocal_session_destroy(restored);
+}
+
+TEST_CASE("vocal C refuses an unknown note id as an argument",
+          "[vocal_c_api][vocal_note_id_refusal]") {
+  VocalFixture f;
+  auto s = f.create();
+  SonareVocalNotesResult notes;
+  sonare_vocal_notes_result_init(&notes);
+  REQUIRE(sonare_vocal_session_notes(s.get(), &notes) == SONARE_OK);
+  REQUIRE(notes.note_count == 1);
+  const uint32_t unknown = notes.notes[0].id + 100;
+  const auto edit = notes.notes[0].edit;
+  const auto expect_note_id_refusal = [](SonareError error) {
+    CHECK(error == SONARE_ERROR_INVALID_PARAMETER);
+    SonareVocalErrorDetail detail;
+    sonare_vocal_error_detail_init(&detail);
+    sonare_vocal_last_error_detail(&detail);
+    CHECK(detail.reason == SONARE_VOCAL_REASON_INVALID_INPUT);
+    CHECK(std::string(detail.field) == "note_id");
+  };
+  SonareVocalPitchResult pitch;
+  sonare_vocal_pitch_result_init(&pitch);
+  expect_note_id_refusal(sonare_vocal_session_evaluate_pitch(s.get(), unknown, &pitch));
+
+  SonareVocalDraft* raw = nullptr;
+  REQUIRE(sonare_vocal_session_begin_edit(s.get(), 0, &raw) == SONARE_OK);
+  std::unique_ptr<SonareVocalDraft, decltype(&sonare_vocal_draft_destroy)> draft(
+      raw, sonare_vocal_draft_destroy);
+  SonareVocalStateToken before{};
+  REQUIRE(sonare_vocal_draft_token(raw, &before) == SONARE_OK);
+  SonareVocalOperation operation;
+  sonare_vocal_operation_init(&operation);
+  operation.note_id = unknown;
+  operation.edit = edit;
+  SonareVocalEditResult result;
+  sonare_vocal_edit_result_init(&result);
+  expect_note_id_refusal(sonare_vocal_draft_apply(raw, before.generation, &operation, 1, &result));
+  expect_note_id_refusal(sonare_vocal_draft_evaluate_pitch(raw, unknown, &pitch));
+  sonare_free_vocal_notes_result(&notes);
+}
+
+TEST_CASE("vocal C note edit defaults carry no destination span until the caller sets one",
+          "[vocal_c_api][vocal_note_edit_init]") {
+  VocalFixture f;
+  auto s = f.create();
+  SonareVocalNotesResult notes;
+  sonare_vocal_notes_result_init(&notes);
+  REQUIRE(sonare_vocal_session_notes(s.get(), &notes) == SONARE_OK);
+  REQUIRE(notes.note_count == 1);
+  const uint32_t id = notes.notes[0].id;
+  const int64_t start = notes.notes[0].edit.destination_start_sample;
+  const int64_t length = notes.notes[0].edit.destination_length_samples;
+  sonare_free_vocal_notes_result(&notes);
+  SonareVocalDraft* raw = nullptr;
+  REQUIRE(sonare_vocal_session_begin_edit(s.get(), 0, &raw) == SONARE_OK);
+  std::unique_ptr<SonareVocalDraft, decltype(&sonare_vocal_draft_destroy)> draft(
+      raw, sonare_vocal_draft_destroy);
+  SonareVocalStateToken before{};
+  REQUIRE(sonare_vocal_draft_token(raw, &before) == SONARE_OK);
+  SonareVocalOperation operation;
+  sonare_vocal_operation_init(&operation);
+  operation.note_id = id;
+  sonare_vocal_note_edit_init(&operation.edit);
+  REQUIRE(operation.edit.destination_length_samples == 0);
+  SonareVocalEditResult result;
+  sonare_vocal_edit_result_init(&result);
+  CHECK(sonare_vocal_draft_apply(raw, before.generation, &operation, 1, &result) ==
+        SONARE_ERROR_INVALID_PARAMETER);
+  SonareVocalErrorDetail detail;
+  sonare_vocal_error_detail_init(&detail);
+  sonare_vocal_last_error_detail(&detail);
+  CHECK(std::string(detail.field).find("destination") != std::string::npos);
+  operation.edit.destination_start_sample = start;
+  operation.edit.destination_length_samples = length;
+  CHECK(sonare_vocal_draft_apply(raw, before.generation, &operation, 1, &result) == SONARE_OK);
+  sonare_free_vocal_edit_result(&result);
+}
+
 TEST_CASE("vocal C create and restore enforce the supported sample-rate range",
           "[vocal_c_api][vocal_sample_rate]") {
   VocalFixture f;
@@ -575,7 +695,7 @@ TEST_CASE("vocal C create and restore enforce the supported sample-rate range",
         f.samples.data(), 3200, 1, rate, state.data, state.size, nullptr, &restored);
     if (supported) {
       // In range, the rate gate passes and the recorded source rate decides instead.
-      CHECK(restore_error == (rate == 16000 ? SONARE_OK : SONARE_ERROR_INVALID_STATE));
+      CHECK(restore_error == (rate == 16000 ? SONARE_OK : SONARE_ERROR_INVALID_PARAMETER));
     } else {
       CHECK(restore_error == SONARE_ERROR_INVALID_PARAMETER);
     }

@@ -104,7 +104,7 @@ bool Maximizer::parameter_is_realtime_safe(unsigned int param_id) const noexcept
 
 void Maximizer::validate_config(const MaximizerConfig& config) {
   check::at_most(config.ceiling_db, 0.0, "ceiling_db");
-  check::at_least(config.lookahead_ms, 0.0, "lookahead_ms");
+  check::within(config.lookahead_ms, dynamics::kLookaheadMsDomain, "lookahead_ms");
   check::at_least(config.release_ms, 0.0, "release_ms");
   check::at_most(config.input_gain_db, sonare::kMaxFiniteGainDb, "input_gain_db");
 }

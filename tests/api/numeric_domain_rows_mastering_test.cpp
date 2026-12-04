@@ -888,16 +888,19 @@ SonareError probe_analyze_stereo(const std::string&, double value) {
 }
 
 SonareMasteringParam processor_param(const std::string& param, double value) {
-  if (is_param(param, "params.delay_samples")) return {"delaySamples", value};
+  if (is_param(param, "params.delaySamples")) return {"delaySamples", value};
+  if (is_param(param, "params.lookaheadMs")) return {"lookaheadMs", value};
   return {"bitDepth", value};
 }
 
 SonareError probe_apply_processor(const std::string& param, double value) {
   const SonareMasteringParam parameter = processor_param(param, value);
+  const char* processor =
+      is_param(param, "params.lookaheadMs") ? "dynamics.limiter" : "saturation.bitcrusher";
   SonareMasteringResult out{};
-  const SonareError err = sonare_mastering_apply_processor(
-      "saturation.bitcrusher", analysis_samples().data(), analysis_samples().size(), kAnalysisRate,
-      &parameter, 1, &out);
+  const SonareError err = sonare_mastering_apply_processor(processor, analysis_samples().data(),
+                                                           analysis_samples().size(), kAnalysisRate,
+                                                           &parameter, 1, &out);
   if (err == SONARE_OK) sonare_free_mastering_result(&out);
   return err;
 }
@@ -905,7 +908,7 @@ SonareError probe_apply_processor(const std::string& param, double value) {
 SonareError probe_apply_processor_stereo(const std::string& param, double value) {
   const SonareMasteringParam parameter = processor_param(param, value);
   const char* processor =
-      is_param(param, "params.delay_samples") ? "stereo.phaseAlign" : "saturation.bitcrusher";
+      is_param(param, "params.delaySamples") ? "stereo.phaseAlign" : "saturation.bitcrusher";
   SonareMasteringStereoResult out{};
   const SonareError err = sonare_mastering_apply_processor_stereo(
       processor, analysis_samples().data(), analysis_samples().data(), analysis_samples().size(),

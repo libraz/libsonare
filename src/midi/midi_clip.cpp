@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <new>
 #include <unordered_map>
 #include <unordered_set>
@@ -88,31 +90,75 @@ void sort_render_events_stable(std::vector<MidiEvent>& events) {
   std::stable_sort(events.begin(), events.end(), render_event_before);
 }
 
+namespace {
+
+// Indices into one sorted run live in a stack array, so the run length is bounded by its size.
+constexpr size_t kRenderEventRunCapacity = 1024;
+
+// Sorts [events, events + count) by (render_event_before, original position), which is the
+// stable order, through an index permutation applied in place by cycles.
+void sort_render_event_run(MidiEvent* events, size_t count) noexcept {
+  std::array<uint16_t, kRenderEventRunCapacity> order;
+  for (size_t i = 0; i < count; ++i) order[i] = static_cast<uint16_t>(i);
+  std::sort(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(count),
+            [events](uint16_t a, uint16_t b) {
+              if (render_event_before(events[a], events[b])) return true;
+              if (render_event_before(events[b], events[a])) return false;
+              return a < b;
+            });
+  for (size_t start = 0; start < count; ++start) {
+    if (order[start] == start) continue;
+    const MidiEvent held = events[start];
+    size_t slot = start;
+    while (true) {
+      const size_t source = order[slot];
+      order[slot] = static_cast<uint16_t>(slot);
+      if (source == start) {
+        events[slot] = held;
+        break;
+      }
+      events[slot] = events[source];
+      slot = source;
+    }
+  }
+}
+
+// Stable merge of the sorted ranges [first, middle) and [middle, last) by rotation, no buffer.
+void merge_render_event_runs(MidiEvent* first, MidiEvent* middle, MidiEvent* last) noexcept {
+  const std::ptrdiff_t left = middle - first;
+  const std::ptrdiff_t right = last - middle;
+  if (left == 0 || right == 0) return;
+  if (left + right == 2) {
+    if (render_event_before(*middle, *first)) std::iter_swap(first, middle);
+    return;
+  }
+  MidiEvent* left_cut = nullptr;
+  MidiEvent* right_cut = nullptr;
+  if (left > right) {
+    left_cut = first + left / 2;
+    right_cut = std::lower_bound(middle, last, *left_cut, render_event_before);
+  } else {
+    right_cut = middle + right / 2;
+    left_cut = std::upper_bound(first, middle, *right_cut, render_event_before);
+  }
+  MidiEvent* const new_middle = std::rotate(left_cut, middle, right_cut);
+  merge_render_event_runs(first, left_cut, new_middle);
+  merge_render_event_runs(new_middle, right_cut, last);
+}
+
+}  // namespace
+
 void sort_render_events_stable(MidiEvent* events, size_t count) {
   if (events == nullptr || count < 2) return;
-  // Binary insertion sort: stable and fully in place. std::stable_sort requests
-  // a temporary heap buffer (operator new), which is forbidden on the audio
-  // thread -- this overload exists precisely for the fixed-capacity MidiFxBuffer
-  // that process() sorts per block. Event counts here are small (a few dozen,
-  // capped at MidiFxBuffer::kCapacity), so the O(n^2) moves are negligible.
-  for (size_t i = 1; i < count; ++i) {
-    MidiEvent key = events[i];
-    // upper_bound keeps equal-key elements in their original relative order
-    // (stability), matching render_event_before's deterministic tiebreak.
-    size_t lo = 0;
-    size_t hi = i;
-    while (lo < hi) {
-      const size_t mid = lo + (hi - lo) / 2;
-      if (render_event_before(key, events[mid])) {
-        hi = mid;
-      } else {
-        lo = mid + 1;
-      }
+  // std::stable_sort may request a heap buffer, which the audio thread must not.
+  for (size_t lo = 0; lo < count; lo += kRenderEventRunCapacity) {
+    sort_render_event_run(events + lo, std::min(kRenderEventRunCapacity, count - lo));
+  }
+  for (size_t width = kRenderEventRunCapacity; width < count; width *= 2) {
+    for (size_t lo = 0; lo + width < count; lo += 2 * width) {
+      merge_render_event_runs(events + lo, events + lo + width,
+                              events + std::min(lo + 2 * width, count));
     }
-    for (size_t j = i; j > lo; --j) {
-      events[j] = events[j - 1];
-    }
-    events[lo] = key;
   }
 }
 

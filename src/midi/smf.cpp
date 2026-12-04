@@ -822,24 +822,32 @@ void drop_zero_length_notes(MidiClip* clip, uint32_t* skipped, uint16_t ticks_pe
                : smf_ppq_to_ticks(a, ticks_per_quarter) == smf_ppq_to_ticks(b, ticks_per_quarter);
   };
   std::vector<bool> dropped(events.size(), false);
-  std::unordered_map<uint16_t, std::vector<size_t>> open;
+  // Pending note-ons per key, oldest first: indices[head..] are live, so the oldest leaves in O(1).
+  struct PendingNoteOns {
+    std::vector<size_t> indices;
+    size_t head = 0;
+  };
+  std::unordered_map<uint16_t, PendingNoteOns> open;
   bool any = false;
   for (size_t i = 0; i < events.size(); ++i) {
     const Ump& ump = events[i].ump;
     if (!ump.is_note_on() && !ump.is_note_off()) continue;
-    std::vector<size_t>& keyed = open[detail::note_pairing_detail::key_for(ump)];
+    PendingNoteOns& keyed = open[detail::note_pairing_detail::key_for(ump)];
     if (ump.is_note_on()) {
-      keyed.push_back(i);
+      keyed.indices.push_back(i);
       continue;
     }
-    if (keyed.empty()) continue;
-    if (keyed.size() == 1 && same_position(events[keyed.back()].ppq, events[i].ppq)) {
-      dropped[keyed.back()] = true;
+    const size_t pending = keyed.indices.size() - keyed.head;
+    if (pending == 0) continue;
+    if (pending == 1 && same_position(events[keyed.indices.back()].ppq, events[i].ppq)) {
+      dropped[keyed.indices.back()] = true;
       dropped[i] = true;
-      keyed.pop_back();
       any = true;
-    } else {
-      keyed.erase(keyed.begin());
+    }
+    ++keyed.head;
+    if (keyed.head == keyed.indices.size()) {
+      keyed.indices.clear();
+      keyed.head = 0;
     }
   }
   if (!any) return;

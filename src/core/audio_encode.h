@@ -35,5 +35,10 @@ namespace detail {
 std::vector<uint8_t> encode_wav_planar(const float* samples, std::size_t frames, int num_channels,
                                        int sample_rate, int bit_depth, const AudioTags& tags);
 
+/// Planar samples moved onto the 16- or 24-bit PCM grid with the WAV writer's dither recipe, so
+/// another lossless encoder stores the codes the WAV writer would.
+std::vector<float> quantize_planar_to_pcm_grid(const float* samples, std::size_t frames,
+                                               int num_channels, int bit_depth);
+
 }  // namespace detail
 }  // namespace sonare

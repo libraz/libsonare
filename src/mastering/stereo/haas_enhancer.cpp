@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "core/audio.h"
+#include "mastering/common/prepare_args.h"
 #include "rt/scoped_no_denormals.h"
 #include "rt/tail_budget.h"
 #include "util/exception.h"
@@ -22,9 +23,7 @@ void HaasEnhancer::prepare(double sample_rate, int max_block_size) {
       sample_rate > kMaxAudioSampleRate) {
     throw SonareException(ErrorCode::InvalidParameter, "sample_rate is outside supported bounds");
   }
-  if (max_block_size < 0) {
-    throw SonareException(ErrorCode::InvalidParameter, "max_block_size must be non-negative");
-  }
+  validate_prepare_args(sample_rate, max_block_size);
   sample_rate_ = sample_rate;
   prepared_ = true;
   rebuild_delay();

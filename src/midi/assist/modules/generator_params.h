@@ -14,13 +14,23 @@
 /// not structure. A request naming no target clip produces an empty result with
 /// a diagnostic saying so, rather than inventing somewhere to put the notes.
 
+#include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "arrangement/edit_model.h"
 #include "util/resource_limits.h"
 
 namespace sonare::midi::assist::modules {
+
+/// @brief Path of the params object in the request a caller writes; every refusal of a params
+///        field names its path under it.
+inline constexpr std::string_view kGeneratorParamsPath = "request.params";
+
+/// @brief The keys @ref read_generator_params reads: the declared key set of a params object.
+inline constexpr std::array<std::string_view, 6> kGeneratorParamKeys = {
+    "target_clip_id", "source_clip_id", "low_note", "high_note", "base_velocity", "velocity_scale"};
 
 /// @brief Fields the built-in generators share. Absent fields keep the default.
 struct GeneratorParams {
@@ -41,8 +51,8 @@ struct GeneratorParams {
 };
 
 /// @brief Reads @p params_json into @p out, leaving unnamed fields alone.
-/// @param out_error Receives a message naming the offending field when the read
-///        fails. Untouched on success.
+/// @param out_error Receives a message naming the offending field by its path under
+///        @ref kGeneratorParamsPath when the read fails. Untouched on success.
 /// @param limits Budget @p params_json is parsed under. params_json is a string
 ///        lifted out of the already-admitted AssistRequest, so the default
 ///        matches the budget that admits it rather than inheriting nothing.
@@ -56,5 +66,8 @@ bool read_generator_params(const std::string& params_json, GeneratorParams* out,
                            std::string* out_error,
                            const resource::ProjectImportResourceLimits& limits =
                                resource::kDefaultProjectImportResourceLimits);
+
+/// @brief The refusal of a params object that names no target clip, by its request path.
+std::string missing_target_clip_reason();
 
 }  // namespace sonare::midi::assist::modules

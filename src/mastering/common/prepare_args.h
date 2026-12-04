@@ -6,23 +6,31 @@
 #include <cstddef>
 #include <string>
 
+#include "core/audio.h"
 #include "mastering/dynamics/channel_limits.h"
 #include "util/exception.h"
 #include "util/numeric_validation.h"
+#include "util/parameter_checks.h"
+#include "util/resource_limits.h"
 
 namespace sonare::mastering {
 
 /**
  * @brief Validates the common prepare() rate and block-size arguments.
+ * @details The rate must round into [1, kMaxAudioSampleRate] and the block lie in
+ *   [0, resource::kMaxOfflineAudioSamples], since offline paths prepare whole-signal blocks.
  */
 inline void validate_prepare_args(double sample_rate, int max_block_size) {
   int rounded_sample_rate = 0;
-  if (!numeric::checked_round_cast(sample_rate, &rounded_sample_rate) || rounded_sample_rate <= 0) {
-    throw SonareException(ErrorCode::InvalidParameter, "sample_rate must round to a positive int");
+  if (!numeric::checked_round_cast(sample_rate, &rounded_sample_rate) || rounded_sample_rate <= 0 ||
+      rounded_sample_rate > kMaxAudioSampleRate) {
+    throw SonareException(
+        ErrorCode::InvalidParameter,
+        "sample_rate must round into [1, " + std::to_string(kMaxAudioSampleRate) + "]");
   }
-  if (max_block_size < 0) {
-    throw SonareException(ErrorCode::InvalidParameter, "max_block_size must be non-negative");
-  }
+  util::check::integer_in_range(max_block_size, 0,
+                                static_cast<long long>(resource::kMaxOfflineAudioSamples),
+                                "max_block_size");
 }
 
 /**

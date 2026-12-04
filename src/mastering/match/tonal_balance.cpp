@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cmath>
 
+#include "mastering/common/log_bands.h"
 #include "util/constants.h"
 #include "util/db.h"
 #include "util/exception.h"
+#include "util/parameter_checks.h"
 
 namespace sonare::mastering::match {
 namespace {
@@ -63,7 +65,8 @@ std::vector<TonalBalanceBand> tonal_balance_log_bands(const ReferenceSpectrum& s
   if (source.sample_rate != reference.sample_rate) {
     throw SonareException(ErrorCode::InvalidParameter, "sample rates must match");
   }
-  if (bands_per_octave <= 0 || !(low_hz > 0.0f) || !(high_hz > low_hz)) {
+  util::check::integer_within(bands_per_octave, kLogBandsPerOctaveDomain, "bands_per_octave");
+  if (!(low_hz > 0.0f) || !(high_hz > low_hz)) {
     throw SonareException(ErrorCode::InvalidParameter,
                           "invalid tonal balance log band configuration");
   }

@@ -437,7 +437,9 @@ SonareError bounce_through_mixer(const arr::CompiledTimeline& timeline,
                                  std::vector<arr::Diagnostic>* out_diagnostics) {
   size_t total = 0;
   if (num_channels <= 0) sonare::util::check::refuse("options.num_channels", "must be at least 1");
-  if (pdc < 0 || mixer_input_frames < 0) return SONARE_ERROR_INVALID_STATE;
+  if (pdc < 0 || mixer_input_frames < 0) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the bounce latency compensation is negative");
+  }
   if (!checked_frame_shape(frames, static_cast<size_t>(num_channels), &total)) {
     refuse_render_length();
   }
@@ -471,7 +473,11 @@ SonareError bounce_through_mixer(const arr::CompiledTimeline& timeline,
     mixer_owner.reset(create_timeline_mixer(timeline, routing, sample_rate, block_size,
                                             direct_strip_id, out_diagnostics));
   }
-  if (!mixer_owner) return SONARE_ERROR_INVALID_STATE;
+  if (!mixer_owner) {
+    return refuse_state_with_diagnostic(
+        "the project mixer could not be built",
+        out_diagnostics != nullptr ? *out_diagnostics : std::vector<arr::Diagnostic>{});
+  }
   // The master runs at the output width (a mono bounce folds a 2-wide master).
   sonare_c_mixing_detail::set_output_channels(mixer_owner.get(), num_channels);
   const int master_planes = mixer_owner->output_channels;
@@ -479,12 +485,12 @@ SonareError bounce_through_mixer(const arr::CompiledTimeline& timeline,
   // stem is rendered, so the caller gets the diagnostic instead of audio whose
   // automation curve froze partway through.
   if (out_diagnostics != nullptr && has_error_diagnostic(*out_diagnostics)) {
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_state_with_diagnostic("the project mixer reported an error", *out_diagnostics);
   }
   int mixer_latency = 0;
   if (sonare_mixer_latency_samples(mixer_owner.get(), &mixer_latency) != SONARE_OK ||
       mixer_latency < 0) {
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the project mixer latency could not be read");
   }
   int64_t mixer_render_frames = 0;
   if (!checked_nonnegative_add(frames, static_cast<int64_t>(mixer_latency), &mixer_render_frames)) {
@@ -516,11 +522,10 @@ SonareError bounce_through_mixer(const arr::CompiledTimeline& timeline,
   std::unique_ptr<MidiSourceStemSink> midi_source_stems;
   if (shared_midi_destination) {
     if (!shared_hosts_source_aware || pdc != 0) {
-      set_last_error(
+      return refuse_with(
           SONARE_ERROR_NOT_SUPPORTED,
           "a MIDI destination shared by channel strips requires source-aware, zero-latency "
           "instruments for project bounce");
-      return SONARE_ERROR_NOT_SUPPORTED;
     }
     std::set<uint32_t> midi_tracks;
     for (const sonare::midi::MidiClipSchedule& clip : timeline.midi_clips) {
@@ -535,14 +540,12 @@ SonareError bounce_through_mixer(const arr::CompiledTimeline& timeline,
     midi_source_stems = std::make_unique<MidiSourceStemSink>(
         midi_tracks, 2, render_frames, render_frame_count, timeline, sample_rate, block_size);
     if (!midi_source_stems->ready()) {
-      set_last_error(SONARE_ERROR_NOT_SUPPORTED, "could not prepare source-track mixer lanes");
-      return SONARE_ERROR_NOT_SUPPORTED;
+      return refuse_with(SONARE_ERROR_NOT_SUPPORTED, "could not prepare source-track mixer lanes");
     }
     if (!render_midi_source_stems(timeline, instruments, sample_rate, block_size, render_frames,
                                   midi_source_stems.get())) {
-      set_last_error(SONARE_ERROR_NOT_SUPPORTED,
-                     "could not render source-track MIDI stems for shared channel strips");
-      return SONARE_ERROR_NOT_SUPPORTED;
+      return refuse_with(SONARE_ERROR_NOT_SUPPORTED,
+                         "could not render source-track MIDI stems for shared channel strips");
     }
   }
   auto stem_aligned = [&](const std::function<bool(uint32_t)>& keep,
@@ -573,7 +576,7 @@ SonareError bounce_through_mixer(const arr::CompiledTimeline& timeline,
     }
     std::vector<std::vector<float>> stem;
     if (!stem_aligned([&tracks](uint32_t t) { return tracks.count(t) != 0; }, &stem)) {
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_with(SONARE_ERROR_INVALID_STATE, "a channel strip stem could not be rendered");
     }
     stems.push_back(std::move(stem));
     if (midi_source_stems) {
@@ -588,7 +591,8 @@ SonareError bounce_through_mixer(const arr::CompiledTimeline& timeline,
     const std::set<uint32_t>& bound = routing.bound_tracks;
     std::vector<std::vector<float>> direct;
     if (!stem_aligned([&bound](uint32_t t) { return bound.count(t) == 0; }, &direct)) {
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_with(SONARE_ERROR_INVALID_STATE,
+                         "the direct-to-master stem could not be rendered");
     }
     if (midi_source_stems) {
       std::set<uint32_t> direct_midi_tracks;

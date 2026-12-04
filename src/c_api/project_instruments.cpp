@@ -317,8 +317,7 @@ SonareError sonare_project_set_destination_instrument(SonareProject* project,
   auto command = std::make_unique<arr::SetDestinationInstrument>(destination_id, std::move(value));
   try {
     if (!project->history.apply(std::move(command))) {
-      set_last_error(SONARE_ERROR_INVALID_STATE, "the instrument binding could not be applied");
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_with(SONARE_ERROR_INVALID_STATE, "the instrument binding could not be applied");
     }
   } catch (const sonare::SonareParameterRefusal& error) {
     throw project_instrument_spelling(error);

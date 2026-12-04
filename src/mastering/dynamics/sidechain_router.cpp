@@ -261,7 +261,7 @@ void SidechainRouter::validate_config(const SidechainRouterConfig& config) {
   check::at_least(config.attack_ms, 0.0, "attack_ms");
   check::at_least(config.release_ms, 0.0, "release_ms");
   check::at_least(config.range_db, 0.0, "range_db");
-  check::at_least(config.lookahead_ms, 0.0, "lookahead_ms");
+  check::within(config.lookahead_ms, kLookaheadMsDomain, "lookahead_ms");
   check::at_least(config.sidechain_high_pass_hz, 0.0, "sidechain_high_pass_hz");
 }
 

@@ -4,6 +4,7 @@
 #include <Eigen/SVD>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numeric>
 
 #include "util/dsp_primitives.h"
@@ -12,6 +13,7 @@
 #include "util/math_utils.h"
 #include "util/non_finite_sample.h"
 #include "util/parameter_checks.h"
+#include "util/resource_limits.h"
 
 namespace sonare {
 
@@ -410,6 +412,10 @@ std::vector<float> spectral_contrast(const Spectrogram& spec, int sr, int n_band
 }
 
 std::vector<float> poly_features(const Spectrogram& spec, int sr, int order) {
+  // Named against n_fft, the argument the public entries take; n_bins is n_fft / 2 + 1.
+  if (order > spec.n_fft() / 2) {
+    util::check::refuse_relation({"order", "n_fft"}, "{0} must be at most {1} / 2");
+  }
   return poly_features(spec.magnitude().data(), spec.n_bins(), spec.n_frames(), sr, spec.n_fft(),
                        order);
 }
@@ -419,6 +425,16 @@ std::vector<float> poly_features(const float* magnitude, int n_bins, int n_frame
   util::check::non_null(magnitude, "magnitude");
   check_spectrogram_shape(n_bins, n_frames, sr, n_fft);
   util::check::integer_within<int>(order, kSpectralOrderDomain, "order");
+  // A degree of n_bins or more has more coefficients than points to fit them from.
+  if (order >= n_bins) {
+    util::check::refuse_relation({"order", "n_bins"}, "{0} must be less than {1}");
+  }
+  const auto n_coefficients = static_cast<std::uint64_t>(order) + 1;
+  util::check::element_count(static_cast<std::uint64_t>(n_bins), n_coefficients,
+                             resource::kMaxOfflineAudioSamples, "order", "the Vandermonde matrix");
+  const std::size_t out_count =
+      util::check::element_count(n_coefficients, static_cast<std::uint64_t>(n_frames),
+                                 resource::kMaxOfflineAudioSamples, "order", "the coefficients");
 
   // librosa.feature.poly_features computes np.polyfit(freqs, S[:, t], order).
   // Output is [order + 1, n_frames] with coefficients ordered highest-degree first.
@@ -456,7 +472,7 @@ std::vector<float> poly_features(const float* magnitude, int n_bins, int n_frame
   // robustness (matches numpy.linalg.lstsq used internally by np.polyfit).
   Eigen::JacobiSVD<Eigen::MatrixXd> svd(A, Eigen::ComputeThinU | Eigen::ComputeThinV);
 
-  std::vector<float> out(static_cast<size_t>(order + 1) * static_cast<size_t>(n_frames), 0.0f);
+  std::vector<float> out(out_count, 0.0f);
   Eigen::VectorXd y(n_bins);
 
   // The solve needs a whole column, so this stages the gather bin-major in frame tiles as

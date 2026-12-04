@@ -34,18 +34,23 @@ std::vector<float> naive_convolve(const std::vector<float>& x, const std::vector
 
 }  // namespace
 
-TEST_CASE("PartitionedConvolver rejects an unrepresentable FFT size", "[rt][convolver]") {
-  const int too_large = std::numeric_limits<int>::max() / 2 + 1;
-
-  try {
-    PartitionedConvolver conv(PartitionedConvolverConfig{too_large});
-    FAIL("expected an invalid partition size");
-  } catch (const SonareException& error) {
-    REQUIRE(error.code() == ErrorCode::InvalidParameter);
-    const std::string message = error.what();
-    REQUIRE(message.find("partition_size") != std::string::npos);
-    REQUIRE(message.find("INT_MAX / 2") != std::string::npos);
+TEST_CASE("PartitionedConvolver refuses a partition past the transform ceiling by name",
+          "[rt][convolver][size-admission]") {
+  const std::string expected = "partition_size must be an integer in [1, " +
+                               std::to_string(sonare::rt::kMaxFirPartitionSize) + "]";
+  for (const int partition :
+       {0, sonare::rt::kMaxFirPartitionSize + 1, std::numeric_limits<int>::max() / 2 + 1}) {
+    CAPTURE(partition);
+    try {
+      PartitionedConvolver conv(PartitionedConvolverConfig{partition});
+      FAIL("expected an invalid partition size");
+    } catch (const SonareException& error) {
+      CHECK(error.code() == ErrorCode::InvalidParameter);
+      CHECK(std::string(error.what()).find(expected) != std::string::npos);
+    }
   }
+  PartitionedConvolver at_ceiling(PartitionedConvolverConfig{sonare::rt::kMaxFirPartitionSize});
+  CHECK(at_ceiling.partition_size() == sonare::rt::kMaxFirPartitionSize);
 }
 
 TEST_CASE("PartitionedConvolver passes input through a unit-impulse IR", "[rt][convolver]") {

@@ -10,6 +10,7 @@
 #include <limits>
 #include <memory>
 #include <new>
+#include <random>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -20,6 +21,7 @@
 #include "midi/prepared_sysex.h"
 #include "midi/sequencer.h"
 #include "midi/ump.h"
+#include "support/alloc_guard.h"
 #include "transport/tempo_map.h"
 #include "util/exception.h"
 
@@ -3169,5 +3171,60 @@ TEST_CASE("MidiSequencer quantizes live MIDI FX on a PPQ grid through the clock'
       REQUIRE(sink.events.size() == 1);
       CHECK(sink.events[0].event.render_frame == grid_line);
     }
+  }
+}
+
+TEST_CASE("the in-place render-event sort matches a stable sort without allocating", "[midi]") {
+  std::mt19937 rng(29);
+  const auto random_event = [&rng](int64_t frames) {
+    MidiEvent e;
+    e.render_frame = static_cast<int64_t>(rng() % static_cast<uint32_t>(frames));
+    const auto channel = static_cast<uint8_t>(rng() % 3);
+    const auto data = static_cast<uint8_t>(rng() % 4);
+    switch (rng() % 4) {
+      case 0:
+        e.ump = sonare::midi::make_midi1_note_on(0, channel, 60 + data, 100);
+        break;
+      case 1:
+        e.ump = sonare::midi::make_midi1_note_off(0, channel, 60 + data, 0);
+        break;
+      case 2:
+        e.ump = sonare::midi::make_midi1_control_change(0, channel, 100 + data, data);
+        break;
+      default:
+        e.ump = sonare::midi::make_midi1_program_change(0, channel, data);
+        break;
+    }
+    return e;
+  };
+  // Sizes either side of the index-sort capacity, so the run merge is covered too.
+  for (size_t count : {size_t{0}, size_t{1}, size_t{2}, size_t{17}, size_t{512}, size_t{1024},
+                       size_t{1025}, size_t{3000}}) {
+    for (int64_t frames : {int64_t{1}, int64_t{8}, int64_t{100000}}) {
+      CAPTURE(count, frames);
+      std::vector<MidiEvent> events(count);
+      for (MidiEvent& e : events) e = random_event(frames);
+      std::vector<MidiEvent> expected = events;
+      std::stable_sort(expected.begin(), expected.end(), sonare::midi::render_event_before);
+      size_t allocations = 0;
+      {
+        sonare::test::AllocationGuard guard;
+        sonare::midi::sort_render_events_stable(events.data(), events.size());
+        allocations = guard.count();
+      }
+      CHECK(allocations == 0);
+      CHECK(events == expected);
+    }
+  }
+
+  // A fully reversed buffer is the worst case for an insertion order.
+  std::vector<MidiEvent> reversed(512);
+  for (size_t i = 0; i < reversed.size(); ++i) {
+    reversed[i].render_frame = static_cast<int64_t>(reversed.size() - i);
+    reversed[i].ump = sonare::midi::make_midi1_note_on(0, 0, 60, 100);
+  }
+  sonare::midi::sort_render_events_stable(reversed.data(), reversed.size());
+  for (size_t i = 0; i < reversed.size(); ++i) {
+    CHECK(reversed[i].render_frame == static_cast<int64_t>(i + 1));
   }
 }

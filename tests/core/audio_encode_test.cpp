@@ -4,9 +4,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "core/audio.h"
@@ -163,6 +165,53 @@ TEST_CASE("Audio codecs match their runtime availability", "[audio_encode]") {
   if (options.format == "m4a") {
     CHECK(tags.at("albumartist") == "Ensemble");
     CHECK(tags.at("SESSION") == "Live");
+  }
+}
+
+TEST_CASE("FLAC stores the codes the WAV writer stores at the same bit depth",
+          "[audio_encode][flac_dither]") {
+  if (!audio_encode_format_available("flac")) return;
+  const int bits = GENERATE(16, 24);
+  CAPTURE(bits);
+  const float scale = bits == 16 ? 32768.0f : 8388608.0f;
+  // Half a code apart is a different code, so agreement inside it is the same code.
+  const double same_code = 0.5 / static_cast<double>(scale);
+  const std::size_t frames = 4096;
+  const int channels = 2;
+  AudioEncodeOptions wav;
+  wav.bit_depth = bits;
+  AudioEncodeOptions flac = wav;
+  flac.format = "flac";
+
+  // A low-level off-grid sine, where the dither decides the last bits.
+  std::vector<float> off_grid(frames * channels);
+  for (std::size_t i = 0; i < off_grid.size(); ++i) {
+    off_grid[i] = 3.3f / scale *
+                  std::sin(constants::kTwoPi * static_cast<float>(i % frames) / 97.0f +
+                           static_cast<float>(i / frames));
+  }
+  const auto wav_bytes = encode_audio(off_grid.data(), frames, channels, kSampleRate, wav);
+  const auto wav_decoded = load_buffer_interleaved(wav_bytes.data(), wav_bytes.size());
+  const auto flac_bytes = encode_audio(off_grid.data(), frames, channels, kSampleRate, flac);
+  const auto flac_decoded = load_buffer_interleaved(flac_bytes.data(), flac_bytes.size());
+  REQUIRE(std::get<0>(flac_decoded).size() == std::get<0>(wav_decoded).size());
+  for (std::size_t i = 0; i < std::get<0>(wav_decoded).size(); ++i) {
+    CHECK_THAT(std::get<0>(flac_decoded)[i], WithinAbs(std::get<0>(wav_decoded)[i], same_code));
+  }
+
+  // A stream already on the grid passes through code for code.
+  std::vector<float> on_grid(frames * channels);
+  for (std::size_t i = 0; i < on_grid.size(); ++i) {
+    on_grid[i] = std::round(off_grid[i] * scale * 1000.0f) / scale;
+  }
+  const auto grid_bytes = encode_audio(on_grid.data(), frames, channels, kSampleRate, flac);
+  const auto grid_decoded = load_buffer_interleaved(grid_bytes.data(), grid_bytes.size());
+  REQUIRE(std::get<0>(grid_decoded).size() == on_grid.size());
+  for (std::size_t frame = 0; frame < frames; ++frame) {
+    for (int channel = 0; channel < channels; ++channel) {
+      CHECK_THAT(std::get<0>(grid_decoded)[frame * channels + channel],
+                 WithinAbs(on_grid[channel * frames + frame], same_code));
+    }
   }
 }
 

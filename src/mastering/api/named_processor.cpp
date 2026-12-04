@@ -847,120 +847,123 @@ StereoResult apply_named_processor_stereo(const std::string& name, const float* 
   float loudness_applied_gain_db = 0.0f;
   const bool effects_insert = try_run_effects_insert_stereo(name, params, result.left, result.right,
                                                             sample_rate, outcome.latency_samples);
-  if (effects_insert) {
-    // Handled by the streaming-effects insert path below; fall through to the
-    // shared LUFS measurement at the end of the function.
-  } else if (name == "stereo.autoPan") {
-    stereo::AutoPan p(detail::auto_pan_config(map));
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "stereo.binaural") {
-    stereo::BinauralPanner p(detail::binaural_panner_config(map));
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "stereo.haasEnhancer") {
-    stereo::HaasEnhancer p(detail::haas_enhancer_config(map));
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "stereo.imager") {
-    stereo::Imager p(detail::imager_config(map));
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "stereo.monoMaker") {
-    stereo::MonoMaker p(detail::mono_maker_config(map));
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "stereo.phaseAlign") {
-    stereo::PhaseAlign p(detail::phase_align_config(map));
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "stereo.stereoBalance") {
-    stereo::StereoBalance p(detail::stereo_balance_config(map));
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "eq.midSide") {
-    eq::MidSideEq p;
-    prepare_for_build_rate(p, sample_rate);
-    detail::configure_mid_side(p, map);
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "multiband.imager") {
-    multiband::MultibandImagerConfig config;
-    config.crossover = crossover_config(map);
-    detail::populate_imager_bands(config, map);
-    multiband::MultibandImager p(config);
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "maximizer.loudnessOptimize") {
-    const maximizer::LoudnessOptimizeConfig defaults;
-    const float target_lufs = f(map, "targetLufs", defaults.target_lufs);
-    const float ceiling_dbtp = f(map, "ceilingDbtp", defaults.ceiling_dbtp);
-    const int true_peak_oversample = i(map, "truePeakOversample", defaults.true_peak_oversample);
-    const float max_limiter_gain_reduction_db =
-        f(map, "maxLimiterGainReductionDb", defaults.max_limiter_gain_reduction_db);
-    // Same validator as the mono helper, before the limiter config is built, so
-    // the two branches accept and reject the same parameter map.
-    const float release_ms = f(map, "releaseMs", defaults.release_ms);
-    maximizer::validate_loudness_params(target_lufs, ceiling_dbtp, release_ms,
-                                        max_limiter_gain_reduction_db, true_peak_oversample);
-    const maximizer::TruePeakLimiterConfig config = maximizer::loudness_limiter_config(
-        ceiling_dbtp, true_peak_oversample, release_ms,
-        b(map, "applyGainAtInputRate", defaults.apply_gain_at_input_rate));
-    // Bound the static normalization gain to the ceiling headroom plus the depth
-    // the limiter may be driven to (mirrors the mono loudness_optimize() helper).
-    const detail::LoudnessStageGain stage_gain = detail::loudness_gain_db_with_ceiling(
-        result.left, result.right, sample_rate, target_lufs, config.ceiling_dbtp,
-        config.oversample_factor, max_limiter_gain_reduction_db);
-    detail::require_measurable_loudness(stage_gain);
-    const float gain_db = stage_gain.applied_db;
-    loudness_target_lufs = target_lufs;
-    loudness_requested_gain_db = stage_gain.requested_db;
-    loudness_applied_gain_db = gain_db;
-    if (gain_db != 0.0f) {
-      detail::apply_gain_db(result.left, result.right, gain_db);
-      result.applied_gain_db += gain_db;
+  // The stereo-only stages refuse in member spelling too; respell them as the caller's keys.
+  detail::with_caller_keys(map, std::string(), [&] {
+    if (effects_insert) {
+      // Handled by the streaming-effects insert path below; fall through to the
+      // shared LUFS measurement at the end of the function.
+    } else if (name == "stereo.autoPan") {
+      stereo::AutoPan p(detail::auto_pan_config(map));
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "stereo.binaural") {
+      stereo::BinauralPanner p(detail::binaural_panner_config(map));
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "stereo.haasEnhancer") {
+      stereo::HaasEnhancer p(detail::haas_enhancer_config(map));
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "stereo.imager") {
+      stereo::Imager p(detail::imager_config(map));
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "stereo.monoMaker") {
+      stereo::MonoMaker p(detail::mono_maker_config(map));
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "stereo.phaseAlign") {
+      stereo::PhaseAlign p(detail::phase_align_config(map));
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "stereo.stereoBalance") {
+      stereo::StereoBalance p(detail::stereo_balance_config(map));
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "eq.midSide") {
+      eq::MidSideEq p;
+      prepare_for_build_rate(p, sample_rate);
+      detail::configure_mid_side(p, map);
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "multiband.imager") {
+      multiband::MultibandImagerConfig config;
+      config.crossover = crossover_config(map);
+      detail::populate_imager_bands(config, map);
+      multiband::MultibandImager p(config);
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "maximizer.loudnessOptimize") {
+      const maximizer::LoudnessOptimizeConfig defaults;
+      const float target_lufs = f(map, "targetLufs", defaults.target_lufs);
+      const float ceiling_dbtp = f(map, "ceilingDbtp", defaults.ceiling_dbtp);
+      const int true_peak_oversample = i(map, "truePeakOversample", defaults.true_peak_oversample);
+      const float max_limiter_gain_reduction_db =
+          f(map, "maxLimiterGainReductionDb", defaults.max_limiter_gain_reduction_db);
+      // Same validator as the mono helper, before the limiter config is built, so
+      // the two branches accept and reject the same parameter map.
+      const float release_ms = f(map, "releaseMs", defaults.release_ms);
+      maximizer::validate_loudness_params(target_lufs, ceiling_dbtp, release_ms,
+                                          max_limiter_gain_reduction_db, true_peak_oversample);
+      const maximizer::TruePeakLimiterConfig config = maximizer::loudness_limiter_config(
+          ceiling_dbtp, true_peak_oversample, release_ms,
+          b(map, "applyGainAtInputRate", defaults.apply_gain_at_input_rate));
+      // Bound the static normalization gain to the ceiling headroom plus the depth
+      // the limiter may be driven to (mirrors the mono loudness_optimize() helper).
+      const detail::LoudnessStageGain stage_gain = detail::loudness_gain_db_with_ceiling(
+          result.left, result.right, sample_rate, target_lufs, config.ceiling_dbtp,
+          config.oversample_factor, max_limiter_gain_reduction_db);
+      detail::require_measurable_loudness(stage_gain);
+      const float gain_db = stage_gain.applied_db;
+      loudness_target_lufs = target_lufs;
+      loudness_requested_gain_db = stage_gain.requested_db;
+      loudness_applied_gain_db = gain_db;
+      if (gain_db != 0.0f) {
+        detail::apply_gain_db(result.left, result.right, gain_db);
+        result.applied_gain_db += gain_db;
+      }
+      maximizer::TruePeakLimiter p(config);
+      run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
+    } else if (name == "repair.trimSilence") {
+      // One range cuts both channels, so they stay equal length. The rule that
+      // picks it lives in trim_silence_stereo rather than here.
+      const repair::TrimSilenceConfig config = detail::trim_silence_config(map);
+      detail::apply_stereo_repair(result.left, result.right, sample_rate,
+                                  [&config](const Audio& left, const Audio& right) {
+                                    return repair::trim_silence_stereo(left, right, config);
+                                  });
+    } else if (name == "repair.denoiseClassical" || name == "repair.denoise") {
+      const repair::DenoiseClassicalConfig config = detail::denoise_classical_config(map);
+      detail::apply_stereo_repair(result.left, result.right, sample_rate,
+                                  [&config](const Audio& left, const Audio& right) {
+                                    return repair::denoise_classical_stereo(left, right, config);
+                                  });
+    } else if (name == "repair.dereverbClassical") {
+      const repair::DereverbClassicalConfig config = detail::dereverb_classical_config(map);
+      detail::apply_stereo_repair(result.left, result.right, sample_rate,
+                                  [&config](const Audio& left, const Audio& right) {
+                                    return repair::dereverb_classical_stereo(left, right, config);
+                                  });
+    } else {
+      // Shared dispatch, handed both channels at once. An rt::ProcessorBase stage
+      // is therefore built ONCE for the pair, which is what keeps a linked
+      // detector linked: dynamics.compressor and its siblings derive a single
+      // gain envelope from both channels here exactly as they do inside
+      // MasteringChain, instead of two independent envelopes that pull the stereo
+      // image around every transient.
+      //
+      // The repair stages reached through here (repair.declick, repair.declip,
+      // repair.decrackle, repair.dehum) are handed both channels at once: each
+      // module has a _stereo entry that decides what its channels share, and
+      // apply_linked_or_per_channel() picks it whenever the set is a pair.
+      // Repairing the channels independently reconstructed different sample
+      // regions on L and R and moved the image around every repaired transient.
+      // The dither / output-chain stages stay per-channel for the opposite
+      // reason: their noise is deliberately decorrelated, and index 0 keeps the
+      // left channel bit-identical to the mono path.
+      // Every stereo-only id has a branch above, so reaching the shared dispatch
+      // without one means the id does not exist.
+      if (!try_configure_processor(name, map, ChannelSet(result.left, result.right), sample_rate,
+                                   outcome)) {
+        throw_missing_branch(name, /*mono_entry_point=*/false);
+      }
+      if (result.left.size() != result.right.size()) {
+        throw SonareException(ErrorCode::InvalidParameter,
+                              "stereo processor produced mismatched channel lengths: " + name);
+      }
     }
-    maximizer::TruePeakLimiter p(config);
-    run_processor_stereo(p, result.left, result.right, sample_rate, outcome);
-  } else if (name == "repair.trimSilence") {
-    // One range cuts both channels, so they stay equal length. The rule that
-    // picks it lives in trim_silence_stereo rather than here.
-    const repair::TrimSilenceConfig config = detail::trim_silence_config(map);
-    detail::apply_stereo_repair(result.left, result.right, sample_rate,
-                                [&config](const Audio& left, const Audio& right) {
-                                  return repair::trim_silence_stereo(left, right, config);
-                                });
-  } else if (name == "repair.denoiseClassical" || name == "repair.denoise") {
-    const repair::DenoiseClassicalConfig config = detail::denoise_classical_config(map);
-    detail::apply_stereo_repair(result.left, result.right, sample_rate,
-                                [&config](const Audio& left, const Audio& right) {
-                                  return repair::denoise_classical_stereo(left, right, config);
-                                });
-  } else if (name == "repair.dereverbClassical") {
-    const repair::DereverbClassicalConfig config = detail::dereverb_classical_config(map);
-    detail::apply_stereo_repair(result.left, result.right, sample_rate,
-                                [&config](const Audio& left, const Audio& right) {
-                                  return repair::dereverb_classical_stereo(left, right, config);
-                                });
-  } else {
-    // Shared dispatch, handed both channels at once. An rt::ProcessorBase stage
-    // is therefore built ONCE for the pair, which is what keeps a linked
-    // detector linked: dynamics.compressor and its siblings derive a single
-    // gain envelope from both channels here exactly as they do inside
-    // MasteringChain, instead of two independent envelopes that pull the stereo
-    // image around every transient.
-    //
-    // The repair stages reached through here (repair.declick, repair.declip,
-    // repair.decrackle, repair.dehum) are handed both channels at once: each
-    // module has a _stereo entry that decides what its channels share, and
-    // apply_linked_or_per_channel() picks it whenever the set is a pair.
-    // Repairing the channels independently reconstructed different sample
-    // regions on L and R and moved the image around every repaired transient.
-    // The dither / output-chain stages stay per-channel for the opposite
-    // reason: their noise is deliberately decorrelated, and index 0 keeps the
-    // left channel bit-identical to the mono path.
-    // Every stereo-only id has a branch above, so reaching the shared dispatch
-    // without one means the id does not exist.
-    if (!try_configure_processor(name, map, ChannelSet(result.left, result.right), sample_rate,
-                                 outcome)) {
-      throw_missing_branch(name, /*mono_entry_point=*/false);
-    }
-    if (result.left.size() != result.right.size()) {
-      throw SonareException(ErrorCode::InvalidParameter,
-                            "stereo processor produced mismatched channel lengths: " + name);
-    }
-  }
+  });
   if (!effects_insert) detail::refuse_unread_params(map);
   result.apply(outcome);
 

@@ -8,9 +8,11 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <string>
 #include <vector>
 
 #include "util/exception.h"
+#include "util/resource_limits.h"
 
 using namespace sonare;
 
@@ -96,9 +98,9 @@ TEST_CASE("path_enhance preserves shape", "[util][segment]") {
 
 TEST_CASE("segment matrix builders reject overflowing dimensions", "[util][segment]") {
   // cross_similarity / recurrence_matrix index their output with int expressions
-  // (`i * cols + j`); a column count whose squared element count exceeds INT_MAX
-  // is rejected before allocation or any pointer read, so the dummy pointer is
-  // never dereferenced.
+  // (`i * cols + j`); a column count whose squared element count passes the offline
+  // sample cap is rejected before allocation or any pointer read, so the dummy pointer
+  // is never dereferenced.
   float dummy = 0.0f;
   REQUIRE_THROWS_AS(
       cross_similarity(&dummy, 1, 50000, &dummy, 1, 50000, 0, "cosine", "connectivity"),
@@ -280,4 +282,87 @@ TEST_CASE("lag_to_recurrence inverts recurrence_to_lag with and without padding"
   const std::vector<float> lag(4 * 7, 1.0f);
   REQUIRE_THROWS_AS(lag_to_recurrence(lag.data(), 4, 7), SonareException);
   REQUIRE_THROWS_AS(lag_to_recurrence(lag.data(), 4, 5), SonareException);
+}
+
+namespace {
+
+template <typename Fn>
+bool refused_naming(Fn&& fn, const std::string& expected) {
+  try {
+    fn();
+  } catch (const SonareException& error) {
+    return error.code() == ErrorCode::InvalidParameter &&
+           std::string(error.what()).find(expected) != std::string::npos;
+  }
+  return false;
+}
+
+}  // namespace
+
+TEST_CASE("segment similarity refuses a metric it does not compute", "[util][segment]") {
+  const auto X = identity_features(3, 4);
+  const std::string refusal = "metric must be one of cosine, euclidean";
+  for (const char* mode : {"connectivity", "affinity"}) {
+    INFO("mode " << mode);
+    CHECK(refused_naming(
+        [&] { cross_similarity(X.data(), 3, 4, X.data(), 3, 4, 0, "manhattan", mode); }, refusal));
+    CHECK(refused_naming([&] { recurrence_matrix(X.data(), 3, 4, 0, 1, false, "manhattan", mode); },
+                         refusal));
+    // The token is checked before the extents: an empty matrix is refused all the same.
+    CHECK(refused_naming(
+        [&] { cross_similarity(X.data(), 3, 0, X.data(), 3, 0, 0, "Cosine", mode); }, refusal));
+    for (const char* metric : {"cosine", "euclidean"}) {
+      CHECK(cross_similarity(X.data(), 3, 4, X.data(), 3, 4, 0, metric, mode).size() == 16);
+      CHECK(recurrence_matrix(X.data(), 3, 4, 0, 1, false, metric, mode).size() == 16);
+    }
+  }
+}
+
+TEST_CASE("segment similarity matrices are bounded by the offline sample cap", "[util][segment]") {
+  // 46340^2 fits an int but passes the cap, so it is refused before any read of the dummy.
+  float dummy = 0.0f;
+  const std::string refusal = "within 500000000 elements";
+  CHECK(refused_naming(
+      [&] { cross_similarity(&dummy, 1, 46340, &dummy, 1, 46340, 0, "cosine", "connectivity"); },
+      "x_cols must keep the similarity matrix " + refusal));
+  CHECK(refused_naming(
+      [&] { recurrence_matrix(&dummy, 1, 46340, 0, 1, false, "cosine", "affinity"); },
+      "cols must keep the recurrence matrix " + refusal));
+  CHECK(refused_naming([&] { recurrence_to_lag(&dummy, 20000, true); },
+                       "n must keep the lag matrix " + refusal));
+}
+
+TEST_CASE("path_enhance refuses a window no tap of which can reach past the matrix",
+          "[util][segment]") {
+  const std::vector<float> one{1.0f};
+  CHECK(path_enhance(one.data(), 1, 1).size() == 1);
+  CHECK(refused_naming([&] { path_enhance(one.data(), 1, 2); }, "win must be at most 2 * n - 1"));
+  const std::vector<float> rec(9, 1.0f);
+  CHECK(path_enhance(rec.data(), 3, 5).size() == 9);
+  CHECK(refused_naming([&] { path_enhance(rec.data(), 3, 6); }, "win must be at most 2 * n - 1"));
+  CHECK(refused_naming([&] { path_enhance(rec.data(), 3, std::numeric_limits<int>::max()); },
+                       "win must be at most 2 * n - 1"));
+  // The filter count is bounded by the distinct kernels a window can rasterise, not by n.
+  const std::vector<float> rec16(256, 0.5f);
+  CHECK(path_enhance(rec16.data(), 16, 3, 2, 0, resource::kMaxPathEnhanceFilters).size() == 256);
+  for (int n_filters : {resource::kMaxPathEnhanceFilters + 1, std::numeric_limits<int>::max()}) {
+    CAPTURE(n_filters);
+    CHECK(refused_naming([&] { path_enhance(rec16.data(), 16, 3, 2, 0, n_filters); },
+                         "n_filters must be an integer in [1, 1024]"));
+  }
+}
+
+TEST_CASE("path_enhance keeps a NaN whichever filter reads it", "[util][segment][numeric]") {
+  // At (8, 12) the half-slope filter, first of seven, reads only finite cells while the main
+  // diagonal reads the NaN at (7, 11); the fold must not let the first answer stand.
+  const int n = 16;
+  std::vector<float> rec(static_cast<size_t>(n) * n, 0.25f);
+  rec[static_cast<size_t>(7 * n + 11)] = std::numeric_limits<float>::quiet_NaN();
+  const auto diagonal = path_enhance(rec.data(), n, 3, 2, 0, 1);
+  const auto fanned = path_enhance(rec.data(), n, 3, 2, 0, 7);
+  REQUIRE(std::isnan(diagonal[static_cast<size_t>(8 * n + 12)]));
+  for (size_t idx = 0; idx < diagonal.size(); ++idx) {
+    INFO("cell " << idx);
+    if (std::isnan(diagonal[idx])) CHECK(std::isnan(fanned[idx]));
+  }
 }

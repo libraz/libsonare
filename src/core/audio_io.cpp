@@ -724,9 +724,10 @@ InterleavedAudioLoadResult load_buffer_mp3_interleaved(const uint8_t* data, size
 
 // @p max_bytes is the ceiling the caller is under, with 0 meaning no limit, so
 // the path loader hands its own AudioLoadOptions::max_file_size down rather than
-// meeting a second fixed one it cannot raise.
-InterleavedAudioLoadResult load_buffer_interleaved_bounded(const uint8_t* data, size_t size,
-                                                           size_t max_bytes) {
+// meeting a second fixed one it cannot raise. A non-null @p path is the file the bytes came
+// from, so a path entry refuses naming `path` with the file message rather than as a buffer.
+InterleavedAudioLoadResult load_buffer_interleaved_bounded(
+    const uint8_t* data, size_t size, size_t max_bytes, [[maybe_unused]] const std::string* path) {
   SONARE_CHECK_MSG(max_bytes == 0 || size <= max_bytes, ErrorCode::InvalidParameter,
                    "Audio buffer too large: " + std::to_string(size) +
                        " bytes (max: " + std::to_string(max_bytes) + ")");
@@ -745,9 +746,13 @@ InterleavedAudioLoadResult load_buffer_interleaved_bounded(const uint8_t* data, 
 #ifdef SONARE_WITH_FFMPEG
       return load_buffer_ffmpeg_interleaved(data, size);
 #else
-      refuse_optional_audio_format(data, size, "data");
-      SONARE_CHECK_MSG(false, ErrorCode::InvalidFormat,
-                       "Interleaved audio loading supports WAV and MP3 only");
+      refuse_optional_audio_format(data, size, path != nullptr ? "path" : "data");
+#ifndef __EMSCRIPTEN__
+      if (path != nullptr) {
+        SONARE_CHECK_MSG(false, ErrorCode::InvalidFormat, unsupported_file_message(*path));
+      }
+#endif
+      SONARE_CHECK_MSG(false, ErrorCode::InvalidFormat, unsupported_buffer_message());
 #endif
   }
 }
@@ -767,14 +772,14 @@ AudioLoadResult load_buffer_mp3(const uint8_t* data, size_t size) {
 }
 
 InterleavedAudioLoadResult load_buffer_interleaved(const uint8_t* data, size_t size) {
-  return load_buffer_interleaved_bounded(data, size, resource::kMaxAudioFileBytes);
+  return load_buffer_interleaved_bounded(data, size, resource::kMaxAudioFileBytes, nullptr);
 }
 
 #ifndef __EMSCRIPTEN__
 InterleavedAudioLoadResult load_audio_interleaved(const std::string& path,
                                                   const AudioLoadOptions& options) {
   const std::vector<uint8_t> data = read_file(path, options.max_file_size);
-  return load_buffer_interleaved_bounded(data.data(), data.size(), options.max_file_size);
+  return load_buffer_interleaved_bounded(data.data(), data.size(), options.max_file_size, &path);
 }
 
 DecodedInputData load_audio_input_once(const std::string& path, RetainChannels retention,
@@ -926,6 +931,8 @@ int audio_channel_count(const std::string& path, const AudioLoadOptions& options
 #ifdef SONARE_WITH_FFMPEG
       return probe_channels_ffmpeg(data.data(), data.size());
 #else
+      // A recognised format this build cannot decode is refused as the loaders refuse it.
+      refuse_optional_audio_format(data.data(), data.size(), "path");
       return 0;
 #endif
   }
@@ -1069,6 +1076,27 @@ void check_riff_size_fits(size_t n_frames, uint16_t block_align, uint64_t extra_
 
 namespace {
 
+/// The signed PCM grid of a 16- or 24-bit writer: codes per unit and the code range.
+struct PcmGrid {
+  float scale;
+  long min_code;
+  long max_code;
+};
+
+PcmGrid pcm_grid(int bits_per_sample) noexcept {
+  if (bits_per_sample == 16) return {kInt16Scale, -32768, 32767};
+  return {8388608.0f, -8388608, 8388607};
+}
+
+/// The code every PCM writer stores for @p sample at (@p channel, @p frame): the
+/// channel's TPDF dither stream when @p dither is set, then the nearest-code rounding.
+long pcm_writer_code(float sample, size_t channel, size_t frame, const PcmGrid& grid, bool dither,
+                     QuantizeReport& report) {
+  const uint64_t channel_seed = kPcmDitherSeed ^ (uint64_t{channel} * kSplitMix64Gamma);
+  const float d = dither ? pcm_tpdf_lsb(channel_seed, frame) : 0.0f;
+  return quantize_pcm(sample, grid.scale, grid.min_code, grid.max_code, d, report);
+}
+
 /// Packs interleaved normalized float samples into the on-disk PCM byte stream:
 /// 16-bit little-endian int16 or 24-bit tightly-packed 3-byte little-endian.
 /// A stream not already on the target grid is TPDF-dithered per channel before
@@ -1077,18 +1105,13 @@ namespace {
 /// past-full-scale samples are counted into @p report by the quantizer.
 std::vector<uint8_t> pack_pcm_bytes(const float* samples, size_t n_samples, int channel_count,
                                     int bits_per_sample, QuantizeReport& report) {
-  const bool sixteen = bits_per_sample == 16;
-  const float scale = sixteen ? kInt16Scale : 8388608.0f;
-  const long min_code = sixteen ? -32768 : -8388608;
-  const long max_code = sixteen ? 32767 : 8388607;
-  const bool dither = !on_pcm_grid(samples, n_samples, scale);
+  const PcmGrid grid = pcm_grid(bits_per_sample);
+  const bool dither = !on_pcm_grid(samples, n_samples, grid.scale);
   const auto channels = static_cast<size_t>(channel_count);
   const size_t width = static_cast<size_t>(bits_per_sample / 8);
   std::vector<uint8_t> bytes(n_samples * width);
   for (size_t i = 0; i < n_samples; ++i) {
-    const uint64_t channel_seed = kPcmDitherSeed ^ (uint64_t{i % channels} * kSplitMix64Gamma);
-    const float d = dither ? pcm_tpdf_lsb(channel_seed, i / channels) : 0.0f;
-    const long v = quantize_pcm(samples[i], scale, min_code, max_code, d, report);
+    const long v = pcm_writer_code(samples[i], i % channels, i / channels, grid, dither, report);
     for (size_t b = 0; b < width; ++b) {
       bytes[i * width + b] =
           static_cast<uint8_t>((static_cast<unsigned long>(v) >> (8 * b)) & 0xFF);
@@ -1279,6 +1302,23 @@ std::vector<uint8_t> encode_wav_planar(const float* samples, size_t frames, int 
   }
   return encode_wav_image(interleaved.data(), frames, num_channels, mask, sample_rate, bit_depth,
                           fields, info, nullptr);
+}
+
+std::vector<float> quantize_planar_to_pcm_grid(const float* samples, size_t frames,
+                                               int num_channels, int bit_depth) {
+  const PcmGrid grid = pcm_grid(bit_depth);
+  const size_t count = frames * static_cast<size_t>(num_channels);
+  const bool dither = !on_pcm_grid(samples, count, grid.scale);
+  QuantizeReport report;
+  std::vector<float> quantized(count);
+  for (size_t channel = 0; channel < static_cast<size_t>(num_channels); ++channel) {
+    for (size_t frame = 0; frame < frames; ++frame) {
+      const size_t index = channel * frames + frame;
+      const long code = pcm_writer_code(samples[index], channel, frame, grid, dither, report);
+      quantized[index] = static_cast<float>(code) / grid.scale;
+    }
+  }
+  return quantized;
 }
 
 }  // namespace detail

@@ -5,6 +5,7 @@
 #include <complex>
 
 #include "core/fft.h"
+#include "core/spectrum.h"
 #include "core/window.h"
 #include "mastering/common/prepare_args.h"
 #include "mastering/dynamics/channel_limits.h"
@@ -600,14 +601,15 @@ int LinearPhaseEq::active_partition_size() const noexcept {
       return candidate;
     }
   }
-  return max_block_size_;
+  // A whole block past the convolver's ceiling runs the direct path instead.
+  return max_block_size_ <= sonare::rt::kMaxFirPartitionSize ? max_block_size_ : 0;
 }
 
 void LinearPhaseEq::validate_config() const {
-  // fft_size has no declared range; every positive int power of two is accepted.
-  check::power_of_two_in_range(config_.fft_size, 1, 1LL << 30, "fft_size");
+  check::power_of_two_in_range(config_.fft_size, 1, kMaxStftNFft, "fft_size");
   check::odd_integer_in_range(config_.kernel_size, 1, config_.fft_size, "kernel_size");
-  check::at_least(config_.partition_size, 0.0, "partition_size");
+  check::integer_in_range(config_.partition_size, 0, sonare::rt::kMaxFirPartitionSize,
+                          "partition_size");
 }
 
 void LinearPhaseEq::validate_band_index(size_t index) {

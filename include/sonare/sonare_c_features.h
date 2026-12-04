@@ -801,6 +801,8 @@ SonareError sonare_spectral_contrast(const float* samples, size_t length, int sa
 /// @param out_length Receives the value count, (order + 1) * n_frames.
 /// @param out_n_coefficients Receives the row count, @p order + 1.
 /// @param out_n_frames Receives the column count, the number of analysis frames.
+/// @note @p order must be at most @p n_fft / 2, so the fit has no more coefficients than
+/// frequency bins; a larger order is refused with @c SONARE_ERROR_INVALID_PARAMETER naming it.
 SonareError sonare_poly_features(const float* samples, size_t length, int sample_rate, int n_fft,
                                  size_t hop_length, int order, float** out, size_t* out_length,
                                  int* out_n_coefficients, int* out_n_frames);
@@ -923,14 +925,18 @@ typedef struct SonareSegmentIndices {
 } SonareSegmentIndices;
 
 /// @brief Cross-similarity of column-feature matrices. `metric` is `cosine` or
-/// `euclidean`; `mode` is `connectivity` or `affinity`.
+/// `euclidean`; `mode` is `connectivity` or `affinity`; any other token is refused.
 /// @param out Receives a heap-owned matrix; free with sonare_free_segment_matrix.
-/// @note An @p x_cols that would make the similarity matrix pass 2147483647 elements is refused
+/// @note An @p x_cols that would make the similarity matrix pass 500000000 elements is refused
 /// with @c SONARE_ERROR_INVALID_PARAMETER naming it.
 SonareError sonare_segment_cross_similarity(const float* x, int x_rows, int x_cols, const float* y,
                                             int y_rows, int y_cols, int k, const char* metric,
                                             const char* mode, SonareSegmentMatrix* out);
+/// @brief Recurrence matrix of a column-feature matrix. `metric` is `cosine` or `euclidean`;
+/// `mode` is `connectivity` or `affinity`; any other token is refused.
 /// @param out Receives a heap-owned matrix; free with sonare_free_segment_matrix.
+/// @note A @p cols whose cols x cols matrix would pass 500000000 elements is refused with
+/// @c SONARE_ERROR_INVALID_PARAMETER naming it.
 SonareError sonare_segment_recurrence_matrix(const float* data, int rows, int cols, int k,
                                              int width, int sym, const char* metric,
                                              const char* mode, SonareSegmentMatrix* out);
@@ -954,6 +960,9 @@ SonareError sonare_segment_subsegment(const float* data, int rows, int cols, con
 SonareError sonare_segment_agglomerative(const float* data, int rows, int cols, int k,
                                          const char* linkage, SonareSegmentIndices* out);
 /// @param out Receives a heap-owned matrix; free with sonare_free_segment_matrix.
+/// @note @p win must be at most 2 * @p n - 1 (a longer window has taps that never land inside the
+/// matrix) and @p n_filters at most 1024; either is otherwise refused with
+/// @c SONARE_ERROR_INVALID_PARAMETER naming it.
 SonareError sonare_segment_path_enhance(const float* recurrence, int n, int win, int max_ratio,
                                         int min_ratio, int n_filters, SonareSegmentMatrix* out);
 /// @brief Releases the value array of a segment matrix and zeroes the struct; NULL is a no-op.

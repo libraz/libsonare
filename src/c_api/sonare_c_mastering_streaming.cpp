@@ -467,10 +467,10 @@ const char* sonare_streaming_mastering_chain_stage_names(
 
 SonareError sonare_streaming_mastering_chain_non_finite_substitution_count(
     const SonareStreamingMasteringChain* handle, size_t* out_count) {
-  SONARE_C_API_ENTRY;
+  // A single relaxed atomic load like the discard count below; it touches no diagnostic string.
+  SONARE_C_RT_API_ENTRY;
   SONARE_C_ZERO_OUTS(out_count);
-  SONARE_C_REQUIRE_NONNULL(handle);
-  SONARE_C_REQUIRE_NONNULL(out_count);
+  if (!handle || !handle->chain || !out_count) return SONARE_ERROR_INVALID_PARAMETER;
   *out_count = handle->chain->non_finite_substitution_count();
   return SONARE_OK;
 }

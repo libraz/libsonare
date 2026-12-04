@@ -11,6 +11,7 @@
 #include "midi/assist/modules/chord_tone_generator.h"
 #include "midi/assist/modules/diatonic_harmonizer.h"
 #include "midi/assist/modules/dissonance_analyzer.h"
+#include "midi/assist/modules/generator_params.h"
 #include "midi/assist/modules/harmony_context.h"
 #include "midi/assist/modules/placement_judge.h"
 #include "util/json_budget.h"
@@ -124,9 +125,9 @@ bool read_u32(const json::Value& root, const char* key, std::string_view parent,
   return read_u32_value(*value, schema::child_path(parent, key), out, error);
 }
 
-/// Builds the AssistRequest. `params` is handed through verbatim: the seam keeps
-/// it opaque and the modules own their own reading of it, so re-encoding it here
-/// would put a second parser in front of the one that matters.
+/// Builds the AssistRequest. `params` is handed through verbatim once its keys pass: the
+/// modules own the reading of its values, so re-encoding it here would put a second parser
+/// in front of the one that matters.
 bool read_request(const char* request_json, assist::AssistRequest* out, bool* out_generator,
                   bool* out_harmonizer, std::string* error) {
   json::Value root;
@@ -146,6 +147,8 @@ bool read_request(const char* request_json, assist::AssistRequest* out, bool* ou
     *error = schema::must_be(kRequestRoot, schema::Kind::Object);
     return false;
   }
+  schema::refuse_undeclared_keys(root, {"budget", "modules", "params", "scope", "seed"},
+                                 kRequestRoot, sonare::ErrorCode::InvalidParameter);
   if (!select_modules(root, out_generator, out_harmonizer, error)) return false;
   if (!read_u32(root, "seed", kRequestRoot, &out->seed, error)) return false;
 
@@ -154,6 +157,8 @@ bool read_request(const char* request_json, assist::AssistRequest* out, bool* ou
       *error = schema::must_be(kScopePath, schema::Kind::Object);
       return false;
     }
+    schema::refuse_undeclared_keys(*scope, {"endPpq", "startPpq", "trackIds"}, kScopePath,
+                                   sonare::ErrorCode::InvalidParameter);
     if (!read_optional_ppq(*scope, "startPpq", &out->scope.start_ppq, error)) return false;
     if (!read_optional_ppq(*scope, "endPpq", &out->scope.end_ppq, error)) return false;
     if (const json::Value* ids = scope->find("trackIds")) {
@@ -179,15 +184,20 @@ bool read_request(const char* request_json, assist::AssistRequest* out, bool* ou
       *error = schema::must_be(budget_path, schema::Kind::Object);
       return false;
     }
+    schema::refuse_undeclared_keys(*budget, {"maxIterations", "maxTimeMs"}, budget_path,
+                                   sonare::ErrorCode::InvalidParameter);
     if (!read_u32(*budget, "maxTimeMs", budget_path, &out->budget.max_time_ms, error)) return false;
     if (!read_u32(*budget, "maxIterations", budget_path, &out->budget.max_iterations, error))
       return false;
   }
   if (const json::Value* params = root.find("params")) {
     if (!params->is_object()) {
-      *error = schema::must_be(schema::child_path(kRequestRoot, "params"), schema::Kind::Object);
+      *error = schema::must_be(mods::kGeneratorParamsPath, schema::Kind::Object);
       return false;
     }
+    // Only the built-in modules run here, so their shared reader's keys are the declared set.
+    schema::refuse_undeclared_keys(*params, mods::kGeneratorParamKeys, mods::kGeneratorParamsPath,
+                                   sonare::ErrorCode::InvalidParameter);
     out->params_json = json::dump(*params);
   }
   return true;
@@ -266,8 +276,7 @@ SonareError run_assist(SonareProject* project, const char* request_json, bool ap
   bool want_harmonizer = false;
   std::string error;
   if (!read_request(request_json, &request, &want_generator, &want_harmonizer, &error)) {
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_PARAMETER, error.c_str());
-    return SONARE_ERROR_INVALID_PARAMETER;
+    return sonare_c_detail::refuse_with(SONARE_ERROR_INVALID_PARAMETER, error);
   }
 
   SONARE_C_REQUIRE_NONNULL(out_json);
@@ -285,9 +294,7 @@ SonareError run_assist(SonareProject* project, const char* request_json, bool ap
   assist::AssistResult result = assist::CompositionAssist(registry).run(view, request);
 
   if (result.diagnostics.status == assist::AssistStatus::kRejected) {
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_PARAMETER,
-                                    result.diagnostics.reason.c_str());
-    return SONARE_ERROR_INVALID_PARAMETER;
+    return sonare_c_detail::refuse_with(SONARE_ERROR_INVALID_PARAMETER, result.diagnostics.reason);
   }
 
   // Allocate the success report before moving the commands into history.
@@ -300,7 +307,8 @@ SonareError run_assist(SonareProject* project, const char* request_json, bool ap
   // successful run is allowed to change the model or its undo history.
   if (apply && result.diagnostics.status == assist::AssistStatus::kOk && !result.commands.empty()) {
     if (!project->history.apply_transaction(std::move(result.commands))) {
-      return SONARE_ERROR_INVALID_STATE;
+      return sonare_c_detail::refuse_with(SONARE_ERROR_INVALID_STATE,
+                                          "the assist edit was not applied to the project");
     }
   }
 

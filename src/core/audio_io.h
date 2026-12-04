@@ -114,7 +114,9 @@ InterleavedAudioLoadResult load_audio_interleaved(
 ///          OGG, and M4A/AAC) are inspected through FFmpeg as well.
 /// @return A positive source channel count on success, or 0 for an unrecognized
 ///         format when FFmpeg support is disabled.
-/// @throws SonareException when the file cannot be opened or inspected.
+/// @throws SonareException when the file cannot be opened or inspected, and
+///         NotSupported (reason NotCompiledIn) for a recognised format this build
+///         cannot decode, as the loaders refuse it.
 int audio_channel_count(const std::string& path,
                         const AudioLoadOptions& options = kDefaultLoadOptions);
 

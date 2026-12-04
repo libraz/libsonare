@@ -3830,7 +3830,7 @@ TEST_CASE("loading a project drops SysEx payloads no event references",
   events[0].word0 = 0x40903C00;
   events[0].word1 = 0x80000000;
   events[1].ppq = 10.0;
-  events[1].word0 = 0x40803C00;
+  events[1].word0 = 0x30000000;
   events[1].sysex_handle = 3;
   store.events[f.midi_clip] = events;
   store.sysex_payloads[3] = {0xF0, 0x01, 0xF7};

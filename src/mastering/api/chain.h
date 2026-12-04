@@ -229,8 +229,8 @@ void validate_chain_config_for_rate(const MasteringChainConfig& config, double s
 inline constexpr std::size_t kMaxMultibandBands = 64u;
 /// Fewest bands the chain's multiband stage carries; one band is the compressor stage.
 inline constexpr std::size_t kMinMultibandBands = 2u;
-/// Largest crossover FIR kernel the chain's multiband stage carries.
-inline constexpr int kMaxFirKernelSize = 65'535;
+/// Largest crossover FIR kernel the chain's multiband stage carries: the crossover's own bound.
+using multiband::kMaxFirKernelSize;
 
 /// @brief Structural check of the chain's multiband stage: band count against the cutoff
 ///        count, @ref kMinMultibandBands and @ref kMaxMultibandBands, ascending positive

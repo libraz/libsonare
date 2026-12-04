@@ -3,8 +3,11 @@
 
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
+#include <string>
 
+#include "core/spectrum.h"
 #include "eq_test_helpers.h"
+#include "rt/partitioned_convolver.h"
 #include "support/alloc_guard.h"
 
 using sonare::test::AllocationGuard;
@@ -653,4 +656,64 @@ TEST_CASE("MinimumPhaseEq validates bands through its own API", "[mastering][eq]
   REQUIRE_THROWS(eq.set_band(MinimumPhaseEq::kMaxBands, {}));
   REQUIRE_THROWS(eq.set_band(0, {EqBandType::Peak, 0.0f, 0.0f, 1.0f, true}));
   REQUIRE_THROWS(eq.set_band(0, {EqBandType::Peak, 1000.0f, 0.0f, 0.0f, true}));
+}
+
+TEST_CASE("LinearPhaseEq refuses a transform past the STFT ceiling and builds every preset",
+          "[mastering][eq][size-admission]") {
+  for (const int fft_size : {sonare::kMaxStftNFft * 2, 1 << 30}) {
+    CAPTURE(fft_size);
+    try {
+      LinearPhaseEq eq({fft_size, 257});
+      FAIL("a transform past the ceiling was accepted");
+    } catch (const sonare::SonareException& error) {
+      CHECK(error.code() == sonare::ErrorCode::InvalidParameter);
+      CHECK(std::string(error.what()) == "fft_size must be a power of two in [1, 524288]");
+    }
+  }
+  LinearPhaseEq at_ceiling({sonare::kMaxStftNFft, 257});
+  LinearPhaseEqConfig wide_partition{2048, 513, true, sonare::rt::kMaxFirPartitionSize + 1};
+  CHECK_THROWS_AS(LinearPhaseEq{wide_partition}, sonare::SonareException);
+  using Resolution = LinearPhaseEqConfig::Resolution;
+  for (const Resolution resolution : {Resolution::Low, Resolution::Medium, Resolution::High,
+                                      Resolution::VeryHigh, Resolution::Maximum}) {
+    LinearPhaseEqConfig config;
+    config.resolution = resolution;
+    LinearPhaseEq eq(config);
+    REQUIRE_NOTHROW(eq.prepare(48000.0, 512));
+  }
+}
+
+TEST_CASE("LinearPhaseEq runs a whole block past the convolver ceiling without a block partition",
+          "[mastering][eq][size-admission]") {
+  // Odd, so no preferred partition divides it and the whole block would be one partition.
+  const int block = sonare::rt::kMaxFirPartitionSize + 1;
+  const EqBand band{EqBandType::HighShelf, 6000.0f, -4.0f, 0.8f, true};
+  LinearPhaseEqConfig direct_config{1024, 257};
+  direct_config.use_partitioned_convolution = false;
+  LinearPhaseEq reference(direct_config);
+  reference.prepare(48000.0, block);
+  reference.set_band(0, band);
+  // A whole-block partition convolver is refused at construction, so getting through prepare,
+  // set_band and process shows none was built.
+  LinearPhaseEq automatic({1024, 257});
+  REQUIRE_NOTHROW(automatic.prepare(48000.0, block));
+  REQUIRE_NOTHROW(automatic.set_band(0, band));
+
+  auto expected = sine(2000.0f, 48000, block);
+  auto actual = expected;
+  float* expected_channels[] = {expected.data()};
+  float* actual_channels[] = {actual.data()};
+  reference.process(expected_channels, 1, block);
+  REQUIRE_NOTHROW(automatic.process(actual_channels, 1, block));
+  // The FFT tail of the ragged path rounds differently from the all-direct reference.
+  float scale = 0.0f;
+  for (const float value : expected) scale = std::max(scale, std::abs(value));
+  REQUIRE(scale > 0.0f);
+  const float tolerance = 1.0e-4f * scale;
+  float worst = 0.0f;
+  for (int i = 0; i < block; ++i) {
+    worst = std::max(worst,
+                     std::abs(actual[static_cast<size_t>(i)] - expected[static_cast<size_t>(i)]));
+  }
+  CHECK(worst <= tolerance);
 }

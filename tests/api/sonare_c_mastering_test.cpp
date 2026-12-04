@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "c_api/eq_band_json.h"
 #include "c_api/mastering_eq_internal.h"
@@ -107,8 +108,7 @@ TEST_CASE("Master audio requires a preset or overrides object",
 
 TEST_CASE("sonare_mastering stereo analysis parameter admission", "[c_api][mastering][stereo]") {
   constexpr const char* log_bands = "stereo.monoCompatCheckLogBands";
-  constexpr const char* bands_refusal =
-      "params.bandsPerOctave must be an integer in [1, 2147483647]";
+  constexpr const char* bands_refusal = "params.bandsPerOctave must be an integer in [1, 131072]";
   const SonareMasteringParam bad_count[] = {{"bandsPerOctave", 0.0}};
   CHECK(sonare_validate_mastering_stereo_analysis_params(nullptr, nullptr, 0) ==
         SONARE_ERROR_INVALID_PARAMETER);
@@ -120,6 +120,12 @@ TEST_CASE("sonare_mastering stereo analysis parameter admission", "[c_api][maste
   CHECK(sonare_validate_mastering_stereo_analysis_params("stereo.monoCompatCheck", bad_count, 1) ==
         SONARE_OK);
   CHECK(sonare_validate_mastering_stereo_analysis_params(log_bands, bad_count, 1) ==
+        SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(std::string(sonare_last_error_message()) == bands_refusal);
+  const SonareMasteringParam at_ceiling[] = {{"bandsPerOctave", 131072.0}};
+  CHECK(sonare_validate_mastering_stereo_analysis_params(log_bands, at_ceiling, 1) == SONARE_OK);
+  const SonareMasteringParam past_ceiling[] = {{"bandsPerOctave", 131073.0}};
+  CHECK(sonare_validate_mastering_stereo_analysis_params(log_bands, past_ceiling, 1) ==
         SONARE_ERROR_INVALID_PARAMETER);
   CHECK(std::string(sonare_last_error_message()) == bands_refusal);
 
@@ -3298,3 +3304,49 @@ TEST_CASE("a C mastering chain result carries the declip count only when declip 
   sonare_free_mastering_chain_stereo_result(&without);
 }
 #endif
+
+TEST_CASE("mastering processors refuse a sizing parameter past its ceiling by name and bound",
+          "[c_api][mastering][size-admission]") {
+  using Catch::Matchers::ContainsSubstring;
+  const std::vector<float> samples(256, 0.125f);
+  struct Case {
+    const char* processor;
+    bool stereo;
+    std::vector<SonareMasteringParam> params;
+    const char* key;
+    const char* bound;
+  };
+  const std::vector<Case> cases = {
+      {"dynamics.limiter", false, {{"lookaheadMs", 1.0e6}}, "lookaheadMs", "5000"},
+      {"maximizer.truePeakLimiter", false, {{"lookaheadMs", 5000.5}}, "lookaheadMs", "5000"},
+      {"multiband.compressor",
+       false,
+       {{"mode", 3.0}, {"firKernelSize", 2147483647.0}},
+       "firKernelSize",
+       "65535"},
+      {"eq.linearPhase", false, {{"fftSize", 1048576.0}}, "fftSize", "524288"},
+      {"stereo.phaseAlign", true, {{"delaySamples", 192001.0}}, "delaySamples", "192000"},
+  };
+  for (const Case& c : cases) {
+    CAPTURE(c.processor);
+    SonareError error = SONARE_OK;
+    if (c.stereo) {
+      SonareMasteringStereoResult out{};
+      error = sonare_mastering_apply_processor_stereo(c.processor, samples.data(), samples.data(),
+                                                      samples.size(), 48000, c.params.data(),
+                                                      c.params.size(), &out);
+      CHECK(out.left == nullptr);
+      if (error == SONARE_OK) sonare_free_mastering_stereo_result(&out);
+    } else {
+      SonareMasteringResult out{};
+      error = sonare_mastering_apply_processor(c.processor, samples.data(), samples.size(), 48000,
+                                               c.params.data(), c.params.size(), &out);
+      CHECK(out.samples == nullptr);
+      if (error == SONARE_OK) sonare_free_mastering_result(&out);
+    }
+    CHECK(error == SONARE_ERROR_INVALID_PARAMETER);
+    const std::string message = sonare_last_error_message();
+    CHECK_THAT(message, ContainsSubstring(c.key));
+    CHECK_THAT(message, ContainsSubstring(c.bound));
+  }
+}

@@ -6,7 +6,10 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <chrono>
 #include <cmath>
+#include <limits>
+#include <random>
 #include <vector>
 
 #include "feature/onset.h"
@@ -17,6 +20,49 @@ using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 
 namespace {
+
+/// @brief Onset frames picked by scanning every window element and summing each average directly.
+std::vector<int> direct_onset_frames(const std::vector<float>& x, const OnsetDetectConfig& config) {
+  const int n = static_cast<int>(x.size());
+  float threshold = config.threshold;
+  if (threshold <= 0.0f) {
+    float mean = 0.0f;
+    for (float v : x) mean += v;
+    threshold = mean / static_cast<float>(n) + config.delta;
+  }
+  std::vector<int> frames;
+  int last = -config.wait - 1;
+  for (int i = config.pre_max; i < n - config.post_max; ++i) {
+    if (i - last <= config.wait) continue;
+    const float current = x[static_cast<size_t>(i)];
+    if (current <= threshold) continue;
+    bool is_max = true;
+    for (int j = i - config.pre_max; j <= i + config.post_max && is_max; ++j) {
+      const float v = x[static_cast<size_t>(j)];
+      if (j != i) is_max = !((j < i) ? (v >= current) : (v > current));
+    }
+    if (!is_max) continue;
+    float pre = 0.0f;
+    int pre_count = 0;
+    for (int j = std::max(0, i - config.pre_avg - config.pre_max); j < i - config.pre_max; ++j) {
+      pre += x[static_cast<size_t>(j)];
+      ++pre_count;
+    }
+    if (pre_count > 0) pre /= static_cast<float>(pre_count);
+    float post = 0.0f;
+    int post_count = 0;
+    for (int j = i + config.post_max + 1;
+         j < std::min(n, i + config.post_max + config.post_avg + 1); ++j) {
+      post += x[static_cast<size_t>(j)];
+      ++post_count;
+    }
+    if (post_count > 0) post /= static_cast<float>(post_count);
+    if (current <= (pre + post) / 2.0f + config.delta) continue;
+    frames.push_back(i);
+    last = i;
+  }
+  return frames;
+}
 
 /// @brief Creates a click track with transients.
 Audio create_click_track(int n_clicks, int sr = 22050, float duration = 2.0f) {
@@ -391,4 +437,54 @@ TEST_CASE("onsets of the same content agree across input sample rates",
     CHECK(times.size() == base_times.size());
     CHECK(max_time_dev <= time_tolerance);
   }
+}
+
+TEST_CASE("onset peak picking matches a direct scan of every window", "[onset][analyzer]") {
+  // Values on a 1/64 grid keep every window sum exact, so both computations must agree exactly.
+  std::mt19937 rng(53);
+  for (int trial = 0; trial < 400; ++trial) {
+    std::vector<float> x(1 + rng() % 300);
+    const int plateau = static_cast<int>(rng() % 4);
+    for (size_t k = 0; k < x.size(); ++k) {
+      if (plateau > 0 && k > 0 && rng() % 4 < static_cast<unsigned>(plateau)) {
+        x[k] = x[k - 1];
+      } else {
+        x[k] = static_cast<float>(rng() % 256) / 64.0f;
+      }
+      if (rng() % 97 == 0) x[k] = std::numeric_limits<float>::quiet_NaN();
+    }
+    OnsetDetectConfig config;
+    config.pre_max = static_cast<int>(rng() % 6);
+    config.post_max = static_cast<int>(rng() % 6);
+    config.pre_avg = static_cast<int>(rng() % 12);
+    config.post_avg = static_cast<int>(rng() % 12);
+    config.wait = static_cast<int>(rng() % 4);
+    config.delta = static_cast<float>(rng() % 8) / 64.0f;
+    config.threshold = rng() % 2 == 0 ? 0.0f : static_cast<float>(rng() % 128) / 64.0f;
+    CAPTURE(trial, x.size(), config.pre_max, config.post_max, config.pre_avg, config.post_avg,
+            config.wait, config.delta, config.threshold);
+    const OnsetAnalyzer analyzer(x, 22050, 512, config);
+    CHECK(analyzer.onset_frames() == direct_onset_frames(x, config));
+  }
+}
+
+TEST_CASE("onset peak picking work does not grow with the averaging windows", "[onset][analyzer]") {
+  // Every frame is a candidate, so a per-frame rescan of the averages would be quadratic.
+  const int n = 200000;
+  const std::vector<float> x(static_cast<size_t>(n), 0.25f);
+  OnsetDetectConfig config;
+  config.pre_max = 0;
+  config.post_max = 0;
+  config.pre_avg = n / 2;
+  config.post_avg = n / 2;
+  config.wait = 0;
+  config.delta = 0.0f;
+  config.threshold = 0.125f;
+  const auto start = std::chrono::steady_clock::now();
+  const OnsetAnalyzer analyzer(x, 22050, 512, config);
+  const double seconds =
+      std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  CHECK(seconds < 5.0);
+  // Only the edge frames clear their average, each having an empty window on one side.
+  CHECK(analyzer.onset_frames() == std::vector<int>{0, n - 1});
 }

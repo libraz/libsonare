@@ -11,15 +11,19 @@
 #include "acoustic/image_source.h"
 #include "acoustic/rir_synthesizer.h"
 #include "acoustic/room_model.h"
+#include "core/audio.h"
 #include "playback/room_presets.h"
+#include "playback/shrf_format.h"
 #include "rt/fractional_delay.h"
 #include "rt/gain_pair_glide.h"
 #include "rt/partitioned_convolver.h"
 #include "rt/scoped_no_denormals.h"
 #include "rt/seqlock_cell.h"
+#include "streaming/realtime_limits.h"
 #include "util/constants.h"
 #include "util/db.h"
 #include "util/exception.h"
+#include "util/number_format.h"
 #include "util/numeric_validation.h"
 
 namespace sonare::playback {
@@ -33,6 +37,9 @@ using sonare::constants::kSoundSpeedMps;
 namespace {
 
 using sonare::constants::kMsPerSecond;
+using sonare::constants::kMsPerSecondD;
+/// History indices are int; the ITD, tap and block bounds keep a history far below this.
+constexpr int kMaxHistoryIndex = INT_MAX;
 constexpr int kLatePartition = kLateTailPartition;
 static_assert((kLatePartition & (kLatePartition - 1)) == 0, "head history is masked");
 constexpr int kImageSourceOrder = 2;
@@ -449,27 +456,25 @@ BinauralRenderer::~BinauralRenderer() = default;
 void BinauralRenderer::prepare(double sample_rate, int max_block_size, const HrtfSet& hrtf,
                                const HeadphoneSlotSet& slots, RoomPreset room) {
   if (!numeric::finite_positive(sample_rate) || max_block_size <= 0 ||
-      max_block_size > INT_MAX / 2 || slots.count < 1 || slots.count > kVirtualSlotCount) {
+      max_block_size > kMaxRealtimeBlockSize || slots.count < 1 ||
+      slots.count > kVirtualSlotCount) {
     throw SonareException(ErrorCode::InvalidParameter,
                           "invalid sample rate, block size or slot set");
   }
   const double rounded_sample_rate = std::round(sample_rate);
-  if (!numeric::finite_in_closed_range(rounded_sample_rate, 1.0, static_cast<double>(INT_MAX))) {
+  if (!numeric::finite_in_closed_range(rounded_sample_rate, 1.0,
+                                       static_cast<double>(kMaxAudioSampleRate))) {
     throw SonareException(ErrorCode::InvalidParameter,
                           "invalid sample rate, block size or slot set");
   }
   const int rate = static_cast<int>(rounded_sample_rate);
 
-  Impl& im = *impl_;
-  im.prepared = false;
-  im.max_block = max_block_size;
-  im.hrtf = std::make_unique<HrtfSet>(hrtf.resampled(rate));
-  im.taps = im.hrtf->taps();
-
+  auto resampled = std::make_unique<HrtfSet>(hrtf.resampled(rate));
+  const int taps = resampled->taps();
   double max_itd = 0.0;
-  for (int e = 0; e < im.hrtf->elevation_count(); ++e) {
-    for (int a = 0; a < im.hrtf->azimuth_count(); ++a) {
-      const float itd = im.hrtf->itd_samples(e, a);
+  for (int e = 0; e < resampled->elevation_count(); ++e) {
+    for (int a = 0; a < resampled->azimuth_count(); ++a) {
+      const float itd = resampled->itd_samples(e, a);
       if (!std::isfinite(itd)) {
         throw SonareException(ErrorCode::InvalidParameter, "invalid HRTF history dimensions");
       }
@@ -477,7 +482,13 @@ void BinauralRenderer::prepare(double sample_rate, int max_block_size, const Hrt
     }
   }
   const double rounded_max_itd = std::ceil(max_itd);
-  if (rounded_max_itd > static_cast<double>(INT_MAX - 1) || im.taps <= 0) {
+  // The parse ceiling at this rate, plus one sample for the rounding a resample adds.
+  if (rounded_max_itd > std::ceil(kMaxShrfItdSeconds * static_cast<double>(rate)) + 1.0) {
+    throw SonareException(ErrorCode::InvalidFormat,
+                          "HRTF ITD exceeds " + util::to_text(kMaxShrfItdSeconds * kMsPerSecondD) +
+                              " ms at the prepared sample rate");
+  }
+  if (taps <= 0) {
     throw SonareException(ErrorCode::InvalidParameter, "invalid HRTF history dimensions");
   }
   const int max_offset = static_cast<int>(rounded_max_itd) + 1;
@@ -485,13 +496,20 @@ void BinauralRenderer::prepare(double sample_rate, int max_block_size, const Hrt
   int history_len = 0;
   int history_with_block = 0;
   std::size_t history_capacity = 0;
-  if (!numeric::checked_add(im.taps, kKernelTaps - 1, &filter_capacity) ||
+  if (!numeric::checked_add(taps, kKernelTaps - 1, &filter_capacity) ||
       !numeric::checked_add(max_offset, filter_capacity, &history_len) ||
       !numeric::checked_add(history_len, max_block_size, &history_with_block) ||
       !numeric::checked_size_product(static_cast<std::size_t>(history_with_block), std::size_t{2},
-                                     static_cast<std::size_t>(INT_MAX), &history_capacity)) {
+                                     static_cast<std::size_t>(kMaxHistoryIndex),
+                                     &history_capacity)) {
     throw SonareException(ErrorCode::InvalidParameter, "invalid HRTF history dimensions");
   }
+
+  Impl& im = *impl_;
+  im.prepared = false;
+  im.max_block = max_block_size;
+  im.hrtf = std::move(resampled);
+  im.taps = taps;
   im.history_len = history_len;
 
   RoomPresetSpec spec;

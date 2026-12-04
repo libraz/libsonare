@@ -25,7 +25,8 @@ inline constexpr std::size_t kReferenceIgnoredTopEvents = 2;
 ///          when `x[i] == max(x[i-pre_max : i+post_max])` and
 ///          `x[i] >= mean(x[i-pre_avg : i+post_avg]) + delta`, greedily spaced by
 ///          `wait`. The window high ends (`i+post_max` / `i+post_avg`) are
-///          EXCLUSIVE, matching librosa's array slices.
+///          EXCLUSIVE, matching librosa's array slices. Runs in O(n) for any window sizes;
+///          the mean is taken from an exact window sum.
 /// @throw sonare::SonareException if any radius or wait is negative.
 std::vector<int> peak_pick(const float* x, std::size_t n, int pre_max, int post_max, int pre_avg,
                            int post_avg, float delta, int wait);

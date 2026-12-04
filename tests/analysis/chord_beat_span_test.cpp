@@ -138,6 +138,44 @@ TEST_CASE("default chord detection accepts an input shorter than a chroma frame"
   CHECK_NOTHROW(detect_chords(audio, frame_path));
 }
 
+TEST_CASE("one loud transient does not silence the chord chroma of the rest of the programme",
+          "[chord][chroma]") {
+  const int sr = 22050;
+  const Audio clean = pop_progression(sr);
+  std::vector<float> samples(clean.data(), clean.data() + clean.size());
+  // A Hann-shaped 20 ms burst some 60 dB above the chords at 3 s, kept to the bins near 1 kHz.
+  const size_t burst_start = static_cast<size_t>(3.0 * sr);
+  const size_t burst_length = static_cast<size_t>(0.02 * sr);
+  for (size_t i = 0; i < burst_length; ++i) {
+    const double t = static_cast<double>(i) / sr;
+    const double hann = 0.5 - 0.5 * std::cos(sonare::constants::kTwoPiD * static_cast<double>(i) /
+                                             static_cast<double>(burst_length));
+    samples[burst_start + i] +=
+        static_cast<float>(400.0 * hann * std::sin(sonare::constants::kTwoPiD * 1000.0 * t));
+  }
+  const Audio with_burst = Audio::from_vector(std::move(samples), sr);
+
+  const Chroma reference = chord_chroma(clean);
+  const Chroma chroma = chord_chroma(with_burst);
+  REQUIRE(chroma.n_frames() == reference.n_frames());
+  const auto frame_energy = [](const Chroma& c, int t) {
+    float sum = 0.0f;
+    for (int k = 0; k < 12; ++k) sum += c.at(k, t);
+    return sum;
+  };
+  int checked = 0;
+  for (int t = 0; t < chroma.n_frames(); ++t) {
+    const double time = static_cast<double>(t) * chroma.hop_length() / sr;
+    // Away from the signal edges and from the burst's reach in the longest constant-Q windows.
+    if (time < 0.5 || time > 7.5 || (time > 2.0 && time < 4.0)) continue;
+    CAPTURE(t, time);
+    REQUIRE(frame_energy(reference, t) > 0.0f);
+    CHECK(frame_energy(chroma, t) > 0.0f);
+    ++checked;
+  }
+  CHECK(checked > 0);
+}
+
 namespace confidence_duration_core {
 
 std::array<float, 12> feature(int tonic, bool minor, float noise) {

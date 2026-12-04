@@ -18,6 +18,7 @@
 #include "util/exception.h"
 #include "util/math_utils.h"
 #include "util/parameter_checks.h"
+#include "util/peak.h"
 
 namespace sonare {
 
@@ -66,8 +67,18 @@ Chroma chord_chroma(const Audio& audio, const ChordChromaConfig& config) {
       peaks[static_cast<size_t>(t)] = std::max(peaks[static_cast<size_t>(t)], full.at(c, t));
     }
   }
-  const float loudest = *std::max_element(peaks.begin(), peaks.end());
-  const float floor = loudest * db_to_linear(chord_constants::kChordChromaFloorDb);
+  // Reference: the highest local peak once the loudest few are set aside, so one transient
+  // cannot silence the programme; an absolute floor keeps leakage in silence from qualifying.
+  std::vector<float> events;
+  for (int t = 1; t + 1 < n_frames; ++t) {
+    const size_t k = static_cast<size_t>(t);
+    if (peaks[k] > peaks[k - 1] && peaks[k] >= peaks[k + 1]) events.push_back(peaks[k]);
+  }
+  const float reference = events.size() > kReferenceIgnoredTopEvents
+                              ? max_excluding_top(std::move(events), kReferenceIgnoredTopEvents)
+                              : *std::max_element(peaks.begin(), peaks.end());
+  const float floor =
+      std::max(reference * db_to_linear(chord_constants::kChordChromaFloorDb), constants::kEpsilon);
 
   // L-inf frame normalisation, an equal blend with the bass chroma, and silence below the floor.
   std::vector<float> features(static_cast<size_t>(12) * n_frames, 0.0f);

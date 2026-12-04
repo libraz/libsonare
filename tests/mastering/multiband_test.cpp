@@ -1423,6 +1423,25 @@ TEST_CASE("Crossover validates FIR linear-phase kernel size", "[mastering][multi
   REQUIRE_THROWS(Crossover({{1000.0f}, CrossoverSlope::LR4, CrossoverMode::FirLinearPhase, 1}));
 }
 
+TEST_CASE("Crossover refuses a FIR kernel past the shared ceiling and builds one at it",
+          "[mastering][multiband][size-admission]") {
+  REQUIRE(kMaxFirKernelSize == 65535);
+  for (const int kernel : {kMaxFirKernelSize + 2, std::numeric_limits<int>::max()}) {
+    CAPTURE(kernel);
+    try {
+      Crossover crossover({{1000.0f}, CrossoverSlope::LR4, CrossoverMode::FirLinearPhase, kernel});
+      FAIL("a kernel past the ceiling was accepted");
+    } catch (const sonare::SonareException& error) {
+      CHECK(error.code() == sonare::ErrorCode::InvalidParameter);
+      CHECK(std::string(error.what()) == "fir_kernel_size must be an odd integer in [3, 65535]");
+    }
+  }
+  Crossover at_ceiling(
+      {{1000.0f}, CrossoverSlope::LR4, CrossoverMode::FirLinearPhase, kMaxFirKernelSize});
+  at_ceiling.prepare(48000.0, 64, 1);
+  CHECK(at_ceiling.latency_samples() == kMaxFirKernelSize / 2);
+}
+
 namespace {
 
 template <typename Processor>

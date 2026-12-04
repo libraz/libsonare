@@ -342,6 +342,42 @@ TEST_CASE("vocal project apply atomically binds derived PCM and undoes exactly",
   CHECK(fixture.project->history.project().assist_sidecars().size() == 1);
 }
 
+TEST_CASE("vocal project apply names the expectation that no longer matches the project",
+          "[project][vocal][apply]") {
+  ProjectFixture fixture;
+  const size_t before_depth = fixture.project->history.undo_depth();
+  const auto refused_with = [&](const SonareProjectVocalEditApplyDesc& desc) {
+    SonareProjectVocalEditApplyResult result;
+    sonare_project_vocal_edit_apply_result_init(&result);
+    CHECK(sonare_project_apply_vocal_edit(fixture.project, &desc, &result) ==
+          SONARE_ERROR_INVALID_STATE);
+    CHECK(fixture.project->history.undo_depth() == before_depth);
+    return std::string(sonare_last_error_message());
+  };
+
+  SonareProjectVocalEditApplyDesc desc = fixture.apply_desc();
+  desc.expected_clip_length_ppq = 2.0;
+  CHECK(refused_with(desc) ==
+        "desc.expected_clip_length_ppq does not match the clip's current length");
+
+  desc = fixture.apply_desc();
+  desc.expected_source_offset_ppq = 0.5;
+  CHECK(refused_with(desc) ==
+        "desc.expected_source_offset_ppq does not match the clip's current source offset");
+
+  desc = fixture.apply_desc();
+  desc.expected_source_id = fixture.source_id + 1000;
+  CHECK(refused_with(desc) == "desc.expected_source_id does not match the clip's original source");
+
+  desc = fixture.apply_desc();
+  desc.expected_source_sha256[0] ^= 0xFF;
+  CHECK(refused_with(desc) == "desc.expected_source_sha256 does not match the original source");
+
+  desc = fixture.apply_desc();
+  desc.render_token.revision += 1;
+  CHECK(refused_with(desc) == "desc.render_token does not name the committed render of desc.sve1");
+}
+
 TEST_CASE("vocal project Apply materializes inherited takes when rebinding the base",
           "[project][vocal][apply]") {
   ProjectFixture fixture;

@@ -129,14 +129,26 @@ bool parse_uint32_key(const std::string& key, uint32_t* out) {
   return true;
 }
 
+bool contains_nul(const std::string& value) noexcept {
+  return value.find('\0') != std::string::npos;
+}
+
+const std::string& refuse_embedded_nul(const std::string& value, const std::string& at) {
+  if (contains_nul(value)) {
+    throw SonareException(ErrorCode::InvalidFormat,
+                          schema::refusal(at, "must not contain an embedded NUL"));
+  }
+  return value;
+}
+
 const std::string* strict_string_field(const Value& obj, const std::string& path, const char* key) {
   const auto* v = obj.find(key);
   if (!v) return nullptr;
+  const std::string at = schema::child_path(path, key);
   if (!v->is_string()) {
-    throw SonareException(ErrorCode::InvalidFormat,
-                          schema::must_be(schema::child_path(path, key), schema::Kind::String));
+    throw SonareException(ErrorCode::InvalidFormat, schema::must_be(at, schema::Kind::String));
   }
-  return &v->as_string();
+  return &refuse_embedded_nul(v->as_string(), at);
 }
 
 std::string str_or(const Value& obj, const std::string& path, const char* key,
@@ -155,33 +167,21 @@ bool bool_or(const Value& obj, const std::string& path, const char* key, bool fa
   return v->as_bool();
 }
 
-// Reads a UMP data word (full uint32_t range). A present-but-out-of-range value
-// (negative, non-finite, or above the uint32_t maximum) is clamped deterministically
-// to 0 / 0xFFFFFFFF and recorded as a warning, instead of being silently zeroed.
-// An absent field stays a silent 0; a present but non-numeric one is malformed
-// input and is rejected like every other wrong-typed scalar.
-uint32_t midi_word_or_warn(const Value& obj, const std::string& path, const char* key,
-                           uint32_t clip_id, BoundedDiagnostics* diagnostics) {
+// Reads a UMP data word (full uint32_t range). An absent field is 0; a value outside the uint32_t
+// range is refused like any other field outside its domain, never clamped.
+uint32_t midi_word_or(const Value& obj, const std::string& path, const char* key) {
   const auto* v = obj.find(key);
   if (!v) return 0;
   const std::string at = schema::child_path(path, key);
   if (!v->is_number()) {
     throw SonareException(ErrorCode::InvalidFormat, schema::must_be(at, schema::Kind::Number));
   }
-  const double d = v->as_number();
-  constexpr double kMaxWord = 4294967295.0;  // 2^32 - 1
-  if (!std::isfinite(d) || d < 0.0 || d > kMaxWord) {
-    const uint32_t clamped = (!std::isfinite(d) || d < 0.0) ? 0u : static_cast<uint32_t>(kMaxWord);
-    diagnostics->warn("midi_word_out_of_range", "MIDI event field \"" + std::string(key) +
-                                                    "\" on clip " + std::to_string(clip_id) +
-                                                    " is out of range; clamped to " +
-                                                    std::to_string(clamped));
-    return clamped;
-  }
   uint32_t converted = 0;
-  if (!numeric::checked_integral_cast(d, &converted)) {
-    throw SonareException(ErrorCode::InvalidFormat,
-                          schema::refusal(at, schema::integer_range_predicate(0, kMaxWord)));
+  if (!numeric::checked_integral_cast(v->as_number(), &converted)) {
+    throw SonareException(
+        ErrorCode::InvalidFormat,
+        schema::refusal(at, schema::integer_range_predicate(
+                                0, static_cast<double>(std::numeric_limits<uint32_t>::max()))));
   }
   return converted;
 }

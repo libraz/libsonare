@@ -131,10 +131,15 @@ ShrfData parse_shrf(const uint8_t* data, size_t size) {
   result.header = header;
 
   result.itd.resize(static_cast<size_t>(direction_count));
+  const double max_itd_samples = kMaxShrfItdSeconds * static_cast<double>(header.sample_rate);
   size_t offset = kShrfHeaderBytes;
   for (size_t i = 0; i < result.itd.size(); ++i) {
     const float value = read_f32(data, offset);
     check_finite(value, "ITD value");
+    SONARE_CHECK_MSG(std::fabs(static_cast<double>(value)) <= max_itd_samples,
+                     ErrorCode::InvalidFormat,
+                     "SHRF ITD value must be in [-" + util::to_text(max_itd_samples) + ", " +
+                         util::to_text(max_itd_samples) + "] samples: " + util::to_text(value));
     result.itd[i] = value;
     offset += sizeof(float);
   }
@@ -142,7 +147,9 @@ ShrfData parse_shrf(const uint8_t* data, size_t size) {
   result.hrir.resize(static_cast<size_t>(direction_count * 2 * static_cast<uint64_t>(header.taps)));
   for (size_t i = 0; i < result.hrir.size(); ++i) {
     if (quant == ShrfQuant::Int16) {
-      result.hrir[i] = static_cast<float>(read_i16(data, offset)) * header.scale;
+      const float value = static_cast<float>(read_i16(data, offset)) * header.scale;
+      check_finite(value, "HRIR sample");
+      result.hrir[i] = value;
       offset += sizeof(int16_t);
     } else {
       const float value = read_f32(data, offset);

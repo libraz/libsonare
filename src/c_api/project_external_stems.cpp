@@ -243,8 +243,7 @@ SonareError sonare_project_import_external_stems(SonareProject* project,
   }
   // Every argument cause is refused above; what is left is a failed staging.
   if (validation.error != ImportError::kOk) {
-    set_last_error(SONARE_ERROR_INVALID_STATE, "could not stage the stems into the project");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "could not stage the stems into the project");
   }
 
   // The project allocator and the sidecar map normally advance together, but
@@ -254,7 +253,9 @@ SonareError sonare_project_import_external_stems(SonareProject* project,
   for (const auto& [source_id, samples] : validation_audio.sources) {
     (void)samples;
     if (project->audio.sources.find(source_id) != project->audio.sources.end()) {
-      return SONARE_ERROR_INVALID_STATE;
+      return refuse_with(SONARE_ERROR_INVALID_STATE,
+                         "the project audio store already holds source " +
+                             std::to_string(source_id) + " that the stem import would assign");
     }
   }
 
@@ -277,7 +278,7 @@ SonareError sonare_project_import_external_stems(SonareProject* project,
   }
   if (state->source_ids.empty() ||
       !project->history.apply(std::make_unique<ExternalStemImportCommand>(state))) {
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the stem import edit was not applied");
   }
 
   out->count = validation.track_ids.size();

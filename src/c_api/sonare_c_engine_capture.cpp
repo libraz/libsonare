@@ -126,6 +126,8 @@ SonareError sonare_engine_set_capture_buffer(SonareEngine* engine,
                                     "buffer.num_channels");
         util::check::integer_within(buffer->capacity_frames, kEngineCaptureCapacityFramesDomain,
                                     "buffer.capacity_frames");
+        check_capture_samples_fit(buffer->num_channels, buffer->capacity_frames,
+                                  "buffer.num_channels", "buffer.capacity_frames");
         for (int ch = 0; ch < buffer->num_channels; ++ch) {
           util::check::non_null(buffer->channels[ch],
                                 ("buffer.channels[" + std::to_string(ch) + "]").c_str());

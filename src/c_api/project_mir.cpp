@@ -113,7 +113,9 @@ SonareError sonare_project_analyze_tempo(const SonareProject* project, const flo
   SONARE_C_TRY
   const std::vector<sonare::mir::TempoEstimate> estimates =
       analyze_tempo_candidates(audio, len, sample_rate, *options);
-  if (estimates.empty()) return SONARE_ERROR_INVALID_STATE;
+  if (estimates.empty()) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "audio yields no tempo estimate");
+  }
   if (out_count) *out_count = estimates.size();
   const size_t emitted = std::min(capacity, estimates.size());
   for (size_t i = 0; i < emitted; ++i) fill_tempo_candidate(estimates[i], &candidates[i]);
@@ -167,9 +169,7 @@ SonareError sonare_project_auto_tempo(SonareProject* project, const float* audio
     commands.push_back(std::make_unique<arr::SetTimeSignatureSegment>(selected.time_sigs));
   }
   if (!project->history.apply_transaction(std::move(commands))) {
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_STATE,
-                                    "the tempo candidate could not be applied");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the tempo candidate could not be applied");
   }
   *out = result;
   return SONARE_OK;
@@ -311,7 +311,9 @@ SonareError sonare_project_annotate_keys(SonareProject* project,
     annotation.keys.push_back(out);
   }
   auto command = std::make_unique<arr::SetAnnotation>(std::move(annotation));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the key annotation edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -367,7 +369,9 @@ SonareError sonare_project_annotate_chords(SonareProject* project,
     out.push_back(std::move(chord));
   }
   auto command = std::make_unique<arr::SetHarmonySegment>(std::move(out));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the chord annotation edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -402,7 +406,9 @@ SonareError sonare_project_annotate_sections(SonareProject* project,
     annotation.sections.push_back({in.start_ppq, in.end_ppq, in.label});
   }
   auto command = std::make_unique<arr::SetAnnotation>(std::move(annotation));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the section annotation edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else

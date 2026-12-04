@@ -27,6 +27,8 @@ inline constexpr uint32_t kShrfMinSampleRate = 8000;
 inline constexpr uint32_t kShrfMaxSampleRate = 384000;
 /// Tolerance of the `n_az * az_step == 360` check, in degrees.
 inline constexpr float kShrfAzimuthSpanTolerance = 1e-3f;
+/// Largest |ITD| a set may carry, in seconds: several times a human head's ~0.7 ms.
+inline constexpr double kMaxShrfItdSeconds = 0.005;
 
 enum class ShrfQuant : uint8_t { Float32 = 0, Int16 = 1 };
 
@@ -53,7 +55,9 @@ struct ShrfData {
 
 /// Parses and validates SHRF v1 bytes (magic, version, azimuth span, counts,
 /// tap and rate ranges, finite values, positive scale, exact size).
-/// @throws SonareException(InvalidParameter) naming the violation.
+/// Every ITD and dequantized HRIR value is finite on both quantizations, and every
+/// |ITD| is at most kMaxShrfItdSeconds at the header sample rate.
+/// @throws SonareException(InvalidFormat) naming the violation; InvalidParameter for null data.
 ShrfData parse_shrf(const uint8_t* data, size_t size);
 
 }  // namespace sonare::playback

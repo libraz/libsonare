@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "core/audio.h"
 #include "mastering/api/internal_processor_runner.h"
 #include "mastering/common/loudness_measure.h"
 #include "mastering/common/prepare_args.h"
@@ -36,6 +37,7 @@
 #include "util/constants.h"
 #include "util/exception.h"
 #include "util/lpc.h"
+#include "util/resource_limits.h"
 
 using Catch::Matchers::WithinAbs;
 using sonare::ar_interpolate_region;
@@ -78,18 +80,37 @@ TEST_CASE("Mastering umbrella header exposes representative modules", "[masterin
   REQUIRE(maximizer.config().ceiling_db == -1.0f);
 }
 
-TEST_CASE("Common prepare validation accepts only representable rounded sample rates",
-          "[mastering][validation]") {
+TEST_CASE("Common prepare validation admits rates and blocks only up to their ceilings",
+          "[mastering][validation][size-admission]") {
   using sonare::mastering::validate_prepare_args;
+  const auto max_block = static_cast<int>(sonare::resource::kMaxOfflineAudioSamples);
 
   REQUIRE_NOTHROW(validate_prepare_args(1000.0, 64));
-  REQUIRE_NOTHROW(validate_prepare_args(static_cast<double>(std::numeric_limits<int>::max()), 64));
+  REQUIRE_NOTHROW(validate_prepare_args(static_cast<double>(sonare::kMaxAudioSampleRate), 64));
+  REQUIRE_NOTHROW(validate_prepare_args(48000.0, max_block));
 
   for (const double invalid_rate :
        {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 0.4,
+        static_cast<double>(sonare::kMaxAudioSampleRate) + 1.0,
         static_cast<double>(std::numeric_limits<int>::max()) + 1.0}) {
     CAPTURE(invalid_rate);
-    REQUIRE_THROWS(validate_prepare_args(invalid_rate, 64));
+    try {
+      validate_prepare_args(invalid_rate, 64);
+      FAIL("a rate outside the ceiling was accepted");
+    } catch (const sonare::SonareException& error) {
+      CHECK(error.code() == sonare::ErrorCode::InvalidParameter);
+      CHECK(std::string(error.what()) == "sample_rate must round into [1, 384000]");
+    }
+  }
+  for (const int invalid_block : {-1, max_block + 1, std::numeric_limits<int>::max()}) {
+    CAPTURE(invalid_block);
+    try {
+      validate_prepare_args(48000.0, invalid_block);
+      FAIL("a block outside the ceiling was accepted");
+    } catch (const sonare::SonareException& error) {
+      CHECK(error.code() == sonare::ErrorCode::InvalidParameter);
+      CHECK(std::string(error.what()) == "max_block_size must be an integer in [0, 500000000]");
+    }
   }
 }
 

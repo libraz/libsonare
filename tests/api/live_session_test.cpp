@@ -46,9 +46,46 @@ TEST_CASE("device-driven C engine refuses manual processing without changing las
   CHECK(sonare_engine_prepare(raw, 48000, 128, 0, 0, 2) == SONARE_ERROR_INVALID_STATE);
   REQUIRE(sonare_last_error_reason() != nullptr);
   CHECK(std::string(sonare_last_error_reason()) == "engineDeviceDriven");
-  CHECK(sonare_engine_set_tempo(raw, 120.0) == SONARE_ERROR_INVALID_STATE);
-  REQUIRE(sonare_last_error_reason() != nullptr);
-  CHECK(std::string(sonare_last_error_reason()) == "engineDeviceDriven");
+}
+
+TEST_CASE("tempo and meter setters reach a device-driven engine at the next block",
+          "[c_api][live]") {
+  SonareEngine* raw = nullptr;
+  REQUIRE(sonare_engine_create(&raw) == SONARE_OK);
+  const std::unique_ptr<SonareEngine, decltype(&sonare_engine_destroy)> engine(
+      raw, sonare_engine_destroy);
+  REQUIRE(sonare_engine_prepare(raw, 48000, 128, 0, 0, 2) == SONARE_OK);
+  Driver driver(engine->engine);
+  const std::unique_ptr<Driver, void (*)(Driver*)> attachment(&driver,
+                                                              [](Driver* d) { d->stop(); });
+  REQUIRE(engine->engine.try_attach_live_driver(&driver));
+
+  REQUIRE(sonare_engine_set_tempo(raw, 90.0) == SONARE_OK);
+  REQUIRE(sonare_engine_set_time_signature(raw, 3, 4) == SONARE_OK);
+  SonareTransportState control{};
+  REQUIRE(sonare_engine_get_transport_state(raw, &control) == SONARE_OK);
+  CHECK(control.bpm == 90.0);
+  CHECK(control.time_signature.numerator == 3);
+
+  // The driver renders a block, which adopts the published map.
+  float left[128] = {};
+  float right[128] = {};
+  float* channels[] = {left, right};
+  engine->engine.process(channels, 2, 128);
+  const auto rendered = engine->engine.transport().snapshot();
+  CHECK(rendered.bpm == 90.0);
+  CHECK(rendered.time_sig.numerator == 3);
+  CHECK(rendered.time_sig.denominator == 4);
+
+  const SonareProjectTempoSegment tempo[] = {{0.0, 100.0, 0.0}, {4.0, 140.0, 0.0}};
+  REQUIRE(sonare_engine_set_tempo_segments(raw, tempo, 2) == SONARE_OK);
+  const SonareProjectTimeSignatureSegment meter[] = {{0.0, 5, 8}};
+  REQUIRE(sonare_engine_set_time_signature_segments(raw, meter, 1) == SONARE_OK);
+  engine->engine.process(channels, 2, 128);
+  const auto segmented = engine->engine.transport().snapshot();
+  CHECK(segmented.bpm == 100.0);
+  CHECK(segmented.time_sig.numerator == 5);
+  CHECK(segmented.time_sig.denominator == 8);
 }
 
 TEST_CASE("offline bounce refuses an engine owned by a live driver", "[c_api][live]") {

@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -358,6 +360,25 @@ SonareError sonare_polyphonic_set_note_edit(SonarePolyphonicAnalysis* analysis, 
   if (amplitude_envelope_count != 0) {
     replacement.amplitude_envelope.assign(amplitude_envelope,
                                           amplitude_envelope + amplitude_envelope_count);
+  }
+  // Render refuses on this predicate, so an edit stored here is one render accepts.
+  editing::note_model::NoteObject candidate = analysis->analysis.notes[note];
+  candidate.edit = replacement;
+  try {
+    editing::note_model::validate_note_for_render(candidate);
+  } catch (const SonareParameterRefusal& e) {
+    throw e.respelled(
+        e.code(),
+        [](const std::string& subject) {
+          static constexpr std::string_view kNote = "note.";
+          static constexpr std::string_view kEnvelope = "note.edit.amplitude_envelope";
+          if (subject.compare(0, kEnvelope.size(), kEnvelope) == 0) {
+            return "amplitude_envelope" + subject.substr(kEnvelope.size());
+          }
+          if (subject.compare(0, kNote.size(), kNote) == 0) return subject.substr(kNote.size());
+          return subject;
+        },
+        e.caller_spelled());
   }
   analysis->analysis.notes[note].edit = std::move(replacement);
   return SONARE_OK;

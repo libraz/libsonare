@@ -4,6 +4,7 @@
 /// @brief Numeric domains of the C-ABI segmentation entries' arguments that no core validator
 ///        sees, stated once for the checks that refuse them and for numeric_domain_rows.h.
 
+#include "feature/segment.h"
 #include "util/parameter_checks.h"
 
 namespace sonare_c_detail {
@@ -28,7 +29,7 @@ inline constexpr sonare::util::check::NumericDomain kAgglomerativeClusterCountDo
 inline constexpr sonare::util::check::NumericDomain kPathEnhanceWindowDomain =
     sonare::util::check::integer_domain_of<int>(1);
 inline constexpr sonare::util::check::NumericDomain kPathEnhanceFilterCountDomain =
-    sonare::util::check::integer_domain_of<int>(1);
+    sonare::kPathEnhanceFilterCountDomain;
 /// @brief What path enhancement's tempo ratio bounds accept.
 inline constexpr sonare::util::check::NumericDomain kPathEnhanceMaxRatioDomain =
     sonare::util::check::integer_domain_of<int>(1);

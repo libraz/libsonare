@@ -709,7 +709,7 @@ SonareError sonare_mastering_analyze_pair_stereo(
     size_t param_count, char** json_out);
 /// @brief Validates stereo-analysis parameters that do not depend on decoded audio.
 /// @details For @c stereo.monoCompatCheckLogBands, @c params.bandsPerOctave must be an integer
-///          of at least 1. The lowHz and highHz bounds remain with the analysis call because they
+///          in [1, 131072]. The lowHz and highHz bounds remain with the analysis call because they
 ///          depend on its sample rate. This entry reads no audio and allocates no result.
 SonareError sonare_validate_mastering_stereo_analysis_params(const char* analysis,
                                                              const SonareMasteringParam* params,

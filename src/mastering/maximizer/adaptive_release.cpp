@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
-#include <limits>
 
 #include "mastering/common/parameter_domain.h"
 #include "mastering/common/prepare_args.h"
@@ -140,8 +139,7 @@ void AdaptiveRelease::set_config(const AdaptiveReleaseConfig& config) {
   TruePeakLimiter::validate_config(
       {config.ceiling_dbtp, config.lookahead_ms, current_release_ms_, 4});
   if (prepared_) {
-    (void)dynamics::checked_lookahead_samples(sample_rate_, config.lookahead_ms,
-                                              std::numeric_limits<int>::max() / 4 - 1);
+    (void)dynamics::checked_lookahead_samples(sample_rate_, config.lookahead_ms);
   }
   rt::apply_config_diff(config_, config, [this](const rt::ConfigDiff<AdaptiveReleaseConfig>& diff) {
     authored_min_release_ms_ = diff.next().min_release_ms;
@@ -220,7 +218,7 @@ bool AdaptiveRelease::parameter_is_realtime_safe(unsigned int param_id) const no
 
 void AdaptiveRelease::validate_config(const AdaptiveReleaseConfig& config) {
   check::at_most(config.ceiling_dbtp, 0.0, "ceiling_dbtp");
-  check::at_least(config.lookahead_ms, 0.0, "lookahead_ms");
+  check::within(config.lookahead_ms, dynamics::kLookaheadMsDomain, "lookahead_ms");
   check::at_least(config.min_release_ms, 0.0, "min_release_ms");
   // Finite and implied non-negative by the pair below; the relation carries the order.
   check::at_least(config.max_release_ms, 0.0, "max_release_ms");

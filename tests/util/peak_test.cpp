@@ -7,17 +7,20 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <random>
 #include <vector>
 
 #include "support/far_event.h"
 #include "util/exception.h"
 #include "util/json_reader.h"
+#include "util/sliding_window.h"
 
 using namespace sonare;
 using namespace sonare::test;
@@ -348,4 +351,114 @@ TEST_CASE("sliding_max_without_lone_peaks matches an enumerated reference", "[ut
     REQUIRE(sliding_max_without_lone_peaks(x.data(), n, radius, events, ratio) ==
             brute_without_lone_peaks(x, radius, events, ratio));
   }
+}
+
+namespace {
+
+// The direct O(n * window) peak_pick: every window rescanned, the mean summed in double.
+std::vector<int> direct_peak_pick(const std::vector<float>& x, int pre_max, int post_max,
+                                  int pre_avg, int post_avg, float delta, int wait) {
+  const int n = static_cast<int>(x.size());
+  std::vector<int> peaks;
+  long long last_peak = -static_cast<long long>(wait) - 1;
+  for (int i = 0; i < n; ++i) {
+    const int max_hi = std::min(n - 1, i + post_max - 1);
+    bool is_max = true;
+    for (int k = std::max(0, i - pre_max); k <= max_hi; ++k) {
+      if (x[static_cast<std::size_t>(k)] > x[static_cast<std::size_t>(i)]) is_max = false;
+    }
+    if (!is_max) continue;
+    const int avg_lo = std::max(0, i - pre_avg);
+    const int avg_hi = std::min(n - 1, i + post_avg - 1);
+    double sum = 0.0;
+    for (int k = avg_lo; k <= avg_hi; ++k) sum += x[static_cast<std::size_t>(k)];
+    const float avg = static_cast<float>(sum / static_cast<double>(avg_hi - avg_lo + 1));
+    if (x[static_cast<std::size_t>(i)] < avg + delta) continue;
+    if (i - last_peak <= wait) continue;
+    peaks.push_back(i);
+    last_peak = i;
+  }
+  return peaks;
+}
+
+}  // namespace
+
+TEST_CASE("peak_pick returns the direct window computation's indices", "[util][peak]") {
+  std::mt19937 rng(20261204u);
+  std::uniform_real_distribution<float> level(0.0f, 1.0f);
+  std::uniform_int_distribution<int> radius(0, 12);
+  std::uniform_int_distribution<int> special(0, 39);
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const float inf = std::numeric_limits<float>::infinity();
+  for (int trial = 0; trial < 400; ++trial) {
+    const std::size_t n = 1 + static_cast<std::size_t>(trial % 97);
+    std::vector<float> x(n);
+    // Plateaus, exact zeros and non-finite values sit beside ordinary levels.
+    for (float& v : x) {
+      const int pick = special(rng);
+      if (pick == 0) {
+        v = nan;
+      } else if (pick == 1) {
+        v = inf;
+      } else if (pick == 2) {
+        v = -inf;
+      } else if (pick < 8) {
+        v = 0.5f;
+      } else if (pick < 12) {
+        v = 0.0f;
+      } else {
+        v = level(rng);
+      }
+    }
+    const int pre_max = radius(rng);
+    const int post_max = 1 + radius(rng);
+    const int pre_avg = radius(rng);
+    const int post_avg = 1 + radius(rng);
+    const int wait = radius(rng);
+    const float delta = trial % 3 == 0 ? 0.0f : 0.05f;
+    INFO("trial " << trial);
+    REQUIRE(peak_pick(x, pre_max, post_max, pre_avg, post_avg, delta, wait) ==
+            direct_peak_pick(x, pre_max, post_max, pre_avg, post_avg, delta, wait));
+  }
+}
+
+TEST_CASE("peak_pick work does not grow with the window width", "[util][peak]") {
+  // A constant envelope makes every frame a window maximum and a mean candidate, so a
+  // per-frame rescan would cost n * n / 2 here.
+  const std::size_t n = 200000;
+  const std::vector<float> x(n, 0.25f);
+  const int half = static_cast<int>(n / 2);
+  const auto begin = std::chrono::steady_clock::now();
+  const auto peaks = peak_pick(x, half, half, half, half, 0.0f, half);
+  const double seconds =
+      std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+  REQUIRE(peaks == std::vector<int>{0, half + 1});
+  REQUIRE(seconds < 5.0);
+}
+
+TEST_CASE("an exact window sum leaves nothing behind when a term leaves", "[util][peak]") {
+  ExactFloatProductSum sum;
+  sum.add(1.0e30);
+  sum.add(static_cast<double>(1.0e-30f));
+  sum.subtract(1.0e30);
+  REQUIRE(sum.value() == static_cast<double>(1.0e-30f));
+  sum.subtract(static_cast<double>(1.0e-30f));
+  REQUIRE(sum.value() == 0.0);
+
+  // A square of the smallest and of the largest float are both held exactly.
+  const double tiny = static_cast<double>(std::numeric_limits<float>::denorm_min());
+  const double huge = static_cast<double>(std::numeric_limits<float>::max());
+  sum.add(huge * huge);
+  sum.add(tiny * tiny);
+  sum.subtract(huge * huge);
+  REQUIRE(sum.value() == tiny * tiny);
+  sum.subtract(2.0 * tiny * tiny);
+  REQUIRE(sum.value() == -tiny * tiny);
+
+  const std::vector<float> x{3.0f, -3.0f, 0.0f, 0.0f, 1.0f};
+  SlidingWindowSum window([&x](std::size_t k) { return static_cast<double>(x[k]); });
+  REQUIRE(window.sum(0, 2) == 0.0);
+  REQUIRE(window.sum(1, 3) == -3.0);
+  REQUIRE(window.sum(2, 4) == 0.0);
+  REQUIRE(window.sum(4, 5) == 1.0);
 }

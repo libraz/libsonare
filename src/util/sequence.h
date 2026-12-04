@@ -19,7 +19,7 @@ struct DtwResult {
 /// @brief Dynamic Time Warping between two feature sequences.
 /// @param X Features [X_rows x X_cols] row-major.
 /// @param Y Features [Y_rows x Y_cols] row-major (Y_rows must equal X_rows).
-/// @param metric "euclidean", "cosine", "manhattan", or "chebyshev".
+/// @param metric "euclidean", "cosine", "manhattan", or "chebyshev"; any other token is refused.
 /// @param subseq If true, allow the warping path to start anywhere along Y
 ///        (subsequence DTW).
 /// @param step_sizes_sigma Allowed warping steps as (di, dj) pairs. Each step

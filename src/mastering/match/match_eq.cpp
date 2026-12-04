@@ -9,6 +9,7 @@
 
 #include "core/fft.h"
 #include "core/resample.h"
+#include "core/spectrum.h"
 #include "core/window.h"
 #include "rt/biquad_design.h"
 #include "rt/partitioned_convolver.h"
@@ -488,11 +489,12 @@ void validate_config(const MatchEqConfig& config) {
 }
 
 void validate_config(const MatchEqFirConfig& config) {
-  if (!is_power_of_two(config.fft_size) || config.kernel_size <= 0 ||
-      config.kernel_size > config.fft_size || (config.kernel_size % 2) == 0 ||
-      config.partition_size < 0 ||
-      (config.phase != MatchEqFirPhase::LinearPhase &&
-       config.phase != MatchEqFirPhase::MinimumPhase)) {
+  util::check::power_of_two_in_range(config.fft_size, 1, kMaxStftNFft, "fft_size");
+  util::check::odd_integer_in_range(config.kernel_size, 1, config.fft_size, "kernel_size");
+  util::check::integer_in_range(config.partition_size, 0, sonare::rt::kMaxFirPartitionSize,
+                                "partition_size");
+  if (config.phase != MatchEqFirPhase::LinearPhase &&
+      config.phase != MatchEqFirPhase::MinimumPhase) {
     throw SonareException(ErrorCode::InvalidParameter, "invalid match EQ FIR configuration");
   }
 }

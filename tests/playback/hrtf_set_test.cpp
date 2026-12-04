@@ -181,6 +181,28 @@ TEST_CASE("SHRF validation rejects a non-finite ITD or HRIR sample", "[playback]
   check_invalid([&] { load(bad_hrir); }, "finite");
 }
 
+TEST_CASE("SHRF validation rejects an int16 HRIR sample that dequantizes past float range",
+          "[playback][hrtf]") {
+  ShrfFixtureSpec spec;
+  spec.quant = ShrfQuant::Int16;
+  std::vector<uint8_t> bytes = make_shrf_fixture(spec);
+  // A finite scale times the impulse tap's 32767 overflows to infinity.
+  poke_f32(bytes, 32, 3.0e38f);
+  check_invalid([&] { load(bytes); }, "HRIR sample");
+}
+
+TEST_CASE("SHRF validation bounds the ITD by a physical ceiling", "[playback][hrtf]") {
+  const ShrfFixtureSpec spec;
+  const float ceiling = static_cast<float>(kMaxShrfItdSeconds * spec.sample_rate);
+  std::vector<uint8_t> at_ceiling = make_shrf_fixture(spec);
+  poke_f32(at_ceiling, kShrfHeaderBytes, -ceiling);
+  CHECK_NOTHROW(load(at_ceiling));
+
+  std::vector<uint8_t> past = make_shrf_fixture(spec);
+  poke_f32(past, kShrfHeaderBytes, ceiling + 1.0f);
+  check_invalid([&] { load(past); }, "ITD");
+}
+
 TEST_CASE("SHRF validation rejects a non-positive scale", "[playback][hrtf]") {
   ShrfFixtureSpec spec;
   spec.quant = ShrfQuant::Int16;

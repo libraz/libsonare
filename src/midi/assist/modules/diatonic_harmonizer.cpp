@@ -105,9 +105,7 @@ AssistResult DiatonicHarmonizer::derive(const arrangement::ProjectView& view,
     return rejected_with_reason(params_error);
   }
   if (params.target_clip_id == 0) {
-    return rejected_with_reason(
-        "params_json must name target_clip_id: this module writes into an existing clip and "
-        "does not create one");
+    return rejected_with_reason(missing_target_clip_reason());
   }
   const arrangement::ClipId source_clip_id =
       params.source_clip_id != 0 ? params.source_clip_id : params.target_clip_id;

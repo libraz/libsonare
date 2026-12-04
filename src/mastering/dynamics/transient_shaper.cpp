@@ -201,7 +201,7 @@ void TransientShaper::validate_config(const TransientShaperConfig& config) {
   check::at_least(config.sensitivity, 0.0, "sensitivity");
   check::in_range(config.max_gain_db, 0.0, kMaxFiniteGainDb, "max_gain_db");
   check::at_least(config.gain_smoothing_ms, 0.0, "gain_smoothing_ms");
-  check::at_least(config.lookahead_ms, 0.0, "lookahead_ms");
+  check::within(config.lookahead_ms, kLookaheadMsDomain, "lookahead_ms");
 }
 
 void TransientShaper::ensure_followers(int num_channels) {

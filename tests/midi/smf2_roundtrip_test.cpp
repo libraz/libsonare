@@ -7,16 +7,21 @@
 #include <array>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "midi/midi_clip.h"
+#include "midi/note_pairing.h"
+#include "midi/smf.h"
 #include "midi/smf2.h"
+#include "midi/tick_conversion.h"
 #include "midi/ump.h"
 #include "transport/tempo_map.h"
 #include "util/exception.h"
@@ -1765,6 +1770,111 @@ TEST_CASE("Zero-length note removal pairs notes within their own UMP group", "[m
   REQUIRE(mixed.events().size() == 2);
   CHECK(sonare::midi::ump_group_from_word0(mixed.events()[0].ump.words[0]) == 0);
   CHECK(sonare::midi::ump_group_from_word0(mixed.events()[1].ump.words[0]) == 0);
+}
+
+namespace {
+
+/// @brief Zero-length note removal with each key's pending note-ons held oldest first and the
+///        oldest erased from the front, as a plain reading of the pairing rule.
+std::vector<MidiClipEvent> direct_zero_length_removal(const std::vector<MidiClipEvent>& events,
+                                                      uint16_t ticks_per_quarter,
+                                                      uint32_t* skipped) {
+  const auto same_position = [ticks_per_quarter](double a, double b) {
+    return ticks_per_quarter == 0 ? a == b
+                                  : sonare::midi::smf_ppq_to_ticks(a, ticks_per_quarter) ==
+                                        sonare::midi::smf_ppq_to_ticks(b, ticks_per_quarter);
+  };
+  std::vector<bool> dropped(events.size(), false);
+  std::vector<std::vector<size_t>> open(1u << 16);
+  for (size_t i = 0; i < events.size(); ++i) {
+    const Ump& ump = events[i].ump;
+    if (!ump.is_note_on() && !ump.is_note_off()) continue;
+    std::vector<size_t>& keyed = open[sonare::midi::detail::note_pairing_detail::key_for(ump)];
+    if (ump.is_note_on()) {
+      keyed.push_back(i);
+    } else if (keyed.size() == 1 && same_position(events[keyed.back()].ppq, events[i].ppq)) {
+      dropped[keyed.back()] = dropped[i] = true;
+      keyed.pop_back();
+    } else if (!keyed.empty()) {
+      keyed.erase(keyed.begin());
+    }
+  }
+  std::vector<MidiClipEvent> kept;
+  for (size_t i = 0; i < events.size(); ++i) {
+    if (dropped[i]) {
+      ++(*skipped);
+    } else {
+      kept.push_back(events[i]);
+    }
+  }
+  return kept;
+}
+
+}  // namespace
+
+TEST_CASE("Zero-length note removal matches a direct pairing of every key", "[midi][smf2]") {
+  std::mt19937 rng(41);
+  for (int trial = 0; trial < 300; ++trial) {
+    std::vector<MidiClipEvent> events;
+    const size_t count = 1 + rng() % 120;
+    for (size_t i = 0; i < count; ++i) {
+      const double ppq = static_cast<double>(rng() % 6) * 0.25 + (rng() % 4 == 0 ? 0.0001 : 0.0);
+      const auto group = static_cast<uint8_t>(rng() % 2);
+      const auto note = static_cast<uint8_t>(60 + rng() % 3);
+      switch (rng() % 5) {
+        case 0:
+        case 1:
+          events.push_back(ev(ppq, sonare::midi::make_midi2_note_on(group, 0, note, 0x8000u)));
+          break;
+        case 2:
+        case 3:
+          events.push_back(ev(ppq, sonare::midi::make_midi2_note_off(group, 0, note, 0)));
+          break;
+        default:
+          events.push_back(ev(ppq, sonare::midi::make_midi1_control_change(group, 0, 7, 90)));
+          break;
+      }
+    }
+    for (uint16_t ticks_per_quarter : {uint16_t{0}, uint16_t{480}, uint16_t{24}}) {
+      CAPTURE(trial, ticks_per_quarter);
+      uint32_t expected_skipped = 0;
+      const auto expected =
+          direct_zero_length_removal(events, ticks_per_quarter, &expected_skipped);
+      MidiClip clip;
+      clip.set_events(events);
+      uint32_t skipped = 0;
+      sonare::midi::drop_zero_length_notes(&clip, &skipped, ticks_per_quarter);
+      CHECK(skipped == expected_skipped);
+      CHECK(clip.events() == expected);
+    }
+  }
+}
+
+TEST_CASE("Zero-length note removal stays linear in a stack of note-ons on one key",
+          "[midi][smf2]") {
+  // Every note-off closes the oldest of a deep stack, the shape that made removal quadratic.
+  const size_t depth = 200000;
+  std::vector<MidiClipEvent> events;
+  events.reserve(2 * depth + 2);
+  for (size_t i = 0; i < depth; ++i) {
+    events.push_back(ev(0.0, sonare::midi::make_midi1_note_on(0, 0, 60, 100)));
+  }
+  for (size_t i = 0; i < depth; ++i) {
+    events.push_back(ev(1.0, sonare::midi::make_midi1_note_off(0, 0, 60, 0)));
+  }
+  // Once the stack has drained, a note opened and closed on one tick is still zero-length.
+  events.push_back(ev(2.0, sonare::midi::make_midi1_note_on(0, 0, 60, 100)));
+  events.push_back(ev(2.0, sonare::midi::make_midi1_note_off(0, 0, 60, 0)));
+  MidiClip clip;
+  clip.set_events(events);
+  uint32_t skipped = 0;
+  const auto start = std::chrono::steady_clock::now();
+  sonare::midi::drop_zero_length_notes(&clip, &skipped, 480);
+  const double seconds =
+      std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  CHECK(seconds < 5.0);
+  CHECK(skipped == 2);
+  CHECK(clip.events().size() == 2 * depth);
 }
 
 TEST_CASE("MIDI Clip File export then import keeps a meter map that starts after zero", "[midi]") {

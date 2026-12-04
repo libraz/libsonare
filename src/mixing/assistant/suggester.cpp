@@ -515,7 +515,6 @@ const std::vector<std::string>& mix_assistant_result_schema_paths() {
       "scene.strips[].polarityInvertRight",
       "scene.strips[].panLaw",
       "scene.strips[].channelDelaySamples",
-      "scene.strips[].sourceLayout",
       "scene.strips[].surroundPan",
       "scene.strips[].surroundPan.azimuth",
       "scene.strips[].surroundPan.divergence",

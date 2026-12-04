@@ -412,15 +412,13 @@ TEST_CASE("Scene-loaded mixer exposes strip meter and goniometer snapshots", "[m
   sonare_mixer_destroy(mixer);
 }
 
-TEST_CASE("Scene channel layout round-trips and defaults to stereo", "[mixing][routing]") {
+TEST_CASE("Scene bus layout round-trips and a strip source is stereo only", "[mixing][routing]") {
+  using Catch::Matchers::ContainsSubstring;
   using sonare::ChannelLayout;
 
-  // A surround master plus a 5.1-source strip serialize their layout fields and
-  // parse back to the same enum values.
   sonare::mixing::api::Scene scene;
   sonare::mixing::api::Strip src;
   src.id = "src";
-  src.source_layout = ChannelLayout::FivePointOne;
   scene.strips.push_back(src);
   sonare::mixing::api::Bus master("master", "master");
   master.layout = ChannelLayout::SevenPointOne;
@@ -428,14 +426,25 @@ TEST_CASE("Scene channel layout round-trips and defaults to stereo", "[mixing][r
   scene.connections.push_back({"src", "master"});
 
   const std::string json = sonare::mixing::api::scene_to_json(scene);
-  REQUIRE(json.find("\"sourceLayout\":\"5.1\"") != std::string::npos);
+  REQUIRE(json.find("sourceLayout") == std::string::npos);
   REQUIRE(json.find("\"layout\":\"7.1\"") != std::string::npos);
 
   const auto restored = sonare::mixing::api::scene_from_json(json);
   REQUIRE(restored.strips.size() == 1);
-  REQUIRE(restored.strips[0].source_layout == ChannelLayout::FivePointOne);
+  REQUIRE(restored.strips[0].source_layout == ChannelLayout::Stereo);
   REQUIRE(restored.buses.size() == 1);
   REQUIRE(restored.buses[0].layout == ChannelLayout::SevenPointOne);
+
+  const auto stereo = sonare::mixing::api::scene_from_json(
+      R"({"version":2,"strips":[{"id":"a","sourceLayout":"stereo"}]})");
+  REQUIRE(stereo.strips[0].source_layout == ChannelLayout::Stereo);
+  for (const char* layout : {"mono", "5.1", "7.1"}) {
+    CAPTURE(layout);
+    const std::string document =
+        std::string(R"({"version":2,"strips":[{"id":"a","sourceLayout":")") + layout + "\"}]}";
+    REQUIRE_THROWS_WITH(sonare::mixing::api::scene_from_json(document),
+                        ContainsSubstring("strips[0].sourceLayout must not be mono or 5.1 or 7.1"));
+  }
 }
 
 TEST_CASE("scene_from_json reads a bus role only from the closed role set", "[mixing][routing]") {
@@ -459,6 +468,33 @@ TEST_CASE("scene_from_json reads a bus role only from the closed role set", "[mi
         std::string(R"({"version":2,"buses":[{"id":"b","role":")") + role + R"("}]})");
     REQUIRE(scene.buses.size() == 1);
     CHECK(scene.buses[0].role == role);
+  }
+}
+
+TEST_CASE("scene_from_json refuses a string with an embedded NUL", "[mixing][routing]") {
+  using Catch::Matchers::ContainsSubstring;
+  namespace api = sonare::mixing::api;
+  const struct {
+    const char* json;
+    const char* path;
+  } cases[] = {
+      {R"({"version":2,"strips":[{"id":"a\u0000b"}]})", "strips[0].id"},
+      {R"({"version":2,"buses":[{"id":"b","role":"aux\u0000"}]})", "buses[0].role"},
+      {R"({"version":2,"strips":[{"id":"a","sends":[{"id":"s","destinationBusId":"b\u0000"}]}]})",
+       "strips[0].sends[0].destinationBusId"},
+      {R"({"version":2,"vcaGroups":[{"id":"g","members":["a\u0000"]}]})",
+       "vcaGroups[0].members[0]"},
+  };
+  for (const auto& c : cases) {
+    INFO(c.path);
+    try {
+      (void)api::scene_from_json(c.json);
+      FAIL("a string with an embedded NUL was accepted");
+    } catch (const sonare::SonareException& e) {
+      CHECK(e.code() == sonare::ErrorCode::InvalidFormat);
+      CHECK_THAT(e.what(),
+                 ContainsSubstring(std::string(c.path) + " must not contain an embedded NUL"));
+    }
   }
 }
 
@@ -1351,7 +1387,6 @@ TEST_CASE("Scene writer output loads without an unknown key", "[mixing][routing]
       "width": 0.8, "muted": true, "soloed": true, "soloSafe": true, "panMode": "stereoPan",
       "dualPanLeft": -0.5, "dualPanRight": 0.5, "polarityInvertLeft": true,
       "polarityInvertRight": true, "panLaw": "const4.5Db", "channelDelaySamples": 3,
-      "sourceLayout": "5.1",
       "surroundPan": {"azimuth": 30, "divergence": 0.2, "lfe": 0.1},
       "metering": {"enabled": false, "lufs": false, "truePeak": false,
                    "truePeakOversample": 8},
@@ -1694,6 +1729,26 @@ TEST_CASE("Scene with a former processor id or amp preset is refused naming the 
     CHECK_THAT(std::string(sonare_last_error_message()), ContainsSubstring(c.current));
     sonare_mixer_destroy(mixer);
   }
+}
+
+TEST_CASE("A scene routing loop is refused under the caller's root path",
+          "[mixing][routing][routing_cycle]") {
+  namespace api = sonare::mixing::api;
+  const api::Scene looped = api::scene_from_json(
+      R"({"version":2,"buses":[{"id":"master","role":"master"},{"id":"x","role":"submix"},)"
+      R"({"id":"y","role":"submix"}],"connections":[{"source":"x","destination":"y"},)"
+      R"({"source":"y","destination":"x"}]})");
+  try {
+    api::refuse_scene_routing_cycle(looped, "scene");
+    FAIL("a routing loop was accepted");
+  } catch (const sonare::SonareParameterRefusal& error) {
+    CHECK(error.code() == sonare::ErrorCode::InvalidFormat);
+    CHECK(std::string(error.what()) == "scene.connections[1] must not close a routing cycle");
+  }
+  const api::Scene open = api::scene_from_json(
+      R"({"version":2,"buses":[{"id":"master","role":"master"},{"id":"x","role":"submix"}],)"
+      R"("connections":[{"source":"x","destination":"master"}]})");
+  CHECK_NOTHROW(api::refuse_scene_routing_cycle(open));
 }
 
 #endif  // SONARE_WITH_MIXING && SONARE_WITH_GRAPH

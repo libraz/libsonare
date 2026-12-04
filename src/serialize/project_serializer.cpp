@@ -1091,8 +1091,8 @@ DeserializeResult detail::project_from_json_with_refusal(
           const Value& ev = object_element(element, event_path);
           arrangement::MidiClipEvent e;
           e.ppq = num_or(ev, event_path, "ppq", 0.0);
-          e.word0 = midi_word_or_warn(ev, event_path, "word0", clip_id, &decode_diagnostics);
-          e.word1 = midi_word_or_warn(ev, event_path, "word1", clip_id, &decode_diagnostics);
+          e.word0 = midi_word_or(ev, event_path, "word0");
+          e.word1 = midi_word_or(ev, event_path, "word1");
           e.sysex_handle = uint_or(ev, event_path, "sysexHandle", 0);
           events.push_back(e);
         }

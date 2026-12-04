@@ -310,7 +310,7 @@ size_t find_note(const VocalEditState& state, VocalNoteId id) {
   for (size_t i = 0; i < state.notes.size(); ++i) {
     if (state.notes[i].id == id) return i;
   }
-  throw VocalEditException(VocalReason::kInvalidState, "note ID was not found", "note_id");
+  invalid("note_id", "note ID was not found");
 }
 
 void sort_transitions(VocalEditState& state) {

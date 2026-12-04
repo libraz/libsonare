@@ -1460,4 +1460,78 @@ TEST_CASE("C-API scene topology refusals name the document path", "[mixing][capi
           "strips[1].inserts[1].sidechainKey must be the id of a strip or a bus in this scene");
 }
 
+TEST_CASE("C-API scene refuses a routing cycle by the path that closes it",
+          "[mixing][capi][refusal][routing_cycle]") {
+  using sonare::mixing::api::Scene;
+  const auto base = [] {
+    Scene scene;
+    sonare::mixing::api::Strip a;
+    a.id = "a";
+    sonare::mixing::api::Strip b;
+    b.id = "b";
+    scene.strips.push_back(a);
+    scene.strips.push_back(b);
+    scene.buses.push_back({"master", "master"});
+    scene.buses.push_back({"sub", "submix"});
+    scene.buses.push_back({"sub2", "submix"});
+    return scene;
+  };
+  const auto keyed = [](const std::string& key) {
+    sonare::mixing::api::Insert insert;
+    insert.slot = sonare::mixing::api::InsertSlot::PreFader;
+    insert.processor_name = "dynamics.compressor";
+    insert.params_json = "{}";
+    insert.sidechain_key = key;
+    return insert;
+  };
+  const auto refused = [](const Scene& scene, const char* text) {
+    const std::string json = sonare::mixing::api::scene_to_json(scene);
+    REQUIRE(sonare_mixer_from_scene_json(json.c_str(), 48000, 64) == nullptr);
+    CHECK(sonare_last_error_code() == SONARE_ERROR_INVALID_FORMAT);
+    CHECK(std::string(sonare_last_error_message()) == text);
+  };
+
+  Scene scene = base();
+  scene.connections.push_back({"sub", "sub2"});
+  scene.connections.push_back({"sub2", "sub"});
+  refused(scene, "connections[1] must not close a routing cycle");
+
+  scene = base();
+  scene.connections.push_back({"a", "b"});
+  scene.connections.push_back({"b", "a"});
+  refused(scene, "connections[1] must not close a routing cycle");
+
+  scene = base();
+  scene.connections.push_back({"sub", "a"});
+  scene.strips[0].sends.push_back({"s", "sub", -6.0f});
+  refused(scene, "strips[0].sends[0].destinationBusId must not close a routing cycle");
+
+  scene = base();
+  scene.strips[0].inserts.push_back(keyed("a"));
+  refused(scene, "strips[0].inserts[0].sidechainKey must not close a routing cycle");
+
+  // Strip a reaches the master by its default route, so a key from the master closes a loop.
+  scene = base();
+  scene.strips[0].inserts.push_back(keyed("master"));
+  refused(scene, "strips[0].inserts[0].sidechainKey must not close a routing cycle");
+
+  scene = base();
+  scene.connections.push_back({"sub", "master"});
+  scene.connections.push_back({"a", "sub"});
+  scene.buses[1].inserts.push_back(keyed("a"));
+  scene.buses[1].inserts.push_back(keyed("master"));
+  refused(scene, "buses[1].inserts[1].sidechainKey must not close a routing cycle");
+
+  // A key from a sibling and a key from an upstream strip close nothing.
+  scene = base();
+  scene.connections.push_back({"a", "sub"});
+  scene.connections.push_back({"sub", "master"});
+  scene.strips[0].inserts.push_back(keyed("b"));
+  scene.buses[1].inserts.push_back(keyed("a"));
+  const std::string json = sonare::mixing::api::scene_to_json(scene);
+  SonareMixer* mixer = sonare_mixer_from_scene_json(json.c_str(), 48000, 64);
+  REQUIRE(mixer != nullptr);
+  sonare_mixer_destroy(mixer);
+}
+
 #endif  // SONARE_WITH_MIXING && SONARE_WITH_GRAPH

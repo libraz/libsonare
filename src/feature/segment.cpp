@@ -168,19 +168,22 @@ std::vector<float> cross_similarity(const float* X, int X_rows, int X_cols, cons
   if (mode != "connectivity" && mode != "affinity") {
     throw SonareException(ErrorCode::InvalidParameter, "mode must be 'connectivity' or 'affinity'");
   }
+  if (metric != "cosine" && metric != "euclidean") {
+    util::check::refuse("metric", "must be one of cosine, euclidean");
+  }
   if (X_cols <= 0 || Y_cols <= 0) return {};
-  // The output is indexed with the int expression `i * Y_cols + j`; reject a size
-  // whose element count would overflow int (UB) before iterating.
+  // Every matrix here is refused past the offline sample cap before allocation, which also
+  // keeps the int index `i * Y_cols + j` in range.
   const std::size_t n_cells = util::check::element_count(
       static_cast<std::uint64_t>(X_cols), static_cast<std::uint64_t>(Y_cols),
-      std::numeric_limits<int>::max(), "x_cols", "the similarity matrix");
+      resource::kMaxOfflineAudioSamples, "x_cols", "the similarity matrix");
   util::check::integer_at_least(X_rows, 0, "x_rows");
   const std::size_t x_count = util::check::element_count(
       static_cast<std::uint64_t>(X_rows), static_cast<std::uint64_t>(X_cols),
-      std::numeric_limits<int>::max(), "x_cols", "the feature matrix");
+      resource::kMaxOfflineAudioSamples, "x_cols", "the feature matrix");
   const std::size_t y_count = util::check::element_count(
       static_cast<std::uint64_t>(Y_rows), static_cast<std::uint64_t>(Y_cols),
-      std::numeric_limits<int>::max(), "y_cols", "the feature matrix");
+      resource::kMaxOfflineAudioSamples, "y_cols", "the feature matrix");
   require_finite_features(X, x_count, "x");
   if (Y != X || y_count > x_count) require_finite_features(Y, y_count, "y");
 
@@ -237,17 +240,20 @@ std::vector<float> recurrence_matrix(const float* data, int rows, int cols, int 
   if (mode != "connectivity" && mode != "affinity") {
     throw SonareException(ErrorCode::InvalidParameter, "mode must be 'connectivity' or 'affinity'");
   }
+  if (metric != "cosine" && metric != "euclidean") {
+    util::check::refuse("metric", "must be one of cosine, euclidean");
+  }
   util::check::non_null(data, "data");
   if (cols <= 0) return {};
-  // The output is indexed with the int expression `i * cols + j`; reject a size
-  // whose element count would overflow int (UB) before iterating.
-  const std::size_t n_cells =
-      util::check::element_count(static_cast<std::uint64_t>(cols), static_cast<std::uint64_t>(cols),
-                                 std::numeric_limits<int>::max(), "cols", "the recurrence matrix");
+  // Every matrix here is refused past the offline sample cap before allocation, which also
+  // keeps the int index `i * cols + j` in range.
+  const std::size_t n_cells = util::check::element_count(
+      static_cast<std::uint64_t>(cols), static_cast<std::uint64_t>(cols),
+      resource::kMaxOfflineAudioSamples, "cols", "the recurrence matrix");
   util::check::integer_within(rows, kSegmentFeatureRowsDomain, "rows");
   const std::size_t feature_count =
       util::check::element_count(static_cast<std::uint64_t>(rows), static_cast<std::uint64_t>(cols),
-                                 std::numeric_limits<int>::max(), "cols", "the feature matrix");
+                                 resource::kMaxOfflineAudioSamples, "cols", "the feature matrix");
   require_finite_features(data, feature_count, "data");
   if (width < 1) width = 1;
 
@@ -307,12 +313,12 @@ std::vector<float> recurrence_matrix(const float* data, int rows, int cols, int 
 
 std::vector<float> recurrence_to_lag(const float* rec, int n, bool pad) {
   if (rec == nullptr || n <= 0) return {};
-  // The output is indexed with the int expression `lag * n + i`; reject a size whose element
-  // count would overflow int (UB) before iterating, with the padded lag count taken in 64 bits.
+  // Refused past the offline sample cap before allocation, which also keeps the int index
+  // `lag * n + i` in range; the padded lag count is taken in 64 bits.
   const std::uint64_t lag_count = static_cast<std::uint64_t>(n) * (pad ? 2u : 1u);
   const std::size_t n_cells =
       util::check::element_count(static_cast<std::uint64_t>(n), lag_count,
-                                 std::numeric_limits<int>::max(), "n", "the lag matrix");
+                                 resource::kMaxOfflineAudioSamples, "n", "the lag matrix");
   const int n_lags = static_cast<int>(lag_count);
   // Column i is column i of the (zero-padded) recurrence rolled up by i rows.
   std::vector<float> out(n_cells, 0.0f);
@@ -433,7 +439,7 @@ std::vector<int> subsegment(const float* data, int rows, int cols,
   if (data == nullptr || rows <= 0 || cols <= 0 || n_segments <= 0) return boundaries;
   const std::size_t feature_count =
       util::check::element_count(static_cast<std::uint64_t>(rows), static_cast<std::uint64_t>(cols),
-                                 std::numeric_limits<int>::max(), "cols", "the feature matrix");
+                                 resource::kMaxOfflineAudioSamples, "cols", "the feature matrix");
   require_finite_features(data, feature_count, "data");
 
   // Normalize the parent boundaries: clamp into [0, cols], add the 0 and cols
@@ -499,7 +505,7 @@ std::vector<int> agglomerative(const float* data, int rows, int cols, int k,
   util::check::integer_within(rows, kSegmentFeatureRowsDomain, "rows");
   const std::size_t feature_count =
       util::check::element_count(static_cast<std::uint64_t>(rows), static_cast<std::uint64_t>(cols),
-                                 std::numeric_limits<int>::max(), "cols", "the feature matrix");
+                                 resource::kMaxOfflineAudioSamples, "cols", "the feature matrix");
   require_finite_features(data, feature_count, "data");
   if (k >= cols) {
     std::vector<int> labels(cols);
@@ -606,6 +612,14 @@ std::vector<int> agglomerative(const float* data, int rows, int cols, int k,
 std::vector<float> path_enhance(const float* rec, int n, int win, int max_ratio, int min_ratio,
                                 int n_filters) {
   if (rec == nullptr || n <= 0 || win <= 0) return {};
+  // A tap n or more from the window centre never lands inside the n x n matrix.
+  if (static_cast<int64_t>(win) > 2 * static_cast<int64_t>(n) - 1) {
+    util::check::refuse_relation({"win", "n"}, "{0} must be at most 2 * {1} - 1");
+  }
+  const std::size_t n_cells =
+      util::check::element_count(static_cast<std::uint64_t>(n), static_cast<std::uint64_t>(n),
+                                 resource::kMaxOfflineAudioSamples, "n", "the recurrence matrix");
+  util::check::integer_within(n_filters, kPathEnhanceFilterCountDomain, "n_filters");
   const int half = win / 2;
 
   // 1D smoothing window applied along each diagonal direction. librosa's
@@ -622,7 +636,7 @@ std::vector<float> path_enhance(const float* rec, int n, int win, int max_ratio,
 
   // Tempo ratios (diagonal slopes), geometrically spaced in [min_ratio, max_ratio].
   // librosa defaults min_ratio to 1/max_ratio when unset (min_ratio <= 0 here).
-  const int n_f = std::max(1, n_filters);
+  const int n_f = n_filters;
   std::vector<float> ratios;
   ratios.reserve(n_f);
   if (n_f == 1) {
@@ -646,7 +660,7 @@ std::vector<float> path_enhance(const float* rec, int n, int win, int max_ratio,
   // elementwise maximum across all filtered versions (multi-angle enhancement).
   // The reduction direction follows the longer axis so r == 1 reduces exactly to
   // the original main-diagonal smoothing.
-  std::vector<float> out(static_cast<size_t>(n) * n, 0.0f);
+  std::vector<float> out(n_cells, 0.0f);
   for (size_t f = 0; f < ratios.size(); ++f) {
     const float r = ratios[f];
     for (int i = 0; i < n; ++i) {
@@ -670,7 +684,8 @@ std::vector<float> path_enhance(const float* rec, int n, int win, int max_ratio,
           }
         }
         const size_t idx = static_cast<size_t>(i) * n + j;
-        out[idx] = (f == 0) ? acc : std::max(out[idx], acc);
+        // std::max returns its first argument for a NaN, so a NaN from any filter survives.
+        out[idx] = (f == 0 || std::isnan(acc)) ? acc : std::max(out[idx], acc);
       }
     }
   }

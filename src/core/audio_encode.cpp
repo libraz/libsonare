@@ -81,6 +81,14 @@ std::vector<uint8_t> encode_audio(const float* samples, std::size_t frames, int 
                                   : format == "ogg"  ? 0.5f
                                   : format == "opus" ? 0.3f
                                                      : 0.4f;
+    if (flac) {
+      // FLAC stores the same codes as a WAV at this bit depth, dither included.
+      const std::vector<float> quantized =
+          detail::quantize_planar_to_pcm_grid(samples, frames, num_channels, bit_depth);
+      return encode_audio_ffmpeg(quantized.data(), frames, num_channels, sample_rate, format,
+                                 bit_depth, options.quality.value_or(default_quality),
+                                 options.tags);
+    }
     return encode_audio_ffmpeg(samples, frames, num_channels, sample_rate, format, bit_depth,
                                options.quality.value_or(default_quality), options.tags);
   }

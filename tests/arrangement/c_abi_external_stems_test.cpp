@@ -156,6 +156,8 @@ TEST_CASE("C ABI external stem import rejects source-id collisions without mutat
   const size_t undo_depth_before = project->history.undo_depth();
   REQUIRE(sonare_project_import_external_stems(project, &request, &result) ==
           SONARE_ERROR_INVALID_STATE);
+  CHECK(std::string(sonare_last_error_message()) ==
+        "the project audio store already holds source 1 that the stem import would assign");
   REQUIRE(result.count == 0);
   REQUIRE(result.track_ids == nullptr);
   REQUIRE(result.clip_ids == nullptr);

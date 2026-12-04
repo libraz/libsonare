@@ -5,6 +5,9 @@
 #include "c_api/midi_input_domains.h"
 #include "c_api/ppq_domains.h"
 #include "c_api/project_internal.h"
+#if defined(SONARE_WITH_ARRANGEMENT)
+#include "arrangement/midi_event_rules.h"
+#endif
 #include "midi/control_value.h"
 #include "util/parameter_checks.h"
 
@@ -27,30 +30,31 @@ SonareError refuse_unknown_midi_clip() {
                 "must describe a chain the clip's events pass through without overflowing");
 }
 
-// Refuses an event whose position, UMP type, or SysEx view cannot be represented by the POD.
+// Refuses an event whose position, UMP type, or SysEx view cannot be represented by the POD;
+// true for an accepted SysEx (Data64) event.
 bool check_midi_event_pod(const SonareMidiEventPod& event, const std::string& ppq_subject,
                           const std::string& sysex_subject, const std::string& word0_subject,
                           const std::string& word1_subject) {
-  check::within(event.ppq, sonare_c_detail::kPublicPpqDomain, ppq_subject.c_str());
-  const uint8_t mt = static_cast<uint8_t>((event.word0 >> 28u) & 0x0Fu);
-  if (mt == static_cast<uint8_t>(sonare::midi::UmpMessageType::kMidi1ChannelVoice) ||
-      mt == static_cast<uint8_t>(sonare::midi::UmpMessageType::kMidi2ChannelVoice)) {
-    if (event.sysex != nullptr || event.sysex_size != 0) {
+  using arr::MidiEventFault;
+  switch (arr::midi_event_fault(event.ppq, event.word0, event.word1,
+                                event.sysex != nullptr || event.sysex_size != 0,
+                                event.sysex != nullptr && event.sysex_size != 0)) {
+    case MidiEventFault::kNone:
+      return static_cast<sonare::midi::UmpMessageType>((event.word0 >> 28u) & 0x0Fu) ==
+             sonare::midi::UmpMessageType::kData64;
+    case MidiEventFault::kPosition:
+      check::refuse_outside(sonare_c_detail::kPublicPpqDomain, ppq_subject.c_str());
+    case MidiEventFault::kSysexOnChannelVoice:
       check::refuse(sysex_subject.c_str(), "must be NULL and empty for a channel-voice event");
-    }
-    return false;
-  }
-  if (mt == static_cast<uint8_t>(sonare::midi::UmpMessageType::kData64)) {
-    if (event.sysex == nullptr || event.sysex_size == 0) {
+    case MidiEventFault::kMissingSysex:
+    case MidiEventFault::kEmptySysex:
       check::refuse(sysex_subject.c_str(), "must point to non-empty SysEx data");
-    }
-    if ((event.word0 & 0x00FF0000u) != 0u) {
+    case MidiEventFault::kSysexWord0Bits:
       check::refuse(word0_subject.c_str(), "must have zero bits 16 through 23 for a SysEx event");
-    }
-    if (event.word1 != 0u) {
+    case MidiEventFault::kSysexWord1:
       check::refuse(word1_subject.c_str(), "must be 0 for a SysEx event");
-    }
-    return true;
+    case MidiEventFault::kUnsupportedType:
+      break;
   }
   check::refuse(word0_subject.c_str(), "must be a MIDI 1.0 or MIDI 2.0 channel voice message");
 }
@@ -58,8 +62,7 @@ bool check_midi_event_pod(const SonareMidiEventPod& event, const std::string& pp
 SonareError refuse_malformed_stored_midi_event(uint32_t clip_id, size_t index, const char* reason) {
   const std::string message =
       "MIDI clip " + std::to_string(clip_id) + " event " + std::to_string(index) + " " + reason;
-  sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_STATE, message.c_str());
-  return SONARE_ERROR_INVALID_STATE;
+  return refuse_with(SONARE_ERROR_INVALID_STATE, message.c_str());
 }
 
 void check_u7(uint8_t value, const char* subject) {
@@ -154,7 +157,10 @@ SonareError sonare_project_set_midi_events(SonareProject* project, uint32_t clip
   }
   auto command = std::make_unique<arr::ReplaceMidiClipEvents>(clip_id, std::move(list),
                                                               std::move(sysex_payloads));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "the MIDI event replacement edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -192,32 +198,13 @@ SonareError sonare_project_midi_events(const SonareProject* project, uint32_t cl
   order.reserve(events.size());
   for (size_t i = 0; i < events.size(); ++i) {
     const arr::MidiClipEvent& event = events[i];
-    if (!sonare::transport::valid_public_ppq(event.ppq)) {
-      return refuse_malformed_stored_midi_event(clip_id, i, "has an invalid PPQ position");
-    }
-    const uint8_t mt = static_cast<uint8_t>((event.word0 >> 28u) & 0x0Fu);
-    if (mt == static_cast<uint8_t>(sonare::midi::UmpMessageType::kMidi1ChannelVoice) ||
-        mt == static_cast<uint8_t>(sonare::midi::UmpMessageType::kMidi2ChannelVoice)) {
-      if (event.sysex_handle != 0) {
-        return refuse_malformed_stored_midi_event(clip_id, i,
-                                                  "has a SysEx handle on a channel-voice UMP");
-      }
-    } else if (mt == static_cast<uint8_t>(sonare::midi::UmpMessageType::kData64)) {
-      if (event.sysex_handle == 0) {
-        return refuse_malformed_stored_midi_event(clip_id, i, "has no stored SysEx payload handle");
-      }
-      const auto payload = midi.sysex_payloads.find(event.sysex_handle);
-      if (payload == midi.sysex_payloads.end() || payload->second.empty()) {
-        return refuse_malformed_stored_midi_event(clip_id, i,
-                                                  "has no non-empty stored SysEx payload");
-      }
-      if ((event.word0 & 0x00FF0000u) != 0u || event.word1 != 0u) {
-        return refuse_malformed_stored_midi_event(clip_id, i,
-                                                  "has an unrepresentable stored SysEx UMP");
-      }
-    } else {
-      return refuse_malformed_stored_midi_event(clip_id, i,
-                                                "has an unrepresentable stored UMP message type");
+    const auto payload = midi.sysex_payloads.find(event.sysex_handle);
+    const bool sysex_resolves =
+        event.sysex_handle != 0 && payload != midi.sysex_payloads.end() && !payload->second.empty();
+    const arr::MidiEventFault fault = arr::midi_event_fault(
+        event.ppq, event.word0, event.word1, event.sysex_handle != 0, sysex_resolves);
+    if (fault != arr::MidiEventFault::kNone) {
+      return refuse_malformed_stored_midi_event(clip_id, i, arr::stored_midi_event_reason(fault));
     }
     order.push_back(i);
   }
@@ -1215,9 +1202,7 @@ SonareError sonare_midi_cc_learn(const SonareMidiEventPod* events, size_t count,
       return SONARE_OK;
     }
   }
-  sonare_c_detail::set_last_error_static(SONARE_ERROR_INVALID_STATE,
-                                         "no MIDI CC binding could be learned from events");
-  return SONARE_ERROR_INVALID_STATE;
+  return refuse_with(SONARE_ERROR_INVALID_STATE, "no MIDI CC binding could be learned from events");
   SONARE_C_CATCH
 #else
   return sonare_c_detail::refuse_not_compiled_in(sonare_c_detail::Feature::kArrangement, events,
@@ -1248,18 +1233,15 @@ SonareError sonare_midi_cc_to_breakpoint(const SonareMidiCcBinding* bindings, si
   SONARE_C_TRY
   if (((event->word0 >> 28u) & 0x0Fu) ==
       static_cast<uint8_t>(sonare::midi::UmpMessageType::kData64)) {
-    sonare_c_detail::set_last_error_static(SONARE_ERROR_NOT_SUPPORTED,
-                                           "MIDI CC conversion does not support SysEx events");
-    return SONARE_ERROR_NOT_SUPPORTED;
+    return refuse_with(SONARE_ERROR_NOT_SUPPORTED,
+                       "MIDI CC conversion does not support SysEx events");
   }
   sonare::midi::CcMap map;
   populate_cc_map(bindings, binding_count, &map);
   std::vector<sonare::automation::Breakpoint> points;
   if (!map.cc_to_breakpoint(ump_from_pod(*event), event->ppq, &points) || points.empty()) {
-    sonare_c_detail::set_last_error_static(
-        SONARE_ERROR_INVALID_STATE,
-        "no automation breakpoint could be built from event and bindings");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE,
+                       "no automation breakpoint could be built from event and bindings");
   }
   out_point->ppq = points[0].ppq;
   out_point->value = points[0].value;
@@ -1295,9 +1277,7 @@ SonareError sonare_midi_param_to_cc(const SonareMidiCcBinding* bindings, size_t 
   populate_cc_map(bindings, binding_count, &map);
   sonare::midi::Ump ump{};
   if (!map.param_to_cc(param_id, unit_value, group, &ump)) {
-    sonare_c_detail::set_last_error_static(SONARE_ERROR_INVALID_STATE,
-                                           "param_id has no MIDI CC binding");
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "param_id has no MIDI CC binding");
   }
   *out_event = pod_from_ump(ppq, ump);
   return SONARE_OK;
@@ -1366,8 +1346,7 @@ SonareError sonare_project_import_smf(SonareProject* project, const uint8_t* byt
   if (len > import_limits.max_file_bytes) {
     const std::string message = "bytes exceeds the MIDI import file limit of " +
                                 std::to_string(import_limits.max_file_bytes) + " bytes";
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_FORMAT, message.c_str());
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_with(SONARE_ERROR_INVALID_FORMAT, message.c_str());
   }
   sonare::midi::SmfImportResult result = sonare::midi::import_smf(bytes, len, import_limits);
   // A track that ends after a valid prefix (for example, without its optional
@@ -1375,8 +1354,7 @@ SonareError sonare_project_import_smf(SonareProject* project, const uint8_t* byt
   // status available to direct C++ callers, while installing that recovered
   // prefix for every public project binding.
   if (!result.recoverable()) {
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_FORMAT, result.diagnostic.c_str());
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_with(SONARE_ERROR_INVALID_FORMAT, result.diagnostic.c_str());
   }
 
   // The per-event PPQ already comes from the importer in quarter-note units, so
@@ -1416,13 +1394,11 @@ SonareError sonare_project_import_clip_file(SonareProject* project, const uint8_
   if (len > import_limits.max_file_bytes) {
     const std::string message = "bytes exceeds the MIDI import file limit of " +
                                 std::to_string(import_limits.max_file_bytes) + " bytes";
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_FORMAT, message.c_str());
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_with(SONARE_ERROR_INVALID_FORMAT, message.c_str());
   }
   sonare::midi::Smf2ImportResult result = sonare::midi::import_clip_file(bytes, len, import_limits);
   if (!result.ok()) {
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_FORMAT, result.diagnostic.c_str());
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_with(SONARE_ERROR_INVALID_FORMAT, result.diagnostic.c_str());
   }
 
   // MIDI Clip Files carry no SMF "Marker" equivalent.
@@ -1493,8 +1469,7 @@ SonareError sonare_project_export_clip_file(const SonareProject* project, uint8_
   sonare::midi::Smf2ExportResult result =
       sonare::midi::export_clip_file(merged, tempo, sigs, options);
   if (!result.ok()) {
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_STATE, result.diagnostic.c_str());
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, result.diagnostic.c_str());
   }
 
   std::unique_ptr<uint8_t[]> staged_bytes(new uint8_t[result.bytes.size()]);
@@ -1568,8 +1543,7 @@ SonareError sonare_project_export_smf(const SonareProject* project, uint8_t** ou
   sonare::midi::SmfExportResult result =
       sonare::midi::export_smf(clips, tempo, sigs, names, options);
   if (!result.ok()) {
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_STATE, result.diagnostic.c_str());
-    return SONARE_ERROR_INVALID_STATE;
+    return refuse_with(SONARE_ERROR_INVALID_STATE, result.diagnostic.c_str());
   }
 
   std::unique_ptr<uint8_t[]> staged_bytes(new uint8_t[result.bytes.size()]);
@@ -1627,7 +1601,9 @@ SonareError sonare_project_set_program(SonareProject* project, uint32_t clip_id,
       0.0, sonare::midi::make_midi1_program_change(group, channel, static_cast<uint8_t>(program))));
 
   auto command = std::make_unique<arr::ReplaceMidiClipEvents>(clip_id, std::move(next));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the program change edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -1699,7 +1675,9 @@ SonareError sonare_project_bake_midi_fx(SonareProject* project, uint32_t clip_id
     refuse_unrenderable_midi_fx();
   }
   auto command = std::make_unique<arr::ReplaceMidiClipEvents>(clip_id, std::move(transformed));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the baked MIDI FX edit was not applied");
+  }
   // Written only after the edit commits, so a caller never sees a map for a
   // bake that did not happen.
   if (out_count) *out_count = source_index.size();

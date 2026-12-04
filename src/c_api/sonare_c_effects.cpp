@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -48,6 +49,8 @@ const std::array<CName, 4> kHpssNames{{{"n_fft", "options.n_fft"},
                                        {"kernel_size_percussive", "kernel_percussive"}}};
 const std::array<CName, 3> kTimeStretchNames{
     {{"rate", "speed_ratio"}, {"n_fft", "options.n_fft"}, {"hop_length", "options.hop_length"}}};
+
+const std::array<CName, 1> kPhaseVocoderNames{{{"rate", "speed_ratio"}}};
 
 constexpr std::array<CName, 7> kDecomposeStemsNames{{
     {"n_components", "config.n_components"},
@@ -896,7 +899,7 @@ SonareError sonare_phase_vocoder(const float* samples, size_t length, int sample
     return err;
   }
   if (const SonareError err = run_validation([&] {
-        validate_stretch_rate(speed_ratio);
+        with_c_names(kPhaseVocoderNames, [&] { validate_stretch_rate(speed_ratio); });
         sonare::util::check::even_within(n_fft, kColaNFftDomain, "n_fft");
         check_stft_hop(hop_length, "hop_length");
       });
@@ -918,9 +921,16 @@ SonareError sonare_phase_vocoder(const float* samples, size_t length, int sample
         pv_config.hop_length = hop;
         Spectrogram stretched = phase_vocoder(spec, speed_ratio, pv_config);
 
-        int expected_length =
-            static_cast<int>(std::ceil(static_cast<float>(audio.size()) / speed_ratio));
-        Audio result = stretched.to_audio(expected_length);
+        // The length contract time_stretch uses, so the two entries agree on every input.
+        constexpr std::size_t kMaxOutputSamples =
+            std::min<std::size_t>(kMaxAudioBufferSize, static_cast<std::size_t>(INT_MAX));
+        std::size_t expected_length = 0;
+        if (!numeric::checked_projected_count(audio.size(), speed_ratio, kMaxOutputSamples,
+                                              &expected_length)) {
+          sonare::util::check::refuse("speed_ratio",
+                                      "must keep the output inside the offline buffer limit");
+        }
+        Audio result = stretched.to_audio(static_cast<int>(expected_length));
 
         return copy_audio_result(result, out, out_length);
       });

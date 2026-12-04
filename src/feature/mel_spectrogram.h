@@ -165,6 +165,9 @@ class MelSpectrogram {
   /// @param n_features Number of features per frame
   /// @param width Window width for delta computation
   /// @return Delta features [n_features x n_frames]
+  /// @details A @p width above @p n_frames clamps reads to the edge frames; offsets past
+  ///          `n_frames - 1` are summed in closed form, so the work per element is at most
+  ///          @p n_frames whatever the width.
   /// @throw sonare::SonareException (InvalidParameter) on a null @p features, a
   ///        non-positive dimension, an even or under-3 @p width, or any
   ///        non-finite element of @p features. The finiteness precondition

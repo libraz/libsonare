@@ -711,8 +711,14 @@ bool LiveSession::prepare_from_callback(const AudioStreamConfig& config) {
   }
   negotiated_.sample_rate = config.sample_rate;
   negotiated_.max_block_size = max_block;
+  // Only the rate and block size are the device's to choose; the host's capacities stay.
+  const engine::RealtimeEngine::PreparedCapacities kept = engine_->prepared_capacities();
+  const bool was_prepared = engine_->max_block_size() > 0;
+  const double prefetch_sec =
+      static_cast<double>(engine_->clip_page_prefetch_frames()) / engine_->sample_rate();
   try {
-    engine_->prepare(negotiated_.sample_rate, max_block);
+    engine_->prepare(negotiated_.sample_rate, max_block, kept.command_capacity,
+                     kept.telemetry_capacity, kept.max_channels);
   } catch (const sonare::SonareException& e) {
     if (e.code() != sonare::ErrorCode::InvalidState &&
         e.code() != sonare::ErrorCode::InvalidParameter) {
@@ -720,6 +726,11 @@ bool LiveSession::prepare_from_callback(const AudioStreamConfig& config) {
     }
     prepare_failure_ = std::current_exception();
     return false;
+  }
+  // The clip-page look-ahead is a duration, so it is carried across a rate change as one.
+  if (was_prepared) {
+    engine_->set_clip_page_prefetch_frames(
+        static_cast<int64_t>(std::llround(prefetch_sec * negotiated_.sample_rate)));
   }
   input_scratch_left_.assign(static_cast<size_t>(max_block), 0.0f);
   input_scratch_right_.assign(static_cast<size_t>(max_block), 0.0f);

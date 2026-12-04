@@ -129,8 +129,8 @@ inline constexpr float kDefaultLoudnessMaxLimiterGainReductionDb = 12.0f;
 ///        true-peak limiter at unless the caller asks for another one.
 /// @details Mirrors @ref TruePeakLimiterConfig::release_ms, which is the
 ///          limiter's own default rather than the loudness stage's; the two are
-///          equal today and this name is what the public "0 selects the library
-///          default" sentinel resolves to.
+///          equal today. The facades fill it in for an omitted `releaseMs`; the
+///          core refuses a release_ms that is not finite and greater than 0.
 inline constexpr float kDefaultLoudnessReleaseMs = 50.0f;
 
 /// @brief Builds the limiter config the loudness-normalization stage runs after

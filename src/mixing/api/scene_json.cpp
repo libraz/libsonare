@@ -1,6 +1,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -175,6 +176,13 @@ void refuse_unknown_keys(const JsonValue& object, const std::string& path, const
   refuse_kind(schema::child_path(path, key), kind);
 }
 
+// A scene string names a strip, bus, send or processor, so an embedded NUL is never valid.
+const std::string& string_without_nul(const JsonValue& value, const std::string& at) {
+  const std::string& text = value.as_string();
+  if (text.find('\0') != std::string::npos) refuse_at(at, "must not contain an embedded NUL");
+  return text;
+}
+
 float float_from(const JsonValue& value, const std::string& at) {
   float converted = 0.0f;
   if (!numeric::checked_float_cast(value.as_number(), &converted)) {
@@ -257,7 +265,7 @@ std::string string_or(const JsonValue& object, const std::string& path, const ch
   const auto* value = object.find(key);
   if (!value) return fallback;
   if (!value->is_string()) refuse_type(path, key, schema::Kind::String);
-  return value->as_string();
+  return string_without_nul(*value, schema::child_path(path, key));
 }
 
 Insert insert_from_value(const JsonValue& object, const std::string& path) {
@@ -355,7 +363,12 @@ StripEq eq_from_value(const JsonValue& object, const std::string& path) {
 }
 
 Strip strip_from_value(const JsonValue& object, const std::string& path) {
-  static const KeySet kKnown = known_keys("strips[]");
+  // The writer never emits sourceLayout, but a document may still spell its stereo default.
+  static const KeySet kKnown = [] {
+    KeySet keys = known_keys("strips[]");
+    keys.insert("sourceLayout");
+    return keys;
+  }();
   static const KeySet kKnownSurround = known_keys("strips[].surroundPan");
   static const KeySet kKnownMetering = known_keys("strips[].metering");
   Strip strip;
@@ -391,6 +404,11 @@ Strip strip_from_value(const JsonValue& object, const std::string& path) {
               schema::integer_range_predicate(0, kMaxAlignmentDelaySamples));
   }
   strip.source_layout = channel_layout_or(object, path, "sourceLayout", strip.source_layout);
+  // Every mixer, offline and realtime, mixes a strip from a stereo source.
+  if (strip.source_layout != ChannelLayout::Stereo) {
+    refuse_at(schema::child_path(path, "sourceLayout"),
+              "must not be mono or 5.1 or 7.1: a strip mixes a stereo source");
+  }
   if (const auto* sp = object.find("surroundPan")) {
     const std::string surround_path = schema::child_path(path, "surroundPan");
     if (!sp->is_object()) refuse_kind(surround_path, schema::Kind::Object);
@@ -453,7 +471,7 @@ Bus bus_from_value(const JsonValue& object, const std::string& path) {
           .as_caller_spelled();
     }
     if (!role->is_string()) refuse_kind(at, schema::Kind::String);
-    bus.role = role->as_string();
+    bus.role = string_without_nul(*role, at);
     if (!bus_role::is_declared(bus.role)) {
       refuse_at(at, std::string("must be one of ") + bus_role::kChoices);
     }
@@ -524,7 +542,7 @@ VcaGroup vca_group_from_value(const JsonValue& object, const std::string& path) 
       if (!entry.is_string()) {
         refuse_kind(schema::index_path(members_path, index), schema::Kind::String);
       }
-      group.members.push_back(entry.as_string());
+      group.members.push_back(string_without_nul(entry, schema::index_path(members_path, index)));
       ++index;
     }
   }
@@ -654,11 +672,6 @@ JsonValue strip_to_value(const Strip& strip) {
   util::json::put(object, "polarityInvertRight", strip.polarity_invert_right);
   util::json::put(object, "panLaw", to_string(static_cast<PanLaw>(strip.pan_law)));
   util::json::put(object, "channelDelaySamples", strip.channel_delay_samples);
-  // Omit when stereo (the default) so existing stereo scenes serialize
-  // byte-identically; only surround sources carry the field.
-  if (strip.source_layout != ChannelLayout::Stereo) {
-    util::json::put(object, "sourceLayout", channel_layout_to_string(strip.source_layout));
-  }
   // Omit at the centered point-source default so existing scenes are unchanged;
   // only a moved surround pan carries the object.
   const SurroundPan& sp = strip.surround_pan;
@@ -804,7 +817,6 @@ const std::vector<std::string>& scene_schema_paths() {
       "strips[].polarityInvertRight",
       "strips[].panLaw",
       "strips[].channelDelaySamples",
-      "strips[].sourceLayout",
       "strips[].surroundPan",
       "strips[].surroundPan.azimuth",
       "strips[].surroundPan.divergence",
@@ -933,6 +945,112 @@ Scene scene_from_value(const JsonValue& root, const std::string& root_path) {
   }
   refuse_unknown_keys(root, root_path, kKnownRoot);
   return scene;
+}
+
+std::string master_bus_id(const std::vector<Bus>& buses, bool* implicit) {
+  if (implicit != nullptr) *implicit = false;
+  for (const auto& bus : buses) {
+    if (bus.role == bus_role::kMaster) return bus.id;
+  }
+  for (const auto& bus : buses) {
+    if (bus.id == "master") return bus.id;
+  }
+  if (implicit != nullptr) *implicit = true;
+  return "master";
+}
+
+void refuse_scene_routing_cycle(const Scene& scene, const std::string& root_path) {
+  struct Edge {
+    std::string source;
+    std::string destination;
+    std::string path;
+  };
+  const auto list_path = [&](const char* list, size_t index) {
+    return schema::index_path(schema::child_path(root_path, list), index);
+  };
+  const auto key_path = [&](const char* list, size_t index, size_t insert_index) {
+    return schema::child_path(
+        schema::index_path(schema::child_path(list_path(list, index), "inserts"), insert_index),
+        "sidechainKey");
+  };
+  const std::string master = master_bus_id(scene.buses);
+  std::unordered_set<std::string> has_main_out;
+  for (const auto& connection : scene.connections) has_main_out.insert(connection.source);
+  std::unordered_set<std::string> declared_buses;
+  for (const auto& bus : scene.buses) declared_buses.insert(bus.id);
+  declared_buses.insert(master);
+  std::unordered_set<std::string> strip_ids;
+  for (const auto& strip : scene.strips) strip_ids.insert(strip.id);
+
+  std::vector<Edge> implied;
+  for (const auto& strip : scene.strips) {
+    if (has_main_out.count(strip.id) == 0 && strip.id != master) {
+      implied.push_back({strip.id, master, std::string()});
+    }
+  }
+  std::unordered_set<std::string> implicit_buses;
+  for (const auto& strip : scene.strips) {
+    for (const auto& send : strip.sends) {
+      const std::string& bus = send.destination_bus_id;
+      if (declared_buses.count(bus) != 0 || strip_ids.count(bus) != 0) continue;
+      if (implicit_buses.insert(bus).second && has_main_out.count(bus) == 0 && bus != master) {
+        implied.push_back({bus, master, std::string()});
+      }
+    }
+  }
+
+  // Authored edges in the order a compile wires them: connections, sends, strip keys, bus keys.
+  std::vector<Edge> authored;
+  for (size_t index = 0; index < scene.connections.size(); ++index) {
+    const auto& connection = scene.connections[index];
+    authored.push_back(
+        {connection.source, connection.destination, list_path("connections", index)});
+  }
+  for (size_t index = 0; index < scene.strips.size(); ++index) {
+    const auto& strip = scene.strips[index];
+    for (size_t send = 0; send < strip.sends.size(); ++send) {
+      authored.push_back(
+          {strip.id, strip.sends[send].destination_bus_id,
+           schema::child_path(
+               schema::index_path(schema::child_path(list_path("strips", index), "sends"), send),
+               "destinationBusId")});
+    }
+  }
+  for (size_t index = 0; index < scene.strips.size(); ++index) {
+    const auto& inserts = scene.strips[index].inserts;
+    for (size_t insert = 0; insert < inserts.size(); ++insert) {
+      if (inserts[insert].sidechain_key.empty()) continue;
+      authored.push_back({inserts[insert].sidechain_key, scene.strips[index].id,
+                          key_path("strips", index, insert)});
+    }
+  }
+  for (size_t index = 0; index < scene.buses.size(); ++index) {
+    const auto& inserts = scene.buses[index].inserts;
+    for (size_t insert = 0; insert < inserts.size(); ++insert) {
+      if (inserts[insert].sidechain_key.empty()) continue;
+      authored.push_back(
+          {inserts[insert].sidechain_key, scene.buses[index].id, key_path("buses", index, insert)});
+    }
+  }
+
+  // Each authored edge is refused when its destination already reaches its source.
+  std::unordered_map<std::string, std::vector<std::string>> edges;
+  for (const auto& edge : implied) edges[edge.source].push_back(edge.destination);
+  for (const auto& edge : authored) {
+    std::unordered_set<std::string> visited;
+    std::vector<std::string> pending{edge.destination};
+    while (!pending.empty()) {
+      const std::string node = std::move(pending.back());
+      pending.pop_back();
+      if (node == edge.source) refuse_at(edge.path, "must not close a routing cycle");
+      if (!visited.insert(node).second) continue;
+      const auto next = edges.find(node);
+      if (next != edges.end()) {
+        pending.insert(pending.end(), next->second.begin(), next->second.end());
+      }
+    }
+    edges[edge.source].push_back(edge.destination);
+  }
 }
 
 // Budgeted like every caller-supplied document; a repeated key is refused.

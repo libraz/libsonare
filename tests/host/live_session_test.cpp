@@ -21,6 +21,7 @@
 
 #include "engine/realtime_engine.h"
 #include "host/audio_device.h"
+#include "rt/command.h"
 #include "util/constants.h"
 #include "util/exception.h"
 
@@ -429,4 +430,37 @@ TEST_CASE("LiveSession preserves a plain engine prepare failure", "[host][live][
     CHECK(error.what() == std::string("sample rate differs from the installed project timeline"));
   }
   CHECK(caught);
+}
+
+TEST_CASE("LiveSession keeps the host's prepared capacities across the open",
+          "[host][live][mock_backend]") {
+  RealtimeEngine engine;
+  engine.prepare(48000.0, 256, 32, 64, 2);
+  engine.set_clip_page_prefetch_frames(4800);
+  engine.set_tempo(90.0);
+  engine.set_time_signature(3, 4);
+
+  FakeOutputState backend;
+  LiveSession session;
+  REQUIRE(session.open(&engine, fake_output_config(), {}, fake_output(&backend)) ==
+          LiveOpenResult::kOk);
+
+  CHECK(engine.sample_rate() == 8000.0);
+  CHECK(engine.max_block_size() == 128);
+  const RealtimeEngine::PreparedCapacities kept = engine.prepared_capacities();
+  CHECK(kept.command_capacity == 32);
+  CHECK(kept.telemetry_capacity == 64);
+  CHECK(kept.max_channels == 2);
+  CHECK(engine.prepared_channels() == 2);
+  // A tenth of a second of look-ahead at 48 kHz stays a tenth of a second at 8 kHz.
+  CHECK(engine.clip_page_prefetch_frames() == 800);
+  CHECK(engine.bpm_at_sample(0) == 90.0);
+  CHECK(engine.time_signature_at_ppq(0.0).numerator == 3);
+
+  // The command queue still holds exactly the 32 records the host asked for.
+  sonare::rt::Command command;
+  command.type = sonare::rt::CommandType::kTransportPlay;
+  for (int i = 0; i < 32; ++i) REQUIRE(engine.push_command(command));
+  CHECK_FALSE(engine.push_command(command));
+  session.close();
 }

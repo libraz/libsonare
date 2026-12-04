@@ -11,6 +11,7 @@
 #include "util/math_utils.h"
 #include "util/numeric_validation.h"
 #include "util/parameter_checks.h"
+#include "util/sliding_window.h"
 
 namespace sonare::metering {
 
@@ -91,8 +92,12 @@ DynamicRangeResult dynamic_range(const Audio& audio, const DynamicRangeConfig& c
     // own (shorter) length, so its RMS is not comparable to the full-length
     // windows and would skew the low/high percentiles.
     const size_t last_start = audio.size() - window;
+    SlidingWindowSum energy(
+        [data](size_t k) { return static_cast<double>(data[k]) * static_cast<double>(data[k]); });
     for (size_t start = 0;;) {
-      result.window_rms_db.push_back(rms_db_for_window(data, start, window));
+      const double sum_sq = energy.sum(start, start + window);
+      result.window_rms_db.push_back(amplitude_to_level_db(
+          static_cast<float>(std::sqrt(sum_sq / static_cast<double>(window)))));
       if (hop > last_start - start) break;
       start += hop;
     }

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <string>
 
 #include "core/window.h"
@@ -335,8 +334,7 @@ void Crossover::validate_config(const CrossoverConfig& config, double sample_rat
     }
   }
   if (config.mode == CrossoverMode::FirLinearPhase) {
-    check::odd_integer_in_range(config.fir_kernel_size, 3, std::numeric_limits<int>::max(),
-                                "fir_kernel_size");
+    check::odd_integer_in_range(config.fir_kernel_size, 3, kMaxFirKernelSize, "fir_kernel_size");
   }
 }
 

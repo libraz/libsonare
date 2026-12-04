@@ -18,6 +18,7 @@
 #include "core/audio.h"
 #include "feature/cqt.h"
 #include "mir/key_context.h"
+#include "mixing/api/scene.h"
 #include "support/project_bounce.h"
 #include "transport/tempo_map.h"
 
@@ -377,6 +378,57 @@ TEST_CASE("C-ABI clear_history and set_max_undo_depth manage the undo stack",
   REQUIRE(sonare_project_clear_history(project) == SONARE_OK);
   REQUIRE(sonare_project_undo(project) == SONARE_ERROR_INVALID_STATE);
   REQUIRE(sonare_project_redo(project) == SONARE_ERROR_INVALID_STATE);
+
+  sonare_project_destroy(project);
+}
+
+TEST_CASE("C-ABI project state refusals record a message naming their cause",
+          "[project][c-abi-edit]") {
+  SonareProject* project = nullptr;
+  REQUIRE(sonare_project_create(&project) == SONARE_OK);
+  const auto message = [] { return std::string(sonare_last_error_message()); };
+
+  REQUIRE(sonare_project_undo(project) == SONARE_ERROR_INVALID_STATE);
+  CHECK(message() == "the project has no edit to undo");
+  REQUIRE(sonare_project_redo(project) == SONARE_ERROR_INVALID_STATE);
+  CHECK(message() == "the project has no edit to redo");
+
+  // An audio track holding an audio clip cannot become a MIDI track; the edit itself refuses.
+  AudioFixture fx = add_audio_track_clip(project, 0.0, 4.0);
+  const std::string before = serialize(project);
+  REQUIRE(sonare_project_set_track_kind(project, fx.track, SONARE_TRACK_MIDI) ==
+          SONARE_ERROR_INVALID_STATE);
+  CHECK(message() == "the track kind edit was not applied");
+  CHECK(serialize(project) == before);
+
+  sonare_project_destroy(project);
+}
+
+TEST_CASE("C-ABI set_mixer_scene_json refuses a bus routing cycle and keeps the stored scene",
+          "[project][c-abi-edit]") {
+  SonareProject* project = nullptr;
+  REQUIRE(sonare_project_create(&project) == SONARE_OK);
+  sonare::mixing::api::Scene scene;
+  sonare::mixing::api::Strip lead;
+  lead.id = "lead";
+  scene.strips.push_back(lead);
+  scene.buses.push_back({"master", "master"});
+  scene.buses.push_back({"sub", "submix"});
+  scene.buses.push_back({"sub2", "submix"});
+  scene.connections.push_back({"sub", "sub2"});
+  const std::string accepted = sonare::mixing::api::scene_to_json(scene);
+  REQUIRE(sonare_project_set_mixer_scene_json(project, accepted.c_str()) == SONARE_OK);
+  const std::string before = serialize(project);
+  const size_t depth = project->history.undo_depth();
+
+  scene.connections.push_back({"sub2", "sub"});
+  const std::string cyclic = sonare::mixing::api::scene_to_json(scene);
+  REQUIRE(sonare_project_set_mixer_scene_json(project, cyclic.c_str()) ==
+          SONARE_ERROR_INVALID_FORMAT);
+  CHECK(std::string(sonare_last_error_message()) ==
+        "connections[1] must not close a routing cycle");
+  CHECK(serialize(project) == before);
+  CHECK(project->history.undo_depth() == depth);
 
   sonare_project_destroy(project);
 }

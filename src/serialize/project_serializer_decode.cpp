@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -19,7 +20,9 @@
 #include "arrangement/edit_source.h"
 #include "arrangement/harmonic_limits.h"
 #include "arrangement/harmonic_timeline.h"
+#include "arrangement/midi_event_rules.h"
 #include "automation/automation_lane.h"
+#include "c_api/project_input_domains.h"
 #include "c_api/synth_patch_fields.h"
 #include "mixing/api/scene.h"
 #include "mixing/panner.h"
@@ -32,6 +35,7 @@
 #include "util/exception.h"
 #include "util/json_schema.h"
 #include "util/numeric_validation.h"
+#include "util/resource_limits.h"
 
 namespace sonare::arrangement::detail {
 
@@ -92,7 +96,7 @@ std::string required_string(const Value& value, const std::string& path, const c
     throw SonareException(ErrorCode::InvalidFormat,
                           schema::must_be(field_path, schema::Kind::String));
   }
-  return field->as_string();
+  return refuse_embedded_nul(field->as_string(), field_path);
 }
 
 void double_map_from_json(const Value& value, const std::string& path, const char* key,
@@ -103,6 +107,7 @@ void double_map_from_json(const Value& value, const std::string& path, const cha
   if (values == nullptr) return;
   for (const auto& [name, field] : *values) {
     const std::string field_path = schema::child_path(map_path, name);
+    refuse_embedded_nul(name, field_path);
     if (!field.is_number()) {
       throw SonareException(ErrorCode::InvalidFormat,
                             schema::must_be(field_path, schema::Kind::Number));
@@ -777,18 +782,31 @@ mixing::api::Scene scene_from_value(const Value& v) {
 
 namespace {
 
-// Positions the C ABI setters admit: finite and non-negative
-// (`finite_non_negative` in the project edit bridge).
-bool valid_position_ppq(double ppq) noexcept { return std::isfinite(ppq) && ppq >= 0.0; }
+// Positions the C ABI setters admit, [0, kMaxPublicPpq]; NaN fails both comparisons. Every PPQ
+// field of a loaded document is checked through this one predicate or valid_length_ppq.
+bool valid_position_ppq(double ppq) noexcept { return transport::valid_public_ppq(ppq); }
 
-// Durations the C ABI setters admit: finite and strictly positive
-// (`finite_positive` in the project edit bridge).
-bool valid_length_ppq(double ppq) noexcept { return std::isfinite(ppq) && ppq > 0.0; }
+// Durations the C ABI setters admit: (0, kMaxPublicPpq].
+bool valid_length_ppq(double ppq) noexcept { return ppq > 0.0 && valid_position_ppq(ppq); }
 
-// Annotation spans the C ABI setters admit: finite non-negative start, finite end after it.
+// Annotation spans the C ABI setters admit: both ends positions, the end after the start.
 bool valid_annotation_span(double start, double end) noexcept {
-  return valid_position_ppq(start) && std::isfinite(end) && end > start;
+  return valid_position_ppq(start) && valid_position_ppq(end) && end > start;
 }
+
+// Whether @p clip_id names a clip whose source is MIDI, the only clip the MIDI event setters reach.
+bool is_midi_clip(const arrangement::Project& project, arrangement::ClipId clip_id) {
+  const arrangement::EditClip* clip = project.find_clip(clip_id);
+  if (clip == nullptr) return false;
+  const arrangement::ClipSource* source = project.find_source(clip->source_id);
+  return source != nullptr && arrangement::source_kind(*source) == arrangement::SourceKind::kMidi;
+}
+
+// The import entity budget caps every array before it decodes, inside the annotation setters'
+// count.
+static_assert(static_cast<double>(resource::kDefaultProjectImportResourceLimits.max_entities) <=
+                  *sonare_c_detail::kAnnotationCountDomain.hi,
+              "an annotation list the import budget admits must fit the annotation setters' count");
 
 // Clamps a negative decoded gain to silence and reports it as one warning.
 void clamp_negative_gain(float* gain, const char* owner, uint32_t id,
@@ -858,20 +876,20 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     clamp_negative_gain(&clip.gain, "clip", clip.id, diagnostics);
   }
 
-  // ---- Positions are non-negative ------------------------------------------
+  // ---- Positions lie in [0, kMaxPublicPpq] ---------------------------------
   // Document positions share the public setters' PPQ bounds.
   for (const transport::TempoSegment& s : project->tempo_segments()) {
-    if (!valid_position_ppq(s.start_ppq)) {
+    if (!(s.start_ppq >= 0.0)) {
       return InvariantViolation{"invalid_tempo_start_ppq",
                                 "tempo segment startPpq must be finite and non-negative"};
     }
-    if (!transport::valid_public_ppq(s.start_ppq)) {
+    if (!transport::valid_public_tempo_segment(s)) {
       return InvariantViolation{"invalid_tempo_segment",
                                 "tempo segment startPpq is outside the range the edit API accepts"};
     }
   }
   for (const transport::TimeSignatureSegment& s : project->time_signatures()) {
-    if (!valid_position_ppq(s.start_ppq)) {
+    if (!(s.start_ppq >= 0.0)) {
       return InvariantViolation{"invalid_time_signature_start_ppq",
                                 "time signature segment startPpq must be finite and non-negative"};
     }
@@ -885,7 +903,7 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
   for (const arrangement::ProjectMarker& m : project->markers()) {
     if (!valid_position_ppq(m.ppq)) {
       return InvariantViolation{"invalid_marker_ppq", "marker " + std::to_string(m.id) +
-                                                          " ppq must be finite and non-negative"};
+                                                          " ppq must be finite and in [0, 1e12]"};
     }
     if (!valid_entity_id(m.id)) {
       return InvariantViolation{
@@ -894,22 +912,34 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     }
   }
 
-  // ---- Harmonic annotation spans -------------------------------------------
-  // The annotation setters admit a span that starts at or after 0 and ends after it,
-  // and at most kMaxChordExtensions extensions per chord. Clamping would move or
-  // truncate musical content, so a violation is fatal.
+  // ---- Annotation spans ----------------------------------------------------
+  // The annotation setters admit a span whose ends lie in [0, 1e12] with the end after the
+  // start, a section label that is not blank, and at most kMaxChordExtensions extensions per
+  // chord. Clamping would move or truncate musical content, so a violation is fatal.
   for (const arrangement::KeySegment& key : project->annotation().keys) {
     if (!valid_annotation_span(key.start_ppq, key.end_ppq)) {
       return InvariantViolation{"invalid_annotation_key_span",
-                                "annotation key segment must have a finite non-negative "
-                                "startPpq and an endPpq after it"};
+                                "annotation key segment must have startPpq and endPpq in "
+                                "[0, 1e12] with endPpq after startPpq"};
+    }
+  }
+  for (const arrangement::SectionSegment& section : project->annotation().sections) {
+    if (!valid_annotation_span(section.start_ppq, section.end_ppq)) {
+      return InvariantViolation{"invalid_annotation_section_span",
+                                "annotation section must have startPpq and endPpq in "
+                                "[0, 1e12] with endPpq after startPpq"};
+    }
+    if (std::all_of(section.label.begin(), section.label.end(),
+                    [](unsigned char ch) { return std::isspace(ch) != 0; })) {
+      return InvariantViolation{"invalid_annotation_section_label",
+                                "annotation section label must not be blank"};
     }
   }
   for (const arrangement::ChordSymbol& chord : project->annotation().chords) {
     if (!valid_annotation_span(chord.start_ppq, chord.end_ppq)) {
       return InvariantViolation{"invalid_annotation_chord_span",
-                                "annotation chord must have a finite non-negative startPpq "
-                                "and an endPpq after it"};
+                                "annotation chord must have startPpq and endPpq in [0, 1e12] "
+                                "with endPpq after startPpq"};
     }
     if (chord.extensions.size() > arrangement::kMaxChordExtensions) {
       return InvariantViolation{"invalid_annotation_chord_extensions",
@@ -933,8 +963,8 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
         !valid_position_ppq(c.source_offset_ppq)) {
       return InvariantViolation{"invalid_clip_ppq",
                                 label +
-                                    "must have a finite non-negative startPpq and "
-                                    "sourceOffsetPpq and a finite positive lengthPpq"};
+                                    "must have startPpq and sourceOffsetPpq in [0, 1e12] and "
+                                    "lengthPpq in (0, 1e12]"};
     }
     if (c.source_offset_seconds.has_value() &&
         !(std::isfinite(*c.source_offset_seconds) && *c.source_offset_seconds >= 0.0)) {
@@ -943,7 +973,7 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     }
     if (!valid_position_ppq(c.fade_in.length_ppq) || !valid_position_ppq(c.fade_out.length_ppq)) {
       return InvariantViolation{"invalid_clip_fade_ppq",
-                                label + "fade lengths must be finite and non-negative"};
+                                label + "fade lengths must be in [0, 1e12]"};
     }
     // Loop length is finite; under LOOP it is non-negative and 0 loops the whole clip.
     if (!std::isfinite(c.loop_length_ppq) ||
@@ -951,8 +981,8 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
         !valid_position_ppq(c.loop_crossfade_ppq)) {
       return InvariantViolation{"invalid_clip_loop_ppq",
                                 label +
-                                    "loopLengthPpq must be finite (and non-negative when "
-                                    "looping) and loopCrossfadePpq finite and non-negative"};
+                                    "loopLengthPpq must be finite (and in [0, 1e12] when "
+                                    "looping) and loopCrossfadePpq in [0, 1e12]"};
     }
     if (c.loop_anchor.has_value() &&
         !(std::isfinite(c.loop_anchor->period_seconds) && c.loop_anchor->period_seconds > 0.0 &&
@@ -967,9 +997,9 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
                                   label + "carries a take with the reserved id 0"};
       }
       if (!valid_position_ppq(take.source_offset_ppq)) {
-        return InvariantViolation{"invalid_clip_take_ppq",
-                                  label + "take " + std::to_string(take.id) +
-                                      " sourceOffsetPpq must be finite and non-negative"};
+        return InvariantViolation{
+            "invalid_clip_take_ppq",
+            label + "take " + std::to_string(take.id) + " sourceOffsetPpq must be in [0, 1e12]"};
       }
       if (take.source_offset_seconds.has_value() &&
           !(std::isfinite(*take.source_offset_seconds) && *take.source_offset_seconds >= 0.0)) {
@@ -990,7 +1020,7 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
           !(segment.end_ppq > segment.start_ppq)) {
         return InvariantViolation{
             "invalid_clip_comp_segment_ppq",
-            label + "comp segment bounds must be finite with 0 <= startPpq < endPpq"};
+            label + "comp segment bounds must satisfy 0 <= startPpq < endPpq <= 1e12"};
       }
     }
     if (!arrangement::detail::valid_comp_segments(c.takes, c.comp_segments, c.length_ppq) ||
@@ -1022,34 +1052,34 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     for (const automation::AutomationLane& lane : track.automation_lanes) {
       for (const automation::Breakpoint& point : lane.points()) {
         if (!valid_position_ppq(point.ppq)) {
-          return InvariantViolation{
-              "invalid_automation_breakpoint_ppq",
-              "track " + std::to_string(track.id) + " automation lane " +
-                  std::to_string(lane.target_param_id()) +
-                  " carries a breakpoint whose ppq is not finite and non-negative"};
+          return InvariantViolation{"invalid_automation_breakpoint_ppq",
+                                    "track " + std::to_string(track.id) + " automation lane " +
+                                        std::to_string(lane.target_param_id()) +
+                                        " carries a breakpoint whose ppq is not in [0, 1e12]"};
         }
       }
     }
   }
 
-  // ---- MIDI clip event positions -------------------------------------------
+  // ---- MIDI clip events ----------------------------------------------------
   // Clip events live in the MIDI content store rather than on the project, so
-  // they are the one position set this pass has to be handed explicitly. The
-  // setter (sonare_project_set_midi_events) admits 0 <= ppq <= kMaxPublicPpq;
-  // an event below the clip's source offset is dropped without a diagnostic at
-  // compile time, and the encoder writes the value back verbatim, so a bad
-  // position survives every save/load round trip that follows.
+  // they are the one set this pass has to be handed explicitly. Each must be one
+  // sonare_project_set_midi_events could have stored and the midi_events getter
+  // can read back: a position in [0, kMaxPublicPpq], a channel-voice UMP with no
+  // SysEx handle, or a Data64 UMP carrying a handle, zero bits 16-23 and word1 0.
   if (midi != nullptr) {
     for (const auto& [clip_id, events] : midi->events) {
-      for (const arrangement::MidiClipEvent& event : events) {
-        // valid_public_ppq is a two-sided comparison, so NaN and both infinities
-        // fail it without a separate finiteness test.
-        if (!transport::valid_public_ppq(event.ppq)) {
-          return InvariantViolation{
-              "invalid_midi_event_ppq",
-              "MIDI clip " + std::to_string(clip_id) +
-                  " carries an event whose ppq is outside the range the edit API accepts"};
-        }
+      for (size_t i = 0; i < events.size(); ++i) {
+        const arrangement::MidiClipEvent& event = events[i];
+        // A handle that resolves to nothing is dropped below rather than refused.
+        const arrangement::MidiEventFault fault = arrangement::midi_event_fault(
+            event.ppq, event.word0, event.word1, event.sysex_handle != 0, true);
+        if (fault == arrangement::MidiEventFault::kNone) continue;
+        return InvariantViolation{
+            fault == arrangement::MidiEventFault::kPosition ? "invalid_midi_event_ppq"
+                                                            : "invalid_midi_event",
+            "MIDI clip " + std::to_string(clip_id) + " event " + std::to_string(i) + " " +
+                arrangement::stored_midi_event_reason(fault)};
       }
     }
     // The edit API keys events only by a live clip and erases them with it, so an
@@ -1068,16 +1098,21 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     }
     for (auto& entry : midi->events) {
       const arrangement::ClipId clip_id = entry.first;
+      if (!entry.second.empty() && !is_midi_clip(*project, clip_id)) {
+        return InvariantViolation{"invalid_midi_event_clip",
+                                  "MIDI content for clip " + std::to_string(clip_id) +
+                                      " names a clip whose source is not MIDI"};
+      }
       arrangement::MidiClipEventList& events = entry.second;
       const auto dangling = [&](const arrangement::MidiClipEvent& event) {
-        if (event.sysex_handle == 0 || midi->sysex_payloads.count(event.sysex_handle) != 0) {
-          return false;
-        }
+        if (event.sysex_handle == 0) return false;
+        const auto payload = midi->sysex_payloads.find(event.sysex_handle);
+        if (payload != midi->sysex_payloads.end() && !payload->second.empty()) return false;
         if (diagnostics != nullptr) {
           diagnostics->warn(
               "dropped_dangling_sysex_event",
               "MIDI clip " + std::to_string(clip_id) + " carries an event whose SysEx handle " +
-                  std::to_string(event.sysex_handle) + " has no payload; event dropped");
+                  std::to_string(event.sysex_handle) + " has no non-empty payload; event dropped");
         }
         return true;
       };
@@ -1210,25 +1245,25 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
   }
 
   // ---- Assist sidecar field invariants -------------------------------------
-  // SetAssistSidecar requires a namespaced, C-string-safe module id and finite
-  // non-negative PPQ bounds. The model deliberately permits end <= start: the
+  // SetAssistSidecar requires a namespaced, C-string-safe module id and PPQ
+  // bounds in [0, 1e12]. The model deliberately permits end <= start: the
   // edit API treats that pair as an unset region, so validation must not turn
   // that documented representation into a rejection. Validate every entry
   // before deduplicating so malformed shadowed entries cannot disappear behind
   // a last-writer-wins survivor.
   for (const arrangement::AssistSidecar& sidecar : project->assist_sidecars()) {
-    if (sidecar.module_id.empty() || sidecar.module_id.find('\0') != std::string::npos) {
+    if (sidecar.module_id.empty() || contains_nul(sidecar.module_id)) {
       return InvariantViolation{
           "invalid_assist_sidecar_module_id",
           "assist sidecar moduleId must be non-empty and must not contain an embedded NUL"};
     }
     if (!valid_position_ppq(sidecar.region_start_ppq)) {
       return InvariantViolation{"invalid_assist_sidecar_region_start_ppq",
-                                "assist sidecar regionStartPpq must be finite and non-negative"};
+                                "assist sidecar regionStartPpq must be in [0, 1e12]"};
     }
     if (!valid_position_ppq(sidecar.region_end_ppq)) {
       return InvariantViolation{"invalid_assist_sidecar_region_end_ppq",
-                                "assist sidecar regionEndPpq must be finite and non-negative"};
+                                "assist sidecar regionEndPpq must be in [0, 1e12]"};
     }
   }
 

@@ -144,8 +144,7 @@ SonareError sonare_project_deserialize(const char* document, size_t len, SonareP
   SONARE_C_REQUIRE_NONNULL(document);
   SONARE_C_REQUIRE_NONNULL(out);
   if (len > sonare::resource::kDefaultProjectImportResourceLimits.max_json_bytes) {
-    sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_FORMAT, "JSON byte budget exceeded");
-    return SONARE_ERROR_INVALID_FORMAT;
+    return refuse_with(SONARE_ERROR_INVALID_FORMAT, "JSON byte budget exceeded");
   }
   SONARE_C_TRY
   std::optional<sonare::SonareParameterRefusal> refusal;
@@ -158,14 +157,9 @@ SonareError sonare_project_deserialize(const char* document, size_t len, SonareP
       diagnostics.reset(copy_string(serialize_deserialize_diagnostics(result.diagnostics)));
     }
     const std::string message = serialize_deserialize_diagnostics(result.diagnostics, false);
-    if (refusal) {
-      sonare_c_detail::set_last_error_with_refusal(SONARE_ERROR_INVALID_FORMAT, message.c_str(),
-                                                   *refusal, result.reason);
-    } else {
-      sonare_c_detail::set_last_error(SONARE_ERROR_INVALID_FORMAT, message.c_str(), result.reason);
-    }
     if (out_diag) *out_diag = diagnostics.release();
-    return SONARE_ERROR_INVALID_FORMAT;
+    if (refusal) return refuse_with(SONARE_ERROR_INVALID_FORMAT, message, *refusal, result.reason);
+    return refuse_with(SONARE_ERROR_INVALID_FORMAT, message, result.reason);
   }
 #if defined(SONARE_WITH_MASTERING)
   if (const auto* scene = result.project->find_scene()) {
@@ -304,7 +298,9 @@ SonareError sonare_project_set_sample_rate(SonareProject* project, int sample_ra
   // document. The facades all promise that every mutation routes through the
   // native EditHistory, so the sample rate has to be a command too.
   auto command = std::make_unique<arr::SetSampleRate>(static_cast<double>(sample_rate));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the sample rate edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -876,7 +872,9 @@ SonareError sonare_project_set_assist_sidecar(SonareProject* project, const char
     sidecar.payload.assign(payload, payload + payload_len);
   }
   auto command = std::make_unique<arr::SetAssistSidecar>(std::move(sidecar));
-  if (!project->history.apply(std::move(command))) return SONARE_ERROR_INVALID_STATE;
+  if (!project->history.apply(std::move(command))) {
+    return refuse_with(SONARE_ERROR_INVALID_STATE, "the assist sidecar edit was not applied");
+  }
   return SONARE_OK;
   SONARE_C_CATCH
 #else

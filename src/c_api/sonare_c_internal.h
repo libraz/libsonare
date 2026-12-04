@@ -249,6 +249,19 @@ SonareError record_current_exception() noexcept;
 SonareError refuse_null(const char* param) noexcept;
 /// @brief Records "<param> must not be NULL when <count> is not 0" and returns its code.
 SonareError refuse_null_when_count(const char* param, const char* count) noexcept;
+/// @brief Records @p message (and @p reason) as the last error and returns @p code: the one way an
+///        entry or helper refuses where no core validator raised the refusal.
+[[nodiscard]] SonareError refuse_with(
+    SonareError code, const char* message,
+    std::optional<sonare::ErrorReason> reason = std::nullopt) noexcept;
+/// @brief refuse_with for a composed message.
+[[nodiscard]] SonareError refuse_with(
+    SonareError code, const std::string& message,
+    std::optional<sonare::ErrorReason> reason = std::nullopt) noexcept;
+/// @brief refuse_with that also records an existing structured refusal beside the message.
+[[nodiscard]] SonareError refuse_with(
+    SonareError code, const std::string& message, const sonare::SonareParameterRefusal& refusal,
+    std::optional<sonare::ErrorReason> reason = std::nullopt) noexcept;
 /// @brief Validates an offline audio buffer shared by every run_*_offline entry.
 /// @details EMPTY-AUDIO POLICY: a NULL @p samples or @c length == 0 is rejected
 ///          with @c SONARE_ERROR_INVALID_PARAMETER (empty audio is never treated

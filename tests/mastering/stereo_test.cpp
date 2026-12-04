@@ -531,6 +531,28 @@ TEST_CASE("PhaseAlign validates configuration", "[mastering][stereo]") {
   REQUIRE_THROWS(PhaseAlign({0, true, std::numeric_limits<float>::quiet_NaN()}));
 }
 
+TEST_CASE("PhaseAlign refuses a delay past the alignment ceiling and prepares one at it",
+          "[mastering][stereo][size-admission]") {
+  for (const int delay :
+       {sonare::mixing::kMaxAlignmentDelaySamples + 1, std::numeric_limits<int>::max()}) {
+    CAPTURE(delay);
+    try {
+      PhaseAlign align({delay, true});
+      FAIL("a delay past the ceiling was accepted");
+    } catch (const sonare::SonareException& error) {
+      CHECK(error.code() == sonare::ErrorCode::InvalidParameter);
+      CHECK(std::string(error.what()) == "delay_samples must be an integer in [0, 192000]");
+    }
+    PhaseAlign prepared({0, true});
+    prepared.prepare(48000.0, 64);
+    CHECK_THROWS_AS(prepared.set_config({delay, true}), sonare::SonareException);
+    CHECK(prepared.config().delay_samples == 0);
+  }
+  PhaseAlign at_ceiling({sonare::mixing::kMaxAlignmentDelaySamples, true});
+  at_ceiling.prepare(48000.0, 64);
+  CHECK(at_ceiling.tail_samples() >= sonare::mixing::kMaxAlignmentDelaySamples);
+}
+
 TEST_CASE("PhaseAlign delay estimation stays finite without usable neighboring lags",
           "[mastering][stereo][delay-estimation-regression]") {
   SECTION("silence has no relative delay") {

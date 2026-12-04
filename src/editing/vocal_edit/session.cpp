@@ -287,8 +287,7 @@ std::vector<CompiledPitchPlan> evaluate_state(const VocalAnalysisData& analysis,
   const bool all = requested.empty();
   const auto compiled = compile_pitch_plans(analysis, state, render_settings, source_sample_rate);
   if (!all && compiled.size() < wanted.size()) {
-    throw VocalEditException(VocalReason::kInvalidState,
-                             "pitch evaluation references an unknown note", "note_id");
+    invalid("note_id", "pitch evaluation references an unknown note");
   }
   if (all) return compiled;
   std::vector<CompiledPitchPlan> plans;
@@ -297,8 +296,7 @@ std::vector<CompiledPitchPlan> evaluate_state(const VocalAnalysisData& analysis,
     if (contains_id(wanted, plan.note_id)) plans.push_back(plan);
   }
   if (plans.size() != wanted.size()) {
-    throw VocalEditException(VocalReason::kInvalidState,
-                             "pitch evaluation references an unknown note", "note_id");
+    invalid("note_id", "pitch evaluation references an unknown note");
   }
   return plans;
 }
@@ -337,6 +335,33 @@ StateChangeResult move_history_cursor(Impl& impl, size_t target_index,
   impl.committed = target_state;
   impl.revision = next_revision;
   return result;
+}
+
+// Recomputing the RMS rounds a double to float; accumulation order or FMA moves at most an ulp.
+constexpr float kPersistedAmplitudeRelativeTolerance = 4.0f * std::numeric_limits<float>::epsilon();
+
+bool amplitude_agrees(float stored, float recomputed) {
+  const float scale = std::max(std::fabs(stored), std::fabs(recomputed));
+  return std::fabs(stored - recomputed) <= kPersistedAmplitudeRelativeTolerance * scale;
+}
+
+/// Refuses the content of a persisted state document.
+[[noreturn]] void refuse_persisted(const std::string& field, const std::string& message,
+                                   std::string expected = {}, std::string actual = {}) {
+  throw VocalEditException(VocalReason::kInvalidInput, ErrorCode::InvalidFormat, message, field,
+                           std::move(expected), std::move(actual));
+}
+
+/// Runs a validator over persisted content, recoding its argument refusals as document refusals.
+template <typename Validate>
+void persisted_content(Validate&& validate) {
+  try {
+    validate();
+  } catch (const VocalEditException& error) {
+    if (error.code() != ErrorCode::InvalidParameter) throw;
+    throw VocalEditException(error.reason(), ErrorCode::InvalidFormat, error.what(), error.field(),
+                             error.expected(), error.actual());
+  }
 }
 
 }  // namespace
@@ -389,8 +414,9 @@ VocalEditSession VocalEditSession::restore(Audio source, const std::vector<uint8
   const bool source_matches = descriptor.sample_rate == persisted.source.sample_rate &&
                               descriptor.sample_count == persisted.source.sample_count &&
                               descriptor.digest == persisted.source.digest;
+  // The supplied audio is an argument checked against the document, not session state.
   if (!source_matches) {
-    throw VocalEditException(VocalReason::kSourceMismatch,
+    throw VocalEditException(VocalReason::kSourceMismatch, ErrorCode::InvalidParameter,
                              "state source does not match supplied audio", "source",
                              util::sha256_digest_hex(persisted.source.digest),
                              util::sha256_digest_hex(descriptor.digest));
@@ -401,38 +427,28 @@ VocalEditSession VocalEditSession::restore(Audio source, const std::vector<uint8
   analysis_input.amplitude.clear();
   VocalAnalysisData analysis;
   // The source has already passed validation and matched the persisted descriptor.
-  try {
-    analysis = validate_analysis(source, std::move(analysis_input));
-  } catch (const VocalEditException& error) {
-    if (error.code() != ErrorCode::InvalidParameter) throw;
-    throw VocalEditException(error.reason(), ErrorCode::InvalidFormat, error.what(), error.field(),
-                             error.expected(), error.actual());
-  }
+  persisted_content([&] { analysis = validate_analysis(source, std::move(analysis_input)); });
   if (!stored_amplitude.empty() && stored_amplitude.size() != analysis.amplitude.size()) {
-    throw VocalEditException(VocalReason::kInvalidState,
-                             "analysis amplitude length does not match its grid",
-                             "analysis.amplitude");
+    refuse_persisted("analysis.amplitude", "analysis amplitude length does not match its grid");
   }
-  if (!stored_amplitude.empty() &&
-      !std::equal(stored_amplitude.begin(), stored_amplitude.end(), analysis.amplitude.begin(),
-                  [](float lhs, float rhs) { return float_bits(lhs) == float_bits(rhs); })) {
-    throw VocalEditException(VocalReason::kInvalidState,
-                             "analysis amplitude does not match supplied source",
-                             "analysis.amplitude");
+  if (!stored_amplitude.empty() && !std::equal(stored_amplitude.begin(), stored_amplitude.end(),
+                                               analysis.amplitude.begin(), amplitude_agrees)) {
+    refuse_persisted("analysis.amplitude", "analysis amplitude does not match supplied source");
   }
   if (stored_analysis_digest != analysis.digest) {
-    throw VocalEditException(
-        VocalReason::kInvalidState, "analysis digest does not match its payload", "analysis.digest",
-        util::sha256_digest_hex(stored_analysis_digest), util::sha256_digest_hex(analysis.digest));
+    refuse_persisted("analysis.digest", "analysis digest does not match its payload",
+                     util::sha256_digest_hex(stored_analysis_digest),
+                     util::sha256_digest_hex(analysis.digest));
   }
-  validate_vocal_edit_state(persisted.edit_state, analysis, descriptor.sample_count,
-                            persisted.output_length_samples, persisted.render_settings);
+  persisted_content([&] {
+    validate_vocal_edit_state(persisted.edit_state, analysis, descriptor.sample_count,
+                              persisted.output_length_samples, persisted.render_settings);
+  });
   VocalNoteId maximum_note_id = 0;
   for (const auto& note : persisted.edit_state.notes)
     maximum_note_id = std::max(maximum_note_id, note.id);
   if (persisted.next_note_id <= static_cast<uint64_t>(maximum_note_id)) {
-    throw VocalEditException(VocalReason::kInvalidState, ErrorCode::InvalidFormat,
-                             "note ID high-water is behind persisted notes", "note_id");
+    refuse_persisted("note_id", "note ID high-water is behind persisted notes");
   }
   const uint64_t epoch = issue_session_epoch();
   auto impl = std::make_shared<Impl>();

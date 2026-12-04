@@ -635,7 +635,7 @@ TEST_CASE("the effects and metering entries refuse their own members", "[c_api][
   size_t out_length = 0;
   CHECK(sonare_phase_vocoder(samples.data(), samples.size(), 22050, 0.0f, 2048, 512, &out,
                              &out_length) == SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(last_message() == "rate must be finite and greater than 0");
+  CHECK(last_message() == "speed_ratio must be finite and greater than 0");
 
   const std::vector<float> s(8, 1.0f);
   float *w = nullptr, *h = nullptr;
@@ -1844,7 +1844,7 @@ TEST_CASE("sonare_segment_cross_similarity refuses an x_cols past the work size 
   SonareSegmentMatrix out{};
   check_refused(sonare_segment_cross_similarity(features.data(), 1, 46341, features.data(), 1,
                                                 46341, 0, "cosine", "connectivity", &out),
-                element_limit("x_cols", "the similarity matrix", "2147483647"));
+                element_limit("x_cols", "the similarity matrix"));
 }
 
 TEST_CASE("sonare_frame_signal refuses a hop_length past the work size limit",

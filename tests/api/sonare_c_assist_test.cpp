@@ -605,6 +605,49 @@ TEST_CASE("an unknown module id is an error, not a silent skip", "[c_api][assist
                                            wrong_element.out()) == SONARE_ERROR_INVALID_PARAMETER);
 }
 
+TEST_CASE("an undeclared request key is refused by its path before anything runs",
+          "[c_api][assist][assist_declared_keys]") {
+  ProjectFixture fixture;
+  make_project(&fixture);
+  const std::string before = serialize_project(fixture.project);
+  const std::string clip = std::to_string(fixture.clip_id);
+  const std::string params = "\"params\": {\"target_clip_id\": " + clip + "}";
+  struct Case {
+    std::string request;
+    const char* message;
+  };
+  const Case cases[] = {
+      {"{\"sead\": 1, " + params + "}",
+       "unknown key request.sead (expected budget, modules, params, scope, seed)"},
+      {"{\"scope\": {\"start_ppq\": 0}, " + params + "}",
+       "unknown key request.scope.start_ppq (expected endPpq, startPpq, trackIds)"},
+      {"{\"budget\": {\"maxTime\": 5}, " + params + "}",
+       "unknown key request.budget.maxTime (expected maxIterations, maxTimeMs)"},
+      {"{\"params\": {\"target_clip_id\": " + clip + ", \"lowNote\": 60}}",
+       "unknown key request.params.lowNote (expected base_velocity, high_note, low_note, "
+       "source_clip_id, target_clip_id, velocity_scale)"},
+  };
+  for (const Case& c : cases) {
+    CAPTURE(c.request);
+    Document preview;
+    CHECK(sonare_project_assist_preview_json(fixture.project, c.request.c_str(), preview.out()) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+    CHECK(preview.c_str() == nullptr);
+    CHECK(std::string(sonare_last_error_message()) == c.message);
+    CHECK(sonare_last_refusal_is_shape() == 1);
+    Document applied;
+    CHECK(sonare_project_assist_apply_json(fixture.project, c.request.c_str(), applied.out()) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+    CHECK(applied.c_str() == nullptr);
+    CHECK(serialize_project(fixture.project) == before);
+  }
+  // Annotation keys are not part of the request's shape.
+  const std::string annotated = "{\"$comment\": \"x\", " + params + "}";
+  Document accepted;
+  CHECK(sonare_project_assist_preview_json(fixture.project, annotated.c_str(), accepted.out()) ==
+        SONARE_OK);
+}
+
 TEST_CASE("the assist entry points reject a malformed call", "[c_api][assist]") {
   ProjectFixture fixture;
   make_project(&fixture);
@@ -689,8 +732,8 @@ TEST_CASE("a params document naming no target clip is REFUSED with an error retu
   make_project(&fixture);
   const std::string before = serialize_project(fixture.project);
   const std::string declined =
-      "params_json must name target_clip_id: this module writes into an existing clip and does "
-      "not create one";
+      "request.params.target_clip_id must be given: this module writes into an existing clip and "
+      "does not create one";
 
   Document document;
   // A caller that named no clip made a mistake, and the call says so in its
@@ -916,7 +959,8 @@ TEST_CASE("assist params reach the modules through the opaque blob", "[c_api][as
   CHECK(sonare_project_assist_preview_json(fixture.project, bad.c_str(), refused.out()) ==
         SONARE_ERROR_INVALID_PARAMETER);
   CHECK(refused.c_str() == nullptr);
-  CHECK(std::string(sonare_last_error_message()) == "velocity_scale must be finite and in (0, 2]");
+  CHECK(std::string(sonare_last_error_message()) ==
+        "request.params.velocity_scale must be finite and in (0, 2]");
 
   // A field of the wrong type is reported by name too, rather than defaulted.
   Document mistyped;
@@ -926,7 +970,7 @@ TEST_CASE("assist params reach the modules through the opaque blob", "[c_api][as
   CHECK(sonare_project_assist_preview_json(fixture.project, broken.c_str(), mistyped.out()) ==
         SONARE_ERROR_INVALID_PARAMETER);
   CHECK(mistyped.c_str() == nullptr);
-  CHECK(std::string(sonare_last_error_message()) == "low_note must be a number");
+  CHECK(std::string(sonare_last_error_message()) == "request.params.low_note must be a number");
 
   // A module that declines because the project says nothing it can use is a
   // different thing entirely: it succeeds, and reports in its own words.

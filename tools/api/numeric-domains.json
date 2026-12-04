@@ -1864,7 +1864,7 @@
       "param": "buffer.capacity_frames",
       "kind": "integer",
       "lo": 1,
-      "hi": null,
+      "hi": 500000000,
       "lo_included": true,
       "hi_included": true,
       "stricter": null,
@@ -1875,7 +1875,7 @@
       "param": "buffer.num_channels",
       "kind": "integer",
       "lo": 1,
-      "hi": 2147483647,
+      "hi": 64,
       "lo_included": true,
       "hi_included": true,
       "stricter": null,
@@ -3173,7 +3173,7 @@
       "param": "params.bandsPerOctave",
       "kind": "integer",
       "lo": 1,
-      "hi": 2147483647,
+      "hi": 131072,
       "lo_included": true,
       "hi_included": true,
       "stricter": null,
@@ -3213,6 +3213,17 @@
       "sentinel": null
     },
     {
+      "entry": "mastering_apply_processor",
+      "param": "params.lookaheadMs",
+      "kind": "real",
+      "lo": 0,
+      "hi": 5000,
+      "lo_included": true,
+      "hi_included": true,
+      "stricter": null,
+      "sentinel": null
+    },
+    {
       "entry": "mastering_apply_processor_stereo",
       "param": "params.bitDepth",
       "kind": "integer",
@@ -3225,10 +3236,10 @@
     },
     {
       "entry": "mastering_apply_processor_stereo",
-      "param": "params.delay_samples",
+      "param": "params.delaySamples",
       "kind": "integer",
       "lo": 0,
-      "hi": 2147483647,
+      "hi": 192000,
       "lo_included": true,
       "hi_included": true,
       "stricter": null,
@@ -6256,7 +6267,7 @@
       "hi": 2147483647,
       "lo_included": true,
       "hi_included": true,
-      "stricter": null,
+      "stricter": "at_most_half_n_fft",
       "sentinel": null
     },
     {
@@ -8376,7 +8387,7 @@
       "param": "n_filters",
       "kind": "integer",
       "lo": 1,
-      "hi": 2147483647,
+      "hi": 1024,
       "lo_included": true,
       "hi_included": true,
       "stricter": null,
@@ -8390,7 +8401,7 @@
       "hi": 2147483647,
       "lo_included": true,
       "hi_included": true,
-      "stricter": null,
+      "stricter": "at_most_twice_n_minus_one",
       "sentinel": null
     },
     {

@@ -6,6 +6,7 @@
 #include <deque>
 #include <limits>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "automation/parameter.h"
@@ -319,7 +320,6 @@ SonareError sonare_engine_set_tempo(SonareEngine* engine, double bpm) {
     return err;
   }
   SONARE_C_TRY
-  engine->engine.require_quiescent();
   engine->engine.set_tempo(bpm);
   return SONARE_OK;
   SONARE_C_CATCH
@@ -337,7 +337,6 @@ SonareError sonare_engine_set_time_signature(SonareEngine* engine, int numerator
     return err;
   }
   SONARE_C_TRY
-  engine->engine.require_quiescent();
   engine->engine.set_time_signature(numerator, denominator);
   return SONARE_OK;
   SONARE_C_CATCH
@@ -367,7 +366,6 @@ SonareError sonare_engine_set_tempo_segments(SonareEngine* engine,
     seg.end_bpm = in.end_bpm;
     out.push_back(seg);
   }
-  engine->engine.require_quiescent();
   engine->engine.set_tempo_segments(std::move(out));
   return SONARE_OK;
   SONARE_C_CATCH
@@ -398,7 +396,6 @@ SonareError sonare_engine_set_time_signature_segments(
     seg.time_sig.denominator = in.denominator;
     out.push_back(seg);
   }
-  engine->engine.require_quiescent();
   engine->engine.set_time_signature_segments(std::move(out));
   return SONARE_OK;
   SONARE_C_CATCH
@@ -620,18 +617,17 @@ SonareError sonare_engine_set_markers(SonareEngine* engine, const SonareEngineMa
   std::deque<std::string> staged_strings;
   std::vector<transport::Marker> prepared;
   prepared.reserve(marker_count);
-  std::vector<uint32_t> staged_ids;
+  std::unordered_set<uint32_t> staged_ids;
   staged_ids.reserve(marker_count);
   for (size_t i = 0; i < marker_count; ++i) {
     const std::string prefix = "markers[" + std::to_string(i) + "].";
     util::check::integer_within(markers[i].id, kEngineMarkerIdDomain, (prefix + "id").c_str());
-    if (std::find(staged_ids.begin(), staged_ids.end(), markers[i].id) != staged_ids.end()) {
+    if (!staged_ids.insert(markers[i].id).second) {
       util::check::refuse((prefix + "id").c_str(), "must be unique across markers");
     }
     util::check::within(markers[i].ppq, kPublicPpqDomain, (prefix + "ppq").c_str());
     sonare_c_detail::check_marker_key_signature_fields(markers[i].kind, markers[i].key_fifths,
                                                        markers[i].key_minor, prefix);
-    staged_ids.push_back(markers[i].id);
     staged_strings.push_back(fixed_text(markers[i].name, sizeof(markers[i].name)));
     transport::Marker prepared_marker;
     prepared_marker.ppq = markers[i].ppq;
