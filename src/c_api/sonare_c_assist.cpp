@@ -101,16 +101,13 @@ bool read_optional_ppq(const json::Value& scope, const char* key, std::optional<
   return true;
 }
 
-bool read_u32(const json::Value& root, const char* key, std::string_view parent, uint32_t* out,
-              std::string* error) {
-  const json::Value* value = root.find(key);
-  if (value == nullptr) return true;
-  const std::string at = schema::child_path(parent, key);
-  if (!value->is_number()) {
+bool read_u32_value(const json::Value& value, const std::string& at, uint32_t* out,
+                    std::string* error) {
+  if (!value.is_number()) {
     *error = schema::must_be(at, schema::Kind::Number);
     return false;
   }
-  const double number = value->as_number();
+  const double number = value.as_number();
   if (!std::isfinite(number) || number < 0.0 || number > 4294967295.0 ||
       number != std::floor(number)) {
     *error = schema::refusal(at, schema::integer_range_predicate(0.0, 4294967295.0));
@@ -118,6 +115,13 @@ bool read_u32(const json::Value& root, const char* key, std::string_view parent,
   }
   *out = static_cast<uint32_t>(number);
   return true;
+}
+
+bool read_u32(const json::Value& root, const char* key, std::string_view parent, uint32_t* out,
+              std::string* error) {
+  const json::Value* value = root.find(key);
+  if (value == nullptr) return true;
+  return read_u32_value(*value, schema::child_path(parent, key), out, error);
 }
 
 /// Builds the AssistRequest. `params` is handed through verbatim: the seam keeps
@@ -160,12 +164,12 @@ bool read_request(const char* request_json, assist::AssistRequest* out, bool* ou
       }
       std::size_t index = 0;
       for (const json::Value& entry : ids->as_array()) {
-        if (!entry.is_number()) {
-          *error = schema::must_be(schema::index_path(ids_path, index), schema::Kind::Number);
+        sonare::arrangement::TrackId track_id = 0;
+        if (!read_u32_value(entry, schema::index_path(ids_path, index), &track_id, error)) {
           return false;
         }
         ++index;
-        out->scope.track_ids.push_back(static_cast<sonare::arrangement::TrackId>(entry.as_int()));
+        out->scope.track_ids.push_back(track_id);
       }
     }
   }

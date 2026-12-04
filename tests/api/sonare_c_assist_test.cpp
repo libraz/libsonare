@@ -638,6 +638,16 @@ TEST_CASE("the assist entry points reject a malformed call", "[c_api][assist]") 
         SONARE_ERROR_INVALID_PARAMETER);
   CHECK(sonare_project_assist_preview_json(fixture.project, "{\"seed\": -1}", document.out()) ==
         SONARE_ERROR_INVALID_PARAMETER);
+  // Track ids are refused before conversion, by element path, as the sibling integers are.
+  for (const char* id : {"-1", "1.5", "1e300", "4294967296"}) {
+    const std::string scoped = std::string("{\"scope\": {\"trackIds\": [0, ") + id + "]}}";
+    CAPTURE(id);
+    CHECK(sonare_project_assist_preview_json(fixture.project, scoped.c_str(), document.out()) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+    CHECK(std::string(sonare_last_error_message()).find("request.scope.trackIds[1]") == 0);
+    CHECK(sonare_project_assist_apply_json(fixture.project, scoped.c_str(), document.out()) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+  }
   // A refused call leaves nothing to free.
   CHECK(document.c_str() == nullptr);
 
