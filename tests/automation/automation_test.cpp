@@ -740,3 +740,21 @@ TEST_CASE("ParameterRegistry duplicate add leaves existing metadata unchanged", 
   CHECK(info.rt_safe);
   CHECK(info.default_curve == sonare::automation::CurveType::Linear);
 }
+
+TEST_CASE("Exponential curve mirrors across zero including zero endpoints", "[automation]") {
+  using sonare::AutomationCurve;
+  using sonare::interpolate_curve;
+  const double pairs[][2] = {{0.0, 1.0}, {1.0, 0.0}, {0.0, 4.0}, {0.5, 2.0}, {0.0, 0.0}};
+  for (const auto& p : pairs) {
+    for (double t : {0.0, 0.25, 0.5, 0.9, 1.0}) {
+      const double pos = interpolate_curve(AutomationCurve::Exponential, p[0], p[1], t);
+      const double neg = interpolate_curve(AutomationCurve::Exponential, -p[0], -p[1], t);
+      REQUIRE_THAT(neg, WithinAbs(-pos, 1.0e-12));
+    }
+  }
+  // Zero-to-negative stays exponential (not the linear midpoint) at t = 0.5.
+  REQUIRE(interpolate_curve(AutomationCurve::Exponential, 0.0, -1.0, 0.5) > -0.01);
+  // Strictly opposite signs still fall back to linear.
+  REQUIRE_THAT(interpolate_curve(AutomationCurve::Exponential, -1.0, 1.0, 0.5),
+               WithinAbs(0.0, 1e-12));
+}

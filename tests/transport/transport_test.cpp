@@ -614,3 +614,60 @@ TEST_CASE("bar_length_ppq follows the signature", "[transport]") {
   // Zero numerator and denominator clamp to 1, giving 1 * 4 / 1.
   REQUIRE_THAT(bar_length_ppq(TimeSignature{0, 0}), WithinAbs(4.0, 1e-12));
 }
+
+TEST_CASE("Transport snapshot classifies a seeked bar start in that bar at off-grid tempos",
+          "[transport]") {
+  sonare::transport::TempoMap map;
+  map.prepare(44100.0);
+  map.set_segments({{0.0, 130.0, 0.0}});
+  sonare::transport::Transport transport;
+  transport.prepare(44100.0, &map);
+
+  for (int bar = 1; bar <= 200; ++bar) {
+    const double bar_ppq = 4.0 * bar;
+    transport.seek_ppq(bar_ppq);
+    const auto state = transport.snapshot();
+    REQUIRE(state.bar_count == bar);
+    REQUIRE(state.beat == 1);
+    REQUIRE(state.bar_start_ppq == bar_ppq);
+    REQUIRE(map.bar_start_ppq(map.sample_to_ppq_classify(map.ppq_to_sample(bar_ppq))) == bar_ppq);
+  }
+}
+
+TEST_CASE("Transport::set_loop keeps the bounds of a disabled loop", "[transport]") {
+  sonare::transport::TempoMap map;
+  map.prepare(48000.0);
+  sonare::transport::Transport transport;
+  transport.prepare(48000.0, &map);
+
+  transport.set_loop(8.0, 4.0, false);
+  auto state = transport.snapshot();
+  REQUIRE_FALSE(state.looping);
+  REQUIRE(state.loop_start_ppq == 8.0);
+  REQUIRE(state.loop_end_ppq == 4.0);
+
+  transport.set_loop(4.0, 4.0, false);
+  state = transport.snapshot();
+  REQUIRE(state.loop_start_ppq == 4.0);
+  REQUIRE(state.loop_end_ppq == 4.0);
+}
+
+TEST_CASE("TempoMap bar queries stay exact with a very large time-signature list", "[transport]") {
+  sonare::transport::TempoMap map;
+  map.prepare(48000.0);
+  constexpr int kCount = 100000;
+  std::vector<sonare::transport::TimeSignatureSegment> sigs;
+  using sonare::transport::TimeSignature;
+  sigs.reserve(kCount);
+  for (int i = 0; i < kCount; ++i) {
+    // Alternating 4/4 and 2/2: both are 4 ppq, so each segment holds exactly one bar.
+    sigs.push_back(
+        {static_cast<double>(i) * 4.0, i % 2 == 0 ? TimeSignature{4, 4} : TimeSignature{2, 2}});
+  }
+  map.set_time_signatures(sigs);
+  for (int i : {0, 1, 2, 777, kCount / 2, kCount - 1}) {
+    const double start = static_cast<double>(i) * 4.0;
+    REQUIRE(map.ppq_to_bar_beat(start).bar == i);
+    REQUIRE_THAT(map.bar_index_start_ppq(i), WithinAbs(start, 1.0e-9));
+  }
+}

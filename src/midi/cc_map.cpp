@@ -1,5 +1,8 @@
 #include "midi/cc_map.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "midi/channel_voice_decode.h"
 #include "midi/control_value.h"
 #include "midi/controller_numbers.h"
@@ -9,6 +12,16 @@ namespace {
 
 constexpr float kCc7BitMax = 127.0f;
 constexpr float kCc14BitMax = static_cast<float>(kValue14Max);
+
+/// min + norm * (max - min), staying finite and inside [min, max] when the span overflows float.
+float lerp_unit(const CcBinding& b, float norm) noexcept {
+  const float span = b.max_value - b.min_value;
+  if (std::isfinite(span)) return b.min_value + norm * span;
+  const double v = static_cast<double>(b.min_value) +
+                   static_cast<double>(norm) *
+                       (static_cast<double>(b.max_value) - static_cast<double>(b.min_value));
+  return static_cast<float>(std::min<double>(std::max<double>(v, b.min_value), b.max_value));
+}
 
 // A control-change of either protocol, decoded to its UMP group, controller
 // number, channel and value at MIDI 2.0 width.
@@ -446,7 +459,7 @@ bool CcMap::value_to_unit(uint8_t cc_number, uint8_t channel, float norm,
     }
     if (bindings_[i].channel == channel) {
       const CcBinding& b = bindings_[i];
-      *out_unit = b.min_value + norm * (b.max_value - b.min_value);
+      *out_unit = lerp_unit(b, norm);
       return true;
     }
     if (bindings_[i].channel == kCcAnyChannel) {
@@ -455,7 +468,7 @@ bool CcMap::value_to_unit(uint8_t cc_number, uint8_t channel, float norm,
   }
   if (any_idx != kMaxBindings) {
     const CcBinding& b = bindings_[any_idx];
-    *out_unit = b.min_value + norm * (b.max_value - b.min_value);
+    *out_unit = lerp_unit(b, norm);
     return true;
   }
   return false;
@@ -577,7 +590,7 @@ bool CcMap::observe_live_cc(const Ump& ump, uint32_t* out_param, float* out_unit
     }
     const CcBinding& b = bindings_[idx];
     *out_param = b.param_id;
-    *out_unit = b.min_value + norm * (b.max_value - b.min_value);
+    *out_unit = lerp_unit(b, norm);
     return true;
   }
 
@@ -594,7 +607,7 @@ bool CcMap::observe_live_cc(const Ump& ump, uint32_t* out_param, float* out_unit
   auto emit_from = [&](size_t idx, float norm) {
     const CcBinding& b = bindings_[idx];
     *out_param = b.param_id;
-    *out_unit = b.min_value + norm * (b.max_value - b.min_value);
+    *out_unit = lerp_unit(b, norm);
   };
   auto emit_plain = [&](bool can_consume = true) {
     const size_t index = find_addressed_binding(ump);
@@ -675,7 +688,7 @@ bool CcMap::cc_to_breakpoint(const Ump& ump, double ppq,
   const CcBinding& b = bindings_[idx];
   automation::Breakpoint bp;
   bp.ppq = ppq;
-  bp.value = b.min_value + norm * (b.max_value - b.min_value);
+  bp.value = lerp_unit(b, norm);
   bp.curve_to_next = automation::CurveType::Linear;
   out->push_back(bp);
   return true;
@@ -692,8 +705,14 @@ bool CcMap::param_to_cc(uint32_t param_id, float unit_value, uint8_t group,
     }
     const CcBinding& b = bindings_[i];
     const float span = b.max_value - b.min_value;
-    float norm = span != 0.0f ? (unit_value - b.min_value) / span : 0.0f;
-    if (norm < 0.0f) norm = 0.0f;
+    float norm = 0.0f;
+    if (std::isfinite(span)) {
+      norm = span != 0.0f ? (unit_value - b.min_value) / span : 0.0f;
+    } else {
+      const double dspan = static_cast<double>(b.max_value) - static_cast<double>(b.min_value);
+      norm = static_cast<float>((static_cast<double>(unit_value) - b.min_value) / dspan);
+    }
+    if (!(norm > 0.0f)) norm = 0.0f;
     if (norm > 1.0f) norm = 1.0f;
     const uint8_t channel = b.channel == kCcAnyChannel ? 0u : b.channel;
     if (b.kind == CcBindingKind::kControlChange14) {

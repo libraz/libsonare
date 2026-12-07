@@ -358,7 +358,7 @@ void MidiFxChain::process_chunk(const MidiEvent* in, size_t count, size_t input_
     std::array<uint8_t, ChordConfig::kMaxChordNotes> notes{};
     size_t note_count = 0;
     const uint8_t base_note = ev.ump.note_number();
-    const bool can_fan_out = note_on || note_off || note_addressed;
+    const bool can_fan_out = note_on || note_off || note_addressed || poly_pressure;
     if (chord_.enabled && can_fan_out && chord_.count > 0) {
       for (size_t c = 0; c < chord_.count && c < ChordConfig::kMaxChordNotes; ++c) {
         notes[note_count++] = static_cast<uint8_t>(clamp_note(

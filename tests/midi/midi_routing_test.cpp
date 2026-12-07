@@ -2318,3 +2318,34 @@ TEST_CASE("CcMap consumes selected Data Entry and preserves selector messages",
   CHECK_FALSE(observe(make_midi2_control_change(2, binding.channel, midi::cc::kDataEntryLsb, 99)));
   CHECK(consumed);
 }
+
+TEST_CASE("CcMap keeps finite values and in-range encodings for FLT_MAX ranges", "[midi]") {
+  const float big = std::numeric_limits<float>::max();
+  CcMap map;
+  REQUIRE(map.bind(CcBinding{7, 0, 42, -big, big}));
+
+  for (uint8_t value : {uint8_t{0}, uint8_t{1}, uint8_t{64}, uint8_t{127}}) {
+    std::vector<sonare::automation::Breakpoint> points;
+    REQUIRE(map.cc_to_breakpoint(make_midi1_control_change(0, 0, 7, value), 1.0, &points));
+    REQUIRE(points.size() == 1);
+    REQUIRE(std::isfinite(points[0].value));
+    REQUIRE(points[0].value >= -big);
+    REQUIRE(points[0].value <= big);
+  }
+
+  for (float unit : {-big, 0.0f, big, std::numeric_limits<float>::quiet_NaN(),
+                     std::numeric_limits<float>::infinity()}) {
+    sonare::midi::Ump out;
+    REQUIRE(map.param_to_cc(42, unit, 0, &out));
+    float norm = -1.0f;
+    REQUIRE(sonare::midi::cc_normalized_value(out, &norm));
+    REQUIRE(norm >= 0.0f);
+    REQUIRE(norm <= 1.0f);
+  }
+  sonare::midi::Ump mid;
+  REQUIRE(map.param_to_cc(42, 0.0f, 0, &mid));
+  float norm = 0.0f;
+  REQUIRE(sonare::midi::cc_normalized_value(mid, &norm));
+  REQUIRE(norm > 0.49f);
+  REQUIRE(norm < 0.51f);
+}

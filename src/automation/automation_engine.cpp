@@ -147,6 +147,16 @@ rt::ProcessorBase* AutomationEngine::realtime_target(const TargetTable* table,
   return processor;
 }
 
+namespace {
+
+// A breakpoint whose ppq rounds to this sample takes effect on it: evaluate there, else exactly.
+double lane_eval_ppq(const AutomationLane& lane, double ppq, double cell_ppq) noexcept {
+  const double next = lane.next_breakpoint_after(ppq);
+  return next <= cell_ppq ? next : ppq;
+}
+
+}  // namespace
+
 void AutomationEngine::apply(const transport::TransportState& state, int sub_block_offset,
                              int sub_block_len) noexcept {
   if (sub_block_len <= 0 || !tempo_map_ || !(sample_rate_ > 0.0)) return;
@@ -156,6 +166,7 @@ void AutomationEngine::apply(const transport::TransportState& state, int sub_blo
   // valid sample rate has been prepared, so sample_rate_ gates the conversion.
   const int64_t timeline_sample = state.sample_position + sub_block_offset;
   const double ppq = tempo_map_->sample_to_ppq(timeline_sample);
+  const double cell_ppq = tempo_map_->sample_to_ppq_classify(timeline_sample);
   // Lanes are acquired exactly once per block via acquire_lanes(); they are
   // never swapped mid-block, so apply() reads the already-current set without
   // re-acquiring (which would otherwise allow a mid-block swap between
@@ -177,7 +188,7 @@ void AutomationEngine::apply(const transport::TransportState& state, int sub_blo
     if (routes_to_engine(param_id)) {
       // Engine-namespace lanes route directly to the engine runtime; they never
       // fall through to the bound-processor resolution below.
-      const float value = lane.value_at(ppq);
+      const float value = lane.value_at(lane_eval_ppq(lane, ppq, cell_ppq));
       if (!std::isfinite(value)) {
         continue;
       }
@@ -188,7 +199,7 @@ void AutomationEngine::apply(const transport::TransportState& state, int sub_blo
     if (!processor) {
       continue;
     }
-    const float value = lane.value_at(ppq);
+    const float value = lane.value_at(lane_eval_ppq(lane, ppq, cell_ppq));
     // Never feed a non-finite breakpoint value into a processor parameter: a
     // NaN/Inf would poison that processor's state for the rest of the stream.
     if (!std::isfinite(value)) {

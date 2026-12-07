@@ -51,8 +51,11 @@ inline double interpolate_curve(AutomationCurve curve, double va, double vb, dou
       // log-interpolation is undefined for non-positive values; only endpoints
       // that straddle zero (opposite signs) fall back to linear.
       constexpr double kExpEpsilon = 1.0e-9;
-      const double sa = va < 0.0 ? -1.0 : 1.0;
-      const double sb = vb < 0.0 ? -1.0 : 1.0;
+      // A zero endpoint takes the sign of the other one, so the curve mirrors across zero.
+      const double sign_a = va < 0.0 ? -1.0 : (va > 0.0 ? 1.0 : 0.0);
+      const double sign_b = vb < 0.0 ? -1.0 : (vb > 0.0 ? 1.0 : 0.0);
+      const double sa = sign_a != 0.0 ? sign_a : (sign_b != 0.0 ? sign_b : 1.0);
+      const double sb = sign_b != 0.0 ? sign_b : sa;
       if (sa == sb) {
         const double la = std::log(std::abs(va) + kExpEpsilon);
         const double lb = std::log(std::abs(vb) + kExpEpsilon);

@@ -183,6 +183,9 @@ class TempoMap {
   void set_time_signatures(std::vector<TimeSignatureSegment> time_signatures);
 
   double sample_to_ppq(int64_t sample) const noexcept;
+  /// PPQ for bar/beat/segment classification of @p sample: at or after every ppq that
+  /// ppq_to_sample maps to it, and before any that maps to the next sample.
+  double sample_to_ppq_classify(int64_t sample) const noexcept;
   int64_t ppq_to_sample(double ppq) const noexcept;
   /// Seconds from ppq 0 to @p ppq, unrounded (ppq_to_sample rounds to a sample).
   double ppq_to_seconds(double ppq) const noexcept;
@@ -203,6 +206,7 @@ class TempoMap {
   double sample_rate() const noexcept { return sample_rate_; }
 
  private:
+  double sample_to_ppq_at(double sample) const noexcept;
   static size_t segment_index_for_sample(const std::vector<TempoSegment>& segments,
                                          double sample) noexcept;
   static size_t segment_index_for_ppq(const std::vector<TempoSegment>& segments,
@@ -214,7 +218,13 @@ class TempoMap {
 
   double sample_rate_ = constants::kDefaultDawSampleRate;
   rt::RtSnapshot<std::vector<TempoSegment>> segments_;
-  rt::RtSnapshot<std::vector<TimeSignatureSegment>> time_signatures_;
+  /// Normalized meter map plus the saturating bar count before each segment.
+  struct MeterTable {
+    std::vector<TimeSignatureSegment> segments;
+    std::vector<int64_t> bars_before;
+  };
+  static MeterTable make_meter_table(std::vector<TimeSignatureSegment> time_signatures);
+  rt::RtSnapshot<MeterTable> time_signatures_;
 };
 
 }  // namespace sonare::transport

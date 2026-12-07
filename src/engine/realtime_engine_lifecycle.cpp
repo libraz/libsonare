@@ -660,9 +660,11 @@ transport::TransportState RealtimeEngine::transport_state_control() const noexce
   const transport::TempoMap& map = *control_tempo_map();
   state.ppq_position = map.sample_to_ppq(state.sample_position);
   state.bpm = map.bpm_at_sample(state.sample_position);
-  state.bar_start_ppq = map.bar_start_ppq(state.ppq_position);
-  state.bar_count = map.ppq_to_bar_beat(state.ppq_position).bar;
-  state.time_sig = map.time_signature_at_ppq(state.ppq_position);
+  // Bar fields classify the sample, not the exact ppq it was rounded from.
+  const double bar_ppq = map.sample_to_ppq_classify(state.sample_position);
+  state.bar_start_ppq = map.bar_start_ppq(bar_ppq);
+  state.bar_count = map.ppq_to_bar_beat(bar_ppq).bar;
+  state.time_sig = map.time_signature_at_ppq(bar_ppq);
   return state;
 }
 

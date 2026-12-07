@@ -183,7 +183,7 @@ int64_t Metronome::count_in_end_sample(int64_t start_sample, int bars) const noe
 int64_t Metronome::count_in_end_sample(const transport::TempoMap& map, int64_t start_sample,
                                        int bars) noexcept {
   if (bars <= 0) return start_sample;
-  const double start_ppq = map.sample_to_ppq(start_sample);
+  const double start_ppq = map.sample_to_ppq_classify(start_sample);
   const double bar_start = map.bar_start_ppq(start_ppq);
   const transport::TimeSignature sig = map.time_signature_at_ppq(start_ppq);
   const double bar_len = transport::bar_length_ppq(sig);

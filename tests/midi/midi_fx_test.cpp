@@ -1092,3 +1092,24 @@ TEST_CASE("MidiFx preserves MIDI 2.0 note-off attributes while rewriting notes",
     require_note_off(out.events[1], source_note + 7, 1, 0x1234u);
   }
 }
+
+TEST_CASE("MidiFx chord fans poly pressure out to every chord note", "[midi]") {
+  MidiFxChain fx;
+  fx.prepare();
+  ChordConfig c;
+  c.enabled = true;
+  c.count = 3;
+  c.intervals = {0, 4, 7};
+  fx.set_chord(c);
+
+  for (const auto& pressure : {sonare::midi::make_midi1_poly_pressure(0, 0, 60, 88),
+                               sonare::midi::make_midi2_poly_pressure(0, 0, 60, 0x12345678u)}) {
+    std::vector<MidiEvent> in = {{10, pressure}};
+    MidiFxBuffer out;
+    fx.process(in.data(), in.size(), &out);
+    REQUIRE(out.size == 3);
+    REQUIRE(out.events[0].ump.note_number() == 60);
+    REQUIRE(out.events[1].ump.note_number() == 64);
+    REQUIRE(out.events[2].ump.note_number() == 67);
+  }
+}

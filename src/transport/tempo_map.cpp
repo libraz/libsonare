@@ -221,6 +221,17 @@ void sort_by_start(std::vector<TempoSegment>* segments) { stable_sort_by_start(s
 
 void sort_by_start(std::vector<TimeSignatureSegment>* segments) { stable_sort_by_start(segments); }
 
+TempoMap::MeterTable TempoMap::make_meter_table(std::vector<TimeSignatureSegment> time_signatures) {
+  MeterTable table;
+  table.segments = normalize_time_signatures(std::move(time_signatures));
+  table.bars_before.assign(table.segments.size(), 0);
+  for (size_t i = 1; i < table.segments.size(); ++i) {
+    table.bars_before[i] = numeric::saturating_add(table.bars_before[i - 1],
+                                                   bars_started_in_segment(table.segments, i - 1));
+  }
+  return table;
+}
+
 void TempoMap::prepare(double sample_rate) {
   if (sample_rate > 0.0 && std::isfinite(sample_rate)) {
     sample_rate_ = sample_rate;
@@ -233,9 +244,9 @@ void TempoMap::prepare(double sample_rate) {
       normalize_segments(std::move(seg_values), sample_rate_)));
 
   std::vector<TimeSignatureSegment> sig_values{{0.0, kDefaultTimeSignature}};
-  if (const auto time_signatures = time_signatures_.read()) sig_values = *time_signatures;
-  time_signatures_.publish(std::make_shared<const std::vector<TimeSignatureSegment>>(
-      normalize_time_signatures(std::move(sig_values))));
+  if (const auto table = time_signatures_.read()) sig_values = table->segments;
+  time_signatures_.publish(
+      std::make_shared<const MeterTable>(make_meter_table(std::move(sig_values))));
 }
 
 void TempoMap::set_segments(std::vector<TempoSegment> segments) {
@@ -245,17 +256,25 @@ void TempoMap::set_segments(std::vector<TempoSegment> segments) {
 }
 
 void TempoMap::set_time_signatures(std::vector<TimeSignatureSegment> time_signatures) {
-  time_signatures_.publish(std::make_shared<const std::vector<TimeSignatureSegment>>(
-      normalize_time_signatures(std::move(time_signatures))));
+  time_signatures_.publish(
+      std::make_shared<const MeterTable>(make_meter_table(std::move(time_signatures))));
 }
 
-double TempoMap::sample_to_ppq(int64_t sample) const noexcept {
+double TempoMap::sample_to_ppq_at(double sample_d) const noexcept {
   const auto segments = segments_.read();
   if (!segments || segments->empty()) return 0.0;
-  const double sample_d = static_cast<double>(sample);
   const size_t index = segment_index_for_sample(*segments, sample_d);
   const TempoSegment& segment = (*segments)[index];
   return segment_ppq_at_samples(segment, sample_rate_, sample_d - segment.start_sample);
+}
+
+double TempoMap::sample_to_ppq(int64_t sample) const noexcept {
+  return sample_to_ppq_at(static_cast<double>(sample));
+}
+
+double TempoMap::sample_to_ppq_classify(int64_t sample) const noexcept {
+  // ppq_to_sample rounds to nearest, so every ppq that maps to `sample` lies below its upper edge.
+  return sample_to_ppq_at(static_cast<double>(sample) + 0.5);
 }
 
 int64_t TempoMap::ppq_to_sample(double ppq) const noexcept {
@@ -325,21 +344,23 @@ double TempoMap::bpm_at_sample(int64_t sample) const noexcept {
 }
 
 TimeSignature TempoMap::time_signature_at_ppq(double ppq) const noexcept {
-  const auto time_signatures = time_signatures_.read();
-  if (!time_signatures || time_signatures->empty()) return TimeSignature{};
-  return (*time_signatures)[time_signature_index_for_ppq(*time_signatures, ppq)].time_sig;
+  const auto table = time_signatures_.read();
+  if (!table || table->segments.empty()) return TimeSignature{};
+  const auto& sigs = table->segments;
+  return sigs[time_signature_index_for_ppq(sigs, ppq)].time_sig;
 }
 
 double TempoMap::time_signature_start_ppq(double ppq) const noexcept {
-  const auto time_signatures = time_signatures_.read();
-  if (!time_signatures || time_signatures->empty()) return 0.0;
-  return (*time_signatures)[time_signature_index_for_ppq(*time_signatures, ppq)].start_ppq;
+  const auto table = time_signatures_.read();
+  if (!table || table->segments.empty()) return 0.0;
+  const auto& sigs = table->segments;
+  return sigs[time_signature_index_for_ppq(sigs, ppq)].start_ppq;
 }
 
 BarBeat TempoMap::ppq_to_bar_beat(double ppq) const noexcept {
-  const auto time_signatures = time_signatures_.read();
-  if (!time_signatures || time_signatures->empty()) return BarBeat{};
-  const auto& sigs = *time_signatures;
+  const auto table = time_signatures_.read();
+  if (!table || table->segments.empty()) return BarBeat{};
+  const auto& sigs = table->segments;
   const size_t sig_index = time_signature_index_for_ppq(sigs, ppq);
   const TimeSignature sig = sigs[sig_index].time_sig;
   const double bar_len = bar_length_ppq(sig);
@@ -354,33 +375,38 @@ BarBeat TempoMap::ppq_to_bar_beat(double ppq) const noexcept {
                                  : beat_grid.offset_ppq;
   const double beat_fraction = std::min(beat_offset / beat_len, std::nextafter(1.0, 0.0));
 
-  int64_t bar_count = 0;
-  for (size_t i = 0; i < sig_index; ++i) {
-    bar_count = numeric::saturating_add(bar_count, bars_started_in_segment(sigs, i));
-  }
-  bar_count = numeric::saturating_add(bar_count, saturating_to_int64(bar_grid.index));
+  const int64_t bar_count =
+      numeric::saturating_add(table->bars_before[sig_index], saturating_to_int64(bar_grid.index));
   return {bar_count, beat_index + 1, beat_fraction};
 }
 
 double TempoMap::bar_start_ppq(double ppq) const noexcept {
-  const auto time_signatures = time_signatures_.read();
-  if (!time_signatures || time_signatures->empty()) return 0.0;
-  return bar_start_ppq_in(*time_signatures, ppq);
+  const auto table = time_signatures_.read();
+  if (!table || table->segments.empty()) return 0.0;
+  return bar_start_ppq_in(table->segments, ppq);
 }
 
 double TempoMap::bar_index_start_ppq(int64_t bar_index) const noexcept {
   if (bar_index < 0) return 0.0;
-  const auto time_signatures = time_signatures_.read();
-  if (!time_signatures || time_signatures->empty()) return 0.0;
-  const auto& sigs = *time_signatures;
-  int64_t local_index = bar_index;
+  const auto table = time_signatures_.read();
+  if (!table || table->segments.empty()) return 0.0;
+  const auto& sigs = table->segments;
+  const auto& before = table->bars_before;
 
-  size_t i = 0;
-  for (; i + 1 < sigs.size(); ++i) {
-    const int64_t count = bars_started_in_segment(sigs, i);
-    if (local_index < count || count == std::numeric_limits<int64_t>::max()) break;
-    local_index -= count;
+  // First segment whose end bar count passes bar_index (or saturates); the last one is open.
+  size_t lo = 0;
+  size_t hi = sigs.size() - 1;
+  while (lo < hi) {
+    const size_t mid = lo + (hi - lo) / 2;
+    const int64_t end = before[mid + 1];
+    if (end > bar_index || end == std::numeric_limits<int64_t>::max()) {
+      hi = mid;
+    } else {
+      lo = mid + 1;
+    }
   }
+  const size_t i = lo;
+  const int64_t local_index = bar_index - before[i];
   const double length = bar_length_ppq(sigs[i].time_sig);
   const double ppq = sigs[i].start_ppq + static_cast<double>(local_index) * length;
   return locate_bar_grid(sigs[i].start_ppq, length, ppq).start_ppq;

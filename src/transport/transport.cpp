@@ -32,15 +32,20 @@ TransportState make_snapshot(const TempoMap& map, double sample_rate, bool playi
                              int64_t render_frame, int64_t sample_position, double loop_start_ppq,
                              double loop_end_ppq) noexcept {
   const double ppq = map.sample_to_ppq(sample_position);
-  const TimeSignature sig = map.time_signature_at_ppq(ppq);
-  const BarBeat bar_beat = map.ppq_to_bar_beat(ppq);
+  const double cell_ppq = map.sample_to_ppq_classify(sample_position);
+  const TimeSignature sig = map.time_signature_at_ppq(cell_ppq);
+  BarBeat bar_beat = map.ppq_to_bar_beat(cell_ppq);
+  // The fraction is measured at the exact position; a sample before its beat boundary reads 0.
+  const BarBeat exact = map.ppq_to_bar_beat(ppq);
+  bar_beat.beat_fraction =
+      exact.bar == bar_beat.bar && exact.beat == bar_beat.beat ? exact.beat_fraction : 0.0;
   return {playing,
           looping,
           render_frame,
           sample_position,
           ppq,
           map.bpm_at_sample(sample_position),
-          map.bar_start_ppq(ppq),
+          map.bar_start_ppq(cell_ppq),
           bar_beat.bar,
           sig,
           loop_start_ppq,
@@ -156,12 +161,12 @@ void Transport::set_loop(double start_ppq, double end_ppq, bool enabled) noexcep
   // Reject non-finite bounds so NaN/Inf loop points never reach the audio
   // thread (a NaN end would also silently disable the loop while leaving the
   // raw NaN published).
-  const bool valid = std::isfinite(start_ppq) && std::isfinite(end_ppq) && end_ppq > start_ppq;
-  if (!valid) {
+  if (!std::isfinite(start_ppq) || !std::isfinite(end_ppq)) {
     loop_state_.store({0.0, 0.0, false});
     return;
   }
-  loop_state_.store({start_ppq, end_ppq, enabled});
+  // A disabled loop keeps its bounds; an enabled one needs a positive length.
+  loop_state_.store({start_ppq, end_ppq, enabled && end_ppq > start_ppq});
 }
 
 bool Transport::seek_marker(uint32_t marker_id, const MarkerMap& markers) noexcept {
