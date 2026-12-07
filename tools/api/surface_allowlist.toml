@@ -561,13 +561,6 @@ reason = "Python takes and returns one voice changer config record; the returned
 [[allow]]
 check = "record-input-pair"
 surface = "python"
-name = "VocalAnalysis"
-category = "pending-split"
-reason = "Python takes and returns one vocal analysis record; the returned/input split is not made yet."
-
-[[allow]]
-check = "record-input-pair"
-surface = "python"
 name = "VocalRange"
 category = "pending-split"
 reason = "Python takes and returns one vocal range record; the returned/input split is not made yet."

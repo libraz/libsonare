@@ -16,7 +16,7 @@
     "past it means lowering it deliberately in the same change."
   ],
   "floor": {
-    "sites": 10,
+    "sites": 8,
     "comparisons": 159,
     "helper_calls": 2
   },
@@ -68,18 +68,6 @@
       "value": "vibrato_cutoff_hz",
       "measured": "no",
       "reason": "WASM twin of the C-ABI cutoff; moves with it."
-    },
-    {
-      "file": "src/wasm/bindings/metering/metering.cpp",
-      "value": "n",
-      "measured": "yes",
-      "reason": "A negative nFft is refused explicitly in front of the filter, and the value is read through the checked integer reader, so nothing non-finite reaches it."
-    },
-    {
-      "file": "src/wasm/bindings/metering/metering.cpp",
-      "value": "f",
-      "measured": "yes",
-      "reason": "A negative octaveFraction is refused explicitly in front of the filter, and the value is read through the checked integer reader."
     }
   ]
 }

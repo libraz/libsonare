@@ -222,6 +222,7 @@ ROWS: tuple[TokenSet, ...] = (
             _src("node", "bindings/node/src/analysis.ts", "ts_array", "BPM_CANDIDATE_RELATIONS"),
             _src("node", "bindings/node/src/types_analysis.ts", "ts_union", "BpmCandidateRelation"),
             _src("node", "bindings/node/src/types_project.ts", "ts_field", "ProjectTempoCandidate.label", subset=True),
+            _src("python", "bindings/python/src/libsonare/_project_model.py", "py_literal", "ProjectTempoLabel", subset=True),
             _src("python", "bindings/python/src/libsonare/_types_analysis.py", "py_literal", "BpmCandidateRelation"),
             _src("wasm", "bindings/wasm/src/project_internal.ts", "ts_field", "NativeProjectTempoCandidate.label", subset=True),
             _src("wasm", "bindings/wasm/src/project_types.ts", "ts_field", "ProjectTempoCandidate.label", subset=True),
@@ -251,6 +252,7 @@ ROWS: tuple[TokenSet, ...] = (
             _src("node", "bindings/node/src/types_playback.ts", "ts_field", "PlaybackDiagnostics.activeInputLayout"),
             _src("node", "bindings/node/src/types_playback.ts", "ts_field", "PlaybackTargetConfig.layout", subset=True),
             _src("node", "bindings/node/src/types_project.ts", "ts_union", "ProjectStemLayout", subset=True),
+            _src("python", "bindings/python/src/libsonare/_playback.py", "py_literal", "PlaybackInputLayout"),
             _src("python", "bindings/python/src/libsonare/_project_model.py", "py_literal", "ProjectStemLayout", subset=True),
             _src("python", "bindings/python/src/libsonare/_types_enums.py", "py_literal", "ChannelLayout"),
             _src("wasm", "bindings/wasm/src/audio.ts", "ts_union", "ChannelLayout"),
@@ -391,6 +393,7 @@ ROWS: tuple[TokenSet, ...] = (
         core=CoreTable("src/playback/config.h", "Stage", None, "stage_name"),
         sources=(
             _src("node", "bindings/node/src/types_playback.ts", "ts_union", "PlaybackStageName"),
+            _src("python", "bindings/python/src/libsonare/_playback.py", "py_literal", "PlaybackStageName"),
             _src("wasm", "bindings/wasm/src/public_types_playback.ts", "ts_union", "PlaybackStageName"),
         ),
     ),
