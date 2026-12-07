@@ -23,6 +23,7 @@ _UNROWED: dict[str, str] = {
     "kEngineBandIndexFloorDomain": "read only in a build without mixing; the same subjects read kEngineBandIndexDomain otherwise",
     "kEngineInsertIndexDomain": "the insert-count relation refuses first; inserts are capped below the domain's bound",
     "kMultibandDynamicBandCountDomain": "the band-list builders stop at DynamicEq::kMaxBands, so no C entry reaches the bound",
+    "kPrepareMaxBlockSizeDomain": "streaming_mastering_chain_prepare and eq_create check the realtime block size first; offline runners derive the block from the signal",
     "kSegmentFeatureRowsDomain": "the C segment entries refuse rows outside kSegmentMatrixExtentDomain first",
     "kSilenceIndexableLengthDomain": "refuses only a buffer longer than INT_MAX samples",
     "kSilenceSignalCountDomain": "split_silence_common_ex refuses a signal_count below 1 with its own at-least check first",

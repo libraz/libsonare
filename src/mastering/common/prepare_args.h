@@ -15,6 +15,10 @@
 
 namespace sonare::mastering {
 
+/// @brief What an offline-capable prepare() accepts as max_block_size: a whole-signal block.
+inline constexpr util::check::NumericDomain kPrepareMaxBlockSizeDomain =
+    util::check::integer_domain(0, static_cast<long long>(resource::kMaxOfflineAudioSamples));
+
 /**
  * @brief Validates the common prepare() rate and block-size arguments.
  * @details The rate must round into [1, kMaxAudioSampleRate] and the block lie in
@@ -28,9 +32,7 @@ inline void validate_prepare_args(double sample_rate, int max_block_size) {
         ErrorCode::InvalidParameter,
         "sample_rate must round into [1, " + std::to_string(kMaxAudioSampleRate) + "]");
   }
-  util::check::integer_in_range(max_block_size, 0,
-                                static_cast<long long>(resource::kMaxOfflineAudioSamples),
-                                "max_block_size");
+  util::check::integer_within(max_block_size, kPrepareMaxBlockSizeDomain, "max_block_size");
 }
 
 /**
