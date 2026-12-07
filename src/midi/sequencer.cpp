@@ -332,6 +332,15 @@ bool MidiSequencer::set_midi_fx(uint32_t destination_id, const MidiFxChain& chai
   }
 }
 
+bool MidiSequencer::midi_fx_table_full(uint32_t destination_id) const noexcept {
+  const std::shared_ptr<const MidiFxSnapshot>& current = midi_fx_snapshots_.control_current();
+  if (!current) return false;
+  for (const DestinationFxConfig& slot : current->destinations) {
+    if (!slot.active || slot.destination_id == destination_id) return false;
+  }
+  return true;
+}
+
 void MidiSequencer::clear_midi_fx(uint32_t destination_id) noexcept {
   try {
     const std::shared_ptr<const MidiFxSnapshot>& current = midi_fx_snapshots_.control_current();

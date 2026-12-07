@@ -55,14 +55,6 @@ int64_t packMidiScalar(int low, int second, int channel, int group) {
   return static_cast<int64_t>(packed);
 }
 
-// Queues @p command, or throws OutOfMemory (transient back-pressure) with @p message.
-template <typename Engine>
-void pushEngineCommand(Engine& engine, const sonare::rt::Command& command, const char* message) {
-  if (!engine.push_command(command)) {
-    throw sonare::SonareException(sonare::ErrorCode::OutOfMemory, message);
-  }
-}
-
 }  // namespace
 
 void RealtimeEngineWasm::setMidiInputSource(const val& destination_id_val) {

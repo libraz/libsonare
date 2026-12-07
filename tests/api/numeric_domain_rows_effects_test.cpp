@@ -707,7 +707,13 @@ SonareError probe_engine_set_midi_clips(const std::string& param, double value) 
   clip.event_count = 1;
   const std::string field = field_of(param);
   if (field == "group") event.group = as_u8(value);
-  if (field == "word_count") event.word_count = as_u8(value);
+  if (field == "word_count") {
+    event.word_count = as_u8(value);
+    // Pick a word0 whose message type implies the count under test.
+    if (event.word_count == 2) event.word0 = 0x40903C00u;
+    if (event.word_count == 3) event.word0 = 0xB0000000u;
+    if (event.word_count == 4) event.word0 = 0x50000000u;
+  }
   if (field == "length_samples") clip.length_samples = as_i64(value);
   if (field == "loop") clip.loop = static_cast<int>(value);
   if (field == "loop_length_samples") {

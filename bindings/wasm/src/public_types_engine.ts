@@ -130,9 +130,9 @@ export interface EngineClip {
 export interface EngineParameterInfo {
   /** Parameter id, unique within the engine. */
   id: number;
-  /** Display name. */
+  /** Display name; at most 63 UTF-8 bytes, longer is refused. */
   name: string;
-  /** Display unit; omit for an empty string. */
+  /** Display unit; omit for an empty string. At most 15 UTF-8 bytes, longer is refused. */
   unit?: string;
   /** Lower end of the parameter range. Default `0`. */
   minValue?: number;
@@ -166,7 +166,7 @@ export interface EngineMarker {
   id: number;
   /** Position on the transport timeline, in pulses per quarter note, in [0, 1e12]. */
   ppq: number;
-  /** Display name. Omitted: unnamed (read back without the key); an empty string is refused. */
+  /** Display name, at most 63 UTF-8 bytes. Omitted: unnamed (read back without the key); an empty string is refused. */
   name?: string;
   /** Default `'marker'`. */
   kind?: MarkerKind;
@@ -662,8 +662,9 @@ export interface EngineMidiEvent {
   /** Fourth UMP word. */
   word3?: number;
   /**
-   * Number of UMP words in use. Zero or omission infers the count from the last
-   * nonzero word. A fraction or a value outside [0, 4] raises `RangeError`
+   * Number of UMP words in use. Zero or omission infers the count from the message
+   * type of `word0`; a nonzero count must equal it. A fraction, a value outside [0, 4]
+   * or a count that disagrees with the message type raises `RangeError`
    * naming `clips[i].events[j].wordCount`.
    */
   wordCount?: number;

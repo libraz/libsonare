@@ -533,8 +533,8 @@ class EngineMidiEvent:
     respectively -- so they always read as group 0 and packing a group into
     them has no effect.
 
-    ``word_count=0`` asks the engine to infer the UMP word form; explicit counts
-    are 1 through 4. Other values are refused.
+    ``word_count=0`` asks the engine to infer the UMP word count from the message
+    type of ``word0``; an explicit count must equal it. Other values are refused.
     """
 
     render_frame: int

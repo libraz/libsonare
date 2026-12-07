@@ -252,6 +252,29 @@ describe('RealtimeEngine MIDI clip destination routing', () => {
     }
   });
 
+  it('refuses a wordCount that disagrees with the message type and infers two words for MIDI 2.0', () => {
+    const engine = new RealtimeEngine({ sampleRate: 48000, maxBlockSize: 128 });
+    try {
+      engine.setBuiltinInstrument(6, { gain: 0.5 });
+      // Message type 0x4 note-off whose second word is zero is still a two-word packet.
+      const word0 = ((0x4 << 28) | (0x8 << 20) | (60 << 8)) >>> 0;
+      const clip = (wordCount: number) => [
+        {
+          id: 1,
+          trackId: 6,
+          destinationId: 6,
+          lengthSamples: 8192,
+          events: [{ renderFrame: 0, word0, word1: 0, wordCount }],
+        },
+      ];
+      expect(() => engine.setMidiClips(clip(0))).not.toThrow();
+      expect(() => engine.setMidiClips(clip(2))).not.toThrow();
+      expect(() => engine.setMidiClips(clip(1))).toThrow(/clips\[0\]\.events\[0\]\.wordCount/);
+    } finally {
+      engine.destroy();
+    }
+  });
+
   it('forwards an explicit destinationId of 0 rather than rewriting it to the track id', () => {
     const engine = new RealtimeEngine({ sampleRate: 48000, maxBlockSize: 128 });
     // Only destination 0 carries an instrument, and the track id differs from

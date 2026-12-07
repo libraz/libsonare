@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "rt/command.h"
 #include "wasm/bindings/common/common.h"
 #if defined(SONARE_WITH_ARRANGEMENT)
 #include "arrangement/edit_compiler.h"
@@ -45,6 +46,18 @@ decltype(auto) withCEntryRefusal(const char* entry, Body&& body, const char* roo
   } catch (const sonare::SonareParameterRefusal& refusal) {
     throwDirectCEntryRefusal(refusal, entry, root);
   }
+}
+
+/// Throws OutOfMemory (transient command-queue back-pressure, as the C ABI codes it) when
+/// @p queued is false.
+inline void requireEngineCommandQueued(bool queued, const char* message) {
+  if (!queued) throw sonare::SonareException(sonare::ErrorCode::OutOfMemory, message);
+}
+
+/// Queues @p command on @p engine, or throws OutOfMemory with @p message.
+template <typename Engine>
+void pushEngineCommand(Engine& engine, const sonare::rt::Command& command, const char* message) {
+  requireEngineCommandQueued(engine.push_command(command), message);
 }
 
 // Return a sample position in the JS safe-integer range.

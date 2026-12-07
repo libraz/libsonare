@@ -5,6 +5,7 @@
 
 #include <algorithm>
 
+#include "c_api/engine_config_domains.h"
 #include "realtime_engine_wasm.h"
 
 // Canonical AutomationCurve ordinals (Linear=0, Exp=1, Hold=2, SCurve=3) are
@@ -30,6 +31,10 @@ void RealtimeEngineWasm::addParameter(val info) {
   }
   const std::string name = stringProperty(info, "name", "");
   const std::string unit = stringProperty(info, "unit", "");
+  sonare_c_detail::check_engine_text_fits(name, sonare_c_detail::kEngineParameterNameMaxBytes,
+                                          "name");
+  sonare_c_detail::check_engine_text_fits(unit, sonare_c_detail::kEngineParameterUnitMaxBytes,
+                                          "unit");
   sonare::automation::ParameterInfo parameter{};
   parameter.id = id;
   parameter.min_value = floatProperty(info, "minValue", 0.0f);
@@ -173,10 +178,7 @@ void RealtimeEngineWasm::setParameter(double param_id_number, const val& value_v
   command.target_id = param_id;
   command.sample_time = renderFrameFromVal(render_frame_val);
   command.arg.f = value;
-  if (!engine_.push_command(command)) {
-    throw sonare::SonareException(sonare::ErrorCode::InvalidState,
-                                  "failed to queue set parameter command");
-  }
+  pushEngineCommand(engine_, command, "failed to queue set parameter command");
 }
 
 void RealtimeEngineWasm::setParamSmoothingMs(const val& smoothing_ms_val) {
@@ -196,10 +198,7 @@ void RealtimeEngineWasm::setSoloMute(const val& lane_index_val, bool solo, bool 
   command.target_id = lane_index;
   command.sample_time = renderFrameFromVal(render_frame_val);
   command.arg.i = (mute ? 0x1 : 0x0) | (solo ? 0x2 : 0x0);
-  if (!engine_.push_command(command)) {
-    throw sonare::SonareException(sonare::ErrorCode::InvalidState,
-                                  "failed to queue solo/mute command");
-  }
+  pushEngineCommand(engine_, command, "failed to queue solo/mute command");
 #else
   // Same answer as the C ABI (sonare_engine_set_solo_mute returns
   // NOT_SUPPORTED) and as setTrackMonitorMode below. Without the gate the
@@ -230,10 +229,7 @@ void RealtimeEngineWasm::setTrackMonitorMode(const val& lane_index_val, const va
   command.target_id = lane_index;
   command.sample_time = renderFrameFromVal(render_frame_val);
   command.arg.i = mode;
-  if (!engine_.push_command(command)) {
-    throw sonare::SonareException(sonare::ErrorCode::InvalidState,
-                                  "failed to queue track monitor mode command");
-  }
+  pushEngineCommand(engine_, command, "failed to queue track monitor mode command");
 #else
   (void)lane_index;
   (void)render_frame_val;

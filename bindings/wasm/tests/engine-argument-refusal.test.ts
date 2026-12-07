@@ -354,3 +354,28 @@ describe('a root-less synth patch names its routing list', () => {
     });
   });
 });
+
+// RED WHEN: a marker or parameter name/unit longer than the fixed engine field is accepted (and
+// later truncated) on this surface while Node and Python refuse it.
+describe('a name or unit longer than the fixed engine field is refused', () => {
+  it('accepts a 63-byte marker name and refuses a 64-byte one', () => {
+    withEngine((engine) => {
+      expect(engine.setMarkers([{ id: 1, ppq: 0, name: 'a'.repeat(63) }])).toHaveLength(1);
+      expect(() => engine.setMarkers([{ id: 1, ppq: 0, name: 'a'.repeat(64) }])).toThrow(
+        /markers\[0\]\.name must be at most 63 bytes/,
+      );
+    });
+  });
+
+  it('counts parameter name and unit in bytes', () => {
+    withEngine((engine) => {
+      expect(() => engine.addParameter({ id: 1, name: 'a'.repeat(64) })).toThrow(
+        /name must be at most 63 bytes/,
+      );
+      expect(() => engine.addParameter({ id: 1, name: 'p', unit: 'u'.repeat(16) })).toThrow(
+        /unit must be at most 15 bytes/,
+      );
+      engine.addParameter({ id: 1, name: 'a'.repeat(63), unit: 'u'.repeat(15) });
+    });
+  });
+});

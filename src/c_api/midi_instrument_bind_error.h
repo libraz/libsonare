@@ -33,6 +33,18 @@ inline SonareError record_midi_instrument_bind_failure(
       return SONARE_ERROR_OUT_OF_MEMORY;
   }
 }
+
+/// Records the C-ABI error for a refused MIDI-FX install: a full destination table is
+/// InvalidState, anything else is an allocation or publish failure.
+inline SonareError record_midi_fx_install_failure(const sonare::engine::RealtimeEngine& engine,
+                                                  uint32_t destination_id) noexcept {
+  if (engine.midi_sequencer().midi_fx_table_full(destination_id)) {
+    set_last_error_static(SONARE_ERROR_INVALID_STATE, "MIDI FX destination table is full");
+    return SONARE_ERROR_INVALID_STATE;
+  }
+  set_last_error_static(SONARE_ERROR_OUT_OF_MEMORY, "out of memory while installing the MIDI FX");
+  return SONARE_ERROR_OUT_OF_MEMORY;
+}
 #endif
 
 }  // namespace sonare_c_detail

@@ -148,14 +148,6 @@ SonareError push_ump_command(SonareEngine* engine, uint32_t destination_id, cons
   return sonare_c_engine_detail::push_engine_command(engine->engine, command);
 }
 
-uint8_t infer_ump_word_count(const SonareEngineMidiEvent& event) noexcept {
-  if (event.word_count != 0) return event.word_count;
-  if (event.word3 != 0) return 4;
-  if (event.word2 != 0) return 3;
-  if (event.word1 != 0) return 2;
-  return 1;
-}
-
 void midi_event_from_c(const SonareEngineMidiEvent& src, const std::string& prefix,
                        midi::MidiEvent* out) {
   // src.group carries no information the UMP does not already hold in word0, so
@@ -178,7 +170,7 @@ void midi_event_from_c(const SonareEngineMidiEvent& src, const std::string& pref
   ump.words[1] = src.word1;
   ump.words[2] = src.word2;
   ump.words[3] = src.word3;
-  ump.word_count = infer_ump_word_count(src);
+  ump.word_count = resolve_ump_word_count(src.word_count, src.word0, prefix + "word_count");
   ump.group = midi::ump_group_from_word0(src.word0);
   ump.sysex_handle = src.sysex_handle;
   out->render_frame = src.render_frame;
@@ -724,7 +716,7 @@ SonareError sonare_engine_set_midi_fx(SonareEngine* engine, uint32_t destination
   sonare::midi::MidiFxChain chain;
   midi_fx_chain_from_json(config_json, &chain);
   if (engine->engine.set_midi_fx(destination_id, chain)) return SONARE_OK;
-  return refuse_with(SONARE_ERROR_INVALID_STATE, "MIDI FX destination table is full");
+  return sonare_c_detail::record_midi_fx_install_failure(engine->engine, destination_id);
   SONARE_C_CATCH
 #endif
 }

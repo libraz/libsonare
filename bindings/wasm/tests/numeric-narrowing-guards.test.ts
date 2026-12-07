@@ -281,7 +281,7 @@ describe('MIDI byte fields refuse a value that would wrap into the byte domain',
             trackId: 0,
             destinationId: 0,
             lengthSamples: 8192,
-            events: [{ renderFrame: 0, word0: noteOn | (1 << 31), wordCount: 1 }],
+            events: [{ renderFrame: 0, word0: noteOn | (1 << 31) }],
           },
         ]),
       ).not.toThrow();

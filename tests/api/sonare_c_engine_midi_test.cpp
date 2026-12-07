@@ -894,6 +894,25 @@ TEST_CASE("sonare_engine refuses a per-note dimension outside its domain", "[c_a
   sonare_engine_destroy(engine);
 }
 
+TEST_CASE("sonare_engine codes a refused MIDI FX install by its cause", "[c_api][engine]") {
+#if defined(SONARE_WITH_ARRANGEMENT)
+  SonareEngine* engine = nullptr;
+  REQUIRE(sonare_engine_create(&engine) == SONARE_OK);
+  const uint32_t slots = static_cast<uint32_t>(sonare::midi::MidiSequencer::kMaxMidiFxInserts);
+  for (uint32_t id = 0; id < slots; ++id) {
+    REQUIRE(sonare_engine_set_midi_fx(engine, id, "{\"transposeSemitones\":1}") == SONARE_OK);
+  }
+  CHECK(engine->engine.midi_sequencer().midi_fx_table_full(slots));
+  CHECK_FALSE(engine->engine.midi_sequencer().midi_fx_table_full(0));
+  // Replacing an installed destination still succeeds on a full table.
+  CHECK(sonare_engine_set_midi_fx(engine, 0, "{\"transposeSemitones\":2}") == SONARE_OK);
+  CHECK(sonare_engine_set_midi_fx(engine, slots, "{\"transposeSemitones\":1}") ==
+        SONARE_ERROR_INVALID_STATE);
+  CHECK(std::string(sonare_last_error_message()) == "MIDI FX destination table is full");
+  sonare_engine_destroy(engine);
+#endif
+}
+
 TEST_CASE("sonare_engine exposes live non-destructive MIDI FX inserts", "[c_api][engine]") {
   SonareEngine* engine = nullptr;
   REQUIRE(sonare_engine_create(&engine) == SONARE_OK);
@@ -1944,6 +1963,42 @@ TEST_CASE("MIDI clip UMP count zero infers and positive overflow refuses without
   float* channels[] = {left.data(), right.data()};
   REQUIRE(sonare_engine_process(engine, channels, nullptr, 2, 128) == SONARE_OK);
   CHECK(peak_abs(left) > 0.0f);
+  sonare_engine_destroy(engine);
+}
+
+TEST_CASE("MIDI clip UMP count follows the message type, not the non-zero words",
+          "[c_api][engine][midi]") {
+  SonareEngine* engine = nullptr;
+  REQUIRE(sonare_engine_create(&engine) == SONARE_OK);
+  REQUIRE(sonare_engine_prepare(engine, 48000, 128, 16, 16, 0) == SONARE_OK);
+
+  // MIDI 2.0 note-off (message type 0x4) whose second word is zero.
+  SonareEngineMidiEvent event{};
+  event.word0 = 0x40803C00u;
+  event.word1 = 0;
+  event.word_count = 0;
+  SonareEngineMidiClipSchedule clip;
+  sonare_engine_midi_clip_schedule_init(&clip);
+  clip.id = 1;
+  clip.track_id = 1;
+  clip.length_samples = 128;
+  clip.destination_id = 1;
+  clip.events = &event;
+  clip.event_count = 1;
+  REQUIRE(sonare_engine_set_midi_clips(engine, &clip, 1) == SONARE_OK);
+  const auto& stored = engine->engine.midi_sequencer().control_clips();
+  REQUIRE(stored);
+  REQUIRE(stored->size() == 1);
+  REQUIRE((*stored)[0].events.size() == 1);
+  CHECK((*stored)[0].events[0].ump.word_count == 2);
+
+  event.word_count = 2;
+  CHECK(sonare_engine_set_midi_clips(engine, &clip, 1) == SONARE_OK);
+
+  event.word_count = 1;
+  CHECK(sonare_engine_set_midi_clips(engine, &clip, 1) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(std::string(sonare_last_error_message()).find("clips[0].events[0].word_count") !=
+        std::string::npos);
   sonare_engine_destroy(engine);
 }
 

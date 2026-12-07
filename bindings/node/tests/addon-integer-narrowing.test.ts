@@ -108,7 +108,7 @@ describe('the addon refuses a number it cannot hold', () => {
           trackId: 0,
           startSample: 0,
           lengthSamples: 480,
-          events: [{ renderFrame: 0, word0, wordCount: 1 }],
+          events: [{ renderFrame: 0, word0 }],
         },
       ]);
     // `(0x8 << 28) | 0x1234` is how JS spells a word with bit 31 set, and it is

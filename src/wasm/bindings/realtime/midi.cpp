@@ -175,17 +175,8 @@ void RealtimeEngineWasm::setMidiClips(val clips_val) {
               ? 0
               : domainNumberFromVal<uint8_t>(word_count_value, field_subject("wordCount"),
                                              sonare_c_detail::kEngineUmpWordCountDomain);
-      if (word_count != 0) {
-        ump.word_count = word_count;
-      } else if (ump.words[3] != 0) {
-        ump.word_count = 4;
-      } else if (ump.words[2] != 0) {
-        ump.word_count = 3;
-      } else if (ump.words[1] != 0) {
-        ump.word_count = 2;
-      } else {
-        ump.word_count = 1;
-      }
+      ump.word_count = sonare_c_detail::resolve_ump_word_count(word_count, ump.words[0],
+                                                               field_subject("wordCount"));
       // `group` is redundant with word0 bits 24..27 and defaults to 0 here, so
       // an event authored only through word0 would otherwise arrive with the two
       // disagreeing. word0 wins, matching the C ABI; the supplied value is still
@@ -417,8 +408,7 @@ void RealtimeEngineWasm::setMidiFx(const val& destination_id_val, const std::str
   sonare::midi::MidiFxChain chain;
   wasmMidiFxChainFromJson(config_json, &chain);
   if (!engine_.set_midi_fx(destination_id, chain)) {
-    throw sonare::SonareException(sonare::ErrorCode::InvalidState,
-                                  "failed to install MIDI-FX insert");
+    throwLastCError(sonare_c_detail::record_midi_fx_install_failure(engine_, destination_id));
   }
 #else
   (void)destination_id_val;

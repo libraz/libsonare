@@ -1017,6 +1017,7 @@ export class RealtimeEngine {
    * @param config - Typed MIDI-FX chain configuration
    * @throws TypeError when `config` is not an object, or a key is unknown or of the wrong type
    * @throws RangeError when the core refuses a field's value
+   * @throws SonareError with `InvalidState` when the destination table is full, or `OutOfMemory` when the insert cannot be allocated
    */
   setMidiFx(destinationId: number, config: MidiFxConfig): void {
     this.native.setMidiFx(destinationId, midiFxConfigJson(config));
@@ -1677,7 +1678,7 @@ export class RealtimeEngine {
    * seek.
    *
    * @param renderFrame - Block-relative frame to apply at; omit for the next block head (negative is refused)
-   * @throws If the command queue is full
+   * @throws SonareError with `OutOfMemory` when the command queue is full
    */
   resetProcessorState(renderFrame?: number): void {
     this.native.resetProcessorState(resolveRenderFrame(renderFrame));

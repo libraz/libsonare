@@ -1315,8 +1315,8 @@ SonareError sonare_engine_set_track_monitor_mode(SonareEngine* engine, uint32_t 
 /// @details Mirrors midi::MidiEvent with a fixed UMP payload. `render_frame` is
 ///          an absolute sample position on the engine timeline. `word_count` is
 ///          the number of active UMP words (1..4). Set it to 0 to infer the count
-///          from the last nonzero word, or 1 when the trailing words are all zero.
-///          Counts greater than 4 are invalid.
+///          from the message type of `word0`; a nonzero count must equal that
+///          count, or the call is refused with SONARE_ERROR_INVALID_PARAMETER.
 ///
 ///          `group` is REDUNDANT: a UMP already carries its group in `word0`
 ///          bits 24..27, and that is the copy the engine uses, because it is the
@@ -1342,7 +1342,7 @@ typedef struct {
   uint32_t word1;         ///< Second UMP word, used when @c word_count is at least 2
   uint32_t word2;         ///< Third UMP word, used when @c word_count is at least 3
   uint32_t word3;         ///< Fourth UMP word, used when @c word_count is 4
-  uint8_t word_count;     ///< Number of UMP words in use, 1..4; 0 infers it from the non-zero words
+  uint8_t word_count;     ///< Number of UMP words in use, 1..4; 0 infers it from word0's type
   uint8_t group;          ///< Redundant with @c word0 bits 24..27 and not read; at most 15
   uint16_t reserved;      ///< Must be 0
   uint32_t sysex_handle;  ///< Handle identifying the event's SysEx payload, carried into the UMP

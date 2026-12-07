@@ -16,6 +16,7 @@
 #include "engine/realtime_engine.h"
 #include "mastering/eq/parametric.h"
 #include "mastering/final/dither.h"
+#include "midi/ump.h"
 #include "mixing/alignment_delay.h"
 #include "streaming/realtime_limits.h"
 #include "util/parameter_checks.h"
@@ -33,6 +34,21 @@ inline constexpr sonare::util::check::NumericDomain kEngineGraphNodeCountDomain 
 ///        the count from the spec.
 inline constexpr sonare::util::check::NumericDomain kEngineGraphNodePortsDomain =
     sonare::util::check::with_sentinel(sonare::util::check::integer_domain_of<int>(1), -1);
+/// @brief Longest marker name, in bytes, an engine marker holds (its fixed field less the NUL).
+inline constexpr size_t kEngineMarkerNameMaxBytes = sizeof(SonareEngineMarker::name) - 1;
+/// @brief Longest automation parameter name, in bytes.
+inline constexpr size_t kEngineParameterNameMaxBytes = sizeof(SonareParameterInfo::name) - 1;
+/// @brief Longest automation parameter unit label, in bytes.
+inline constexpr size_t kEngineParameterUnitMaxBytes = sizeof(SonareParameterInfo::unit) - 1;
+/// @brief Refuses @p value, named @p subject, when it exceeds @p max_bytes of the fixed text field
+///        it is copied into; a name is refused, never cut.
+inline void check_engine_text_fits(const std::string& value, size_t max_bytes,
+                                   const std::string& subject) {
+  if (value.size() > max_bytes) {
+    sonare::util::check::refuse(subject.c_str(),
+                                "must be at most " + std::to_string(max_bytes) + " bytes");
+  }
+}
 /// @brief What an engine automation parameter id accepts.
 inline constexpr sonare::util::check::NumericDomain kEngineParameterIdDomain =
     sonare::util::check::integer_domain_of<uint32_t>(1);
@@ -99,6 +115,17 @@ inline constexpr sonare::util::check::NumericDomain kEngineUmpGroupDomain =
 /// @brief What a MIDI clip event's word_count accepts; zero asks the reader to infer.
 inline constexpr sonare::util::check::NumericDomain kEngineUmpWordCountDomain =
     sonare::util::check::integer_domain(0, 4);
+/// @brief The word count a clip event carries: @p explicit_count 0 takes the count its first word's
+///        message type implies; a written count must equal it.
+inline uint8_t resolve_ump_word_count(uint8_t explicit_count, uint32_t word0,
+                                      const std::string& subject) {
+  const uint8_t implied = sonare::midi::ump_word_count_for_word0(word0);
+  if (explicit_count != 0 && explicit_count != implied) {
+    sonare::util::check::refuse(subject.c_str(), "must be " + std::to_string(implied) +
+                                                     " for this message type, or 0 to infer it");
+  }
+  return implied;
+}
 /// @brief A scheduled render frame, with -1 selecting the next block head.
 inline constexpr sonare::util::check::NumericDomain kEngineScheduledRenderFrameDomain =
     sonare::util::check::integer_domain_of<int64_t>(-1);

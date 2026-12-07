@@ -161,6 +161,10 @@ class MidiSequencer {
   /// independently of clip content. Returns false when the fixed destination
   /// insert table is full. Not RT-safe.
   bool set_midi_fx(uint32_t destination_id, const MidiFxChain& chain) noexcept;
+
+  /// CONTROL thread: true when installing an insert for @p destination_id would find no existing
+  /// slot and no free one; a set_midi_fx() refusal that is not this is an allocation failure.
+  bool midi_fx_table_full(uint32_t destination_id) const noexcept;
   void clear_midi_fx(uint32_t destination_id) noexcept;
 
   /// AUDIO thread: adopt pending FX configuration at a block boundary. Any
