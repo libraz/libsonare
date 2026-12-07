@@ -948,7 +948,7 @@ export class VocalEditDraft {
 }
 
 /** A frozen copy of session or draft state that can be rendered repeatedly. */
-@entryClass('VocalRenderSnapshot', ['native'])
+@entryClass('VocalRenderSnapshot', ['native', 'startRenderJob'])
 export class VocalRenderSnapshot {
   private handle: number;
   private disposed = false;
