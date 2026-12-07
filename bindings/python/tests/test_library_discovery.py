@@ -79,3 +79,16 @@ def test_an_empty_variable_counts_as_unset(pkg_dir: Path, monkeypatch: pytest.Mo
     shared = _place(_root(pkg_dir) / "build-python-shared" / "lib" / LIB_NAME)
     monkeypatch.setenv("SONARE_LIB_PATH", "")
     assert _ffi._find_library(pkg_dir) == str(shared)
+
+
+def test_installed_package_prefers_its_bundled_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SONARE_LIB_PATH", raising=False)
+    # Four parents up from an installed package is not a checkout root, yet it holds build dirs.
+    package = tmp_path / "a" / "b" / "c" / "libsonare"
+    package.mkdir(parents=True)
+    _place(tmp_path / "build" / "lib" / LIB_NAME)
+    _place(tmp_path / "build-python-shared" / "lib" / LIB_NAME)
+    adjacent = _place(package / LIB_NAME)
+    assert _ffi._find_library(package) == str(adjacent)

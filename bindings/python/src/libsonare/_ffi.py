@@ -38,6 +38,9 @@ EXPECTED_ABI_VERSION = 0x06040309
 _IN_TREE_BUILD_DIRS = ("build-python-shared", "build")
 
 
+_SOURCE_CHECKOUT_PACKAGE_PARTS = ("bindings", "python", "src", "libsonare")
+
+
 def _shared_library_name() -> str:
     return "libsonare.dylib" if platform.system() == "Darwin" else "libsonare.so"
 
@@ -58,10 +61,11 @@ def _find_library(pkg_dir: Path | None = None) -> str:
     Search order:
         1. SONARE_LIB_PATH environment variable -- used or refused, never
            replaced by another library; an empty value counts as unset
-        2. In-tree builds: ``build-python-shared/lib``, then ``build/lib`` --
-           checked before the package-adjacent copy so a source checkout picks
-           up a freshly built library instead of a stale copy an older build
-           may have left behind
+        2. In-tree builds, only when the package lives at
+           ``<root>/bindings/python/src/libsonare``: ``build-python-shared/lib``,
+           then ``build/lib`` -- checked before the package-adjacent copy so a
+           source checkout picks up a freshly built library instead of a stale
+           copy an older build may have left behind
         3. Package-adjacent (wheel distribution)
         4. System library path
     """
@@ -73,10 +77,10 @@ def _find_library(pkg_dir: Path | None = None) -> str:
 
     if pkg_dir is None:
         pkg_dir = Path(__file__).parent
-    project_root = pkg_dir.parent.parent.parent.parent
-    in_tree = in_tree_library(project_root)
-    if in_tree is not None:
-        return in_tree
+    if pkg_dir.parts[-4:] == _SOURCE_CHECKOUT_PACKAGE_PARTS:
+        in_tree = in_tree_library(pkg_dir.parent.parent.parent.parent)
+        if in_tree is not None:
+            return in_tree
 
     for name in ("libsonare.dylib", "libsonare.so", "sonare.dll"):
         candidate = pkg_dir / name
