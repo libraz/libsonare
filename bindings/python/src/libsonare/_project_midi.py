@@ -685,7 +685,7 @@ class _ProjectMidiMixin:
             lib.sonare_project_import_smf(
                 self._require_handle(),
                 buf,
-                ctypes.c_size_t(size),
+                _to_c_size_t(size, "data"),
                 ctypes.byref(out_id),
             )
         )
@@ -728,7 +728,7 @@ class _ProjectMidiMixin:
             lib.sonare_project_import_clip_file(
                 self._require_handle(),
                 buf,
-                ctypes.c_size_t(size),
+                _to_c_size_t(size, "data"),
                 ctypes.byref(out_id),
             )
         )

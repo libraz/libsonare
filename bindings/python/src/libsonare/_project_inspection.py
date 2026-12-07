@@ -38,7 +38,6 @@ from ._project_model import (
     _automation_target_kind_names,
     _automation_target_kind_token,
     _marker_name_arg,
-    _segment_fields,
 )
 from ._project_render import _compile_diagnostics
 from ._project_synth import (
@@ -653,7 +652,7 @@ class _ProjectInspectionMixin:
                 _narrow_double(region_start_ppq, "region_start_ppq"),
                 _narrow_double(region_end_ppq, "region_end_ppq"),
                 buf,
-                ctypes.c_size_t(size),
+                _to_c_size_t(size, "payload"),
             )
         )
 
@@ -1038,12 +1037,12 @@ class _ProjectInspectionMixin:
     @_entry("Project.set_tempo_segments")
     def set_tempo_segments(
         self,
-        segments: Sequence[Mapping[str, float] | ProjectTempoSegment],
+        segments: Sequence[Mapping[str, float]],
     ) -> None:
         """Replace the project's tempo map.
 
-        Each segment is a :class:`ProjectTempoSegment` or a mapping with ``start_ppq``,
-        ``bpm`` and an optional ``end_bpm``; sample positions are derived during normalization.
+        Each segment is a mapping with ``start_ppq``, ``bpm`` and an optional
+        ``end_bpm``; sample positions are derived during normalization.
         ``bpm`` and a non-zero ``end_bpm`` must be finite and in
         ``[1e-6, 100000]`` BPM. ``end_bpm`` 0 means a constant-tempo segment.
         Pass an empty sequence to clear.
@@ -1052,12 +1051,8 @@ class _ProjectInspectionMixin:
         count = len(rows)
         c_segments = (SonareProjectTempoSegment * count)()
         for i, seg in enumerate(rows):
-            fields = _segment_fields(
-                seg,
-                ProjectTempoSegment,
-                _TEMPO_SEGMENT_KEYS,
-                f"segments[{i}]",
-                _TEMPO_SEGMENT_REQUIRED,
+            fields = _mapping_keys(
+                seg, _TEMPO_SEGMENT_KEYS, f"segments[{i}]", required=_TEMPO_SEGMENT_REQUIRED
             )
             start_ppq = _narrow_double(fields["start_ppq"], f"segments[{i}].start_ppq")
             bpm = _narrow_double(fields["bpm"], f"segments[{i}].bpm")
@@ -1074,23 +1069,19 @@ class _ProjectInspectionMixin:
     @_entry("Project.set_time_signatures")
     def set_time_signatures(
         self,
-        segments: Sequence[Mapping[str, float] | ProjectTimeSignatureSegment],
+        segments: Sequence[Mapping[str, float]],
     ) -> None:
         """Replace the project's time-signature map.
 
-        Each segment is a :class:`ProjectTimeSignatureSegment` or a mapping with
-        ``start_ppq``, ``numerator`` and ``denominator``. Pass an empty sequence to clear.
+        Each segment is a mapping with ``start_ppq``, ``numerator`` and
+        ``denominator``. Pass an empty sequence to clear.
         """
         rows = list(segments)
         count = len(rows)
         c_segments = (SonareProjectTimeSignatureSegment * count)()
         for i, seg in enumerate(rows):
-            fields = _segment_fields(
-                seg,
-                ProjectTimeSignatureSegment,
-                _METER_SEGMENT_KEYS,
-                f"segments[{i}]",
-                _METER_SEGMENT_KEYS,
+            fields = _mapping_keys(
+                seg, _METER_SEGMENT_KEYS, f"segments[{i}]", required=_METER_SEGMENT_KEYS
             )
             c_segments[i].start_ppq = _narrow_double(
                 fields["start_ppq"], f"segments[{i}].start_ppq"

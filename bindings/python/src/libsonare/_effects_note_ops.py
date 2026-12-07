@@ -867,7 +867,7 @@ def _note_targets_from_smf(
     _check(
         lib.sonare_note_targets_from_smf(
             buf,
-            _to_c_size_t(size, "length"),
+            _to_c_size_t(size, "data"),
             _to_c_int(track_index, "track_index"),
             ctypes.byref(out),
             ctypes.byref(out_count),

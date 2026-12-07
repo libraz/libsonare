@@ -20,7 +20,7 @@ from __future__ import annotations
 import ctypes
 import math
 import numbers
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
@@ -199,7 +199,6 @@ from ._runtime import (
     _check,
     _get_lib,
     _joined_names,
-    _mapping_keys,
     _ordinal_token,
     _to_c_size_t,
     _token_ordinal,
@@ -630,19 +629,6 @@ class ProjectTempoCandidate:
     """Number of time-signature segments the candidate would install."""
     first_time_signature: ProjectTimeSignatureSegment
     """The first time-signature segment the candidate would install."""
-
-
-def _segment_fields(
-    segment: object,
-    record: type,
-    keys: tuple[str, ...],
-    where: str,
-    required: tuple[str, ...],
-) -> Mapping[str, object]:
-    """A tempo or meter segment as a mapping, whether given as a mapping or as its record."""
-    if isinstance(segment, record):
-        return {key: getattr(segment, key) for key in keys}
-    return _mapping_keys(segment, keys, where, required=required)
 
 
 @dataclass(frozen=True, slots=True)

@@ -230,7 +230,7 @@ class _EngineMidiMixin:
                 self._require_handle(),
                 _to_c_uint32(destination_id, "destination_id"),
                 c_data,
-                ctypes.c_size_t(size),
+                _to_c_size_t(size, "data"),
                 _to_c_int64(_resolve_render_frame(render_frame), "render_frame"),
             )
         )
@@ -510,7 +510,9 @@ class _EngineMidiMixin:
             raise _refuse("data must not be empty")
         lib = _get_lib()
         _check(
-            lib.sonare_engine_load_sound_font(self._require_handle(), c_data, ctypes.c_size_t(size))
+            lib.sonare_engine_load_sound_font(
+                self._require_handle(), c_data, _to_c_size_t(size, "data")
+            )
         )
 
     @_entry("RealtimeEngine.set_sf2_instrument")

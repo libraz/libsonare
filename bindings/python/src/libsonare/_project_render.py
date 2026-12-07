@@ -592,7 +592,7 @@ class _ProjectRenderMixin:
         lib = _get_lib()
         _check(
             lib.sonare_project_load_sound_font(
-                self._require_handle(), encoded_uri, c_data, ctypes.c_size_t(size)
+                self._require_handle(), encoded_uri, c_data, _to_c_size_t(size, "data")
             )
         )
 

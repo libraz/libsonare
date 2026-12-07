@@ -1204,13 +1204,14 @@ def test_project_getters_setters_and_counts() -> None:
         project.set_tempo_segments(
             [{"start_ppq": 0.25, "bpm": 120.0}, {"start_ppq": 480.125, "bpm": 140.0}]
         )
-        # A segment read back is in the shape set_tempo_segments takes.
         segments = project.tempo_segments()
         assert segments == [
             ProjectTempoSegment(start_ppq=0.25, bpm=120.0, end_bpm=0.0),
             ProjectTempoSegment(start_ppq=480.125, bpm=140.0, end_bpm=0.0),
         ]
-        project.set_tempo_segments(segments)
+        with pytest.raises(TypeError):
+            project.set_tempo_segments(segments)
+        project.set_tempo_segments([dataclasses.asdict(segment) for segment in segments])
         assert project.tempo_segments() == segments
 
         project.set_time_signatures(
@@ -1224,7 +1225,9 @@ def test_project_getters_setters_and_counts() -> None:
             ProjectTimeSignatureSegment(start_ppq=0.25, numerator=4, denominator=4),
             ProjectTimeSignatureSegment(start_ppq=1920.125, numerator=3, denominator=4),
         ]
-        project.set_time_signatures(meters)
+        with pytest.raises(TypeError):
+            project.set_time_signatures(meters)
+        project.set_time_signatures([dataclasses.asdict(meter) for meter in meters])
         assert project.time_signatures() == meters
         project.set_tempo_segments([])
         project.set_time_signatures([])

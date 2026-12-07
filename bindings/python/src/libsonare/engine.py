@@ -71,7 +71,6 @@ from ._errors import (
 from ._facade import rebind_facade_exports as _rebind_facade_exports
 from ._mixing import StripRef
 from ._narrowing import _narrow_double, _resolve_zero_default
-from ._project_model import ProjectTempoSegment, ProjectTimeSignatureSegment, _segment_fields
 from ._runtime import (
     _METER_SEGMENT_KEYS,
     _TEMPO_SEGMENT_KEYS,
@@ -83,6 +82,7 @@ from ._runtime import (
     _curve_value,
     _get_lib,
     _int_refusal,
+    _mapping_keys,
     _max_block_size,
     _narrow_int,
     _optional_positive_int,
@@ -448,7 +448,7 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
     @_entry("RealtimeEngine.set_tempo_segments")
     def set_tempo_segments(
         self,
-        segments: Sequence[Mapping[str, float] | ProjectTempoSegment],
+        segments: Sequence[Mapping[str, float]],
     ) -> None:
         """Install a tempo map from ramp segments.
 
@@ -462,12 +462,8 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
         count = len(rows)
         c_segments = (_ffi_project.SonareProjectTempoSegment * count)() if count else None
         for i, seg in enumerate(rows):
-            fields = _segment_fields(
-                seg,
-                ProjectTempoSegment,
-                _TEMPO_SEGMENT_KEYS,
-                f"segments[{i}]",
-                _TEMPO_SEGMENT_REQUIRED,
+            fields = _mapping_keys(
+                seg, _TEMPO_SEGMENT_KEYS, f"segments[{i}]", required=_TEMPO_SEGMENT_REQUIRED
             )
             start_ppq = _narrow_double(fields["start_ppq"], f"segments[{i}].start_ppq")
             bpm = _narrow_double(fields["bpm"], f"segments[{i}].bpm")
@@ -484,7 +480,7 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
     @_entry("RealtimeEngine.set_time_signature_segments")
     def set_time_signature_segments(
         self,
-        segments: Sequence[Mapping[str, float] | ProjectTimeSignatureSegment],
+        segments: Sequence[Mapping[str, float]],
     ) -> None:
         """Install a time-signature map.
 
@@ -498,12 +494,8 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
         # narrowing sees each caller value; int() truncated 4.5 onto the legal 4,
         # which the core's positive-signature check then accepts as written.
         for i, seg in enumerate(rows):
-            fields = _segment_fields(
-                seg,
-                ProjectTimeSignatureSegment,
-                _METER_SEGMENT_KEYS,
-                f"segments[{i}]",
-                _METER_SEGMENT_KEYS,
+            fields = _mapping_keys(
+                seg, _METER_SEGMENT_KEYS, f"segments[{i}]", required=_METER_SEGMENT_KEYS
             )
             c_segments[i].start_ppq = _narrow_double(
                 fields["start_ppq"], f"segments[{i}].start_ppq"

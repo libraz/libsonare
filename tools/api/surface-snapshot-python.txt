@@ -1614,8 +1614,8 @@ Project.set_part_rig method (self, destination_id: int, part: int, *, mode: Part
 Project.set_program method (self, clip_id: int, program: int, *, bank_msb: int | None=None, bank_lsb: int | None=None, group: int=0, channel: int=0) -> None
 Project.set_sample_rate method (self, sample_rate: int) -> None
 Project.set_source_audio method (self, source_id: int, channels: Sequence[Sequence[float] | np.ndarray] | np.ndarray, sample_rate: int) -> None
-Project.set_tempo_segments method (self, segments: Sequence[Mapping[str, float] | ProjectTempoSegment]) -> None
-Project.set_time_signatures method (self, segments: Sequence[Mapping[str, float] | ProjectTimeSignatureSegment]) -> None
+Project.set_tempo_segments method (self, segments: Sequence[Mapping[str, float]]) -> None
+Project.set_time_signatures method (self, segments: Sequence[Mapping[str, float]]) -> None
 Project.set_track_gain method (self, track_id: int, gain: float) -> None
 Project.set_track_kind method (self, track_id: int, kind: ProjectTrackKind) -> None
 Project.set_track_midi_destination method (self, track_id: int, destination_id: int) -> None
@@ -2019,9 +2019,9 @@ RealtimeEngine.set_strip_sidechain method (self, ref: StripRef, insert_index: in
 RealtimeEngine.set_strip_surround_pan method (self, ref: StripRef, *, azimuth: float=..., divergence: float=..., lfe: float=...) -> None
 RealtimeEngine.set_synth_instrument method (self, patch: SynthPatch | str | None=None, destination_id: int=0, *, sample_bank: SampleBank | None=None) -> None
 RealtimeEngine.set_tempo method (self, bpm: float) -> None
-RealtimeEngine.set_tempo_segments method (self, segments: Sequence[Mapping[str, float] | ProjectTempoSegment]) -> None
+RealtimeEngine.set_tempo_segments method (self, segments: Sequence[Mapping[str, float]]) -> None
 RealtimeEngine.set_time_signature method (self, numerator: int, denominator: int) -> None
-RealtimeEngine.set_time_signature_segments method (self, segments: Sequence[Mapping[str, float] | ProjectTimeSignatureSegment]) -> None
+RealtimeEngine.set_time_signature_segments method (self, segments: Sequence[Mapping[str, float]]) -> None
 RealtimeEngine.set_track_buses method (self, buses: Sequence[Mapping[str, object]]) -> None
 RealtimeEngine.set_track_lanes method (self, lanes: Sequence[Mapping[str, object]]) -> None
 RealtimeEngine.set_track_monitor_mode method (self, track_id: int, mode: EngineTrackMonitorMode, render_frame: int | None=None) -> None
@@ -3075,6 +3075,8 @@ __init__ ProjectSourceKind type : ProjectSourceKind: TypeAlias = Literal['audio'
 __init__ ProjectStemLayout type : ProjectStemLayout: TypeAlias = Literal['mono', 'stereo']
 __init__ ProjectTempoCandidate type dataclass(frozen=True, slots=True)
 __init__ ProjectTempoLabel type : ProjectTempoLabel: TypeAlias = Literal['primary', 'half', 'double']
+__init__ ProjectTempoSegment type dataclass(frozen=True, slots=True)
+__init__ ProjectTimeSignatureSegment type dataclass(frozen=True, slots=True)
 __init__ ProjectTrackKind type : ProjectTrackKind: TypeAlias = Literal['audio', 'midi', 'aux']
 __init__ SampleBank class (self) -> None
 __init__ SampleDescLoopMode type : SampleDescLoopMode = Literal['none', 'continuous', 'keyDown']
@@ -3653,8 +3655,6 @@ __init__ engine ClipPageProvider class (self, *, num_channels: int, num_samples:
 __init__ engine ErrorCode type bases (IntEnum)
 __init__ engine FileClipPageProvider class bases (ClipPageProvider) (self, path: str | os.PathLike[str], *, num_channels: int, num_samples: int, page_frames: int, data_offset_bytes: int=0) -> None
 __init__ engine MAX_TRACK_LANES export : MAX_TRACK_LANES = 32
-__init__ engine ProjectTempoSegment type dataclass(frozen=True, slots=True)
-__init__ engine ProjectTimeSignatureSegment type dataclass(frozen=True, slots=True)
 __init__ engine ProjectTimeline class (self, handle: ctypes.c_void_p) -> None
 __init__ engine RealtimeEngine class bases (_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin) (self, sample_rate: int, max_block_size: int | None=None, *, command_capacity: int | None=None, telemetry_capacity: int | None=None, max_channels: int | None=None) -> None
 __init__ engine SonareError class bases (RuntimeError) (self, code: int, message: str) -> None
