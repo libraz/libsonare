@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -224,3 +225,93 @@ TEST_CASE("Recognized codecs report a compiled-out decoder", "[audio_encode]") {
                 "data", ErrorReason::NotCompiledIn);
 }
 #endif
+
+TEST_CASE("Opus refuses a sample rate libopus does not accept in the first check",
+          "[audio_encode]") {
+  if (!audio_encode_format_available("opus")) return;
+  AudioEncodeOptions options;
+  options.format = "opus";
+  const std::vector<float> input(4410, 0.1f);
+  try {
+    encode_audio(input.data(), input.size(), 1, 44100, options);
+    FAIL("opus accepted 44100 Hz");
+  } catch (const SonareParameterRefusal& error) {
+    CHECK(error.code() == ErrorCode::InvalidParameter);
+    CHECK(error.subjects() == std::vector<std::string>{"sample_rate"});
+    CHECK(std::string(error.what()).find("must be one of 8000, 12000, 16000, 24000, 48000") !=
+          std::string::npos);
+  }
+}
+
+TEST_CASE("Lossy multichannel encodes keep every plane in place or are refused", "[audio_encode]") {
+  const auto format = GENERATE("flac", "opus", "m4a");
+  CAPTURE(format);
+  if (!audio_encode_format_available(format)) return;
+  AudioEncodeOptions options;
+  options.format = format;
+  const std::size_t frames = kSampleRate / 5;
+  for (int channels = 1; channels <= 8; ++channels) {
+    CAPTURE(channels);
+    std::vector<float> planar(frames * static_cast<std::size_t>(channels));
+    for (int c = 0; c < channels; ++c) {
+      for (std::size_t i = 0; i < frames; ++i) {
+        planar[static_cast<std::size_t>(c) * frames + i] =
+            0.05f * static_cast<float>(c + 1) *
+            std::sin(constants::kTwoPi * 100.0f * static_cast<float>(i) /
+                     static_cast<float>(kSampleRate));
+      }
+    }
+    const bool lossy = options.format != "flac";
+    const bool modelled = channels == 1 || channels == 2 || channels == 6 || channels == 8;
+    if (lossy && !modelled) {
+      check_refusal([&] { encode_audio(planar.data(), frames, channels, kSampleRate, options); },
+                    ErrorCode::InvalidParameter, "num_channels");
+      continue;
+    }
+    const auto bytes = encode_audio(planar.data(), frames, channels, kSampleRate, options);
+    const auto [decoded, rate, decoded_channels] =
+        load_buffer_interleaved(bytes.data(), bytes.size());
+    REQUIRE(decoded_channels == channels);
+    const std::size_t decoded_frames = decoded.size() / static_cast<std::size_t>(channels);
+    std::vector<double> rms(static_cast<std::size_t>(channels), 0.0);
+    for (std::size_t i = 0; i < decoded_frames; ++i) {
+      for (int c = 0; c < channels; ++c) {
+        const double v =
+            decoded[i * static_cast<std::size_t>(channels) + static_cast<std::size_t>(c)];
+        rms[static_cast<std::size_t>(c)] += v * v;
+      }
+    }
+    REQUIRE(rms[0] > 0.0);
+    for (int c = 1; c < channels; ++c) {
+      // Plane c carries (c + 1) times the amplitude of plane 0.
+      const double ratio = std::sqrt(rms[static_cast<std::size_t>(c)] / rms[0]);
+      CHECK_THAT(ratio, WithinAbs(static_cast<double>(c + 1), 0.25 * (c + 1)));
+    }
+  }
+}
+
+TEST_CASE("Every canonical tag key reads back under the same key on each encode format",
+          "[audio_encode]") {
+  const auto format = GENERATE("flac", "mp3", "ogg", "opus", "m4a");
+  CAPTURE(format);
+  if (!audio_encode_format_available(format)) return;
+  AudioEncodeOptions options;
+  options.format = format;
+  const std::map<std::string, std::string> values = {
+      {"title", "T"},      {"artist", "Ar"},  {"album", "Al"}, {"albumartist", "AA"},
+      {"date", "2024"},    {"genre", "Rock"}, {"track", "3"},  {"disc", "1"},
+      {"comment", "Note"}, {"composer", "Co"}};
+  for (const auto& normalization : kAudioTagNormalizations) {
+    REQUIRE(values.count(std::string(normalization.canonical)) == 1);
+  }
+  options.tags = values;
+  const std::vector<float> input(kSampleRate / 10, 0.125f);
+  const auto bytes = encode_audio(input.data(), input.size(), 1, kSampleRate, options);
+  const auto tags = read_audio_tags(bytes.data(), bytes.size());
+  for (const auto& [key, value] : values) {
+    CAPTURE(key);
+    const auto found = tags.find(key);
+    REQUIRE(found != tags.end());
+    CHECK(found->second == value);
+  }
+}

@@ -1,6 +1,7 @@
 #include "core/audio_encode.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "core/audio.h"
@@ -34,6 +35,7 @@ std::vector<uint8_t> encode_audio(const float* samples, std::size_t frames, int 
                                   int sample_rate, const AudioEncodeOptions& options) {
   namespace check = util::check;
   constexpr int kMaxWavChannels = 255;
+  constexpr std::array<int, 5> kOpusSampleRates{8000, 12000, 16000, 24000, 48000};
   const auto& format = options.format;
   const bool wav = format == "wav";
   const bool flac = format == "flac";
@@ -48,7 +50,11 @@ std::vector<uint8_t> encode_audio(const float* samples, std::size_t frames, int 
     check::refuse("num_channels", "must be at most 255 for wav");
   }
   check::integer_within(sample_rate, kAudioSampleRateDomain, "sample_rate");
-  if ((format == "mp3" || format == "opus") && sample_rate > constants::kDefaultDawSampleRate) {
+  // An unavailable encoder is reported as such, whatever the rate.
+  if (format == "opus" && audio_encode_format_available(format)) {
+    check::one_of(sample_rate, kOpusSampleRates, "sample_rate");
+  }
+  if (format == "mp3" && sample_rate > constants::kDefaultDawSampleRate) {
     check::refuse("sample_rate", "must be at most 48000 for this format");
   }
   if (samples == nullptr) check::refuse("samples", "must be a non-empty buffer");

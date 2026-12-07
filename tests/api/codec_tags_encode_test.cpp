@@ -153,6 +153,16 @@ TEST_CASE("C audio tag reader rejects an unknown container", "[c_api][codec][aud
   CHECK(tags.value.count == 0);
 }
 
+TEST_CASE("C audio tag reader refuses an empty buffer as an argument",
+          "[c_api][codec][audio_tags]") {
+  const uint8_t byte = 0;
+  AudioTagsResult tags;
+  REQUIRE(sonare_read_audio_tags(&byte, 0, &tags.value) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(tags.value.count == 0);
+  REQUIRE(sonare_last_refusal_subject_count() == 1);
+  CHECK(std::string(sonare_last_refusal_subject(0)) == "data");
+}
+
 #if !defined(SONARE_WITH_FFMPEG)
 TEST_CASE("C audio codec explains a recognized format absent from the build",
           "[c_api][codec][error_reason]") {

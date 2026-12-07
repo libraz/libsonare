@@ -131,6 +131,109 @@ uint32_t read_be32(const uint8_t* data) {
          (static_cast<uint32_t>(data[2]) << 8) | static_cast<uint32_t>(data[3]);
 }
 
+constexpr std::array<std::string_view, 80> kGenres = {"Blues",
+                                                      "Classic Rock",
+                                                      "Country",
+                                                      "Dance",
+                                                      "Disco",
+                                                      "Funk",
+                                                      "Grunge",
+                                                      "Hip-Hop",
+                                                      "Jazz",
+                                                      "Metal",
+                                                      "New Age",
+                                                      "Oldies",
+                                                      "Other",
+                                                      "Pop",
+                                                      "R&B",
+                                                      "Rap",
+                                                      "Reggae",
+                                                      "Rock",
+                                                      "Techno",
+                                                      "Industrial",
+                                                      "Alternative",
+                                                      "Ska",
+                                                      "Death Metal",
+                                                      "Pranks",
+                                                      "Soundtrack",
+                                                      "Euro-Techno",
+                                                      "Ambient",
+                                                      "Trip-Hop",
+                                                      "Vocal",
+                                                      "Jazz+Funk",
+                                                      "Fusion",
+                                                      "Trance",
+                                                      "Classical",
+                                                      "Instrumental",
+                                                      "Acid",
+                                                      "House",
+                                                      "Game",
+                                                      "Sound Clip",
+                                                      "Gospel",
+                                                      "Noise",
+                                                      "Alternative Rock",
+                                                      "Bass",
+                                                      "Soul",
+                                                      "Punk",
+                                                      "Space",
+                                                      "Meditative",
+                                                      "Instrumental Pop",
+                                                      "Instrumental Rock",
+                                                      "Ethnic",
+                                                      "Gothic",
+                                                      "Darkwave",
+                                                      "Techno-Industrial",
+                                                      "Electronic",
+                                                      "Pop-Folk",
+                                                      "Eurodance",
+                                                      "Dream",
+                                                      "Southern Rock",
+                                                      "Comedy",
+                                                      "Cult",
+                                                      "Gangsta",
+                                                      "Top 40",
+                                                      "Christian Rap",
+                                                      "Pop/Funk",
+                                                      "Jungle",
+                                                      "Native American",
+                                                      "Cabaret",
+                                                      "New Wave",
+                                                      "Psychedelic",
+                                                      "Rave",
+                                                      "Showtunes",
+                                                      "Trailer",
+                                                      "Lo-Fi",
+                                                      "Tribal",
+                                                      "Acid Punk",
+                                                      "Acid Jazz",
+                                                      "Polka",
+                                                      "Retro",
+                                                      "Musical",
+                                                      "Rock & Roll",
+                                                      "Hard Rock"};
+
+/// Resolves an ID3v1 genre number, or returns an empty view when it is outside the table.
+std::string_view id3v1_genre(size_t index) {
+  return index < kGenres.size() ? kGenres[index] : std::string_view{};
+}
+
+/// Resolves a TCON "(n)" or bare "n" reference; any other value passes through unchanged.
+std::string resolve_genre(std::string value) {
+  std::string_view digits(value);
+  if (digits.size() >= 3 && digits.front() == '(' && digits.back() == ')') {
+    digits = digits.substr(1, digits.size() - 2);
+  }
+  if (digits.empty() || digits.size() > 3 ||
+      !std::all_of(digits.begin(), digits.end(),
+                   [](unsigned char c) { return c >= '0' && c <= '9'; })) {
+    return value;
+  }
+  size_t index = 0;
+  for (const char c : digits) index = index * 10 + static_cast<size_t>(c - '0');
+  const std::string_view name = id3v1_genre(index);
+  return name.empty() ? value : std::string(name);
+}
+
 bool is_text_frame(std::string_view id) { return id.front() == 'T' || id == "COMM"; }
 
 void remove_unsynchronization(std::vector<uint8_t>& bytes) {
@@ -155,7 +258,10 @@ void add_text_frame(std::vector<std::pair<std::string, std::string>>& tags, std:
     const size_t separator = encoding == 1 || encoding == 2 ? 2 : 1;
     const size_t value_offset =
         description_size < size - 4 ? 4 + description_size + separator : size;
-    tags.emplace_back("COMM", decode_text(encoding, data + value_offset, size - value_offset));
+    const std::string key = description_size == 0
+                                ? "COMM"
+                                : "COMM:" + decode_text(encoding, description, description_size);
+    tags.emplace_back(key, decode_text(encoding, data + value_offset, size - value_offset));
     return;
   }
   if (id == "TXXX") {
@@ -169,8 +275,10 @@ void add_text_frame(std::vector<std::pair<std::string, std::string>>& tags, std:
     tags.emplace_back(key, decode_text(encoding, data + value_offset, size - value_offset));
     return;
   }
-  if (id.front() == 'T')
-    tags.emplace_back(std::string(id), decode_text(encoding, data + 1, size - 1));
+  if (id.front() != 'T') return;
+  std::string value = decode_text(encoding, data + 1, size - 1);
+  if (id == "TCON") value = resolve_genre(std::move(value));
+  tags.emplace_back(std::string(id), std::move(value));
 }
 
 void read_v2(const uint8_t* data, size_t size,
@@ -274,87 +382,8 @@ void read_v1(const uint8_t* data, size_t size,
   if (!comment.empty()) tags.emplace_back("COMMENT", comment);
   if (has_track) tags.emplace_back("TRACKNUMBER", std::to_string(tag[126]));
 
-  constexpr std::array<std::string_view, 80> kGenres = {"Blues",
-                                                        "Classic Rock",
-                                                        "Country",
-                                                        "Dance",
-                                                        "Disco",
-                                                        "Funk",
-                                                        "Grunge",
-                                                        "Hip-Hop",
-                                                        "Jazz",
-                                                        "Metal",
-                                                        "New Age",
-                                                        "Oldies",
-                                                        "Other",
-                                                        "Pop",
-                                                        "R&B",
-                                                        "Rap",
-                                                        "Reggae",
-                                                        "Rock",
-                                                        "Techno",
-                                                        "Industrial",
-                                                        "Alternative",
-                                                        "Ska",
-                                                        "Death Metal",
-                                                        "Pranks",
-                                                        "Soundtrack",
-                                                        "Euro-Techno",
-                                                        "Ambient",
-                                                        "Trip-Hop",
-                                                        "Vocal",
-                                                        "Jazz+Funk",
-                                                        "Fusion",
-                                                        "Trance",
-                                                        "Classical",
-                                                        "Instrumental",
-                                                        "Acid",
-                                                        "House",
-                                                        "Game",
-                                                        "Sound Clip",
-                                                        "Gospel",
-                                                        "Noise",
-                                                        "Alternative Rock",
-                                                        "Bass",
-                                                        "Soul",
-                                                        "Punk",
-                                                        "Space",
-                                                        "Meditative",
-                                                        "Instrumental Pop",
-                                                        "Instrumental Rock",
-                                                        "Ethnic",
-                                                        "Gothic",
-                                                        "Darkwave",
-                                                        "Techno-Industrial",
-                                                        "Electronic",
-                                                        "Pop-Folk",
-                                                        "Eurodance",
-                                                        "Dream",
-                                                        "Southern Rock",
-                                                        "Comedy",
-                                                        "Cult",
-                                                        "Gangsta",
-                                                        "Top 40",
-                                                        "Christian Rap",
-                                                        "Pop/Funk",
-                                                        "Jungle",
-                                                        "Native American",
-                                                        "Cabaret",
-                                                        "New Wave",
-                                                        "Psychedelic",
-                                                        "Rave",
-                                                        "Showtunes",
-                                                        "Trailer",
-                                                        "Lo-Fi",
-                                                        "Tribal",
-                                                        "Acid Punk",
-                                                        "Acid Jazz",
-                                                        "Polka",
-                                                        "Retro",
-                                                        "Musical",
-                                                        "Rock & Roll",
-                                                        "Hard Rock"};
-  if (tag[127] < kGenres.size()) tags.emplace_back("GENRE", kGenres[tag[127]]);
+  const std::string_view genre = id3v1_genre(tag[127]);
+  if (!genre.empty()) tags.emplace_back("GENRE", std::string(genre));
 }
 
 }  // namespace

@@ -17,6 +17,7 @@
 #include "core/audio_tags_id3.h"
 #include "dr_wav.h"
 #include "util/exception.h"
+#include "util/parameter_checks.h"
 
 #ifdef SONARE_WITH_FFMPEG
 #include "core/audio_io_ffmpeg.h"
@@ -416,6 +417,13 @@ std::string_view wav_info_id_for_tag(std::string_view tag) noexcept {
   return {};
 }
 
+std::string_view ffmpeg_tag_key_for(std::string_view tag) noexcept {
+  for (const auto& normalization : kAudioTagNormalizations) {
+    if (normalization.canonical == tag) return normalization.ffmpeg_key;
+  }
+  return tag;
+}
+
 std::string_view sniff_optional_audio_format(const uint8_t* data, size_t size) noexcept {
   if (data == nullptr) return {};
   if (size >= 4 && std::memcmp(data, "fLaC", 4) == 0) return "flac";
@@ -426,8 +434,9 @@ std::string_view sniff_optional_audio_format(const uint8_t* data, size_t size) n
 }
 
 AudioTags read_audio_tags(const uint8_t* data, size_t size) {
-  SONARE_CHECK_MSG(data != nullptr && size != 0, ErrorCode::InvalidFormat,
-                   "Unsupported audio format");
+  if (data == nullptr || size == 0) {
+    util::check::refuse("data", util::refusal::kNonEmptyPredicate);
+  }
   switch (detect_format(data, size)) {
     case AudioFormat::WAV:
       return read_wav_tags(data, size);
@@ -442,19 +451,18 @@ AudioTags read_audio_tags(const uint8_t* data, size_t size) {
       break;
   }
 
-  const std::string_view optional_format = sniff_optional_audio_format(data, size);
 #ifdef SONARE_WITH_FFMPEG
-  if (!optional_format.empty()) {
-    return normalize_raw_tags(read_raw_audio_tags_ffmpeg(data, size));
-  }
+  // Any buffer the decoder can open has its tags read; unreadable bytes raise InvalidFormat.
+  return normalize_raw_tags(read_raw_audio_tags_ffmpeg(data, size));
 #else
+  const std::string_view optional_format = sniff_optional_audio_format(data, size);
   if (!optional_format.empty()) {
     throw SonareParameterRefusal::predicate_with_reason(
         ErrorCode::NotSupported, "data", "uses a format unavailable for tag reading in this build",
         ErrorReason::NotCompiledIn);
   }
-#endif
   throw SonareException(ErrorCode::InvalidFormat, "Unsupported audio format");
+#endif
 }
 
 }  // namespace sonare

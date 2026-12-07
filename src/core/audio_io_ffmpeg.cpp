@@ -16,9 +16,11 @@
 
 #include "core/audio_encode.h"
 #include "core/audio_io_detail.h"
+#include "core/audio_tags.h"
 #include "mixing/downmix.h"
 #include "util/exception.h"
 #include "util/numeric_validation.h"
+#include "util/parameter_checks.h"
 #include "util/resource_limits.h"
 
 // FFmpeg headers expose a classic C API. Their public macros and inline helpers
@@ -818,14 +820,16 @@ struct FFmpegEncodeFormat {
   const char* encoder_name;
   const char* muxer_name;
   int max_channels;
+  /// True when only the channel counts the library models a layout for (1, 2, 6, 8) are exact.
+  bool modelled_layouts_only;
 };
 
 constexpr std::array<FFmpegEncodeFormat, 5> kFFmpegEncodeFormats = {{
-    {"flac", "flac", "flac", 8},
-    {"mp3", "libmp3lame", "mp3", 2},
-    {"ogg", "libvorbis", "ogg", 0},
-    {"opus", "libopus", "ogg", 8},
-    {"m4a", "aac", "mp4", 8},
+    {"flac", "flac", "flac", 8, false},
+    {"mp3", "libmp3lame", "mp3", 2, false},
+    {"ogg", "libvorbis", "ogg", 0, false},
+    {"opus", "libopus", "ogg", 8, true},
+    {"m4a", "aac", "mp4", 8, true},
 }};
 
 const FFmpegEncodeFormat* find_ffmpeg_encode_format(std::string_view token) {
@@ -970,7 +974,8 @@ void append_dictionary_tags(std::vector<std::pair<std::string, std::string>>& ta
 
 void write_tags(AVDictionary** destination, const std::map<std::string, std::string>& tags) {
   for (const auto& [key, value] : tags) {
-    const int ret = av_dict_set(destination, key.c_str(), value.c_str(), 0);
+    const std::string ffmpeg_key(ffmpeg_tag_key_for(key));
+    const int ret = av_dict_set(destination, ffmpeg_key.c_str(), value.c_str(), 0);
     SONARE_CHECK_MSG(ret >= 0, ErrorCode::EncodeFailed,
                      "FFmpeg: could not set output tag " + key + ": " + ff_err(ret));
   }
@@ -1005,6 +1010,12 @@ std::vector<std::pair<std::string, std::string>> read_raw_audio_tags_ffmpeg(cons
                                                                             size_t size) {
   const MemoryInput input = open_memory_input(data, size, ErrorCode::InvalidFormat);
   AVFormatContext* format_context = input.format_ctx.get();
+  if (format_context->nb_streams == 0) {
+    // Demuxers without a header create their streams while probing.
+    const int probe = avformat_find_stream_info(format_context, nullptr);
+    SONARE_CHECK_MSG(probe >= 0, ErrorCode::InvalidFormat,
+                     "FFmpeg: avformat_find_stream_info failed: " + ff_err(probe));
+  }
   AVStream* first_audio_stream = nullptr;
   for (unsigned int i = 0; i < format_context->nb_streams; ++i) {
     AVStream* stream = format_context->streams[i];
@@ -1045,6 +1056,10 @@ std::vector<uint8_t> encode_audio_ffmpeg(const float* planar, size_t frames, int
     throw SonareParameterRefusal::predicate(
         ErrorCode::InvalidParameter, "num_channels",
         "must be at most " + std::to_string(spec->max_channels) + " for this format");
+  }
+  if (spec->modelled_layouts_only) {
+    // The layouts the encoder's channel mapping models; anything else would be mislabelled.
+    util::check::one_of(num_channels, std::array<int, 4>{1, 2, 6, 8}, "num_channels");
   }
   ChannelLayoutGuard input_layout;
   av_channel_layout_default(&input_layout.layout, num_channels);

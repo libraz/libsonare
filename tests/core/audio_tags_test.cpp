@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/audio_encode.h"
 #include "util/exception.h"
 
 namespace {
@@ -246,6 +247,69 @@ TEST_CASE("ID3v2.4 UTF-8 and ID3v1 fallback", "[core][audio_tags]") {
   CHECK(tags.at("comment") == "comment");
   CHECK(tags.at("TPUB") == "Independent");
 }
+
+TEST_CASE("ID3 COMM keeps content descriptors apart and TCON resolves genre references",
+          "[core][audio_tags]") {
+  const auto comment_payload = [](std::string_view descriptor, std::string_view text) {
+    Bytes payload{0, 'e', 'n', 'g'};
+    payload.insert(payload.end(), descriptor.begin(), descriptor.end());
+    payload.push_back(0);
+    payload.insert(payload.end(), text.begin(), text.end());
+    return payload;
+  };
+  Bytes body;
+  append_id3_frame(body, "COMM", comment_payload("", "hello"), 4);
+  append_id3_frame(body, "COMM", comment_payload("iTunNORM", " 0000021C"), 4);
+  append_id3_frame(body, "TCON", text_frame("(17)"), 4);
+  const Bytes mp3 = make_mp3(body, 4);
+  const sonare::AudioTags tags = sonare::read_audio_tags(mp3.data(), mp3.size());
+  CHECK(tags.at("comment") == "hello");
+  CHECK(tags.at("COMM:iTunNORM") == " 0000021C");
+  CHECK(tags.at("genre") == "Rock");
+
+  const auto genre_of = [](std::string_view value) {
+    Bytes genre_body;
+    append_id3_frame(genre_body, "TCON", text_frame(value), 4);
+    const Bytes file = make_mp3(genre_body, 4);
+    return sonare::read_audio_tags(file.data(), file.size()).at("genre");
+  };
+  CHECK(genre_of("17") == "Rock");
+  CHECK(genre_of("(0)") == "Blues");
+  CHECK(genre_of("(80)") == "(80)");
+  CHECK(genre_of("(RX)") == "(RX)");
+  CHECK(genre_of("Electronic") == "Electronic");
+}
+
+TEST_CASE("audio tag reading refuses an empty buffer as an argument", "[core][audio_tags]") {
+  const Bytes empty;
+  try {
+    (void)sonare::read_audio_tags(empty.data(), empty.size());
+    FAIL("Empty input was accepted");
+  } catch (const sonare::SonareParameterRefusal& error) {
+    CHECK(error.code() == sonare::ErrorCode::InvalidParameter);
+    CHECK(error.subjects() == std::vector<std::string>{"data"});
+  }
+}
+
+#ifdef SONARE_WITH_FFMPEG
+TEST_CASE("FFmpeg tag reading covers ID3-prefixed containers", "[core][audio_tags]") {
+  if (!sonare::audio_encode_format_available("flac")) return;
+  const std::vector<float> samples(2400, 0.25f);
+  sonare::AudioEncodeOptions options;
+  options.format = "flac";
+  const std::vector<uint8_t> flac =
+      sonare::encode_audio(samples.data(), samples.size(), 1, 48000, options);
+
+  Bytes body;
+  append_id3_frame(body, "TIT2", text_frame("Prefixed", 3), 4);
+  Bytes file{'I', 'D', '3', 4, 0, 0};
+  append_syncsafe(file, body.size());
+  file.insert(file.end(), body.begin(), body.end());
+  file.insert(file.end(), flac.begin(), flac.end());
+  const sonare::AudioTags tags = sonare::read_audio_tags(file.data(), file.size());
+  CHECK(tags.at("title") == "Prefixed");
+}
+#endif
 
 TEST_CASE("malformed ID3 frames are skipped and tagless MP3 stays empty", "[core][audio_tags]") {
   Bytes malformed_body{'T', 'I', 'T', '2'};
