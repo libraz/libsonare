@@ -1072,6 +1072,7 @@ Configuration structs carry `struct_size` and are seeded by their `*_init` funct
 | 1.x | 2.0.0 |
 |---|---|
 | `SonareEngineMidiEvent.word_count` | Only 0 infers the count. An explicit count above 4 returns SONARE_ERROR_INVALID_PARAMETER naming clips[i].events[j].word_count and leaves the previous schedule installed. |
+| `SonareSampleDesc.source_rate` | a negative or non-finite rate is refused as SONARE_ERROR_INVALID_PARAMETER instead of reading as the render's own rate; 0 still means the render's rate |
 | `sonare_engine_configure_scope_telemetry(interval_frames)` | A negative interval is refused instead of selecting 0 (disabled). The active configuration is unchanged on refusal. |
 | `sonare_engine_play(render_frame)` | Only -1 selects the next block head. Lower values previously selected it too. They return SONARE_ERROR_INVALID_PARAMETER naming render_frame without adding a command. |
 | `sonare_engine_push_midi_cc(render_frame)` | Only -1 selects the next block head. Lower values previously selected it too. They return SONARE_ERROR_INVALID_PARAMETER naming render_frame without adding a command. |
@@ -2698,7 +2699,7 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `ClipDetection.sample_count` | `ClipDetection.clipped_samples` |
 | `ClipDetection.sample_fraction` | `ClipDetection.clipped_ratio` |
 | `RealtimeVoiceChangerConfig.retune_grain_size` | `RealtimeVoiceChangerConfig.retune_grain_size_samples`: int \| None: None derives the grain from the sample rate, an explicit 0 is refused, and any other grain must be a multiple of 4 in [4, 8192] (it was rounded up before); RealtimeVoiceChanger.config reads it back as configured |
-| `StreamingRetune.config` | returns a frozen StreamingRetuneAppliedConfig read by attribute, with pitch_semitones, mix and grain_size_samples (1.x: a dict of semitones, mix, grain_size); grain_size_samples is the grain as configured, None when automatic, and the grain in use is the grain_size_samples property |
+| `StreamingRetune.config` | returns a frozen StreamingRetuneAppliedConfig read by attribute, with pitch_semitones, mix and grain_size_samples (1.x: a dict of semitones, mix, grain_size); grain_size_samples is the grain as configured, 'auto' when automatic, and the grain in use is the grain_size_samples property |
 | `mastering_repair_declip(clip_threshold)` | `mastering_repair_declip(clip_threshold_db)`: clip_threshold -> clip_threshold_db, a level in dBFS (default 20*log10(0.98)) instead of a linear amplitude |
 | `mastering_repair_declip_stereo(clip_threshold)` | `mastering_repair_declip_stereo(clip_threshold_db)`: clip_threshold -> clip_threshold_db, a level in dBFS (default 20*log10(0.98)) instead of a linear amplitude |
 | `mastering_repair_detect_clipping(clip_threshold)` | `mastering_repair_detect_clipping(clip_threshold_db)`: clip_threshold -> clip_threshold_db, a level in dBFS (default 20*log10(0.98)) instead of a linear amplitude |
@@ -2724,8 +2725,8 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `RoomEstimate.volume` | float \| None; None when no broadband decay was measurable (was NaN) |
 | `RoomEstimate.width_m` | float \| None; None when no broadband decay was measurable (was NaN) |
 | `SpectralRegionOp.high_hz` | float \| None, default None: None is Nyquist, and 0 or a negative edge raises SonareValueError instead of reading as Nyquist |
-| `StreamingRetune.constructor(grain_size)` | `StreamingRetune.constructor(grain_size_samples)`: grain_size -> grain_size_samples; None derives the grain from the sample rate, an explicit 0 raises SonareValueError, and any other grain must be a multiple of 4 in [4, 8192] (it was rounded up before) |
-| `StreamingRetune.set_config(grain_size)` | `StreamingRetune.set_config(grain_size_samples)`: grain_size -> grain_size_samples; None derives the grain from the sample rate, an explicit 0 raises SonareValueError, and any other grain must be a multiple of 4 in [4, 8192] (it was rounded up before) |
+| `StreamingRetune.constructor(grain_size)` | `StreamingRetune.constructor(grain_size_samples)`: grain_size -> grain_size_samples; None or 'auto' derives the grain from the sample rate (set_config: None keeps the configured grain, 'auto' re-selects the automatic one), an explicit 0 raises SonareValueError, and any other grain must be a multiple of 4 in [4, 8192] (it was rounded up before) |
+| `StreamingRetune.set_config(grain_size)` | `StreamingRetune.set_config(grain_size_samples)`: grain_size -> grain_size_samples; None or 'auto' derives the grain from the sample rate (set_config: None keeps the configured grain, 'auto' re-selects the automatic one), an explicit 0 raises SonareValueError, and any other grain must be a multiple of 4 in [4, 8192] (it was rounded up before) |
 | `decompose_note_pitch(median_hz)` | None for a note with no pitch (was 0); 0 or a negative value raises SonareValueError |
 | `estimate_room(min_decay_db)` | absent is None (the library default); an explicit 0 or a negative value raises SonareValueError |
 | `estimate_room(n_octave_bands)` | absent is None (the library default); an explicit 0 or a negative value raises SonareValueError |
@@ -3667,7 +3668,8 @@ Keyword arguments and attributes are snake_case, records are frozen dataclasses 
 | `RealtimeEngine.set_master_sidechain(source_id)` | `RealtimeEngine.set_strip_sidechain(source)`: the source is one SidechainSource(kind, id) record or None; None removes the binding and source.id 0 raises SonareValueError |
 | `RealtimeEngine.set_track_output_bus(bus_id)` | None returns the lane to the master mix; bus_id 0 raises SonareValueError |
 | `SampleBank.add_sample(root_key)` | None selects the C default; an explicit zero is refused rather than selecting middle C |
-| `SampleBank.add_sample(source_rate)` | float \| None, default None: None plays at the render's own rate and an explicit 0 raises SonareValueError |
+| `SampleBank.add_sample(source_rate)` | float \| None, default None: None plays at the render's own rate; an explicit 0 or a negative rate raises SonareValueError |
+| `SampleBank.add_zone(gain)` | an explicit 0.0 is refused with SonareValueError instead of reading as 1.0; omit it for unity gain |
 | `SampleBank.add_zone(key_hi)` | None selects the C default; an explicit zero is refused rather than selecting the highest key |
 | `SampleBank.add_zone(vel_hi)` | None selects the C default; an explicit zero is refused rather than selecting velocity 127 |
 | `SampleBank.add_zone(vel_lo)` | None selects the C default; an explicit zero is refused rather than selecting velocity 1 |
@@ -6111,8 +6113,8 @@ The Node addon and the WASM package share one vocabulary, so a name in this sect
 | `SpectralEditOptions.hopLength` | an explicit 0 is refused with RangeError; omit hopLength for the default (0 used to select it) |
 | `SpectralEditOptions.nFft` | an explicit 0 is refused with RangeError; omit nFft for the default (0 used to select it) |
 | `SpectralRegionOp.highHz` | 0, a negative or a non-finite high edge is refused with RangeError; omit highHz for Nyquist (0 or a negative used to select it) |
-| `StreamingRetune.config` | returns StreamingRetuneAppliedConfig { pitchSemitones, mix, grainSizeSamples? }: grainSizeSamples is the grain as configured, absent when automatic (was the grain in use); the grain in use is the grainSizeSamples getter, and setConfig(config()) round-trips |
-| `StreamingRetuneConfig.grainSize` | `StreamingRetuneConfig.grainSizeSamples`: grainSize -> grainSizeSamples (grain size in samples, a multiple of 4 in [4, 8192]; absent = the automatic grain derived from the sample rate; 0 and any other value outside the domain -> RangeError, never rounded or clamped) |
+| `StreamingRetune.config` | returns StreamingRetuneAppliedConfig { pitchSemitones, mix, grainSizeSamples }: grainSizeSamples is the grain as configured, 'auto' when automatic (was the grain in use); the grain in use is the grainSizeSamples getter, and setConfig(config()) round-trips |
+| `StreamingRetuneConfig.grainSize` | `StreamingRetuneConfig.grainSizeSamples`: grainSize -> grainSizeSamples (grain size in samples, a multiple of 4 in [4, 8192]; constructor: absent or 'auto' = the automatic grain derived from the sample rate; setConfig: absent keeps the configured grain, 'auto' re-selects the automatic one; config() reports 'auto'; 0 and any other value outside the domain -> RangeError, never rounded or clamped) |
 | `scaleCorrectionSemitones(referenceMidi)` | `scaleCorrectionSemitones(scaleReferenceMidi)`: scaleCorrectionSemitones(scaleReferenceMidi?): absent is A4 and an explicit 0 is MIDI note 0 |
 | `scaleQuantizeMidi(referenceMidi)` | `scaleQuantizeMidi(scaleReferenceMidi)`: scaleQuantizeMidi(scaleReferenceMidi?): absent is A4 and an explicit 0 is MIDI note 0 |
 
@@ -7240,6 +7242,9 @@ The Node addon and the WASM package share one vocabulary, so a name in this sect
 | `RenderOfflineRequest.blockSize` | the 1.x default value is gone: omit it for the library default; an explicit 0 is a RangeError |
 | `SampleBank.addSample` | Omit rootKey for MIDI 60. A written zero now raises RangeError. |
 | `SampleBank.addZone` | Omit keyHi, velLo and velHi to use the default edge. A written zero on these fields raises RangeError. Zero keyLo is still a valid lower edge. |
+| `SampleDesc.sourceRate` | an explicit 0 or a negative rate is refused with RangeError; omit it to play at the render's rate |
+| `SampleZoneDesc.gain` | an explicit 0 is refused with RangeError instead of reading as unity; omit it for 1.0 (negative gain still inverts polarity) |
+| `SampleZoneDesc.sampleIndex` | number \| undefined -> number: required; a zone without it is refused with TypeError instead of playing sample 0 |
 | `SidechainCheck.reason` | T \| null -> optional: a value the result cannot give is an absent field, never null |
 | `SynthModRouting.depth` | required, as are source and destination: an absent depth is refused with TypeError naming modRoutings[i].depth, and an absent source or destination with TypeError 'mod source must be a number or string' (1.x read each as its default) |
 
@@ -10873,9 +10878,9 @@ Names are listed with the package entry point that exports them: `@libraz/libson
 | `SpectralEditOptions.hopLength` | an explicit 0 is refused with RangeError; omit hopLength for the default (0 used to select it) |
 | `SpectralEditOptions.nFft` | an explicit 0 is refused with RangeError; omit nFft for the default (0 used to select it) |
 | `SpectralRegionOp.highHz` | 0, a negative or a non-finite high edge is refused with RangeError; omit highHz for Nyquist (0 or a negative used to select it) |
-| `StreamingRetune.config` | returns StreamingRetuneAppliedConfig { pitchSemitones, mix, grainSizeSamples? }: grainSizeSamples is the grain as configured, absent when automatic (was the grain in use); the grain in use is the grainSizeSamples getter, and setConfig(config()) round-trips |
-| `StreamingRetuneConfig.grainSize` (`./analysis`) | `StreamingRetuneConfig.grainSizeSamples`: grainSize -> grainSizeSamples (grain size in samples, a multiple of 4 in [4, 8192]; absent = the automatic grain derived from the sample rate; 0 and any other value outside the domain -> RangeError, never rounded or clamped) |
-| `StreamingRetuneConfig.grainSize` | `StreamingRetuneConfig.grainSizeSamples`: grainSize -> grainSizeSamples (grain size in samples, a multiple of 4 in [4, 8192]; absent = the automatic grain derived from the sample rate; 0 and any other value outside the domain -> RangeError, never rounded or clamped) |
+| `StreamingRetune.config` | returns StreamingRetuneAppliedConfig { pitchSemitones, mix, grainSizeSamples }: grainSizeSamples is the grain as configured, 'auto' when automatic (was the grain in use); the grain in use is the grainSizeSamples getter, and setConfig(config()) round-trips |
+| `StreamingRetuneConfig.grainSize` (`./analysis`) | `StreamingRetuneConfig.grainSizeSamples`: grainSize -> grainSizeSamples (grain size in samples, a multiple of 4 in [4, 8192]; constructor: absent or 'auto' = the automatic grain derived from the sample rate; setConfig: absent keeps the configured grain, 'auto' re-selects the automatic one; config() reports 'auto'; 0 and any other value outside the domain -> RangeError, never rounded or clamped) |
+| `StreamingRetuneConfig.grainSize` | `StreamingRetuneConfig.grainSizeSamples`: grainSize -> grainSizeSamples (grain size in samples, a multiple of 4 in [4, 8192]; constructor: absent or 'auto' = the automatic grain derived from the sample rate; setConfig: absent keeps the configured grain, 'auto' re-selects the automatic one; config() reports 'auto'; 0 and any other value outside the domain -> RangeError, never rounded or clamped) |
 | `scaleCorrectionSemitones(referenceMidi)` | `scaleCorrectionSemitones(scaleReferenceMidi)`: scaleCorrectionSemitones(scaleReferenceMidi?): absent is A4 and an explicit 0 is MIDI note 0 |
 | `scaleQuantizeMidi(referenceMidi)` | `scaleQuantizeMidi(scaleReferenceMidi)`: scaleQuantizeMidi(scaleReferenceMidi?): absent is A4 and an explicit 0 is MIDI note 0 |
 
@@ -12612,6 +12617,9 @@ Names are listed with the package entry point that exports them: `@libraz/libson
 | `RenderOfflineRequest.blockSize` | the 1.x default value is gone: omit it for the library default; an explicit 0 is a RangeError |
 | `SampleBank.addSample` | Omit rootKey for MIDI 60. A written zero now raises RangeError. |
 | `SampleBank.addZone` | Omit keyHi, velLo and velHi to use the default edge. A written zero on these fields raises RangeError. Zero keyLo is still a valid lower edge. |
+| `SampleDesc.sourceRate` | an explicit 0 or a negative rate is refused with RangeError; omit it to play at the render's rate |
+| `SampleZoneDesc.gain` | an explicit 0 is refused with RangeError instead of reading as unity; omit it for 1.0 (negative gain still inverts polarity) |
+| `SampleZoneDesc.sampleIndex` | number \| undefined -> number: required; a zone without it is refused with TypeError instead of playing sample 0 |
 | `SidechainCheck.reason` | T \| null -> optional: a value the result cannot give is an absent field, never null |
 | `SonareEngine.addMarker` (`./worklet`) | Omit name to create an unnamed marker, whose record omits the name field; 1.x returned an empty string. An explicit empty name is refused. |
 | `SonareEngine.setTrackOutputBus` (`./worklet`) | setTrackOutputBus(target, busId: number \| null): null routes to the master, 0 is a RangeError |

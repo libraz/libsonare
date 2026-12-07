@@ -549,7 +549,7 @@ describe('the streaming retune controls answer the shared corpus on construction
         if (testCase.accepted) {
           expect(call).not.toThrow();
           if (live) {
-            expect(live.config()).toEqual({ ...base, ...config });
+            expect(live.config()).toEqual({ grainSizeSamples: 'auto', ...base, ...config });
           }
           return;
         }
@@ -559,7 +559,7 @@ describe('the streaming retune controls answer the shared corpus on construction
           testCase.refused === 'range' ? new RangeError(refusal) : new TypeError(refusal),
         );
         if (live) {
-          expect(live.config()).toEqual(base);
+          expect(live.config()).toEqual({ grainSizeSamples: 'auto', ...base });
         }
       });
     }

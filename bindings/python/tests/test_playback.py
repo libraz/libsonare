@@ -111,6 +111,16 @@ def test_process_silence_refuses_frames_outside_the_block(frames: int) -> None:
         renderer.process_silence(frames)
 
 
+def test_process_entries_refuse_oversized_blocks_by_name() -> None:
+    with PlaybackRenderer({}, max_block_size=BLOCK, sample_rate=48000) as renderer:
+        with pytest.raises(SonareValueError, match=r"frames must be an integer in \[0, "):
+            renderer.process_planar([_sine(BLOCK + 1)])
+        with pytest.raises(SonareValueError, match=r"frames must be an integer in \[0, "):
+            renderer.process_interleaved(np.zeros(BLOCK + 1, dtype=np.float32), 1)
+        with pytest.raises(SonareValueError, match="at most 8 input channels"):
+            renderer.process_planar([_sine(4) for _ in range(9)])
+
+
 def test_process_interleaved_renders_finite_output() -> None:
     with PlaybackRenderer(_speakers_5_1(), max_block_size=BLOCK, sample_rate=48000) as renderer:
         samples = np.array(_sine(BLOCK * 2), dtype=np.float32)

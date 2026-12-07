@@ -120,6 +120,25 @@ describe('Sonare WASM sample bank', () => {
     }
   });
 
+  it('refuses a zero or negative sourceRate, a zero gain and a missing sampleIndex by name', () => {
+    const bank = new SampleBank();
+    try {
+      const samples = tone(261.6256, 0.2);
+      expect(() => bank.addSample(samples, { sourceRate: 0 })).toThrow(/sourceRate/);
+      expect(() => bank.addSample(samples, { sourceRate: -44100 })).toThrow(/sourceRate/);
+      expect(bank.sampleCount).toBe(0);
+      expect(bank.addSample(samples, { sourceRate: 44100 })).toBe(0);
+
+      expect(() => bank.addZone({ sampleIndex: 0, gain: 0 })).toThrow(/zone\.gain must not be 0/);
+      expect(() => bank.addZone({} as never)).toThrow(/zone\.sampleIndex/);
+      expect(bank.setCount).toBe(0);
+      bank.addZone({ sampleIndex: 0, gain: 0.5 });
+      expect(bank.setCount).toBe(1);
+    } finally {
+      bank.destroy();
+    }
+  });
+
   it('reads the counts as getters', () => {
     for (const name of ['sampleCount', 'setCount']) {
       expect(typeof Object.getOwnPropertyDescriptor(SampleBank.prototype, name)?.get).toBe(
@@ -180,10 +199,10 @@ describe('Sonare WASM sample bank', () => {
       expectCoreRefusal(() => bank.addZone({ setIndex: 4096, sampleIndex: 0 }));
       // Genuinely inverted, both edges given: a rejection the per-bound
       // defaults cannot explain away.
-      expectCoreRefusal(() => bank.addZone({ keyLo: 80, keyHi: 20 }));
-      expectCoreRefusal(() => bank.addZone({ velLo: 100, velHi: 10 }));
-      expectRangeRefusal(() => bank.addZone({ setIndex: -1 }));
-      expect(expectCoreRefusal(() => bank.addZone({ keyLo: 200 })).message).toMatch(
+      expectCoreRefusal(() => bank.addZone({ sampleIndex: 0, keyLo: 80, keyHi: 20 }));
+      expectCoreRefusal(() => bank.addZone({ sampleIndex: 0, velLo: 100, velHi: 10 }));
+      expectRangeRefusal(() => bank.addZone({ sampleIndex: 0, setIndex: -1 }));
+      expect(expectCoreRefusal(() => bank.addZone({ sampleIndex: 0, keyLo: 200 })).message).toMatch(
         /keyLo must be an integer in \[0, 127\]/,
       );
       expect(bank.setCount).toBe(0);
@@ -233,7 +252,7 @@ describe('Sonare WASM sample bank', () => {
     // omitted upper edge is 127, an omitted velLo is 1, and an omitted keyLo is
     // the lowest key. Note 72 at velocity 100 sits inside every sounding
     // rectangle below and outside both silent ones.
-    const cases: ReadonlyArray<[string, SampleZoneDesc, boolean]> = [
+    const cases: ReadonlyArray<[string, Omit<SampleZoneDesc, 'sampleIndex'>, boolean]> = [
       ['no bounds at all', {}, true],
       ['only the key range', { keyLo: 48, keyHi: 96 }, true],
       ['only a lower key bound', { keyLo: 48 }, true],

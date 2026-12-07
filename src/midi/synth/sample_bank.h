@@ -27,8 +27,8 @@ struct SampleDesc {
   /// Key at which the sample sounds at its recorded pitch.
   uint8_t root_key = 60;
   float fine_tune_cents = 0.0f;
-  /// Rate the sample was recorded at; 0 means "the output rate", so a bank
-  /// built without rate information plays back unresampled.
+  /// Rate the sample was recorded at, never negative; 0 means "the output
+  /// rate", so a bank built without rate information plays back unresampled.
   double source_rate = 0.0;
   uint32_t loop_start = 0;
   uint32_t loop_end = 0;
@@ -67,11 +67,11 @@ struct SampleZone {
 
 /// Two zones covering one note, with the share the upper one takes.
 ///
-/// Overlapping velocity ranges are a crossfade rather than a conflict: a
-/// sampled instrument's velocity layers are separate recordings, and switching
-/// between them at a single velocity is audible as a step in timbre wherever a
-/// held phrase crosses it. Zones that do not overlap resolve to @c low alone
-/// and behave exactly as a hard switch.
+/// Staggered velocity ranges (overlapping, neither containing the other) are a
+/// crossfade rather than a conflict: a sampled instrument's velocity layers are
+/// separate recordings, and switching between them at a single velocity is
+/// audible as a step in timbre. Zones that do not overlap, and zones whose
+/// ranges are equal or nested, resolve to the first-listed zone in @c low alone.
 struct SampleZoneMix {
   /// Fades out as velocity rises; null when nothing covers the note.
   const SampleZone* low = nullptr;
@@ -85,9 +85,9 @@ struct SampleZoneMix {
 class SampleBank {
  public:
   /// CONTROL thread. Copies @p n_frames mono samples into the pool and returns
-  /// the sample's index. Returns false on empty or null data. The pool moves as
-  /// it grows, so every sounding voice's reader dangles: finish adding before
-  /// anything plays.
+  /// the sample's index. Returns false on empty or null data, a non-finite
+  /// field, or a negative source_rate. The pool moves as it grows, so every
+  /// sounding voice's reader dangles: add to a bank no instrument shares.
   bool add_sample(const float* data, size_t n_frames, const SampleDesc& desc, uint32_t* out_index);
 
   /// CONTROL thread. Appends a zone to @p set, creating intervening sets. False
@@ -106,9 +106,9 @@ class SampleBank {
   const SampleZone* find(int32_t set, uint8_t key, Velocity16 velocity) const noexcept;
 
   /// AUDIO thread: the first two zones of @p set covering (@p key,
-  /// @p velocity), ordered and weighted for a velocity crossfade. Only the
-  /// first two are considered, so a third overlapping zone is ignored rather
-  /// than blended.
+  /// @p velocity), ordered and weighted for a velocity crossfade when they are
+  /// staggered layers; otherwise the first match alone. Only the first two are
+  /// considered, so a third overlapping zone is ignored rather than blended.
   SampleZoneMix find_mix(int32_t set, uint8_t key, Velocity16 velocity) const noexcept;
 
   /// Zones of @p set in lookup order; 0 for a set the bank does not have.

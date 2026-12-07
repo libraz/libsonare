@@ -1079,7 +1079,11 @@ TEST_CASE("the sample bank entries name the refused argument", "[c_api][assist]"
   desc.source_rate = std::numeric_limits<double>::quiet_NaN();
   CHECK(sonare_sample_bank_add_sample(bank, frames, 4, &desc, nullptr) ==
         SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(message() == "desc.source_rate must be finite");
+  CHECK(message() == "desc.source_rate must be finite and at least 0");
+  desc.source_rate = -1.0;
+  CHECK(sonare_sample_bank_add_sample(bank, frames, 4, &desc, nullptr) ==
+        SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(message() == "desc.source_rate must be finite and at least 0");
   desc.source_rate = 0.0;
   REQUIRE(sonare_sample_bank_add_sample(bank, frames, 4, &desc, &index) == SONARE_OK);
 

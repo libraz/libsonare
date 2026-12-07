@@ -121,6 +121,7 @@ class PlaybackRendererWasm {
                                                        hrtfHandleFromVal(hrtf), sample_rate_,
                                                        max_block_, &created));
     renderer_.reset(created);
+    checkPlayback(sonare_playback_renderer_max_block_size(renderer_.get(), &max_block_));
     checkPlayback(sonare_playback_renderer_num_output_channels(renderer_.get(), &out_channels_));
     const auto block = static_cast<size_t>(max_block_);
     in_planes_.assign(kMaxInputChannels, std::vector<float>(block, 0.0f));

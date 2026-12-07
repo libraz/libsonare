@@ -147,7 +147,12 @@ Napi::Value SampleBankWrap::AddSample(const Napi::CallbackInfo& info) {
       return env.Undefined();
     }
     desc.fine_tune_cents = FloatProperty(obj, "fineTuneCents", 0.0f);
-    desc.source_rate = DoubleProperty(obj, "sourceRate", 0.0);
+    // Absent plays at the render's rate; a written 0 or negative rate is refused.
+    if (!sonare_node::OptionalDomainProperty(env, obj, "sourceRate", "sourceRate",
+                                             sonare::util::check::real_domain_above(0.0, false),
+                                             &desc.source_rate)) {
+      return env.Undefined();
+    }
     desc.loop_start = Uint32Property(obj, "loopStart", 0u);
     desc.loop_end = Uint32Property(obj, "loopEnd", 0u);
     if (env.IsExceptionPending()) return env.Undefined();
@@ -180,7 +185,9 @@ Napi::Value SampleBankWrap::AddZone(const Napi::CallbackInfo& info) {
   SonareSampleZoneDesc zone{};
   Napi::Object obj;
   if (!ReadOptionsBag(env, info[1], "zone", &obj)) return env.Undefined();
-  if (!obj.IsEmpty()) {
+  // An absent zone still has to name its sample.
+  if (obj.IsEmpty()) obj = Napi::Object::New(env);
+  {
     const auto& defaulted = sonare_c_detail::kSampleBankDefaultedMidiByteDomain;
     if (!sonare_node::OptionalDomainProperty(env, obj, "keyLo", "zone.keyLo",
                                              sonare_c_detail::kMidiDataByteDomain, &zone.key_lo) ||
@@ -192,9 +199,27 @@ Napi::Value SampleBankWrap::AddZone(const Napi::CallbackInfo& info) {
                                              &zone.vel_hi)) {
       return env.Undefined();
     }
-    zone.sample_index = Uint32Property(obj, "sampleIndex", 0u);
+    // A zone names its sample; an absent sampleIndex is refused, never read as 0.
+    if (!sonare_node::RequiredDomainValue(env, obj.Get("sampleIndex"), "zone.sampleIndex",
+                                          sonare::util::check::integer_domain_of<uint32_t>(0),
+                                          &zone.sample_index)) {
+      return env.Undefined();
+    }
     zone.tune_cents = FloatProperty(obj, "tuneCents", 0.0f);
-    zone.gain = FloatProperty(obj, "gain", zone.gain);
+    // Absent is unity gain; the C field reads 0 as absent, so a written 0 is
+    // refused instead of being accepted as that sentinel.
+    const Napi::Value gain_value = obj.Get("gain");
+    if (!sonare_node::OptionalDomainProperty(env, obj, "gain", "zone.gain",
+                                             sonare::util::check::float_domain(), &zone.gain)) {
+      return env.Undefined();
+    }
+    if (!gain_value.IsUndefined() && !gain_value.IsNull() && zone.gain == 0.0f) {
+      sonare_node::node_read_or_pending(env, [] {
+        throw sonare::SonareParameterRefusal::predicate(
+            sonare::ErrorCode::InvalidParameter, "zone.gain", "must not be 0; omit it for 1.0");
+      });
+      return env.Undefined();
+    }
     zone.pan_units = FloatProperty(obj, "panUnits", zone.pan_units);
     if (env.IsExceptionPending()) return env.Undefined();
   }

@@ -73,10 +73,6 @@ const ZERO_FALLBACK_REASONS: ReadonlyMap<string, string> = new Map([
     'A frame offset inside the sample; the core gates looping on loopMode and loopEnd > loopStart, so zero is a frame index rather than a selector.',
   ],
   [
-    'sonare_wrap_sample_bank.cpp:sampleIndex',
-    'An index into the bank; 0 is the first sample, a valid index the caller can mean.',
-  ],
-  [
     'project/vocal_edit.cpp:takeId',
     'The vocal project C ABI defines takeId 0 as the clip base binding, resolving clip.sourceId and clip.sourceOffsetPpq; zero is therefore an explicit binding selector rather than omission.',
   ],
@@ -252,7 +248,7 @@ describe('a literal-zero fallback is tagged or reasoned', () => {
   it('clears the floor it is sized for, so the sweep swept something', () => {
     const sites = zeroFallbackSites();
     expect(sites.filter((site) => site.tagged).length).toBeGreaterThan(10);
-    expect(sites.length).toBeGreaterThan(29);
+    expect(sites.length).toBeGreaterThan(28);
   });
 
   it('keeps the recorded reasons free of entries that no longer apply', () => {

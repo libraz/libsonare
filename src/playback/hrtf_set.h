@@ -26,7 +26,7 @@ inline float wrap_azimuth_deg(float degrees) noexcept {
 class HrtfSet {
  public:
   /// Parses SHRF v1 bytes (copied).
-  /// @throws SonareException(InvalidParameter) on malformed data.
+  /// @throws SonareException(InvalidFormat) on malformed data, InvalidParameter on null data.
   static HrtfSet from_memory(const uint8_t* data, size_t size);
 #ifndef __EMSCRIPTEN__
   /// The embedded default set (native builds only).

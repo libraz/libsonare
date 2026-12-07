@@ -7600,3 +7600,11 @@ changed = "an omitted value uses a spacing of up to 0.5 m fitted to the room (1.
 domain = "effects"
 rule = "library-owned-defaults"
 test = "tests/api/sonare_c_acoustic_test.cpp::sonare acoustic C API fits an omitted receiver spacing to the room"
+
+[[entry]]
+kind = "field"
+old = "SonareSampleDesc.source_rate"
+changed = "a negative or non-finite rate is refused as SONARE_ERROR_INVALID_PARAMETER instead of reading as the render's own rate; 0 still means the render's rate"
+domain = "engine"
+rule = "finite-or-refused"
+test = "tests/bindings/binding_sample_bank_test.cpp::a negative source rate is refused rather than read as the render rate"

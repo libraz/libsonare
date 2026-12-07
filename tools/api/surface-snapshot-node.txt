@@ -14203,7 +14203,7 @@
 . SampleBank.addSample method required
 . SampleBank.addSample signature 01 (data: Float32Array<ArrayBufferLike>, desc?: SampleDesc): number defaults (desc = {})
 . SampleBank.addZone method required
-. SampleBank.addZone signature 01 (zone?: SampleZoneDesc): void defaults (zone = {})
+. SampleBank.addZone signature 01 (zone: SampleZoneDesc): void
 . SampleBank.destroy method required
 . SampleBank.destroy signature 01 (): void
 . SampleBank.sampleCount accessor required readonly : number
@@ -14223,7 +14223,7 @@
 . SampleZoneDesc.keyHi property optional : number | undefined
 . SampleZoneDesc.keyLo property optional : number | undefined
 . SampleZoneDesc.panUnits property optional : number | undefined
-. SampleZoneDesc.sampleIndex property optional : number | undefined
+. SampleZoneDesc.sampleIndex property required : number
 . SampleZoneDesc.setIndex property optional : number | undefined
 . SampleZoneDesc.tuneCents property optional : number | undefined
 . SampleZoneDesc.velHi property optional : number | undefined
@@ -14857,7 +14857,7 @@
 . StreamingRetune.[Symbol.dispose] method required
 . StreamingRetune.[Symbol.dispose] signature 01 (): void
 . StreamingRetune.config method required
-. StreamingRetune.config signature 01 (): StreamingRetuneAppliedConfig
+. StreamingRetune.config signature 01 (): Required<StreamingRetuneConfig>
 . StreamingRetune.destroy method required
 . StreamingRetune.destroy signature 01 (): void
 . StreamingRetune.grainSizeSamples accessor required readonly : number
@@ -14870,12 +14870,12 @@
 . StreamingRetune.reset signature 01 (): void
 . StreamingRetune.setConfig method required
 . StreamingRetune.setConfig signature 01 (config: StreamingRetuneConfig): void
-. StreamingRetuneAppliedConfig type : export type StreamingRetuneAppliedConfig = Required<Omit<StreamingRetuneConfig, 'grainSizeSamples'>> & Pick<StreamingRetuneConfig, 'grainSizeSamples'>;
-. StreamingRetuneAppliedConfig.grainSizeSamples property optional : number | undefined
+. StreamingRetuneAppliedConfig type : export type StreamingRetuneAppliedConfig = Required<StreamingRetuneConfig>;
+. StreamingRetuneAppliedConfig.grainSizeSamples property required : number | "auto"
 . StreamingRetuneAppliedConfig.mix property required : number
 . StreamingRetuneAppliedConfig.pitchSemitones property required : number
 . StreamingRetuneConfig interface
-. StreamingRetuneConfig.grainSizeSamples property optional : number | undefined
+. StreamingRetuneConfig.grainSizeSamples property optional : number | "auto" | undefined
 . StreamingRetuneConfig.mix property optional : number | undefined
 . StreamingRetuneConfig.pitchSemitones property optional : number | undefined
 . StripMeteringOptions interface
@@ -16720,7 +16720,6 @@ default realtime_engine.ts:RealtimeEngine.setSynthInstrument destinationId = 0
 default realtime_engine.ts:RealtimeEngine.setSynthInstrument patch = {}
 default sample_bank.ts:SampleBank.addSample desc = {}
 default sample_bank.ts:SampleBank.addZone setIndex = 0
-default sample_bank.ts:SampleBank.addZone zone = {}
 default validation.ts:assertAudioChannels argName = 'channels'
 default validation.ts:assertAudioChannels options = {}
 default validation.ts:assertAudioInput argName = 'samples'

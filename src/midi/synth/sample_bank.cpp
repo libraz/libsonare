@@ -21,7 +21,10 @@ bool SampleBank::add_sample(const float* data, size_t n_frames, const SampleDesc
   // Refused before the pool grows, because what a stored one costs is paid at
   // render: the reader's interpolation smears one non-finite frame over the
   // whole sustain, and a non-finite tuning offset silences the voice outright.
-  if (!std::isfinite(desc.fine_tune_cents) || !std::isfinite(desc.source_rate)) return false;
+  if (!std::isfinite(desc.fine_tune_cents) || !std::isfinite(desc.source_rate) ||
+      desc.source_rate < 0.0) {
+    return false;
+  }
   for (size_t frame = 0; frame < n_frames; ++frame) {
     if (!std::isfinite(data[frame])) return false;
   }
@@ -44,7 +47,7 @@ bool SampleBank::add_sample(const float* data, size_t n_frames, const SampleDesc
           : 0;
   s.root_key = static_cast<uint8_t>(std::min<int>(desc.root_key, 127));
   s.fine_tune_cents = desc.fine_tune_cents;
-  s.source_rate = desc.source_rate > 0.0 ? desc.source_rate : 0.0;
+  s.source_rate = desc.source_rate;
   samples_.push_back(s);
 
   if (out_index != nullptr) *out_index = static_cast<uint32_t>(samples_.size() - 1);
@@ -106,6 +109,11 @@ SampleZoneMix SampleBank::find_mix(int32_t set, uint8_t key, Velocity16 velocity
   }
   out.low = first;
   if (first == nullptr || second == nullptr) return out;
+  // Equal or nested velocity ranges are an override/fallback pair, not layers:
+  // the first-listed zone sounds alone.
+  const bool first_contains = first->vel_lo <= second->vel_lo && first->vel_hi >= second->vel_hi;
+  const bool second_contains = second->vel_lo <= first->vel_lo && second->vel_hi >= first->vel_hi;
+  if (first_contains || second_contains) return out;
 
   // The zone with the higher floor is the one velocity rises INTO.
   const bool first_is_low = first->vel_lo <= second->vel_lo;

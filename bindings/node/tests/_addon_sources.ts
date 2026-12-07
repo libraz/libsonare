@@ -1556,7 +1556,7 @@ export function zeroFallbackSites(sources: AddonSource[] = addonSources()): Zero
 export function evaluateZeroSentinelScope(
   sources: AddonSource[] = addonSources(),
   reasons: ReadonlyMap<string, string> = new Map(),
-  floor = { tagged: 10, sites: 30 },
+  floor = { tagged: 10, sites: 29 },
 ): NarrowingFinding[] {
   const findings: NarrowingFinding[] = [];
   const sites = zeroFallbackSites(sources);

@@ -297,7 +297,12 @@ uint32_t SampleBankWasm::addSample(val data, val desc) {
       bankMidiByte(desc, "rootKey", "rootKey", sonare_c_detail::kSampleBankDefaultedMidiByteDomain);
   c.fine_tune_cents =
       static_cast<float>(numberField(desc, "fineTuneCents", "sample descriptor", 0.0));
-  c.source_rate = numberField(desc, "sourceRate", "sample descriptor", 0.0);
+  // Absent plays at the render's rate; a written 0 or negative rate is refused.
+  if (const auto rate =
+          optionalDomainValue<double>(objectProperty(desc, "sourceRate"), "sourceRate",
+                                      sonare::util::check::real_domain_above(0.0, false))) {
+    c.source_rate = *rate;
+  }
   c.loop_start =
       static_cast<uint32_t>(integerField(desc, "loopStart", "sample descriptor", 4294967295.0));
   c.loop_end =
@@ -322,8 +327,10 @@ void SampleBankWasm::addZone(const val& set_index_val, val zone) {
     throw WasmTypeError("zone must be an object");
   }
   SonareSampleZoneDesc c{};
+  // A zone names its sample; an absent sampleIndex is refused, never read as 0.
   c.sample_index =
-      static_cast<uint32_t>(integerField(zone, "sampleIndex", "sample zone", 4294967295.0));
+      domainNumberFromVal<uint32_t>(objectProperty(zone, "sampleIndex"), "zone.sampleIndex",
+                                    sonare::util::check::integer_domain_of<uint32_t>(0));
   // An absent bound stays zero, which the C ABI defaults per bound: 127 for an
   // upper edge, 1 for vel_lo, the lowest key for key_lo.
   const auto& defaulted = sonare_c_detail::kSampleBankDefaultedMidiByteDomain;
@@ -332,7 +339,14 @@ void SampleBankWasm::addZone(const val& set_index_val, val zone) {
   c.vel_lo = bankMidiByte(zone, "velLo", "zone.velLo", defaulted);
   c.vel_hi = bankMidiByte(zone, "velHi", "zone.velHi", defaulted);
   c.tune_cents = static_cast<float>(numberField(zone, "tuneCents", "sample zone", 0.0));
-  c.gain = static_cast<float>(numberField(zone, "gain", "sample zone", 0.0));
+  // Absent is unity gain; a written 0 would read as absent in C, so it is refused.
+  const auto gain = optionalDomainValue<float>(objectProperty(zone, "gain"), "zone.gain",
+                                               sonare::util::check::float_domain());
+  if (gain && *gain == 0.0f) {
+    throw sonare::SonareParameterRefusal::predicate(sonare::ErrorCode::InvalidParameter,
+                                                    "zone.gain", "must not be 0; omit it for 1.0");
+  }
+  if (gain) c.gain = *gain;
   c.pan_units = static_cast<float>(numberField(zone, "panUnits", "sample zone", 0.0));
 
   const SonareError err = sonare_sample_bank_add_zone(bank_, set_index, &c);

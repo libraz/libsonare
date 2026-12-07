@@ -10763,7 +10763,7 @@ test = "bindings/node/tests/surface/effects-voice.test.ts::refuses the old optio
 kind = "field"
 old = "StreamingRetuneConfig.grainSize"
 to = "StreamingRetuneConfig.grainSizeSamples"
-changed = "grainSize -> grainSizeSamples (grain size in samples, a multiple of 4 in [4, 8192]; absent = the automatic grain derived from the sample rate; 0 and any other value outside the domain -> RangeError, never rounded or clamped)"
+changed = "grainSize -> grainSizeSamples (grain size in samples, a multiple of 4 in [4, 8192]; constructor: absent or 'auto' = the automatic grain derived from the sample rate; setConfig: absent keeps the configured grain, 'auto' re-selects the automatic one; config() reports 'auto'; 0 and any other value outside the domain -> RangeError, never rounded or clamped)"
 domain = "effects"
 rule = "absent-not-sentinel"
 test = "bindings/node/tests/surface/effects-voice.test.ts::names its controls pitchSemitones and grainSizeSamples"
@@ -10929,10 +10929,10 @@ test = "bindings/node/tests/surface/effects-voice.test.ts::names its controls pi
 [[entry]]
 kind = "method"
 old = "StreamingRetune.config"
-changed = "returns StreamingRetuneAppliedConfig { pitchSemitones, mix, grainSizeSamples? }: grainSizeSamples is the grain as configured, absent when automatic (was the grain in use); the grain in use is the grainSizeSamples getter, and setConfig(config()) round-trips"
+changed = "returns StreamingRetuneAppliedConfig { pitchSemitones, mix, grainSizeSamples }: grainSizeSamples is the grain as configured, 'auto' when automatic (was the grain in use); the grain in use is the grainSizeSamples getter, and setConfig(config()) round-trips"
 domain = "effects"
 rule = "absent-not-sentinel"
-test = "bindings/node/tests/streaming-retune.test.ts::reads an automatic grain back as absent before and after prepare"
+test = "bindings/node/tests/streaming-retune.test.ts::reads an automatic grain back as 'auto' before and after prepare"
 
 [[entry]]
 kind = "method"
@@ -20615,3 +20615,27 @@ changed = "number -> number | undefined: absent on silence instead of a value re
 domain = "mastering"
 rule = "silence-is-infinite"
 test = "bindings/node/tests/result-absence-types.test.ts::a spectral shape or level spread an input without energy does not have is absent"
+
+[[entry]]
+kind = "field"
+old = "SampleZoneDesc.sampleIndex"
+changed = "number | undefined -> number: required; a zone without it is refused with TypeError instead of playing sample 0"
+domain = "engine"
+rule = "absent-not-sentinel"
+test = "bindings/node/tests/sample-bank.test.ts::refuses a zero or negative sourceRate, a zero gain and a missing sampleIndex by name"
+
+[[entry]]
+kind = "field"
+old = "SampleZoneDesc.gain"
+changed = "an explicit 0 is refused with RangeError instead of reading as unity; omit it for 1.0 (negative gain still inverts polarity)"
+domain = "engine"
+rule = "absent-not-sentinel"
+test = "bindings/node/tests/sample-bank.test.ts::refuses a zero or negative sourceRate, a zero gain and a missing sampleIndex by name"
+
+[[entry]]
+kind = "field"
+old = "SampleDesc.sourceRate"
+changed = "an explicit 0 or a negative rate is refused with RangeError; omit it to play at the render's rate"
+domain = "engine"
+rule = "absent-not-sentinel"
+test = "bindings/node/tests/sample-bank.test.ts::refuses a zero or negative sourceRate, a zero gain and a missing sampleIndex by name"

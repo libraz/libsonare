@@ -2539,8 +2539,8 @@ StreamingRetune.latency_samples method (self) -> int
 StreamingRetune.prepare method (self, sample_rate: int, max_block_size: int) -> None
 StreamingRetune.process_mono method (self, samples: Sequence[float] | list[float] | np.ndarray) -> np.ndarray
 StreamingRetune.reset method (self) -> None
-StreamingRetune.set_config method (self, *, pitch_semitones: float | None=None, mix: float | None=None, grain_size_samples: int | None=None) -> None
-StreamingRetuneAppliedConfig.grain_size_samples field required : int | None (member 3)
+StreamingRetune.set_config method (self, *, pitch_semitones: float | None=None, mix: float | None=None, grain_size_samples: int | Literal['auto'] | None=None) -> None
+StreamingRetuneAppliedConfig.grain_size_samples field required : int | Literal['auto'] (member 3)
 StreamingRetuneAppliedConfig.mix field required : float (member 2)
 StreamingRetuneAppliedConfig.pitch_semitones field required : float (member 1)
 SynthBodyType='brassBell' value
@@ -3131,7 +3131,7 @@ __init__ analyzer SpectralRegionOp type dataclasses.dataclass
 __init__ analyzer SplitSilenceCommonWithReportResult type dataclass(frozen=True, slots=True, eq=False)
 __init__ analyzer StreamingEqualizer class (self, *, sample_rate: int, max_block_size: int | None=None) -> None
 __init__ analyzer StreamingMasteringChain class (self, config: MasteringChainConfigInput | None=None, *, sample_rate: int, num_channels: int, max_block_size: int | None=None, loudness_static_gain_db: float | None=None, loudness_static_gain_peak_dbtp: float | None=None) -> None
-__init__ analyzer StreamingRetune class (self, *, pitch_semitones: float=0.0, mix: float=1.0, grain_size_samples: int | None=None) -> None
+__init__ analyzer StreamingRetune class (self, *, pitch_semitones: float=0.0, mix: float=1.0, grain_size_samples: int | Literal['auto'] | None=None) -> None
 __init__ analyzer StreamingRetuneAppliedConfig type dataclasses.dataclass(frozen=True, slots=True)
 __init__ analyzer TranscribeResult type dataclasses.dataclass(frozen=True)
 __init__ analyzer TrimResult type dataclass(frozen=True, slots=True, eq=False)

@@ -269,7 +269,7 @@ def _retune_controls(case: dict) -> dict[str, float | int | None]:
     return {
         "pitch_semitones": float(case["semitones"]),
         "mix": float(case["mix"]),
-        "grain_size_samples": None if grain == 0 else grain,
+        "grain_size_samples": "auto" if grain == 0 else grain,
     }
 
 

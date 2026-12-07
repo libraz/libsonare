@@ -37,11 +37,13 @@ editing::voice_changer::StreamingRetuneConfig streamingRetuneConfigFromVal(
   if (const auto mix = optionalDomainNumber(objectProperty(config, "mix"), "mix"); mix) {
     result.mix = *mix;
   }
-  if (const auto grain =
-          optionalNumber(objectProperty(config, "grainSizeSamples"), "grainSizeSamples");
-      grain) {
+  const val grain_val = objectProperty(config, "grainSizeSamples");
+  if (grain_val.isString() && grain_val.as<std::string>() == "auto") {
+    result.grain_size = 0;
+  } else if (const auto grain = optionalNumber(grain_val, "grainSizeSamples"); grain) {
     if (*grain == 0.0f) {
-      throw WasmRangeError("grainSizeSamples must not be 0; omit it for an automatic grain size");
+      throw WasmRangeError(
+          "grainSizeSamples must not be 0; use 'auto' for an automatic grain size");
     }
     // A grain no int holds exactly is off the domain's grid, so it reaches the refusal below as -1.
     const bool integral =

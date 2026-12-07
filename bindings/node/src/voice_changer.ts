@@ -108,7 +108,7 @@ function assertFlatConfigFields(config: Record<string, unknown>): void {
 
 /**
  * The one optional flat field: an omitted (`undefined` or `null`) retune grain is the
- * automatic grain and leaves the key out; a given one is a multiple of 4 in [4, 8192].
+ * automatic grain and leaves the key out (a whole config has no keep-current form); a given one is a multiple of 4 in [4, 8192].
  */
 function withRetuneGrain(config: Record<string, unknown>): Record<string, unknown> {
   const grain = config.retuneGrainSizeSamples;
@@ -568,19 +568,17 @@ export interface StreamingRetuneConfig {
   /** Dry/wet blend in [0, 1]; outside it is refused. Default 1 (fully wet). */
   mix?: number;
   /**
-   * Grain length in samples, a multiple of 4 in [4, 8192]. Omitted: the automatic grain, roughly
-   * 46 ms derived from the sample rate at each {@link StreamingRetune.prepare} and readable from
-   * {@link StreamingRetune.grainSizeSamples} after it; 0 is refused. Structural: a new value
-   * takes effect at the NEXT {@link StreamingRetune.prepare} call.
+   * Grain length in samples, a multiple of 4 in [4, 8192]. `'auto'` (the constructor default):
+   * the automatic grain, roughly 46 ms derived from the sample rate at each
+   * {@link StreamingRetune.prepare} and readable from {@link StreamingRetune.grainSizeSamples}
+   * after it. Omitted in `setConfig`: the configured grain is kept; 0 is refused. Structural: a
+   * new value takes effect at the NEXT {@link StreamingRetune.prepare} call.
    */
-  grainSizeSamples?: number;
+  grainSizeSamples?: number | 'auto';
 }
 
-/** The controls {@link StreamingRetune.config} reports; `grainSizeSamples` is absent when automatic. */
-export type StreamingRetuneAppliedConfig = Required<
-  Omit<StreamingRetuneConfig, 'grainSizeSamples'>
-> &
-  Pick<StreamingRetuneConfig, 'grainSizeSamples'>;
+/** The controls {@link StreamingRetune.config} reports; `grainSizeSamples` is `'auto'` when automatic. */
+export type StreamingRetuneAppliedConfig = Required<StreamingRetuneConfig>;
 
 // The grain is checked here because nothing below refuses a fraction or an out-of-range value;
 // native refuses wrong-typed controls.
@@ -592,6 +590,12 @@ function assertRetuneConfig(config: StreamingRetuneConfig): StreamingRetuneConfi
   const { grainSizeSamples, ...rest } = config as Record<string, unknown>;
   if (isAbsent(grainSizeSamples)) {
     return rest;
+  }
+  if (grainSizeSamples === 0) {
+    throw refuse(`grainSizeSamples must not be 0; use 'auto' for the automatic grain`);
+  }
+  if (grainSizeSamples === 'auto') {
+    return config;
   }
   assertRetuneGrain(grainSizeSamples, 'grainSizeSamples');
   return config;
@@ -630,11 +634,12 @@ export class StreamingRetune {
 
   /**
    * Update the live controls; omitted keys keep their current value. An omitted
-   * `grainSizeSamples` keeps the configured one, automatic included, so re-{@link prepare}ing
+   * `grainSizeSamples` keeps the configured one, automatic included; `'auto'` selects the
+   * automatic grain again, so re-{@link prepare}ing
    * at another sample rate re-derives an automatic grain rather than freezing the first rate's.
    *
    * @throws TypeError for a wrong-typed or unknown key; RangeError for a `grainSizeSamples`
-   *   of 0 or not a multiple of 4 in [4, 8192], or a control outside its domain.
+   *   of 0 (spell the automatic grain `'auto'`) or not a multiple of 4 in [4, 8192], or a control outside its domain.
    */
   setConfig(config: StreamingRetuneConfig): void {
     this.native.setConfig(assertRetuneConfig(config));
@@ -642,8 +647,8 @@ export class StreamingRetune {
 
   /**
    * The configured controls, in the form {@link setConfig} accepts, so
-   * `other.setConfig(retune.config())` reproduces them. An automatic grain reads back as an
-   * absent `grainSizeSamples`; the grain in use is {@link grainSizeSamples}.
+   * `other.setConfig(retune.config())` reproduces them. An automatic grain reads back as
+   * `grainSizeSamples: 'auto'`; the grain in use is {@link grainSizeSamples}.
    */
   config(): StreamingRetuneAppliedConfig {
     const native = this.native.config() as {
@@ -652,9 +657,10 @@ export class StreamingRetune {
       grainSizeSamples: number;
     };
     const controls = { pitchSemitones: native.pitchSemitones, mix: native.mix };
-    return native.grainSizeSamples === 0
-      ? controls
-      : { ...controls, grainSizeSamples: native.grainSizeSamples };
+    return {
+      ...controls,
+      grainSizeSamples: native.grainSizeSamples === 0 ? 'auto' : native.grainSizeSamples,
+    };
   }
 
   /** Grain length in use, in samples; 0 before {@link prepare}. */

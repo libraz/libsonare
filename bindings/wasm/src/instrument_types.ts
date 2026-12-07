@@ -485,7 +485,7 @@ export interface SampleDesc {
   rootKey?: number;
   /** Fine tuning applied on top of {@link SampleDesc.rootKey}. */
   fineTuneCents?: number;
-  /** Rate the sample was recorded at; omit to play it at the render's rate. */
+  /** Rate the sample was recorded at, in Hz: a positive finite number. Omit it to play at the render's rate; an explicit 0 or a negative rate is a `RangeError`. */
   sourceRate?: number;
   /** Loop start, as a frame offset inside this sample. */
   loopStart?: number;
@@ -515,8 +515,8 @@ export interface SampleZoneDesc {
    * {@link SynthPatch.sampleSet}. Sets below it are created. Defaults to `0`.
    */
   setIndex?: number;
-  /** Sample the zone plays, as returned by {@link SampleBank.addSample}. */
-  sampleIndex?: number;
+  /** Sample the zone plays, as returned by {@link SampleBank.addSample}. Required: a zone without it is a `TypeError`, never sample 0. */
+  sampleIndex: number;
   /** Lowest MIDI key of the rectangle, in [0, 127]. Defaults to `0`. */
   keyLo?: number;
   /** Maximum MIDI key, 1–127. Omit it for 127. */
@@ -527,7 +527,7 @@ export interface SampleZoneDesc {
   velHi?: number;
   /** Added to the sample's own fine tuning. */
   tuneCents?: number;
-  /** Linear gain; omit for unity. */
+  /** Linear gain; omit for unity. An explicit 0 is a `RangeError`; a negative gain inverts polarity. */
   gain?: number;
   /** Pan in the voice mixer's units, `-500` to `500`. */
   panUnits?: number;

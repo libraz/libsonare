@@ -867,3 +867,17 @@ it('keeps caller-supplied playback JSON strings documents at the native entries'
     renderer.delete();
   }
 });
+
+it('sizes the raw embind heap planes from the resolved maximum block size', async () => {
+  const module = await (await import('../dist/sonare.js')).default();
+  const config = '{"target":{"kind":"speakers","layout":"stereo"}}';
+  const renderer = module.createPlaybackRenderer(config, null, 48000, 0);
+  try {
+    const resolved = renderer.maxBlockSize();
+    expect(resolved).toBeGreaterThan(0);
+    expect(renderer.outputPlane(0).length).toBe(resolved);
+    expect(renderer.processPrepared(2, 128)).toBe(0);
+  } finally {
+    renderer.delete();
+  }
+});

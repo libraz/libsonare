@@ -234,6 +234,22 @@ describe('SampleBank', () => {
     });
   });
 
+  it('refuses a zero or negative sourceRate, a zero gain and a missing sampleIndex by name', () => {
+    withBank((bank) => {
+      expect(() => bank.addSample(sampleSine(64), { sourceRate: 0 })).toThrow(/sourceRate/);
+      expect(() => bank.addSample(sampleSine(64), { sourceRate: -44100 })).toThrow(/sourceRate/);
+      expect(bank.sampleCount).toBe(0);
+      expect(bank.addSample(sampleSine(64), { sourceRate: SR })).toBe(0);
+
+      expect(() => bank.addZone({ sampleIndex: 0, gain: 0 })).toThrow(/zone\.gain must not be 0/);
+      expect(() => bank.addZone({} as never)).toThrow(/zone\.sampleIndex/);
+      expect(() => bank.addZone({ keyLo: 0 } as never)).toThrow(/zone\.sampleIndex/);
+      expect(bank.setCount).toBe(0);
+      bank.addZone({ sampleIndex: 0, gain: 0.5 });
+      expect(bank.setCount).toBe(1);
+    });
+  });
+
   it('rejects a zone the bank cannot honour, adding nothing', () => {
     withBank((bank) => {
       // No sample yet, so index 0 does not exist.

@@ -160,7 +160,7 @@ export class PlaybackRenderer {
 
   /**
    * Renders a whole interleaved buffer offline. The renderer is reset first, so the result equals
-   * {@link renderPlayback} for the same configuration, and {@link diagnostics} afterwards
+   * {@link renderPlayback} for the same configuration and head pose (reset keeps the head orientation), and {@link diagnostics} afterwards
    * describes this render. The result carries {@link numOutputChannels} interleaved channels.
    * An empty or non-finite `samples` is refused with a `RangeError` naming `samples`.
    */

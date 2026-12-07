@@ -349,6 +349,15 @@ describe('PlaybackRenderer latency, config and diagnostics', () => {
       new RangeError('PlaybackRenderer.processSilence: frames must be an integer in [0, 128]'),
     );
     expect(() => renderer.processSilence(-1)).toThrow(RangeError);
+    expect(() => renderer.processPlanar([new Float32Array(129)])).toThrow(
+      /frames must be an integer in \[0, 128\]/,
+    );
+    expect(() => renderer.processInterleaved(new Float32Array(129), 1)).toThrow(
+      /frames must be an integer in \[0, 128\]/,
+    );
+    expect(() =>
+      renderer.processPlanar(Array.from({ length: 9 }, () => new Float32Array(4))),
+    ).toThrow(/at most 8 input channels/);
   });
 
   it('reports a diagnostics document with the documented shape', () => {

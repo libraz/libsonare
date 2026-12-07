@@ -858,7 +858,7 @@ const UNDEFINED_EQUIVALENCE: ReadonlyArray<{
     invoke: (o) =>
       withSampleBank((bank) => {
         bank.addSample(new Float32Array(64).fill(0.5));
-        bank.addZone({ ...o });
+        bank.addZone({ sampleIndex: 0, ...o });
         return bank.setCount;
       }),
   },

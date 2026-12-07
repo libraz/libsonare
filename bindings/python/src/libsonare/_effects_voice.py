@@ -780,13 +780,15 @@ _GRAIN_SIZE_MAX = 8192
 _GRAIN_SIZE_STEP = 4
 
 
-def _grain_size_request(grain_size_samples: int | None, name: str) -> int:
-    """Map a grain size to the C argument; ``None`` is automatic (C ``0``).
+def _grain_size_request(grain_size_samples: int | Literal["auto"] | None, name: str) -> int:
+    """Map a grain size to the C argument; ``None`` and ``"auto"`` are automatic (C ``0``).
 
     An explicit grain outside the engine's domain is refused, never rounded to
     the nearest one it can run.
     """
-    if grain_size_samples is None:
+    if grain_size_samples is None or (
+        isinstance(grain_size_samples, str) and grain_size_samples == "auto"
+    ):
         return 0
     if not _is_number(grain_size_samples):
         raise _refuse_type(f"{name} must be a number")
@@ -817,8 +819,8 @@ class StreamingRetuneAppliedConfig:
     """Pitch shift in semitones."""
     mix: float
     """Dry/wet blend in [0, 1]."""
-    grain_size_samples: int | None
-    """Configured grain length in samples; ``None`` for the automatic grain."""
+    grain_size_samples: int | Literal["auto"]
+    """Configured grain length in samples; ``"auto"`` for the automatic grain."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -872,7 +874,8 @@ class RealtimeVoiceChangerConfig:
     """Retune grain length in samples as configured; ``None`` derives it from the sample rate.
 
     An explicit grain must be a multiple of 4 in [4, 8192] and ``0`` is refused;
-    the grain in use is resolved at ``prepare``.
+    the grain in use is resolved at ``prepare``. This is a whole configuration with no
+    keep-current form, so ``None`` always means automatic here.
     """
     formant_factor: float = dataclasses.field(default_factory=_neutral_default("formant_factor"))
     """Formant scale factor, [0.55, 1.65]; 1 leaves the formants alone. See ``formant_mode``."""
@@ -1168,7 +1171,7 @@ class StreamingRetune:
     A block holding a non-finite sample is rejected rather than zeroed, since it
     would otherwise enter the grain history and persist into every later block.
 
-    ``grain_size_samples=None`` derives the grain from the sample rate at
+    ``grain_size_samples=None`` (or ``"auto"``) derives the grain from the sample rate at
     :meth:`prepare`; an explicit value must be a multiple of 4 in [4, 8192], and
     ``0`` is refused rather than read as automatic.
     """
@@ -1182,12 +1185,14 @@ class StreamingRetune:
         *,
         pitch_semitones: float = 0.0,
         mix: float = 1.0,
-        grain_size_samples: int | None = None,
+        grain_size_samples: int | Literal["auto"] | None = None,
     ) -> None:
         # Set first so the non-finite rejection below leaves a valid attribute
         # for __del__/close() instead of raising AttributeError over it.
         self._handle = ctypes.c_void_p()
         self._lib = _get_lib()
+        if _is_number(grain_size_samples) and grain_size_samples == 0:
+            raise _refuse("grain_size_samples must not be 0; use 'auto' for the automatic grain")
         requested_grain_size = _grain_size_request(grain_size_samples, "grain_size_samples")
         handle = ctypes.c_void_p()
         rc = self._lib.sonare_streaming_retune_create(
@@ -1263,19 +1268,22 @@ class StreamingRetune:
         *,
         pitch_semitones: float | None = None,
         mix: float | None = None,
-        grain_size_samples: int | None = None,
+        grain_size_samples: int | Literal["auto"] | None = None,
     ) -> None:
         """Update the live controls; omitted keywords keep their current value.
 
         ``pitch_semitones`` must be finite and in [-24, 24], ``mix`` finite and in
         [0, 1], and an explicit ``grain_size_samples`` a multiple of 4 in [4, 8192]
-        (``0`` is refused); a refused update keeps the previous controls.
+        (``0`` is refused; ``"auto"`` selects the automatic grain); a refused update keeps the
+        previous controls.
         ``grain_size_samples`` is structural: :meth:`config` reports it at once, and
         the grain in use (:attr:`grain_size_samples`) follows at the next
         :meth:`prepare`. An omitted ``grain_size_samples`` keeps the configured
         value, including automatic, so re-preparing at another sample rate
         re-derives the grain.
         """
+        if _is_number(grain_size_samples) and grain_size_samples == 0:
+            raise _refuse("grain_size_samples must not be 0; use 'auto' for the automatic grain")
         current_pitch, current_mix, current_grain = self._read_config()
         requested_grain_size = (
             current_grain
@@ -1310,7 +1318,7 @@ class StreamingRetune:
 
     @_entry("StreamingRetune.config")
     def config(self) -> StreamingRetuneAppliedConfig:
-        """The controls as configured; ``grain_size_samples`` is ``None`` when automatic.
+        """The controls as configured; ``grain_size_samples`` is ``"auto"`` when automatic.
 
         The grain in use is :attr:`grain_size_samples`.
         """
@@ -1318,7 +1326,7 @@ class StreamingRetune:
         return StreamingRetuneAppliedConfig(
             pitch_semitones=pitch_semitones,
             mix=mix,
-            grain_size_samples=grain_size_samples or None,
+            grain_size_samples=grain_size_samples or "auto",
         )
 
     @property

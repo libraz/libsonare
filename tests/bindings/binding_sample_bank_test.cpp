@@ -10,9 +10,11 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "c_api/sample_bank_internal.h"
 #include "support/project_bounce.h"
 
 namespace {
@@ -242,6 +244,56 @@ TEST_CASE("a sample bank refuses a value it could not attribute later", "[projec
   REQUIRE(sonare_sample_bank_sample_count(bank, &count) == SONARE_OK);
   CHECK(count == 1);
 
+  sonare_sample_bank_destroy(bank);
+}
+
+TEST_CASE("a negative source rate is refused rather than read as the render rate",
+          "[project][sample_bank]") {
+  SonareSampleBank* bank = nullptr;
+  REQUIRE(sonare_sample_bank_create(&bank) == SONARE_OK);
+  const std::vector<float> pcm = tone(261.6256, 0.1);
+
+  SonareSampleDesc desc{};
+  desc.source_rate = -44100.0;
+  CHECK(sonare_sample_bank_add_sample(bank, pcm.data(), pcm.size(), &desc, nullptr) ==
+        SONARE_ERROR_INVALID_PARAMETER);
+  size_t count = 99;
+  REQUIRE(sonare_sample_bank_sample_count(bank, &count) == SONARE_OK);
+  CHECK(count == 0);
+
+  desc.source_rate = 0.0;
+  CHECK(sonare_sample_bank_add_sample(bank, pcm.data(), pcm.size(), &desc, nullptr) == SONARE_OK);
+  sonare_sample_bank_destroy(bank);
+}
+
+TEST_CASE("adding to a bank an instrument shares leaves the shared snapshot untouched",
+          "[project][sample_bank]") {
+  SonareSampleBank* bank = nullptr;
+  REQUIRE(sonare_sample_bank_create(&bank) == SONARE_OK);
+  const std::vector<float> pcm = tone(261.6256, 0.1);
+  SonareSampleDesc desc{};
+  desc.source_rate = kSourceRate;
+  uint32_t index = 0;
+  REQUIRE(sonare_sample_bank_add_sample(bank, pcm.data(), pcm.size(), &desc, &index) == SONARE_OK);
+  SonareSampleZoneDesc zone{};
+  zone.sample_index = index;
+  REQUIRE(sonare_sample_bank_add_zone(bank, 0, &zone) == SONARE_OK);
+
+  // What an engine or synth holds after a bind.
+  const std::shared_ptr<const sonare::midi::synth::SampleBank> bound = bank->bank;
+  const float* pool_before = bound->pool();
+  const size_t pool_size_before = bound->pool_size();
+
+  REQUIRE(sonare_sample_bank_add_sample(bank, pcm.data(), pcm.size(), &desc, &index) == SONARE_OK);
+  zone.sample_index = index;
+  REQUIRE(sonare_sample_bank_add_zone(bank, 1, &zone) == SONARE_OK);
+
+  CHECK(bound->sample_count() == 1);
+  CHECK(bound->set_count() == 1);
+  CHECK(bound->pool() == pool_before);
+  CHECK(bound->pool_size() == pool_size_before);
+  CHECK(bank->bank->sample_count() == 2);
+  CHECK(bank->bank->set_count() == 2);
   sonare_sample_bank_destroy(bank);
 }
 

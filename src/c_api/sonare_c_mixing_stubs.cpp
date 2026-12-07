@@ -327,6 +327,7 @@ SonareError sonare_mixer_flush_meters(SonareMixer* mixer) {
 
 const char* sonare_mixing_scene_preset_names(void) {
   SONARE_C_API_ENTRY;
+  (void)refuse_not_compiled_in(Feature::kMixing);
   return "";
 }
 

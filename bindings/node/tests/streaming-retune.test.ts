@@ -195,11 +195,11 @@ describe('StreamingRetune grain', () => {
     }
   };
 
-  it('reads an automatic grain back as absent before and after prepare', () => {
+  it("reads an automatic grain back as 'auto' before and after prepare", () => {
     withRetune({}, (retune) => {
-      expect('grainSizeSamples' in retune.config()).toBe(false);
+      expect(retune.config().grainSizeSamples).toBe('auto');
       retune.prepare(SR, BLOCK);
-      expect('grainSizeSamples' in retune.config()).toBe(false);
+      expect(retune.config().grainSizeSamples).toBe('auto');
       expect(retune.grainSizeSamples).toBe(2232);
     });
   });
@@ -231,16 +231,22 @@ describe('StreamingRetune grain', () => {
   it('refuses a grain of 0 with the automatic-grain hint', () => {
     expect(() => new StreamingRetune({ grainSizeSamples: 0 })).toThrow(
       new RangeError(
-        'StreamingRetune: grainSizeSamples must not be 0; omit it for the automatic grain',
+        "StreamingRetune: grainSizeSamples must not be 0; use 'auto' for the automatic grain",
       ),
     );
     withRetune({}, (retune) => {
       expect(() => retune.setConfig({ grainSizeSamples: 0 })).toThrow(
         new RangeError(
-          'StreamingRetune.setConfig: grainSizeSamples must not be 0; omit it for the automatic grain',
+          "StreamingRetune.setConfig: grainSizeSamples must not be 0; use 'auto' for the automatic grain",
         ),
       );
     });
+  });
+
+  it('refuses an unknown grain string as a TypeError', () => {
+    expect(() => new StreamingRetune({ grainSizeSamples: 'automatic' as never })).toThrow(
+      new TypeError('StreamingRetune: grainSizeSamples must be an integer'),
+    );
   });
 
   it('refuses a grain that is not a multiple of 4 in [4, 8192]', () => {
@@ -275,7 +281,7 @@ describe('StreamingRetune grain', () => {
       retune.setConfig(retune.config());
       retune.prepare(22050, BLOCK);
       expect(retune.grainSizeSamples).toBe(1024);
-      expect('grainSizeSamples' in retune.config()).toBe(false);
+      expect(retune.config().grainSizeSamples).toBe('auto');
     });
     withRetune({ grainSizeSamples: 2232 }, (retune) => {
       retune.prepare(SR, BLOCK);
@@ -283,6 +289,24 @@ describe('StreamingRetune grain', () => {
       retune.prepare(22050, BLOCK);
       expect(retune.grainSizeSamples).toBe(2232);
       expect(retune.config().grainSizeSamples).toBe(2232);
+    });
+  });
+
+  it('applies an automatic config() to an instance holding an explicit grain', () => {
+    withRetune({}, (auto) => {
+      withRetune({ grainSizeSamples: 2232 }, (explicit) => {
+        explicit.prepare(SR, BLOCK);
+        expect(explicit.grainSizeSamples).toBe(2232);
+        explicit.setConfig(auto.config());
+        expect(explicit.config().grainSizeSamples).toBe('auto');
+        explicit.prepare(22050, BLOCK);
+        expect(explicit.grainSizeSamples).toBe(1024);
+        expect(explicit.latencySamples).toBe(1024);
+        explicit.setConfig({ grainSizeSamples: 'auto' });
+        explicit.setConfig({ grainSizeSamples: 512 });
+        explicit.setConfig({ pitchSemitones: 1 });
+        expect(explicit.config().grainSizeSamples).toBe(512);
+      });
     });
   });
 });

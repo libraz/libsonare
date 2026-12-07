@@ -168,8 +168,8 @@ export class PlaybackRenderer {
    * Resets the renderer, then renders the whole interleaved buffer in one call
    * and returns the interleaved output with the target's channel count
    * ({@link numOutputChannels}). The result matches `renderPlayback` for the same
-   * configuration, and {@link diagnostics} afterwards describes this render.
-   * Unlike the block methods, an empty buffer or a non-finite sample throws.
+   * configuration and head pose (reset keeps the head orientation), and {@link diagnostics}
+   * afterwards describes this render. Unlike the block methods, an empty buffer or a non-finite sample throws.
    */
   renderOffline(samples: Float32Array, inChannels: number): Float32Array {
     assertAudioSamples(samples);

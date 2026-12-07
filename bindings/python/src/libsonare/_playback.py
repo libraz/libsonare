@@ -42,6 +42,17 @@ from ._runtime import (
     _validate_samples,
 )
 
+_MAX_INPUT_PLANES = 8
+
+
+def _require_block_bounds(max_block_size: int, frames: int, planes: int | None = None) -> None:
+    """Refuse an over-long block or too many planes before any output is sized."""
+    if planes is not None and planes > _MAX_INPUT_PLANES:
+        raise _refuse(f"planes must contain at most {_MAX_INPUT_PLANES} input channels")
+    if frames > max_block_size:
+        raise _refuse(f"frames must be an integer in [0, {max_block_size}]")
+
+
 PlaybackRendererConfig = dict[str, Any]
 """A nested playback renderer configuration with camelCase keys.
 
@@ -440,6 +451,7 @@ class PlaybackRenderer:
         """
         handle = self._require_handle()
         in_arrays, in_ptrs, frames = _planar_channel_arrays(planes, subject="planes")
+        _require_block_bounds(self.max_block_size, frames, len(in_arrays))
         out_channels = self.num_output_channels
         # The renderer writes each plane straight into its row of the returned array.
         out = np.zeros((out_channels, frames), dtype=np.float32)
@@ -473,6 +485,7 @@ class PlaybackRenderer:
         """
         handle = self._require_handle()
         count = _narrow_int(frames, "frames", 0, _C_INT_MAX)
+        _require_block_bounds(self.max_block_size, count)
         out_channels = self.num_output_channels
         out = np.zeros((out_channels, count), dtype=np.float32)
         row_ptr = ctypes.POINTER(ctypes.c_float)
@@ -501,6 +514,7 @@ class PlaybackRenderer:
         if total % ch != 0:
             raise _refuse("samples length must be a multiple of num_input_channels")
         frames = total // ch
+        _require_block_bounds(self.max_block_size, frames)
         out_channels = self.num_output_channels
         out_len = frames * out_channels
         out_buf = np.zeros(out_len, dtype=np.float32)
@@ -528,7 +542,8 @@ class PlaybackRenderer:
         """Render a whole interleaved buffer offline; returns an interleaved ``float32`` array.
 
         The renderer is reset first and the result is time-aligned with the
-        input, matching :func:`render_playback` for the same configuration.
+        input, matching :func:`render_playback` for the same configuration and head pose
+        (reset keeps a published head orientation).
         Unlike that function, the render runs through this handle, so
         :meth:`diagnostics` afterwards describes it. The result holds
         ``frames * num_output_channels()`` samples.

@@ -739,6 +739,36 @@ TEST_CASE("Overlapping velocity zones resolve to a weighted pair", "[midi][sampl
   CHECK(over.high == nullptr);
 }
 
+TEST_CASE("A first-listed zone with an equal or containing velocity range sounds alone",
+          "[midi][sample]") {
+  SampleBank bank;
+  const std::vector<float> over(8, 1.0f);
+  const std::vector<float> fallback(8, -1.0f);
+  uint32_t over_index = 0;
+  uint32_t fallback_index = 0;
+  REQUIRE(bank.add_sample(over.data(), over.size(), SampleDesc{}, &over_index));
+  REQUIRE(bank.add_sample(fallback.data(), fallback.size(), SampleDesc{}, &fallback_index));
+
+  SampleZoneDesc override_zone;
+  override_zone.sample_index = over_index;
+  override_zone.key_lo = 60;
+  override_zone.key_hi = 60;
+  REQUIRE(bank.add_zone(0, override_zone));
+  SampleZoneDesc fallback_zone;
+  fallback_zone.sample_index = fallback_index;
+  REQUIRE(bank.add_zone(0, fallback_zone));
+
+  for (const int velocity : {1, 40, 100, 127}) {
+    const auto mix = bank.find_mix(0, 60, sonare::midi::Velocity16::from7(velocity));
+    REQUIRE(mix.low != nullptr);
+    CHECK(mix.low == bank.find(0, 60, sonare::midi::Velocity16::from7(velocity)));
+    CHECK(mix.high == nullptr);
+    CHECK(mix.high_weight == 0.0f);
+  }
+  // Off the override's key only the fallback covers the note.
+  CHECK(bank.find_mix(0, 61, sonare::midi::Velocity16::from7(100)).high == nullptr);
+}
+
 TEST_CASE("A velocity crossfade blends both zones into one voice", "[midi][sample]") {
   const SampleBank bank = crossfade_bank();
   SamplePatchParams p;

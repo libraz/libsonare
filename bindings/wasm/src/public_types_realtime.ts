@@ -234,18 +234,16 @@ export interface StreamingRetuneConfig {
   /** Dry/wet blend in [0, 1]; outside it is refused. Default 1 (fully wet). */
   mix?: number;
   /**
-   * Grain size in samples, a multiple of 4 in [4, 8192]. Omitted: the automatic grain, derived
-   * from the sample rate at each `prepare` and readable from `StreamingRetune.grainSizeSamples`
-   * after it; 0 is refused. Takes effect at the next `prepare`.
+   * Grain size in samples, a multiple of 4 in [4, 8192], or `'auto'` for the automatic grain,
+   * derived from the sample rate at each `prepare` and readable from
+   * `StreamingRetune.grainSizeSamples` after it. Omitted in the constructor: automatic; omitted in
+   * `setConfig`: the configured grain is kept. 0 is refused. Takes effect at the next `prepare`.
    */
-  grainSizeSamples?: number;
+  grainSizeSamples?: number | 'auto';
 }
 
-/** The controls {@link StreamingRetune.config} reports; `grainSizeSamples` is absent when automatic. */
-export type StreamingRetuneAppliedConfig = Required<
-  Omit<StreamingRetuneConfig, 'grainSizeSamples'>
-> &
-  Pick<StreamingRetuneConfig, 'grainSizeSamples'>;
+/** The controls {@link StreamingRetune.config} reports; `grainSizeSamples` is `'auto'` when automatic. */
+export type StreamingRetuneAppliedConfig = Required<StreamingRetuneConfig>;
 
 /** Options for {@link StreamingEqualizer.setAutoGain}. */
 export interface AutoGainOptions {
@@ -379,7 +377,10 @@ export interface RealtimeVoiceChangerConfig {
   retunePitchSemitones: number;
   /** Retune wet amount in [0, 1]. */
   retuneMix: number;
-  /** Retune grain length in samples, a multiple of 4 in [4, 8192]; omitted for the automatic grain. */
+  /**
+   * Retune grain length in samples, a multiple of 4 in [4, 8192]; omitted for the automatic grain.
+   * This is a whole config, so omitted always means automatic (no keep-current form).
+   */
   retuneGrainSizeSamples?: number;
   /** Formant shift factor; 1 leaves the formants unchanged. */
   formantFactor: number;

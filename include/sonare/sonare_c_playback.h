@@ -186,7 +186,8 @@ SonareError sonare_playback_render_interleaved(const float* in, size_t frames, i
                                                size_t* out_frames, int* out_channels);
 /// @brief Renders a whole interleaved buffer offline through an existing renderer.
 /// @details The renderer is reset first; the output matches
-///          @ref sonare_playback_render_interleaved for the same configuration,
+///          @ref sonare_playback_render_interleaved for the same configuration and head pose
+///          (reset keeps a published head orientation),
 ///          and @ref sonare_playback_renderer_diagnostics_json afterwards
 ///          describes this render. Processing latency is removed and speaker-distance
 ///          compensation is retained. A failed call leaves the renderer unchanged.
@@ -214,6 +215,8 @@ SonareError sonare_playback_loudness_meter_create(int channels, int sample_rate,
 SonareError sonare_playback_loudness_meter_push_interleaved(SonarePlaybackLoudnessMeter* meter,
                                                             const float* in, size_t frames);
 /// @brief Integrated loudness of everything pushed so far, in LUFS.
+/// @note NaN before the first complete 400 ms gating block; -inf while no block passes the
+///       absolute gate.
 SonareError sonare_playback_loudness_meter_integrated_lufs(const SonarePlaybackLoudnessMeter* meter,
                                                            float* out);
 /// @brief Releases a meter.

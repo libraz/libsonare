@@ -695,6 +695,12 @@ function assertRetuneConfig(config: StreamingRetuneConfig): Record<string, unkno
   if (isAbsent(grainSizeSamples)) {
     return rest;
   }
+  if (grainSizeSamples === 0) {
+    throw refuse(`grainSizeSamples must not be 0; use 'auto' for the automatic grain`);
+  }
+  if (grainSizeSamples === 'auto') {
+    return config as Record<string, unknown>;
+  }
   assertRetuneGrain(grainSizeSamples, 'grainSizeSamples');
   return config as Record<string, unknown>;
 }
@@ -741,11 +747,12 @@ export class StreamingRetune {
   /**
    * Update the live controls; omitted keys keep their current value. Changing
    * `grainSizeSamples` takes effect after the next {@link prepare} call, and an
-   * omitted `grainSizeSamples` keeps the configured one, automatic included, so a
+   * omitted `grainSizeSamples` keeps the configured one, automatic included (`'auto'` selects the
+   * automatic grain again), so a
    * re-{@link prepare} at another sample rate re-derives an automatic grain.
    *
    * @throws TypeError for a wrong-typed or unknown key; RangeError for a `grainSizeSamples`
-   *   of 0 or not a multiple of 4 in [4, 8192], or a control outside its domain.
+   *   of 0 (spell the automatic grain `'auto'`) or not a multiple of 4 in [4, 8192], or a control outside its domain.
    */
   setConfig(config: StreamingRetuneConfig): void {
     this.retune.setConfig(assertRetuneConfig(config));
@@ -753,15 +760,16 @@ export class StreamingRetune {
 
   /**
    * The configured controls, in the form {@link setConfig} accepts, so
-   * `other.setConfig(retune.config())` reproduces them. An automatic grain reads back as an
-   * absent `grainSizeSamples`; the grain in use is {@link grainSizeSamples}.
+   * `other.setConfig(retune.config())` reproduces them. An automatic grain reads back as
+   * `grainSizeSamples: 'auto'`; the grain in use is {@link grainSizeSamples}.
    */
   config(): StreamingRetuneAppliedConfig {
     const native = this.retune.config();
     const controls = { pitchSemitones: native.pitchSemitones, mix: native.mix };
-    return native.grainSizeSamples === 0
-      ? controls
-      : { ...controls, grainSizeSamples: native.grainSizeSamples };
+    return {
+      ...controls,
+      grainSizeSamples: native.grainSizeSamples === 0 ? 'auto' : native.grainSizeSamples,
+    };
   }
 
   /** Grain size in use, in samples, after {@link prepare}; 0 before. */

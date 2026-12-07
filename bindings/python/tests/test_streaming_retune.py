@@ -49,7 +49,7 @@ def test_streaming_retune_applies_grain_requested_after_prepare() -> None:
     with StreamingRetune() as retune:
         retune.prepare(SR, BLOCK)
         derived = retune.grain_size_samples
-        assert retune.config().grain_size_samples is None
+        assert retune.config().grain_size_samples == "auto"
         retune.set_config(grain_size_samples=512)
         # Structural: config() reports the configured grain at once, and the
         # grain in use follows at the next prepare.
@@ -63,7 +63,7 @@ def test_streaming_retune_config_round_trips_through_set_config() -> None:
     with StreamingRetune(pitch_semitones=3.0) as retune:
         retune.prepare(SR, BLOCK)
         before = retune.config()
-        assert before.grain_size_samples is None
+        assert before.grain_size_samples == "auto"
         retune.set_config(
             pitch_semitones=before.pitch_semitones,
             mix=before.mix,
@@ -73,9 +73,19 @@ def test_streaming_retune_config_round_trips_through_set_config() -> None:
         with pytest.raises(
             SonareValueError,
             match="^StreamingRetune.set_config: grain_size_samples must not be 0; "
-            "omit it for the automatic grain$",
+            "use 'auto' for the automatic grain$",
         ):
             retune.set_config(grain_size_samples=0)
+
+
+def test_streaming_retune_auto_config_returns_an_explicit_grain_to_automatic() -> None:
+    with StreamingRetune() as auto, StreamingRetune(grain_size_samples=2232) as explicit:
+        explicit.prepare(SR, BLOCK)
+        assert explicit.grain_size_samples == 2232
+        explicit.set_config(grain_size_samples=auto.config().grain_size_samples)
+        assert explicit.config().grain_size_samples == "auto"
+        explicit.prepare(22050, BLOCK)
+        assert explicit.grain_size_samples == 1024
 
 
 def test_streaming_retune_rederives_grain_after_an_unrelated_set_config() -> None:
@@ -180,6 +190,9 @@ def test_streaming_retune_refuses_a_grain_that_is_not_a_number() -> None:
     with pytest.raises(TypeError) as caught:
         StreamingRetune(grain_size_samples="64")  # type: ignore[arg-type]
     assert str(caught.value) == "StreamingRetune: grain_size_samples must be a number"
+    with pytest.raises(TypeError) as unknown:
+        StreamingRetune(grain_size_samples="automatic")  # type: ignore[arg-type]
+    assert str(unknown.value) == "StreamingRetune: grain_size_samples must be a number"
 
 
 @pytest.mark.parametrize("field", ["pitch_semitones", "mix"])

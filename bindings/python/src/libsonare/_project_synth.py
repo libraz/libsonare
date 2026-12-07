@@ -617,7 +617,7 @@ class SampleBank:
             fine_tune_cents: Tuning offset applied on top of the recorded pitch.
             source_rate: Rate the sample was recorded at. ``None`` means "the
                 render's own rate", so a bank built without rate information
-                plays back unresampled; an explicit 0 raises.
+                plays back unresampled; an explicit 0 or a negative rate raises.
             loop_start / loop_end: Frame offsets INSIDE this sample. Both are
                 clamped into it, and a loop that survives the clamp empty is
                 dropped, so a malformed loop plays as an unlooped sample rather
@@ -682,7 +682,9 @@ class SampleBank:
 
         A patch names a set (:attr:`SynthPatch.sample_set`); the first zone in it
         covering a note is the one that sounds, so order zones from specific to
-        general. Sets are dense: adding to set 3 creates sets 0-2 empty.
+        general. The exception is two zones with staggered velocity ranges
+        (overlapping, neither containing the other), which crossfade across the
+        overlap. Sets are dense: adding to set 3 creates sets 0-2 empty.
 
         Every bound defaults on its own, so narrowing one edge never collapses
         another: ``None`` leaves the C field absent and selects the full keyboard
@@ -698,7 +700,8 @@ class SampleBank:
             vel_lo: Inclusive lower MIDI velocity bound (1-127), or ``None`` for 1.
             vel_hi: Inclusive upper MIDI velocity bound (1-127), or ``None`` for 127.
             tune_cents: Added to the sample's own fine tuning.
-            gain: Linear zone gain; ``0.0`` reads as 1.0.
+            gain: Linear zone gain; omit it for 1.0. An explicit ``0.0`` is refused;
+                a negative gain inverts polarity.
             pan_units: SoundFont pan units, clamped to -500..500.
 
         Raises:
@@ -715,7 +718,7 @@ class SampleBank:
             vel_hi=None if vel_hi is None else _bank_midi_byte(vel_hi, entry, "vel_hi"),
             sample_index=_unsigned(sample_index, "sample_index", _UINT32_MAX),
             tune_cents=_finite(tune_cents, "tune_cents"),
-            gain=_finite(gain, "gain"),
+            gain=_optional_nonzero(gain, "gain", "unity gain"),
             pan_units=_finite(pan_units, "pan_units"),
         )
         _check(

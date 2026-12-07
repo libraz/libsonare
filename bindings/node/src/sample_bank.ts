@@ -56,7 +56,8 @@ export class SampleBank {
    * unlooped sample rather than as a wrap over nothing. An empty array, and a
    * bank that would exceed 67,108,864 sample points, throw.
    *
-   * A NaN or Inf frame, `fineTuneCents` or `sourceRate` throws too, and the
+   * A NaN or Inf frame or `fineTuneCents`, and a `sourceRate` that is not a positive
+   * finite number of Hz (0 and negative rates included; omit it for the render's rate), throw too, and the
    * bank is left unchanged. Such a value is unattributable once stored: the
    * reader's interpolation spreads one bad frame across the whole sustain, and
    * a bad tuning offset renders the voice silent with no error raised.
@@ -69,15 +70,16 @@ export class SampleBank {
   /**
    * Append a key/velocity rectangle to a keymap set, creating any sets below
    * it. A patch names a set; the first zone in it covering a note is the one
-   * that sounds.
+   * that sounds, except that two zones with staggered velocity ranges
+   * (overlapping, neither containing the other) crossfade across the overlap.
    *
-   * An empty zone covers the whole keyboard at every velocity, and every bound
+   * `sampleIndex` is required. A zone with no other bound covers the whole keyboard at every velocity, and every bound
    * defaults on its own, so narrowing one edge leaves the rest covering
-   * everything (see {@link SampleZoneDesc}). A `sampleIndex` the bank does not
+   * everything (see {@link SampleZoneDesc}). A missing `sampleIndex`, one the bank does not
    * have, an inverted key or velocity range, and a `setIndex` at or above 4096
    * all throw.
    */
-  addZone(zone: SampleZoneDesc = {}): void {
+  addZone(zone: SampleZoneDesc): void {
     const { setIndex, ...rest } = zone;
     this.native.addZone(setIndex ?? 0, rest);
   }

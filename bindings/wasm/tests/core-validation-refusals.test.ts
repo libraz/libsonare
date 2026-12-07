@@ -702,7 +702,7 @@ describe('streaming retune config refusals come from the core', () => {
     const controls = retuneControls(item);
     const retune = new StreamingRetune(controls);
     try {
-      expect(retune.config()).toEqual(controls);
+      expect(retune.config()).toEqual({ grainSizeSamples: 'auto', ...controls });
       expect(() => retune.setConfig(controls)).not.toThrow();
     } finally {
       retune.destroy();

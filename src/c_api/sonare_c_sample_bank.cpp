@@ -4,6 +4,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "c_api/daw_config_domains.h"
 #include "c_api/midi_input_domains.h"
@@ -82,7 +83,7 @@ SonareError sonare_sample_bank_add_sample(SonareSampleBank* bank, const float* d
           }
         }
         sonare::util::check::finite_float(desc->fine_tune_cents, "desc.fine_tune_cents");
-        sonare::util::check::finite(desc->source_rate, "desc.source_rate");
+        sonare::util::check::at_least(desc->source_rate, 0.0, "desc.source_rate");
       });
       err != SONARE_OK) {
     return err;
@@ -98,8 +99,15 @@ SonareError sonare_sample_bank_add_sample(SonareSampleBank* bank, const float* d
   cpp.loop_end = desc->loop_end;
   cpp.loop_mode = desc->loop_mode;
 
+  // A bank an engine or synth already shares is never grown in place: the pool
+  // reallocates and a sounding voice's reader would dangle. The handle moves to
+  // a copy and the bound instruments keep the snapshot they were given.
+  auto target = bank->bank.use_count() > 1
+                    ? std::make_shared<sonare::midi::synth::SampleBank>(*bank->bank)
+                    : bank->bank;
   // Every refusal the bank can state was made above.
-  (void)bank->bank->add_sample(data, n_frames, cpp, out_index);
+  (void)target->add_sample(data, n_frames, cpp, out_index);
+  bank->bank = std::move(target);
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -148,6 +156,7 @@ SonareError sonare_sample_bank_add_zone(SonareSampleBank* bank, uint32_t set_ind
   cpp.vel_hi = zone->vel_hi != 0 ? zone->vel_hi : 127;
   cpp.sample_index = zone->sample_index;
   cpp.tune_cents = zone->tune_cents;
+  // Zero is the unset gain; a negative one inverts polarity and is kept.
   cpp.gain = zone->gain != 0.0f ? zone->gain : 1.0f;
   cpp.pan_units = std::clamp(zone->pan_units, -500.0f, 500.0f);
 
@@ -169,13 +178,17 @@ SonareError sonare_sample_bank_add_zone(SonareSampleBank* bank, uint32_t set_ind
       err != SONARE_OK) {
     return err;
   }
-  if (!bank->bank->add_zone(set_index, cpp)) {
+  auto target = bank->bank.use_count() > 1
+                    ? std::make_shared<sonare::midi::synth::SampleBank>(*bank->bank)
+                    : bank->bank;
+  if (!target->add_zone(set_index, cpp)) {
     return sonare_c_detail::run_validation([&] {
       sonare::util::check::refuse_relation(
           {"zone.tune_cents", "zone.sample_index"},
           "{0} plus the fine tuning of the sample {1} names must be finite");
     });
   }
+  bank->bank = std::move(target);
   return SONARE_OK;
   SONARE_C_CATCH
 #else
