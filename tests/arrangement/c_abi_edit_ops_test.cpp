@@ -1720,12 +1720,12 @@ TEST_CASE("C-ABI move_clip rejects a cross-kind move without mutating state",
   // Moving the audio clip onto the MIDI track must fail cleanly and leave the
   // project unchanged (so it still compiles).
   REQUIRE(sonare_project_move_clip(project, fx.clip, 0.0, midi_track) ==
-          SONARE_ERROR_INVALID_STATE);
+          SONARE_ERROR_INVALID_PARAMETER);
   REQUIRE(serialize(project) == before);
 
   // Likewise the MIDI clip cannot move onto the audio track.
   REQUIRE(sonare_project_move_clip(project, midi_clip, 0.0, fx.track) ==
-          SONARE_ERROR_INVALID_STATE);
+          SONARE_ERROR_INVALID_PARAMETER);
   REQUIRE(serialize(project) == before);
 
   // A same-track move (new_track_id == 0) still works and round-trips.
@@ -1741,6 +1741,151 @@ TEST_CASE("C-ABI move_clip rejects a cross-kind move without mutating state",
   sonare_free_project_compile_result(&result);
 
   sonare_project_destroy(project);
+}
+
+TEST_CASE("C-ABI clip edits refuse a track and source kind mismatch as a parameter",
+          "[project][c-abi-edit]") {
+  SonareProject* project = nullptr;
+  REQUIRE(sonare_project_create(&project) == SONARE_OK);
+  AudioFixture fx = add_audio_track_clip(project, 0.0, 2.0);
+  uint32_t midi_track = 0;
+  uint32_t midi_clip = 0;
+  REQUIRE(sonare_project_add_midi_clip(project, 0.0, 4.0, &midi_track, &midi_clip) == SONARE_OK);
+  const std::string before = serialize(project);
+  const size_t depth = project->history.undo_depth();
+
+  // add_clip: a MIDI clip onto an audio track and an audio clip onto a MIDI track.
+  SonareProjectClipDesc desc{};
+  desc.length_ppq = 1.0;
+  desc.gain = 1.0f;
+  uint32_t out_clip = 0;
+  desc.track_id = fx.track;
+  desc.is_midi = 1;
+  REQUIRE(sonare_project_add_clip(project, &desc, &out_clip) == SONARE_ERROR_INVALID_PARAMETER);
+  desc.track_id = midi_track;
+  desc.is_midi = 0;
+  REQUIRE(sonare_project_add_clip(project, &desc, &out_clip) == SONARE_ERROR_INVALID_PARAMETER);
+  REQUIRE(out_clip == 0);
+
+  // set_clip_source: an audio clip cannot take the MIDI clip's source and vice versa.
+  const uint32_t midi_source = project->history.project().find_clip(midi_clip)->source_id;
+  const uint32_t audio_source = project->history.project().find_clip(fx.clip)->source_id;
+  REQUIRE(sonare_project_set_clip_source(project, fx.clip, midi_source) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+  REQUIRE(sonare_project_set_clip_source(project, midi_clip, audio_source) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+
+  // loop recording onto a MIDI track.
+  const std::vector<float> audio(64, 0.1f);
+  SonareProjectLoopRecordingDesc loop{};
+  loop.track_id = midi_track;
+  loop.start_ppq = 0.0;
+  loop.loop_length_ppq = 1.0;
+  loop.audio_interleaved = audio.data();
+  loop.audio_frames = static_cast<int64_t>(audio.size());
+  loop.audio_channels = 1;
+  loop.audio_sample_rate = 48000;
+  uint32_t loop_clip = 0;
+  size_t take_count = 0;
+  REQUIRE(sonare_project_add_loop_recording_takes(project, &loop, &loop_clip, &take_count) ==
+          SONARE_ERROR_INVALID_PARAMETER);
+
+  REQUIRE(serialize(project) == before);
+  REQUIRE(project->history.undo_depth() == depth);
+  sonare_project_destroy(project);
+}
+
+TEST_CASE("C-ABI shared audio-content state counts once in the history byte budget",
+          "[project][c-abi-edit][history_bytes]") {
+  SonareProject* project = nullptr;
+  REQUIRE(sonare_project_create(&project) == SONARE_OK);
+  SonareProjectTrackDesc track_desc{};
+  track_desc.kind = SONARE_TRACK_AUDIO;
+  uint32_t track_id = 0;
+  REQUIRE(sonare_project_add_track(project, &track_desc, &track_id) == SONARE_OK);
+  const size_t base = project->history.retained_history_bytes();
+
+  const std::vector<float> samples(200000, 0.25f);
+  const size_t pcm_bytes = samples.size() * sizeof(float);
+  SonareProjectClipDesc clip_desc{};
+  clip_desc.track_id = track_id;
+  clip_desc.length_ppq = 1.0;
+  clip_desc.gain = 1.0f;
+  clip_desc.audio_interleaved = samples.data();
+  clip_desc.audio_frames = static_cast<int64_t>(samples.size());
+  clip_desc.audio_channels = 1;
+  clip_desc.audio_sample_rate = 48000;
+  uint32_t clip_id = 0;
+  REQUIRE(sonare_project_add_clip(project, &clip_desc, &clip_id) == SONARE_OK);
+  // The decoded PCM is held once by the store; the history entry holds the inverse's view of it.
+  REQUIRE(project->history.retained_history_bytes() - base < pcm_bytes + pcm_bytes / 2);
+
+  // After undo the PCM is detached into the shared state, which the pair must count once.
+  REQUIRE(sonare_project_undo(project) == SONARE_OK);
+  const size_t retained = project->history.retained_history_bytes();
+  REQUIRE(retained >= pcm_bytes);
+  REQUIRE(retained - base < pcm_bytes + pcm_bytes / 2);
+  sonare_project_destroy(project);
+}
+
+TEST_CASE("C-ABI MIDI import refuses exhausted project ids as an invalid state",
+          "[project][c-abi-edit]") {
+  SonareProject* source = nullptr;
+  REQUIRE(sonare_project_create(&source) == SONARE_OK);
+  uint32_t track = 0;
+  uint32_t clip = 0;
+  REQUIRE(sonare_project_add_midi_clip(source, 0.0, 4.0, &track, &clip) == SONARE_OK);
+  SonareMidiEventPod events[2] = {};
+  REQUIRE(sonare_midi_note_on(0.0, 0, 0, 60, 100, &events[0]) == SONARE_OK);
+  REQUIRE(sonare_midi_note_off(1.0, 0, 0, 60, 0, &events[1]) == SONARE_OK);
+  REQUIRE(sonare_project_set_midi_events(source, clip, events, 2) == SONARE_OK);
+  uint8_t* bytes = nullptr;
+  size_t len = 0;
+  REQUIRE(sonare_project_export_smf(source, &bytes, &len) == SONARE_OK);
+  sonare_project_destroy(source);
+
+  for (const uint32_t exhausted :
+       {std::numeric_limits<uint32_t>::max(), std::numeric_limits<uint32_t>::max() - 1}) {
+    SonareProject* project = nullptr;
+    REQUIRE(sonare_project_create(&project) == SONARE_OK);
+    project->history.project().ensure_next_track_id(exhausted);
+    const std::string before = serialize(project);
+    uint32_t first = 0;
+    const SonareError err = sonare_project_import_smf(project, bytes, len, &first);
+    if (exhausted == std::numeric_limits<uint32_t>::max()) {
+      REQUIRE(err == SONARE_ERROR_INVALID_STATE);
+      REQUIRE(serialize(project) == before);
+    } else {
+      // One id is left, so the first track imports; it must never wrap to 0.
+      REQUIRE(err != SONARE_ERROR_INVALID_FORMAT);
+    }
+    sonare_project_destroy(project);
+  }
+  sonare_free_bytes(bytes);
+}
+
+TEST_CASE("C-ABI project load refuses a synth patch the engine would refuse at bounce",
+          "[project][c-abi-edit]") {
+  const auto load = [](const char* synth_fields) {
+    const std::string doc =
+        std::string(R"({"version":7,"instruments":[{"destinationId":3,"kind":"synth","synth":)") +
+        synth_fields + "}]}";
+    SonareProject* project = nullptr;
+    char* diag = nullptr;
+    const SonareError err = sonare_project_deserialize(doc.data(), doc.size(), &project, &diag);
+    const std::string message = diag != nullptr ? diag : "";
+    sonare_free_string(diag);
+    if (project != nullptr) sonare_project_destroy(project);
+    return std::make_pair(err, message);
+  };
+  const auto unknown_preset = load(
+      R"({"preset":"nope","fields":{},"engineParams":{},"modRoutings":[],"useGmPrograms":false})");
+  CHECK(unknown_preset.first == SONARE_ERROR_INVALID_FORMAT);
+  CHECK(unknown_preset.second.find("instruments[0].synth") != std::string::npos);
+  const auto bad_engine_param = load(
+      R"({"preset":"","fields":{},"engineParams":{"no.such.param":1},"modRoutings":[],"useGmPrograms":false})");
+  CHECK(bad_engine_param.first == SONARE_ERROR_INVALID_FORMAT);
+  CHECK(bad_engine_param.second.find("instruments[0].synth") != std::string::npos);
 }
 
 TEST_CASE("C-ABI set_source_audio preserves PCM ownership through undo and redo",

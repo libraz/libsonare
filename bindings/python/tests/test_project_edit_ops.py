@@ -587,7 +587,7 @@ def test_move_clip_rejects_cross_kind_track() -> None:
     p, _audio_track, audio_clip = _audio_project()
     midi_track = p.add_track("midi", "keys")
     before = p.to_json()
-    with raises_coded(ErrorCode.INVALID_STATE):
+    with raises_coded(ErrorCode.INVALID_PARAMETER):
         p.move_clip(audio_clip, 0.0, midi_track)  # audio clip onto a MIDI track
     assert p.to_json() == before  # rejected without mutating state
 

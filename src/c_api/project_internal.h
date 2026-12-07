@@ -245,6 +245,19 @@ bool apply_midi_fx_to_events(const arr::MidiClipEventList& events, sonare::midi:
     midi_event.ump.sysex_handle = event.sysex_handle;
     in.push_back(midi_event);
   }
+  // The chain pairs note-offs with earlier note-ons, so it needs chronological input
+  // whatever order the events are stored in; provenance maps back to stored indices.
+  std::vector<size_t> stored_index(in.size());
+  for (size_t i = 0; i < stored_index.size(); ++i) stored_index[i] = i;
+  std::stable_sort(stored_index.begin(), stored_index.end(), [&in](size_t a, size_t b) {
+    return sonare::midi::render_event_before(in[a], in[b]);
+  });
+  {
+    std::vector<sonare::midi::MidiEvent> ordered;
+    ordered.reserve(in.size());
+    for (const size_t index : stored_index) ordered.push_back(in[index]);
+    in.swap(ordered);
+  }
   // A single input can expand to at most 8 chord notes * 16 arpeggiator
   // steps * an on/off pair. Drain at most two inputs per fixed RT buffer, then
   // append into a control-thread vector. The ordinal base preserves humanize
@@ -272,7 +285,8 @@ bool apply_midi_fx_to_events(const arr::MidiClipEventList& events, sonare::midi:
     if (chain->overflow_count() != 0) return false;
     baked.insert(baked.end(), chunk.events.begin(), chunk.events.begin() + chunk.size);
     if (source_index != nullptr) {
-      baked_source.insert(baked_source.end(), chunk.size, static_cast<int32_t>(offset));
+      baked_source.insert(baked_source.end(), chunk.size,
+                          static_cast<int32_t>(stored_index[offset]));
     }
   }
 
@@ -642,6 +656,12 @@ SonareError install_imported_midi(
   for (size_t clip_index = 0; clip_index < clips.size(); ++clip_index) {
     const sonare::midi::MidiClip& src = clips[clip_index];
 
+    constexpr uint32_t kReservedId = std::numeric_limits<uint32_t>::max();
+    if (next_source_id == 0 || next_source_id == kReservedId || next_track_id == 0 ||
+        next_track_id == kReservedId || next_clip_id == 0 || next_clip_id == kReservedId) {
+      return refuse_with(SONARE_ERROR_INVALID_STATE,
+                         "the project has no source, track or clip id left to assign");
+    }
     const arr::SourceId source_id = next_source_id++;
     const arr::TrackId track_id = next_track_id++;
     const arr::ClipId clip_id = next_clip_id++;

@@ -42,6 +42,17 @@ struct ExternalStemImportState {
   std::map<arr::SourceId, arr::AudioSourceSamples> detached_audio;
   bool audio_in_store = false;
 
+  // Swaps the live and staged projects without letting an id counter fall below a
+  // value either side already handed out.
+  void swap_project(arr::Project& project) noexcept {
+    std::swap(project, staged_project);
+    project.ensure_next_source_id(staged_project.next_source_id());
+    project.ensure_next_track_id(staged_project.next_track_id());
+    project.ensure_next_clip_id(staged_project.next_clip_id());
+    project.ensure_next_marker_id(staged_project.next_marker_id());
+    project.ensure_next_automation_lane_id(staged_project.next_automation_lane_id());
+  }
+
   // All callers preflight the complete id set before the first node move.
   // Consequently each branch below is a sequence of non-allocating map-node
   // transfers followed by a value swap, and is safe to use from the history's
@@ -61,7 +72,7 @@ struct ExternalStemImportState {
         const auto inserted = store.insert(detached_audio.extract(source_id));
         if (!inserted.inserted) return false;
       }
-      std::swap(project, staged_project);
+      swap_project(project);
       audio_in_store = true;
       return true;
     }
@@ -74,7 +85,7 @@ struct ExternalStemImportState {
       const auto inserted = detached_audio.insert(store.extract(source_id));
       if (!inserted.inserted) return false;
     }
-    std::swap(project, staged_project);
+    swap_project(project);
     audio_in_store = false;
     return true;
   }
@@ -90,8 +101,9 @@ std::size_t retained_external_stem_state_bytes(const ExternalStemImportState& st
 class ExternalStemImportCommand final : public arr::EditCommand,
                                         public arr::EditCommandExternalEffects {
  public:
-  explicit ExternalStemImportCommand(std::shared_ptr<ExternalStemImportState> state)
-      : state_(std::move(state)) {}
+  explicit ExternalStemImportCommand(std::shared_ptr<ExternalStemImportState> state,
+                                     bool counts_shared_state = true)
+      : state_(std::move(state)), counts_shared_state_(counts_shared_state) {}
 
   bool apply(arr::Project& project, arr::MidiContentStore&) override {
     if (state_ == nullptr || state_->audio == nullptr || state_->source_ids.empty()) {
@@ -120,7 +132,7 @@ class ExternalStemImportCommand final : public arr::EditCommand,
 
   arr::EditCommandPtr invert(const arr::Project&, const arr::MidiContentStore&) const override {
     if (state_ == nullptr) return nullptr;
-    return std::make_unique<ExternalStemImportCommand>(state_);
+    return std::make_unique<ExternalStemImportCommand>(state_, !counts_shared_state_);
   }
 
   const char* type_name() const noexcept override { return "ImportExternalStems"; }
@@ -128,7 +140,8 @@ class ExternalStemImportCommand final : public arr::EditCommand,
 
   std::size_t retained_bytes() const noexcept override {
     std::size_t total = sizeof(*this);
-    if (state_ != nullptr) {
+    // The forward and inverse share this state for the lifetime of their history entry.
+    if (state_ != nullptr && counts_shared_state_) {
       total = arr::retained::saturating_add(total, retained_external_stem_state_bytes(*state_));
     }
     return total;
@@ -136,6 +149,7 @@ class ExternalStemImportCommand final : public arr::EditCommand,
 
  private:
   std::shared_ptr<ExternalStemImportState> state_;
+  bool counts_shared_state_;
   bool applied_ = false;
 };
 

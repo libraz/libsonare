@@ -3,6 +3,7 @@
 #include <set>
 #include <string>
 
+#include "arrangement/edit_command_internal.h"
 #include "arrangement/relink_source.h"
 #include "arrangement/vocal_edit_sidecar.h"
 #include "c_api/ppq_domains.h"
@@ -82,8 +83,10 @@ std::size_t retained_audio_transfer_state_bytes(const AudioContentTransferState&
 class TransferAudioContent final : public arr::EditCommand, public arr::EditCommandExternalEffects {
  public:
   TransferAudioContent(std::shared_ptr<AudioContentTransferState> state,
-                       AudioContentTransferDirection direction)
-      : state_(std::move(state)), direction_(direction) {}
+                       AudioContentTransferDirection direction, bool counts_shared_state = true)
+      : state_(std::move(state)),
+        direction_(direction),
+        counts_shared_state_(counts_shared_state) {}
 
   bool apply(arr::Project& /*project*/, arr::MidiContentStore& /*midi*/) override {
     // A command instance is replayed during undo/redo.  Clear the flag before
@@ -155,22 +158,30 @@ class TransferAudioContent final : public arr::EditCommand, public arr::EditComm
     const auto inverse = direction_ == AudioContentTransferDirection::kStore
                              ? AudioContentTransferDirection::kHistory
                              : AudioContentTransferDirection::kStore;
-    return std::make_unique<TransferAudioContent>(state_, inverse);
+    return std::make_unique<TransferAudioContent>(state_, inverse, !counts_shared_state_);
   }
 
   const char* type_name() const noexcept override { return "TransferAudioContent"; }
 
   std::size_t retained_bytes() const noexcept override {
     std::size_t total = sizeof(*this);
-    if (state_ != nullptr) {
+    // The forward and inverse share this state for the lifetime of their history entry.
+    if (state_ != nullptr && counts_shared_state_) {
       total = arr::retained::saturating_add(total, retained_audio_transfer_state_bytes(*state_));
     }
     return total;
   }
 
+  // Moves PCM between the store and the history only; neither project nor MIDI store is touched.
+  bool mutates_midi_store() const noexcept override { return false; }
+  arr::ProjectMemberMask affected_members() const noexcept override { return 0; }
+  arr::ProjectMemberMask invert_reads_members() const noexcept override { return 0; }
+  bool invert_reads_store() const noexcept override { return false; }
+
  private:
   std::shared_ptr<AudioContentTransferState> state_;
   AudioContentTransferDirection direction_;
+  bool counts_shared_state_;
   bool applied_ = false;
 };
 
@@ -243,8 +254,10 @@ std::size_t retained_audio_replace_state_bytes(const AudioContentReplaceState& s
 class ReplaceAudioContent final : public arr::EditCommand, public arr::EditCommandExternalEffects {
  public:
   ReplaceAudioContent(std::shared_ptr<AudioContentReplaceState> state,
-                      AudioContentReplaceDirection direction)
-      : state_(std::move(state)), direction_(direction) {}
+                      AudioContentReplaceDirection direction, bool counts_shared_state = true)
+      : state_(std::move(state)),
+        direction_(direction),
+        counts_shared_state_(counts_shared_state) {}
 
   bool apply(arr::Project& /*project*/, arr::MidiContentStore& /*midi*/) override {
     // Forward and inverse command objects are replayed many times.  The hook
@@ -329,22 +342,30 @@ class ReplaceAudioContent final : public arr::EditCommand, public arr::EditComma
     const auto inverse = direction_ == AudioContentReplaceDirection::kSet
                              ? AudioContentReplaceDirection::kRestore
                              : AudioContentReplaceDirection::kSet;
-    return std::make_unique<ReplaceAudioContent>(state_, inverse);
+    return std::make_unique<ReplaceAudioContent>(state_, inverse, !counts_shared_state_);
   }
 
   const char* type_name() const noexcept override { return "ReplaceAudioContent"; }
 
   std::size_t retained_bytes() const noexcept override {
     std::size_t total = sizeof(*this);
-    if (state_ != nullptr) {
+    // The forward and inverse share this state for the lifetime of their history entry.
+    if (state_ != nullptr && counts_shared_state_) {
       total = arr::retained::saturating_add(total, retained_audio_replace_state_bytes(*state_));
     }
     return total;
   }
 
+  // Swaps PCM in the store only; neither project nor MIDI store is touched.
+  bool mutates_midi_store() const noexcept override { return false; }
+  arr::ProjectMemberMask affected_members() const noexcept override { return 0; }
+  arr::ProjectMemberMask invert_reads_members() const noexcept override { return 0; }
+  bool invert_reads_store() const noexcept override { return false; }
+
  private:
   std::shared_ptr<AudioContentReplaceState> state_;
   AudioContentReplaceDirection direction_;
+  bool counts_shared_state_;
   bool applied_ = false;
 };
 
@@ -419,6 +440,25 @@ SonareError refuse_unknown(const char* subject, const char* thing) {
 // Records the refusal of @p subject with a predicate no domain helper states.
 SonareError refuse_subject(const char* subject, const std::string& predicate) {
   return run_validation([&] { util::check::refuse(subject, predicate); });
+}
+
+// Refuses a clip edit that would pair a track with a source of a kind it cannot hold, naming
+// the argument @p subject; @p subject_is_track says whether that argument is the track side.
+SonareError check_track_accepts_source_kind(arr::Track::Kind track_kind,
+                                            arr::SourceKind source_kind, const char* subject,
+                                            bool subject_is_track) {
+  if (arr::detail::track_kind_accepts_source_kind(track_kind, source_kind)) return SONARE_OK;
+  const char* thing = nullptr;
+  if (subject_is_track) {
+    thing = source_kind == arr::SourceKind::kAudio ? "an audio track" : "a MIDI track";
+  } else if (track_kind == arr::Track::Kind::kAudio) {
+    thing = "an audio source";
+  } else if (track_kind == arr::Track::Kind::kMidi) {
+    thing = "a MIDI source";
+  } else {
+    thing = "a source the track can hold";
+  }
+  return refuse_unknown(subject, thing);
 }
 
 // Validates a fade desc and copies it into an arrangement ClipFade; @p arg is the parameter's
@@ -593,6 +633,13 @@ SonareError sonare_project_add_clip(SonareProject* project, const SonareProjectC
   }
   if (!project->history.project().has_track(desc->track_id)) {
     return refuse_unknown("desc.track_id", "a track");
+  }
+  if (const SonareError err = check_track_accepts_source_kind(
+          project->history.project().find_track(desc->track_id)->kind,
+          desc->is_midi != 0 ? arr::SourceKind::kMidi : arr::SourceKind::kAudio, "desc.track_id",
+          true);
+      err != SONARE_OK) {
+    return err;
   }
   if (desc->is_midi == 0) {
     if (const SonareError err = run_validation([&] {
@@ -788,8 +835,10 @@ SonareError sonare_project_add_loop_recording_takes(SonareProject* project,
   }
   const arr::Track* track = project->history.project().find_track(desc->track_id);
   if (track == nullptr) return refuse_unknown("desc.track_id", "a track");
-  if (track->kind != arr::Track::Kind::kAudio) {
-    return refuse_unknown("desc.track_id", "an audio track");
+  if (const SonareError err = check_track_accepts_source_kind(track->kind, arr::SourceKind::kAudio,
+                                                              "desc.track_id", true);
+      err != SONARE_OK) {
+    return err;
   }
 
   sonare::transport::TempoMap tempo_map;
@@ -1069,6 +1118,18 @@ SonareError sonare_project_move_clip(SonareProject* project, uint32_t clip_id, d
   }
   if (new_track_id != 0 && !project->history.project().has_track(new_track_id)) {
     return refuse_unknown("new_track_id", "a track");
+  }
+  if (new_track_id != 0) {
+    const arr::EditClip* clip = project->history.project().find_clip(clip_id);
+    const arr::ClipSource* source = project->history.project().find_source(clip->source_id);
+    if (source != nullptr) {
+      if (const SonareError err = check_track_accepts_source_kind(
+              project->history.project().find_track(new_track_id)->kind, arr::source_kind(*source),
+              "new_track_id", true);
+          err != SONARE_OK) {
+        return err;
+      }
+    }
   }
   auto command = std::make_unique<arr::MoveClip>(clip_id, new_start_ppq, new_track_id);
   if (!project->history.apply(std::move(command))) {
@@ -1406,6 +1467,18 @@ SonareError sonare_project_set_clip_source(SonareProject* project, uint32_t clip
   }
   if (!project->history.project().has_source(source_id)) {
     return refuse_unknown("source_id", "a source");
+  }
+  {
+    const arr::EditClip* clip = project->history.project().find_clip(clip_id);
+    const arr::Track* track = project->history.project().find_track(clip->track_id);
+    const arr::ClipSource* source = project->history.project().find_source(source_id);
+    if (track != nullptr && source != nullptr) {
+      if (const SonareError err = check_track_accepts_source_kind(
+              track->kind, arr::source_kind(*source), "source_id", false);
+          err != SONARE_OK) {
+        return err;
+      }
+    }
   }
   auto command = std::make_unique<arr::SetClipSource>(clip_id, source_id);
   if (!project->history.apply(std::move(command))) {

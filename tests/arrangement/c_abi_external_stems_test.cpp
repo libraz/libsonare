@@ -135,6 +135,40 @@ TEST_CASE("C ABI imports externally separated planar stems atomically",
   sonare_project_destroy(project);
 }
 
+TEST_CASE("C ABI external stem import undo never reissues an id it handed out",
+          "[arrangement][external_stems][c_api]") {
+  SonareProject* project = nullptr;
+  REQUIRE(sonare_project_create(&project) == SONARE_OK);
+  REQUIRE(sonare_project_set_sample_rate(project, 48000) == SONARE_OK);
+  StemBuffers vocals(31);
+  const SonareExternalStemDesc stems[] = {
+      {"vocals", "lead", SONARE_EXTERNAL_STEM_STEREO, vocals.planes.data(), 31, 0},
+  };
+  const SonareExternalStemImportRequest request = make_request(48000, stems, 1);
+  SonareExternalStemImportResult result{};
+  REQUIRE(sonare_project_import_external_stems(project, &request, &result) == SONARE_OK);
+  const uint32_t track_id = result.track_ids[0];
+  const uint32_t clip_id = result.clip_ids[0];
+  sonare_free_external_stem_import_result(&result);
+
+  REQUIRE(sonare_project_undo(project) == SONARE_OK);
+  CHECK(project->history.project().next_track_id() > track_id);
+  CHECK(project->history.project().next_clip_id() > clip_id);
+  CHECK(project->history.project().next_source_id() > 1);
+
+  SonareProjectTrackDesc track_desc{};
+  track_desc.kind = SONARE_TRACK_AUDIO;
+  uint32_t new_track = 0;
+  REQUIRE(sonare_project_add_track(project, &track_desc, &new_track) == SONARE_OK);
+  CHECK(new_track > track_id);
+
+  // Redo is gone after the new edit; a second import takes fresh ids.
+  REQUIRE(sonare_project_import_external_stems(project, &request, &result) == SONARE_OK);
+  CHECK(result.track_ids[0] > new_track);
+  sonare_free_external_stem_import_result(&result);
+  sonare_project_destroy(project);
+}
+
 TEST_CASE("C ABI external stem import rejects source-id collisions without mutation",
           "[arrangement][external_stems][c_api]") {
   SonareProject* project = nullptr;

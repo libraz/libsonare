@@ -66,6 +66,9 @@ bool AddClip::apply(Project& project, MidiContentStore& store) {
     }
     return true;
   }
+  if (!detail::source_matches_track_kind(project, clip_.track_id, clip_.source_id)) {
+    return false;
+  }
   allocated_id_ = project.add_clip(clip_);
   return allocated_id_ != 0;
 }

@@ -1,6 +1,7 @@
 #include "c_api/ppq_domains.h"
 #include "c_api/project_internal.h"
 #include "c_api/project_timeline_internal.h"
+#include "c_api/synth_patch_common.h"
 #include "serialize/project_serializer_private.h"
 #if defined(SONARE_WITH_MASTERING) && defined(SONARE_WITH_ARRANGEMENT)
 #include "c_api/checked_insert.h"
@@ -123,6 +124,31 @@ std::string serialize_deserialize_diagnostics(
 namespace {
 
 #if defined(SONARE_WITH_ARRANGEMENT)
+// A loaded synth patch the engine would refuse at bounce is a document-content refusal at load.
+void check_loaded_synth_patches(const arr::Project& project) {
+  size_t index = 0;
+  for (const auto& entry : project.destination_instruments()) {
+    const auto* synth = std::get_if<arr::DestinationSynthInstrument>(&entry.second.instrument);
+    if (synth != nullptr) {
+      std::vector<SonareSynthEngineParam> params;
+      const SonareSynthPatch patch = project_synth_patch(*synth, params);
+      try {
+        (void)sonare_c_detail::synth_config_from_patch_c(
+            patch, "instruments[" + std::to_string(index) + "].synth");
+      } catch (const sonare::SonareParameterRefusal& error) {
+        throw sonare::SonareException(sonare::ErrorCode::InvalidFormat, error.what());
+      }
+    }
+    ++index;
+  }
+}
+#endif
+
+}  // namespace
+
+namespace {
+
+#if defined(SONARE_WITH_ARRANGEMENT)
 template <size_t N>
 void copy_utf8_prefix(char (&out)[N], const std::string& value) {
   size_t n = std::min(value.size(), N - 1u);
@@ -160,6 +186,14 @@ SonareError sonare_project_deserialize(const char* document, size_t len, SonareP
     if (out_diag) *out_diag = diagnostics.release();
     if (refusal) return refuse_with(SONARE_ERROR_INVALID_FORMAT, message, *refusal, result.reason);
     return refuse_with(SONARE_ERROR_INVALID_FORMAT, message, result.reason);
+  }
+  try {
+    check_loaded_synth_patches(*result.project);
+  } catch (const sonare::SonareException& error) {
+    if (error.code() == sonare::ErrorCode::InvalidFormat && out_diag != nullptr) {
+      *out_diag = copy_string(std::string("invalid_format: ") + error.what());
+    }
+    throw;
   }
 #if defined(SONARE_WITH_MASTERING)
   if (const auto* scene = result.project->find_scene()) {

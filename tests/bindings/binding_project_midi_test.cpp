@@ -1490,6 +1490,53 @@ TEST_CASE("project C surface set_midi_fx transforms stored MIDI events", "[proje
   sonare_project_destroy(project);
 }
 
+TEST_CASE("project C surface MIDI-FX bake does not depend on stored event order", "[project]") {
+  // Stored [off@1.0, on@0.9] on a 1-PPQ grid must bake as the chronological [on, off] pair does.
+  SonareMidiEventPod on{};
+  SonareMidiEventPod off{};
+  REQUIRE(sonare_midi_note_on(0.9, 0, 0, 60, 100, &on) == SONARE_OK);
+  REQUIRE(sonare_midi_note_off(1.0, 0, 0, 60, 0, &off) == SONARE_OK);
+  const char* config = "{\"quantizePpq\":1.0,\"quantizeStrength\":1.0}";
+
+  const auto bake = [&](const SonareMidiEventPod* stored, std::vector<int32_t>* map,
+                        SonareNotePairValidation* validation,
+                        sonare::arrangement::MidiClipEventList* baked) {
+    SonareProject* project = nullptr;
+    REQUIRE(sonare_project_create(&project) == SONARE_OK);
+    uint32_t track = 0;
+    uint32_t clip = 0;
+    REQUIRE(sonare_project_add_midi_clip(project, 0.0, 4.0, &track, &clip) == SONARE_OK);
+    REQUIRE(sonare_project_set_midi_events(project, clip, stored, 2) == SONARE_OK);
+    map->assign(2, -2);
+    size_t written = 0;
+    REQUIRE(sonare_project_bake_midi_fx(project, clip, config, map->data(), map->size(),
+                                        &written) == SONARE_OK);
+    map->resize(written);
+    REQUIRE(sonare_project_validate_midi_notes(project, clip, validation) == SONARE_OK);
+    *baked = project->history.midi_content().events.at(clip);
+    sonare_project_destroy(project);
+  };
+
+  const SonareMidiEventPod stored_off_first[2] = {off, on};
+  const SonareMidiEventPod stored_on_first[2] = {on, off};
+  std::vector<int32_t> map_a;
+  std::vector<int32_t> map_b;
+  SonareNotePairValidation validation_a{};
+  SonareNotePairValidation validation_b{};
+  sonare::arrangement::MidiClipEventList baked_a;
+  sonare::arrangement::MidiClipEventList baked_b;
+  bake(stored_off_first, &map_a, &validation_a, &baked_a);
+  bake(stored_on_first, &map_b, &validation_b, &baked_b);
+
+  CHECK(baked_a == baked_b);
+  CHECK(validation_a.ok == 1);
+  CHECK(validation_a.unmatched_note_ons == 0);
+  CHECK(validation_a.unmatched_note_offs == 0);
+  // Provenance names the stored index: the on is stored at 1 in one clip and 0 in the other.
+  CHECK(map_a == std::vector<int32_t>{1, 0});
+  CHECK(map_b == std::vector<int32_t>{0, 1});
+}
+
 TEST_CASE("project C surface MIDI-FX bake reports per-event provenance", "[project]") {
   // Two notes, four events. An identity bake must map each output back to the
   // input it came from, and the mapped bake must produce the same events the
