@@ -335,8 +335,8 @@ std::vector<std::string> unlisted_project_options(const std::string& curated) {
   return out;
 }
 
-void print_project_usage(std::ostream& out) {
-  out << "Usage: sonare project <subcommand> [input] [options]\n\n"
+void print_project_usage(const std::string& prog, std::ostream& out) {
+  out << "Usage: " << prog << " project <subcommand> [input] [options]\n\n"
       << "PROJECT SUBCOMMANDS (headless arrangement / DAW):\n"
       << "  abi                  Print the project C ABI version\n"
       << "  synth-presets        List NativeSynth preset names accepted by --synth\n"
@@ -402,10 +402,10 @@ int cmd_project(const CliArgs& args, const Audio&) {
   if (args.help || sub.empty() || sub == "help") {
     if (sub.empty() && !args.help) {
       std::cerr << color::red << "Error: No project subcommand specified" << color::reset << "\n";
-      std::cerr << "Try 'sonare-cli project --help'.\n";
+      std::cerr << "Try '" << args.program << " project --help'.\n";
       return kExitUsage;
     }
-    print_project_usage(std::cout);
+    print_project_usage(args.program, std::cout);
     return 0;
   }
   if (sub == "abi") return cmd_project_abi(args);
@@ -421,7 +421,7 @@ int cmd_project(const CliArgs& args, const Audio&) {
   if (sub == "import-midi2") return cmd_project_import_midi2(args);
   std::cerr << color::red << "Error: unknown project subcommand '" << sub << "'" << color::reset
             << "\n";
-  std::cerr << "Try 'sonare-cli project --help'.\n";
+  std::cerr << "Try '" << args.program << " project --help'.\n";
   return kExitUsage;
 }
 #endif  // SONARE_WITH_ARRANGEMENT

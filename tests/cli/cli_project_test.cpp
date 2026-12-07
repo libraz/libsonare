@@ -650,7 +650,7 @@ TEST_CASE("CLI project command group", "[cli]") {
     auto [code, output] = exec_command(CLI + " project");
     REQUIRE(code == 2);
     REQUIRE_THAT(output, ContainsSubstring("No project subcommand specified"));
-    REQUIRE_THAT(output, ContainsSubstring("Try 'sonare-cli project --help'."));
+    REQUIRE_THAT(output, ContainsSubstring("Try '" + CLI + " project --help'."));
   }
 
   SECTION("--help lists every subcommand instead of an empty option banner") {
@@ -661,6 +661,7 @@ TEST_CASE("CLI project command group", "[cli]") {
     // and the four input positionals are what makes that observable.
     auto [code, output] = exec_command(CLI + " project --help");
     REQUIRE(code == 0);
+    REQUIRE_THAT(output, ContainsSubstring("Usage: " + CLI + " project <subcommand>"));
     for (const char* subcommand : {"abi", "synth-presets", "new", "validate", "compile", "bounce",
                                    "export-smf", "import-smf", "export-midi2", "import-midi2"}) {
       CAPTURE(subcommand);

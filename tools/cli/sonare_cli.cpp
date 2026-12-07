@@ -404,6 +404,7 @@ int main(int argc, char* argv[]) {
 
   try {
     CliArgs args = ArgParser::parse(argc, argv);
+    args.program = argv[0];
 
     if (args.help && args.command.empty()) {
       print_usage(argv[0], std::cout);

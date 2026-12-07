@@ -54,6 +54,8 @@ struct CliOptionOccurrence {
 };
 
 struct CliArgs {
+  // argv[0] as invoked; usage text names the binary that printed it.
+  std::string program;
   std::string command;
   std::string input_file;
   std::string output_file;
