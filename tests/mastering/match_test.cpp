@@ -933,7 +933,7 @@ TEST_CASE("MatchEq FIR configuration refuses a transform past the STFT ceiling b
       FAIL("a transform past the ceiling was accepted");
     } catch (const SonareException& error) {
       CHECK(error.code() == ErrorCode::InvalidParameter);
-      CHECK(std::string(error.what()) == "fft_size must be a power of two in [1, 524288]");
+      CHECK(std::string(error.what()) == "fft_size must be a power of two in [2, 524288]");
     }
   }
   MatchEqFirConfig long_kernel;

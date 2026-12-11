@@ -26,7 +26,7 @@ struct LinearPhaseEqConfig {
     Maximum,
   };
 
-  int fft_size = 2048;    ///< A power of two in [1, sonare::kMaxStftNFft].
+  int fft_size = 2048;    ///< A power of two in [2, sonare::kMaxStftNFft].
   int kernel_size = 513;  ///< Odd, in [1, fft_size].
   bool use_partitioned_convolution = true;
   /// 0 means use the `max_block_size` passed to prepare(); at most

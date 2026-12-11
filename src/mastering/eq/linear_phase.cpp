@@ -606,7 +606,7 @@ int LinearPhaseEq::active_partition_size() const noexcept {
 }
 
 void LinearPhaseEq::validate_config() const {
-  check::power_of_two_in_range(config_.fft_size, 1, kMaxStftNFft, "fft_size");
+  check::power_of_two_within(config_.fft_size, kStftNFftDomain, "fft_size");
   check::odd_integer_in_range(config_.kernel_size, 1, config_.fft_size, "kernel_size");
   check::integer_in_range(config_.partition_size, 0, sonare::rt::kMaxFirPartitionSize,
                           "partition_size");

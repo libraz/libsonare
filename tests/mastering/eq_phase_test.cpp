@@ -667,7 +667,7 @@ TEST_CASE("LinearPhaseEq refuses a transform past the STFT ceiling and builds ev
       FAIL("a transform past the ceiling was accepted");
     } catch (const sonare::SonareException& error) {
       CHECK(error.code() == sonare::ErrorCode::InvalidParameter);
-      CHECK(std::string(error.what()) == "fft_size must be a power of two in [1, 524288]");
+      CHECK(std::string(error.what()) == "fft_size must be a power of two in [2, 524288]");
     }
   }
   LinearPhaseEq at_ceiling({sonare::kMaxStftNFft, 257});

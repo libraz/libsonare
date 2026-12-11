@@ -489,7 +489,7 @@ void validate_config(const MatchEqConfig& config) {
 }
 
 void validate_config(const MatchEqFirConfig& config) {
-  util::check::power_of_two_in_range(config.fft_size, 1, kMaxStftNFft, "fft_size");
+  util::check::power_of_two_within(config.fft_size, kStftNFftDomain, "fft_size");
   util::check::odd_integer_in_range(config.kernel_size, 1, config.fft_size, "kernel_size");
   util::check::integer_in_range(config.partition_size, 0, sonare::rt::kMaxFirPartitionSize,
                                 "partition_size");

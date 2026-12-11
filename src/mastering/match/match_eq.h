@@ -38,7 +38,7 @@ struct MatchEqCurve {
 };
 
 struct MatchEqFirConfig {
-  int fft_size = 2048;    ///< A power of two in [1, sonare::kMaxStftNFft].
+  int fft_size = 2048;    ///< A power of two in [2, sonare::kMaxStftNFft].
   int kernel_size = 513;  ///< Odd, in [1, fft_size].
   MatchEqFirPhase phase = MatchEqFirPhase::LinearPhase;
   /// 0 selects a reasonable default for offline partitioned convolution; at most
