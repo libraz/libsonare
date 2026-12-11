@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Mastering insert parameter descriptors (`masteringInsertParamInfo`, `mastering_insert_param_info`, the capability catalog) say which values a key takes and which keys go together. `integer` marks a key that refuses fractions, and `step` gives the spacing of its accepted integers. `exclusiveWith` lists the other spellings of the same setting, and `requires` the keys that must be given with it. Each enum choice lists in `excludes` the sibling values it cannot be combined with.
+- Giving both spellings of one insert setting is refused with `TypeError` instead of one silently winning: `decaySec` with `decay` on the plate and FDN reverbs, `damping` with `hfDamping` on the FDN reverb, and `decaySec` with `reverbTimeSec` on the velvet reverb.
+- The GS EFX descriptor lists `typeMsb` and `typeLsb` under each other's `requires`, since a half pair is refused.
+- The crossover cutoffs of the multiband inserts declare their full order in `dependsOn`, so any two given cutoffs are checked against each other, not only neighbours.
+- The room listener position is declared as strictly inside the room (`lt`), matching what construction accepts.
+- The linear-phase and match EQ FFT size starts at 2. A size of 1 used to build and then fail when prepared.
+- Waveshaper refusals for an aliasing mode the curve does not support name both keys and their tokens.
+
 ## v2.0.0 (2026-11-26)
 
 This release gives the public interface one set of conventions on every surface and rebuilds the music-analysis front end. Names carry their unit (`*Sec`, `*Hz`, `*Lufs`), a closed set is a lowerCamel string token, an option left out is absent (`None` in Python) rather than `0`, `-1` or `""`, results use typed records and arrays, and each operation has one entry point. Refusals name the caller's argument. Wrong shapes raise `TypeError` and out-of-domain values raise `RangeError` in JavaScript or `SonareValueError` in Python. A refused document is `InvalidFormat`. The C ABI sizes its configuration structs by `struct_size`, seeds them with `*_init`, returns `SonareError` from constructors and releases every result with the function named after it, and the native and Python command lines share commands, options, defaults and exit codes. [UPGRADING.md](UPGRADING.md) lists the renamed, removed and reshaped names per surface. On the analysis side, beat, downbeat and onset times mark the start of their evidence. Chords and keys are read from a beat-pooled constant-Q chroma with HMM smoothing and measured tuning by default, and section analysis runs on a beat grid and reports which sections repeat the same material. The realtime voice changer gains a low-latency PSOLA engine (now the default), pitch correction, harmony, MIDI note input, a channel vocoder and character and echo stages. Monophonic transcription gains a `singing` model, the synthesizer a self-oscillating singing engine, and room impulse responses apply air absorption and model the room's modes by default.

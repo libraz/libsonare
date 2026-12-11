@@ -216,6 +216,7 @@ export type {
   MasteringInsertName,
   MasteringInsertParamChoice,
   MasteringInsertParamDependency,
+  MasteringInsertParamExclusion,
   MasteringInsertParamInfo,
   MasteringInsertParamRelation,
   MasteringInsertParamScale,

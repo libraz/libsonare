@@ -407,9 +407,9 @@ const std::vector<double>& bound_probe_points() {
 }
 
 ParamMap probe_map(const std::string& name, const std::string& key, double value,
-                   const std::vector<Param>& released = {}) {
+                   const std::vector<Param>& siblings = {}) {
   std::vector<Param> list = insert_probe_params(name, key, value);
-  list.insert(list.end(), released.begin(), released.end());
+  list.insert(list.end(), siblings.begin(), siblings.end());
   ParamMap probe = detail::make_map(list);
   probe.stop_recording_declarations();
   return probe;
@@ -464,22 +464,22 @@ bool shared_probe_verdict(const std::string& name, const std::string& key, doubl
 }
 
 // Whether construction accepts @p value for @p key with every other parameter
-// at its default. An unknown name yields no processor and so accepts nothing,
-// which keeps a caller from measuring bounds against a processor that does not
-// exist in this build configuration.
+// at its default, or at the value @p siblings gives it (released to 1, or pinned to a choice).
+// An unknown name yields no processor and so accepts nothing, which keeps a caller from
+// measuring bounds against a processor that does not exist in this build configuration.
 bool insert_accepts(const std::string& name, const std::string& key, double value,
-                    const std::vector<Param>& released = {}) {
+                    const std::vector<Param>& siblings = {}) {
   const auto probe = [&] {
     try {
-      return constructs(name, probe_map(name, key, value, released));
+      return constructs(name, probe_map(name, key, value, siblings));
     } catch (const SonareParameterRefusal& e) {
       return accepted_despite(e);
     } catch (...) {
       return false;
     }
   };
-  // Released siblings are named by index, so such a probe is the key's own.
-  return released.empty() ? shared_probe_verdict(name, key, value, 0.0, probe) : probe();
+  // Given siblings are named by index, so such a probe is the key's own.
+  return siblings.empty() ? shared_probe_verdict(name, key, value, 0.0, probe) : probe();
 }
 
 // insert_accepts, then prepared: a processor may refuse a selection only once
@@ -581,9 +581,9 @@ struct MeasuredBounds {
   bool max_follows_nyquist = false;
 };
 
-MeasuredBounds measure_bounds(const std::string& name, const std::string& key,
-                              bool integer_valued) {
-  const AcceptFn accepts = [&](double value) { return insert_accepts(name, key, value); };
+MeasuredBounds measure_bounds(const std::string& name, const std::string& key, bool integer_valued,
+                              const std::vector<Param>& siblings = {}) {
+  const AcceptFn accepts = [&](double value) { return insert_accepts(name, key, value, siblings); };
   // The default is accepted by construction, so an accepted interval that sits between two
   // decades (a gate threshold in [-90, -12]) still has a probe point inside it.
   std::vector<double> points = bound_probe_points();
@@ -709,12 +709,12 @@ constexpr long long kIntegerChoiceScanWidth = 64;
 // integer one stride apart from the minimum, and 0 otherwise.
 bool measure_integer_choices(const std::string& name, const std::string& key, double min,
                              std::vector<detail::EnumChoice>* out, bool* open_with_holes,
-                             long long* stride) {
+                             long long* stride, const std::vector<Param>& siblings) {
   const long long first = std::llround(min);
   std::vector<long long> accepted;
   bool top_accepted = false;
   for (long long value = first; value <= first + kIntegerChoiceScanWidth; ++value) {
-    top_accepted = insert_accepts(name, key, static_cast<double>(value));
+    top_accepted = insert_accepts(name, key, static_cast<double>(value), siblings);
     if (top_accepted) accepted.push_back(value);
   }
   if (accepted.empty()) return false;
@@ -740,9 +740,9 @@ bool measure_integer_choices(const std::string& name, const std::string& key, do
 // the multiples of 4), bisected over the stride so no probe lands in a hole. False when the
 // set is still accepted at the probe limit.
 bool measure_strided_ceiling(const std::string& name, const std::string& key, long long base,
-                             long long stride, double* out) {
+                             long long stride, const std::vector<Param>& siblings, double* out) {
   const auto accepts = [&](long long step) {
-    return insert_accepts(name, key, static_cast<double>(base + step * stride));
+    return insert_accepts(name, key, static_cast<double>(base + step * stride), siblings);
   };
   const long long limit = static_cast<long long>(kBoundProbeLimit) / stride;
   long long accepted = kIntegerChoiceScanWidth / stride;
@@ -762,6 +762,32 @@ bool measure_strided_ceiling(const std::string& name, const std::string& key, lo
   }
   *out = static_cast<double>(base + accepted * stride);
   return true;
+}
+
+// The lowest member of an open integer set one @p stride apart from the accepted @p origin.
+// Bisecting over the integers can stop at any member once a hole sits between the probes.
+long long measure_strided_floor(const std::string& name, const std::string& key, long long origin,
+                                long long stride, const std::vector<Param>& siblings) {
+  const auto accepts = [&](long long step) {
+    return insert_accepts(name, key, static_cast<double>(origin - step * stride), siblings);
+  };
+  const long long limit = static_cast<long long>(kBoundProbeLimit) / stride;
+  long long accepted = 0;
+  long long rejected = 1;
+  while (accepts(rejected)) {
+    accepted = rejected;
+    if (rejected >= limit) return origin - accepted * stride;
+    rejected = std::min(limit, rejected * 2);
+  }
+  while (rejected - accepted > 1) {
+    const long long middle = accepted + (rejected - accepted) / 2;
+    if (accepts(middle)) {
+      accepted = middle;
+    } else {
+      rejected = middle;
+    }
+  }
+  return origin - accepted * stride;
 }
 
 // Largest power of two scanned for a size-like key. A set that still accepts it has no closed
@@ -893,101 +919,268 @@ void resolve_log_axis(detail::Unit unit, const MeasuredBounds& bounds, double* u
 }
 
 // The accepted range of a non-enum number with every other key at its default, or its choices
-// through @p has_choices / @p choices when the accepted values form a closed set.
+// through @p has_choices / @p choices when the accepted values form a closed set. @p stride
+// receives the spacing of an open set with holes, 0 otherwise; @p pinned gives siblings a value.
 MeasuredBounds measure_numeric_range(const std::string& name, const std::string& key,
                                      const ParamMap& params, ParamKind param_kind, bool unit_is_hz,
                                      double sample_rate, bool* has_choices,
-                                     std::vector<detail::EnumChoice>* choices) {
-  MeasuredBounds bounds = measure_bounds(name, key, param_kind == ParamKind::Integer);
-  long long stride = 0;
+                                     std::vector<detail::EnumChoice>* choices, long long* stride,
+                                     const std::vector<Param>& pinned = {}) {
+  MeasuredBounds bounds = measure_bounds(name, key, param_kind == ParamKind::Integer, pinned);
+  *stride = 0;
   if (param_kind == ParamKind::Integer && bounds.has_min) {
     bool open_with_holes = false;
     *has_choices =
-        measure_integer_choices(name, key, bounds.min, choices, &open_with_holes, &stride);
+        measure_integer_choices(name, key, bounds.min, choices, &open_with_holes, stride, pinned);
     if (open_with_holes) {
+      const long long origin = std::llround(bounds.min);
       bounds.max_exclusive = false;
-      bounds.has_max = stride > 0 && measure_strided_ceiling(name, key, std::llround(bounds.min),
-                                                             stride, &bounds.max);
+      bounds.has_max =
+          *stride > 0 && measure_strided_ceiling(name, key, origin, *stride, pinned, &bounds.max);
+      if (*stride > 0) {
+        bounds.min = static_cast<double>(measure_strided_floor(name, key, origin, *stride, pinned));
+        bounds.min_exclusive = false;
+      }
     }
   }
   const auto& defaults = params.probed_defaults();
   const auto fallback = defaults.find(key);
   if (param_kind == ParamKind::Integer && !*has_choices && !bounds.has_min && !bounds.has_max &&
       fallback != defaults.end() && !fallback->second.ambiguous) {
-    *has_choices = measure_power_of_two_choices(
-        name, key, fallback->second.value, lower_bounding_siblings_at_one(params, key), choices);
+    std::vector<Param> siblings = lower_bounding_siblings_at_one(params, key);
+    siblings.insert(siblings.end(), pinned.begin(), pinned.end());
+    *has_choices =
+        measure_power_of_two_choices(name, key, fallback->second.value, siblings, choices);
   }
-  if (!*has_choices) drop_dependency_bounds(params, key, stride, &bounds);
-  if (unit_is_hz) bounds.max_follows_nyquist = max_follows_nyquist(name, key, bounds);
+  if (!*has_choices) drop_dependency_bounds(params, key, *stride, &bounds);
+  // A ceiling following the rate is measured at the siblings' defaults only.
+  if (unit_is_hz && pinned.empty()) {
+    bounds.max_follows_nyquist = max_follows_nyquist(name, key, bounds);
+  }
   if (bounds.max_follows_nyquist && sample_rate > 0.0) {
     measure_ceiling_at_rate(name, key, sample_rate, &bounds);
   }
   return bounds;
 }
 
-// Appends one entry. @p id_json is the automation id, or "null" for a key only
-// construction reads.
-void append_param_entry(std::string& out, const std::string& name, const std::string& key,
-                        const std::string& id_json, bool rt_safe, const ParamMap& params,
-                        double sample_rate) {
-  const auto& kinds = params.probed_kinds();
-  const auto& defaults = params.probed_defaults();
-  const auto* slot = slot_of(params.declared_slots(), key);
-  const auto& probed = params.probed_keys();
-  const auto& enum_choices = params.probed_choices();
-
-  // A descriptor key the builder never probed has no declared field to read a
-  // type from; those are numeric automation targets, which is also the
-  // catalog's neutral value.
-  const auto kind = kinds.find(key);
-  const ParamKind param_kind = kind != kinds.end() ? kind->second : ParamKind::Number;
-  const bool measurable = param_kind == ParamKind::Integer || param_kind == ParamKind::Number;
-  // A declared band key is read once its band is active, which the probe arranges.
-  const bool construction_reads_key = probed.find(key) != probed.end() || kind != kinds.end();
-  // GS TYPE accepts byte pairs, so a scalar probe cannot bound either byte.
-  const bool coupled_gs_type_selector =
-      name == "effects.gsEfx" && (key == "typeMsb" || key == "typeLsb");
-  const auto declared = enum_choices.find(key);
-  const bool is_enum = declared != enum_choices.end();
-
+// One key's measurement, as append_param_entry() publishes it.
+struct MeasuredParam {
+  std::string key;
+  // The automation id, or "null" for a key only construction reads.
+  std::string id_json;
+  bool rt_safe = false;
+  ParamKind kind = ParamKind::Number;
+  bool is_enum = false;
   bool has_choices = false;
   std::vector<detail::EnumChoice> choices;
   MeasuredBounds bounds;
   // A coupled number's own range, measured with the relations to its coupled siblings set aside.
   bool publishes_domain = false;
   MeasuredBounds domain;
+  // Spacing of the accepted integers from the published base; 0 publishes no step.
+  long long step = 0;
+};
+
+// The domain and stride of a coupled number no bound or stride constrains at its siblings'
+// defaults, measured under each choice of a coupled enum sibling in value order: the first choice
+// that bounds it gives both (a FIR kernel size is checked in the FIR crossover mode only).
+bool measure_domain_under_sibling_choice(const std::string& name, const std::string& key,
+                                         const ParamMap& params, ParamKind param_kind,
+                                         MeasuredBounds* domain, long long* stride) {
+  const auto coupled = params.probed_coupled().find(key);
+  if (coupled == params.probed_coupled().end()) return false;
+  const auto& enums = params.probed_choices();
+  for (const std::string& sibling : coupled->second) {
+    const auto declared = enums.find(sibling);
+    if (declared == enums.end()) continue;
+    std::vector<int> values;
+    for (const detail::EnumChoice& choice : declared->second) values.push_back(choice.value);
+    insertion_sort(values.begin(), values.end());
+    for (const int value : values) {
+      const OwnDomainMeasurement own_domain;
+      bool has_choices = false;
+      std::vector<detail::EnumChoice> choices;
+      long long pinned_stride = 0;
+      const MeasuredBounds measured =
+          measure_numeric_range(name, key, params, param_kind, false, 0.0, &has_choices, &choices,
+                                &pinned_stride, {Param{sibling, static_cast<double>(value)}});
+      if (has_choices || (!measured.has_min && !measured.has_max)) continue;
+      *domain = measured;
+      *stride = pinned_stride;
+      return true;
+    }
+  }
+  return false;
+}
+
+MeasuredParam measure_param(const std::string& name, const std::string& key,
+                            const std::string& id_json, bool rt_safe, const ParamMap& params,
+                            double sample_rate) {
+  const auto& kinds = params.probed_kinds();
+  const auto& probed = params.probed_keys();
+  const auto& enum_choices = params.probed_choices();
+
+  MeasuredParam entry;
+  entry.key = key;
+  entry.id_json = id_json;
+  entry.rt_safe = rt_safe;
+  // A descriptor key the builder never probed has no declared field to read a
+  // type from; those are numeric automation targets, which is also the
+  // catalog's neutral value.
+  const auto kind = kinds.find(key);
+  entry.kind = kind != kinds.end() ? kind->second : ParamKind::Number;
+  const bool measurable = entry.kind == ParamKind::Integer || entry.kind == ParamKind::Number;
+  // A declared band key is read once its band is active, which the probe arranges.
+  const bool construction_reads_key = probed.find(key) != probed.end() || kind != kinds.end();
+  // GS TYPE accepts byte pairs, so a scalar probe cannot bound either byte.
+  const bool coupled_gs_type_selector =
+      name == "effects.gsEfx" && (key == "typeMsb" || key == "typeLsb");
+  const auto declared = enum_choices.find(key);
+  entry.is_enum = declared != enum_choices.end();
+  const auto declared_meta = params.probed_meta().find(key);
+  const bool unit_is_hz =
+      declared_meta != params.probed_meta().end() && declared_meta->second.unit == detail::Unit::Hz;
+  long long stride = 0;
+  if (construction_reads_key && measurable && !coupled_gs_type_selector) {
+    if (entry.is_enum) {
+      entry.choices = measure_enum_choices(name, key, declared->second);
+      entry.has_choices = true;
+    } else {
+      entry.bounds = measure_numeric_range(name, key, params, entry.kind, unit_is_hz, sample_rate,
+                                           &entry.has_choices, &entry.choices, &stride);
+      const auto coupled = params.probed_coupled().find(key);
+      if (!entry.has_choices && coupled != params.probed_coupled().end() &&
+          !coupled->second.empty()) {
+        bool domain_has_choices = false;
+        std::vector<detail::EnumChoice> domain_choices;
+        long long domain_stride = 0;
+        {
+          const OwnDomainMeasurement own_domain;
+          entry.domain =
+              measure_numeric_range(name, key, params, entry.kind, unit_is_hz, sample_rate,
+                                    &domain_has_choices, &domain_choices, &domain_stride);
+        }
+        entry.publishes_domain = !domain_has_choices;
+        if (entry.publishes_domain && stride == 0 && !entry.bounds.has_min &&
+            !entry.bounds.has_max && !entry.domain.has_min && !entry.domain.has_max) {
+          (void)measure_domain_under_sibling_choice(name, key, params, entry.kind, &entry.domain,
+                                                    &stride);
+        }
+      }
+    }
+  }
+  if (entry.has_choices) entry.bounds = MeasuredBounds{};
+  if (entry.kind == ParamKind::Integer && !entry.has_choices) entry.step = std::max(stride, 1LL);
+  return entry;
+}
+
+// A sibling value a choice is refused beside.
+struct ChoiceExclusion {
+  std::string key;
+  std::string value_json;
+};
+
+// Per choice value of one key, the sibling values it is refused beside.
+using ChoiceExclusions = std::unordered_map<int, std::vector<ChoiceExclusion>>;
+
+// Whether @p name constructs from exactly @p given, every other key omitted.
+bool constructs_with(const std::string& name, const std::vector<Param>& given) {
+  ParamMap map = detail::make_map(given);
+  map.stop_recording_declarations();
+  try {
+    return constructs(name, map);
+  } catch (...) {
+    return false;
+  }
+}
+
+// The sibling values each choice of @p entries is refused beside. Every pair of discrete keys
+// outside a slot (an enum, a number with choices, a boolean) is built with each pair of values
+// accepted alone and nothing else; a refused pair is listed on each side that has choices, so a
+// pair of booleans is not built.
+std::vector<ChoiceExclusions> measure_choice_exclusions(const std::string& name,
+                                                        const std::vector<MeasuredParam>& entries,
+                                                        const ParamMap& params) {
+  std::vector<ChoiceExclusions> exclusions(entries.size());
+  std::vector<std::vector<double>> values(entries.size());
+  for (size_t index = 0; index < entries.size(); ++index) {
+    const MeasuredParam& entry = entries[index];
+    if (slot_of(params.declared_slots(), entry.key) != nullptr) continue;
+    std::vector<double> candidates;
+    if (entry.kind == ParamKind::Boolean) {
+      candidates = {0.0, 1.0};
+    } else if (entry.has_choices) {
+      for (const detail::EnumChoice& choice : entry.choices) candidates.push_back(choice.value);
+    }
+    for (const double value : candidates) {
+      if (constructs_with(name, {Param{entry.key, value}})) values[index].push_back(value);
+    }
+  }
+  const auto value_json = [](const MeasuredParam& entry, double value) {
+    if (entry.kind == ParamKind::Boolean) return std::string(value != 0.0 ? "true" : "false");
+    return std::to_string(static_cast<int>(value));
+  };
+  for (size_t first = 0; first < entries.size(); ++first) {
+    const MeasuredParam& a = entries[first];
+    for (size_t second = first + 1; second < entries.size(); ++second) {
+      const MeasuredParam& b = entries[second];
+      if (!a.has_choices && !b.has_choices) continue;
+      for (const double va : values[first]) {
+        for (const double vb : values[second]) {
+          if (constructs_with(name, {Param{a.key, va}, Param{b.key, vb}})) continue;
+          if (a.has_choices) {
+            exclusions[first][static_cast<int>(va)].push_back({b.key, value_json(b, vb)});
+          }
+          if (b.has_choices) {
+            exclusions[second][static_cast<int>(vb)].push_back({a.key, value_json(a, va)});
+          }
+        }
+      }
+    }
+  }
+  return exclusions;
+}
+
+void append_json_string_list(std::string& out,
+                             const std::unordered_map<std::string, std::vector<std::string>>& lists,
+                             const std::string& key) {
+  out += '[';
+  const auto found = lists.find(key);
+  if (found != lists.end()) {
+    for (size_t index = 0; index < found->second.size(); ++index) {
+      if (index > 0) out += ',';
+      append_json_string(out, found->second[index]);
+    }
+  }
+  out += ']';
+}
+
+// Appends one measured entry. @p exclusions is null for a form whose pairs are not measured.
+void append_param_entry(std::string& out, const MeasuredParam& entry, const ParamMap& params,
+                        const ChoiceExclusions* exclusions) {
+  const std::string& key = entry.key;
+  const ParamKind param_kind = entry.kind;
+  const bool is_enum = entry.is_enum;
+  const bool has_choices = entry.has_choices;
+  const std::vector<detail::EnumChoice>& choices = entry.choices;
+  const MeasuredBounds& bounds = entry.bounds;
+  const bool publishes_domain = entry.publishes_domain;
+  const MeasuredBounds& domain = entry.domain;
+  const auto& defaults = params.probed_defaults();
+  const auto* slot = slot_of(params.declared_slots(), key);
+  const bool measurable = param_kind == ParamKind::Integer || param_kind == ParamKind::Number;
   // The declaration the reader made beside the type and default; a key no
   // reader declared carries none, which the catalog test refuses for a number.
   const auto declared_meta = params.probed_meta().find(key);
   const bool has_meta = declared_meta != params.probed_meta().end();
   const detail::ParamMeta meta = has_meta ? declared_meta->second : detail::ParamMeta{};
-  const bool unit_is_hz = has_meta && meta.unit == detail::Unit::Hz;
-  if (construction_reads_key && measurable && !coupled_gs_type_selector) {
-    if (is_enum) {
-      choices = measure_enum_choices(name, key, declared->second);
-      has_choices = true;
-    } else {
-      bounds = measure_numeric_range(name, key, params, param_kind, unit_is_hz, sample_rate,
-                                     &has_choices, &choices);
-      const auto coupled = params.probed_coupled().find(key);
-      if (!has_choices && coupled != params.probed_coupled().end() && !coupled->second.empty()) {
-        const OwnDomainMeasurement own_domain;
-        bool domain_has_choices = false;
-        std::vector<detail::EnumChoice> domain_choices;
-        domain = measure_numeric_range(name, key, params, param_kind, unit_is_hz, sample_rate,
-                                       &domain_has_choices, &domain_choices);
-        publishes_domain = !domain_has_choices;
-      }
-    }
-  }
-  if (has_choices) bounds = MeasuredBounds{};
 
   out += "{\"name\":\"";
   out += key;
   out += "\",\"id\":";
-  out += id_json;
+  out += entry.id_json;
   out += ",\"rtSafe\":";
-  out += rt_safe ? "true" : "false";
+  out += entry.rt_safe ? "true" : "false";
   out += ",\"type\":\"";
   out += catalog_type(param_kind, is_enum);
   out += "\",\"min\":";
@@ -1056,7 +1249,20 @@ void append_param_entry(std::string& out, const std::string& name, const std::st
       out += choices[index].name;
       out += "\",\"value\":";
       out += std::to_string(choices[index].value);
-      out += '}';
+      out += ",\"excludes\":[";
+      const auto listed = exclusions == nullptr ? ChoiceExclusions::const_iterator{}
+                                                : exclusions->find(choices[index].value);
+      if (exclusions != nullptr && listed != exclusions->end()) {
+        for (size_t at = 0; at < listed->second.size(); ++at) {
+          if (at > 0) out += ',';
+          out += "{\"key\":";
+          append_json_string(out, listed->second[at].key);
+          out += ",\"value\":";
+          out += listed->second[at].value_json;
+          out += '}';
+        }
+      }
+      out += "]}";
     }
     out += ']';
   }
@@ -1084,25 +1290,40 @@ void append_param_entry(std::string& out, const std::string& name, const std::st
       out += '}';
     }
   }
-  out += "],\"coupledWith\":[";
-  const auto coupled = params.probed_coupled().find(key);
-  if (coupled != params.probed_coupled().end()) {
-    for (size_t index = 0; index < coupled->second.size(); ++index) {
-      if (index > 0) out += ',';
-      append_json_string(out, coupled->second[index]);
-    }
-  }
-  out += "]}";
+  out += "],\"coupledWith\":";
+  append_json_string_list(out, params.probed_coupled(), key);
+  out += ",\"integer\":";
+  out += param_kind == ParamKind::Integer ? "true" : "false";
+  out += ",\"step\":";
+  out += entry.step > 0 ? std::to_string(entry.step) : "null";
+  out += ",\"exclusiveWith\":";
+  append_json_string_list(out, params.probed_exclusive(), key);
+  out += ",\"requires\":";
+  append_json_string_list(out, params.probed_requires(), key);
+  out += '}';
 }
 
-// Appends an entry for each key only construction reads, except the keys in @p skip.
+// Appends an entry for each key only construction reads.
 void append_construction_entries(std::string& out, const std::string& name, const ParamMap& params,
-                                 double sample_rate,
-                                 const std::unordered_set<std::string>* skip = nullptr) {
+                                 double sample_rate) {
   for (const std::string& key : construction_keys(params)) {
-    if (skip != nullptr && skip->find(key) != skip->end()) continue;
     if (out.size() > 1) out += ',';
-    append_param_entry(out, name, key, "null", false, params, sample_rate);
+    append_param_entry(out, measure_param(name, key, "null", false, params, sample_rate), params,
+                       nullptr);
+  }
+}
+
+// Whether a realtime build at the probe rate refuses @p key set to true as unsupported; the
+// realtime descriptor leaves such a key to the offline form.
+bool realtime_refuses_as_unsupported(const std::string& name, const std::string& key) {
+  try {
+    auto processor = build_insert(name, probe_map(name, key, 1.0), nullptr, kInsertProbeSampleRate);
+    if (processor != nullptr) processor->prepare(kInsertProbeSampleRate, kInsertProbeBlockSize, 1);
+    return false;
+  } catch (const SonareException& e) {
+    return e.code() == ErrorCode::NotSupported;
+  } catch (...) {
+    return false;
   }
 }
 
@@ -1121,17 +1342,32 @@ std::string build_insert_param_info_json(const std::string& name, double sample_
   if (processor == nullptr) return "[]";
   std::optional<ScopedSharedProbeVerdicts> shared_verdicts;
   if (share_indexed_verdicts) shared_verdicts.emplace();
-  std::string out = "[";
-  const auto descriptors = processor->parameter_descriptors();
-  std::unordered_set<std::string> descriptor_keys;
-  for (const auto& descriptor : descriptors) {
-    if (out.size() > 1) out += ',';
-    append_param_entry(out, name, descriptor.key, std::to_string(descriptor.id),
-                       processor->parameter_is_realtime_safe(descriptor.id), params, sample_rate);
-    descriptor_keys.insert(descriptor.key);
+  // Keys already measured, and each boolean whose true a realtime build refuses: that key is
+  // the offline form's alone.
+  std::unordered_set<std::string> seen;
+  for (const auto& [key, kind] : params.probed_kinds()) {
+    if (kind == ParamKind::Boolean && realtime_refuses_as_unsupported(name, key)) {
+      seen.insert(key);
+    }
+  }
+  std::vector<MeasuredParam> entries;
+  for (const auto& descriptor : processor->parameter_descriptors()) {
+    if (!seen.insert(descriptor.key).second) continue;
+    entries.push_back(measure_param(name, descriptor.key, std::to_string(descriptor.id),
+                                    processor->parameter_is_realtime_safe(descriptor.id), params,
+                                    sample_rate));
   }
   // Then the keys only construction reads, which take effect when the insert is built.
-  append_construction_entries(out, name, params, sample_rate, &descriptor_keys);
+  for (const std::string& key : construction_keys(params)) {
+    if (!seen.insert(key).second) continue;
+    entries.push_back(measure_param(name, key, "null", false, params, sample_rate));
+  }
+  const std::vector<ChoiceExclusions> exclusions = measure_choice_exclusions(name, entries, params);
+  std::string out = "[";
+  for (size_t index = 0; index < entries.size(); ++index) {
+    if (index > 0) out += ',';
+    append_param_entry(out, entries[index], params, &exclusions[index]);
+  }
   out += ']';
   return out;
 }
@@ -1444,12 +1680,19 @@ const std::vector<std::string>& insert_param_info_schema_paths() {
       "[].choices",
       "[].choices[].name",
       "[].choices[].value",
+      "[].choices[].excludes",
+      "[].choices[].excludes[].key",
+      "[].choices[].excludes[].value",
       "[].slot",
       "[].dependsOn",
       "[].dependsOn[].key",
       "[].dependsOn[].relation",
       "[].dependsOn[].factor",
       "[].coupledWith",
+      "[].integer",
+      "[].step",
+      "[].exclusiveWith",
+      "[].requires",
   };
   return paths;
 }

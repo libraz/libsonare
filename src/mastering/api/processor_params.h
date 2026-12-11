@@ -104,8 +104,9 @@ inline std::vector<float> cutoffs(const ParamMap& params) {
   for (int index = 0; index < kMaxCrossoverCutoffs; ++index) {
     const std::string key = "cutoff" + std::to_string(index) + "Hz";
     declare_number(params, key, kHzLog);
-    if (index > 0) {
-      note_pair_order(params, ("cutoff" + std::to_string(index - 1) + "Hz").c_str(), Relation::Lt,
+    // The given cutoffs rise in index order whichever keys between them are left out.
+    for (int lower = 0; lower < index; ++lower) {
+      note_pair_order(params, ("cutoff" + std::to_string(lower) + "Hz").c_str(), Relation::Lt,
                       key.c_str());
     }
     // A cutoff beyond the default split has no fallback to publish.

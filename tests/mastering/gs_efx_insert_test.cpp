@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "mastering/api/insert_construction.h"
 #include "mastering/api/insert_factory.h"
 #include "mastering/api/named_processor.h"
 #include "mastering/api/processor_params.h"
@@ -204,6 +205,22 @@ TEST_CASE("GS EFX factory refuses a half or unsupported TYPE pair as a relation 
   CHECK(unsupported.form() == SonareParameterRefusal::Form::Relation);
   CHECK(unsupported.subjects() == std::vector<std::string>{"typeMsb", "typeLsb"});
   CHECK(std::string(unsupported.what()) == "typeMsb and typeLsb must name a supported GS EFX type");
+}
+
+TEST_CASE("GS EFX declares each TYPE byte as requiring the other, and builds from the pair",
+          "[mastering][insert_factory][gs][efx]") {
+  namespace detail = sonare::mastering::api::detail;
+  const detail::ParamMap probe;
+  REQUIRE(detail::build_insert(kName, probe) != nullptr);
+  const auto& requires_map = probe.probed_requires();
+  REQUIRE(requires_map.count("typeMsb") == 1);
+  REQUIRE(requires_map.count("typeLsb") == 1);
+  CHECK(requires_map.at("typeMsb") == std::vector<std::string>{"typeLsb"});
+  CHECK(requires_map.at("typeLsb") == std::vector<std::string>{"typeMsb"});
+
+  REQUIRE_THROWS_AS(make_insert_from_params(kName, {{"typeMsb", 0.0}}), SonareException);
+  REQUIRE_THROWS_AS(make_insert_from_params(kName, {{"typeLsb", 0.0}}), SonareException);
+  CHECK(make_insert_from_params(kName, {{"typeMsb", 0.0}, {"typeLsb", 0.0}}) != nullptr);
 }
 
 TEST_CASE("GS EFX explicit raw bytes overlay type defaults before prepare",

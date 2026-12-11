@@ -910,6 +910,7 @@ export type {
   MasteringChainStereoResult,
   MasteringInsertName,
   MasteringInsertParamDependency,
+  MasteringInsertParamExclusion,
   MasteringInsertParamRelation,
   MasteringInsertParamScale,
   MasteringInsertParamUnit,

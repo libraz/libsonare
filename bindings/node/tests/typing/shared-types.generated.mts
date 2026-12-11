@@ -935,1735 +935,1739 @@ type _SharedType0452 = Assert<Matches<N.MasteringInsertParamChoice, W1.Mastering
 type _SharedType0453 = Assert<Matches<N.MasteringInsertParamDependency, W0.MasteringInsertParamDependency>>;
 // MasteringInsertParamDependency@analysis.ts
 type _SharedType0454 = Assert<Matches<N.MasteringInsertParamDependency, W1.MasteringInsertParamDependency>>;
+// MasteringInsertParamExclusion@index.ts
+type _SharedType0455 = Assert<Matches<N.MasteringInsertParamExclusion, W0.MasteringInsertParamExclusion>>;
+// MasteringInsertParamExclusion@analysis.ts
+type _SharedType0456 = Assert<Matches<N.MasteringInsertParamExclusion, W1.MasteringInsertParamExclusion>>;
 // MasteringInsertParamInfo@index.ts
-type _SharedType0455 = Assert<Matches<N.MasteringInsertParamInfo, W0.MasteringInsertParamInfo>>;
+type _SharedType0457 = Assert<Matches<N.MasteringInsertParamInfo, W0.MasteringInsertParamInfo>>;
 // MasteringInsertParamInfo@analysis.ts
-type _SharedType0456 = Assert<Matches<N.MasteringInsertParamInfo, W1.MasteringInsertParamInfo>>;
+type _SharedType0458 = Assert<Matches<N.MasteringInsertParamInfo, W1.MasteringInsertParamInfo>>;
 // MasteringInsertParamInfoRequest@index.ts
-type _SharedType0457 = Assert<Matches<N.MasteringInsertParamInfoRequest, W0.MasteringInsertParamInfoRequest>>;
+type _SharedType0459 = Assert<Matches<N.MasteringInsertParamInfoRequest, W0.MasteringInsertParamInfoRequest>>;
 // MasteringInsertParamRelation@index.ts
-type _SharedType0458 = Assert<Matches<N.MasteringInsertParamRelation, W0.MasteringInsertParamRelation>>;
+type _SharedType0460 = Assert<Matches<N.MasteringInsertParamRelation, W0.MasteringInsertParamRelation>>;
 // MasteringInsertParamRelation@analysis.ts
-type _SharedType0459 = Assert<Matches<N.MasteringInsertParamRelation, W1.MasteringInsertParamRelation>>;
+type _SharedType0461 = Assert<Matches<N.MasteringInsertParamRelation, W1.MasteringInsertParamRelation>>;
 // MasteringInsertParamScale@index.ts
-type _SharedType0460 = Assert<Matches<N.MasteringInsertParamScale, W0.MasteringInsertParamScale>>;
+type _SharedType0462 = Assert<Matches<N.MasteringInsertParamScale, W0.MasteringInsertParamScale>>;
 // MasteringInsertParamScale@analysis.ts
-type _SharedType0461 = Assert<Matches<N.MasteringInsertParamScale, W1.MasteringInsertParamScale>>;
+type _SharedType0463 = Assert<Matches<N.MasteringInsertParamScale, W1.MasteringInsertParamScale>>;
 // MasteringInsertParamUnit@index.ts
-type _SharedType0462 = Assert<Matches<N.MasteringInsertParamUnit, W0.MasteringInsertParamUnit>>;
+type _SharedType0464 = Assert<Matches<N.MasteringInsertParamUnit, W0.MasteringInsertParamUnit>>;
 // MasteringInsertParamUnit@analysis.ts
-type _SharedType0463 = Assert<Matches<N.MasteringInsertParamUnit, W1.MasteringInsertParamUnit>>;
+type _SharedType0465 = Assert<Matches<N.MasteringInsertParamUnit, W1.MasteringInsertParamUnit>>;
 // MasteringInsertSlot@index.ts
-type _SharedType0464 = Assert<Matches<N.MasteringInsertSlot, W0.MasteringInsertSlot>>;
+type _SharedType0466 = Assert<Matches<N.MasteringInsertSlot, W0.MasteringInsertSlot>>;
 // MasteringInsertSlot@analysis.ts
-type _SharedType0465 = Assert<Matches<N.MasteringInsertSlot, W1.MasteringInsertSlot>>;
+type _SharedType0467 = Assert<Matches<N.MasteringInsertSlot, W1.MasteringInsertSlot>>;
 // MasteringInsertTiming@index.ts
-type _SharedType0466 = Assert<Matches<N.MasteringInsertTiming, W0.MasteringInsertTiming>>;
+type _SharedType0468 = Assert<Matches<N.MasteringInsertTiming, W0.MasteringInsertTiming>>;
 // MasteringInsertTiming@analysis.ts
-type _SharedType0467 = Assert<Matches<N.MasteringInsertTiming, W1.MasteringInsertTiming>>;
+type _SharedType0469 = Assert<Matches<N.MasteringInsertTiming, W1.MasteringInsertTiming>>;
 // MasteringInsertTimingRequest@index.ts
-type _SharedType0468 = Assert<Matches<N.MasteringInsertTimingRequest, W0.MasteringInsertTimingRequest>>;
+type _SharedType0470 = Assert<Matches<N.MasteringInsertTimingRequest, W0.MasteringInsertTimingRequest>>;
 // MasteringLoudnessSummary@index.ts
-type _SharedType0469 = Assert<Matches<N.MasteringLoudnessSummary, W0.MasteringLoudnessSummary>>;
+type _SharedType0471 = Assert<Matches<N.MasteringLoudnessSummary, W0.MasteringLoudnessSummary>>;
 // MasteringLoudnessSummary@analysis.ts
-type _SharedType0470 = Assert<Matches<N.MasteringLoudnessSummary, W1.MasteringLoudnessSummary>>;
+type _SharedType0472 = Assert<Matches<N.MasteringLoudnessSummary, W1.MasteringLoudnessSummary>>;
 // MasteringNormalizeLoudnessOptions@index.ts
-type _SharedType0471 = Assert<Matches<N.MasteringNormalizeLoudnessOptions, W0.MasteringNormalizeLoudnessOptions>>;
+type _SharedType0473 = Assert<Matches<N.MasteringNormalizeLoudnessOptions, W0.MasteringNormalizeLoudnessOptions>>;
 // MasteringNormalizeLoudnessOptions@analysis.ts
-type _SharedType0472 = Assert<Matches<N.MasteringNormalizeLoudnessOptions, W1.MasteringNormalizeLoudnessOptions>>;
+type _SharedType0474 = Assert<Matches<N.MasteringNormalizeLoudnessOptions, W1.MasteringNormalizeLoudnessOptions>>;
 // MasteringNormalizeLoudnessRequest@index.ts
-type _SharedType0473 = Assert<Matches<N.MasteringNormalizeLoudnessRequest, W0.MasteringNormalizeLoudnessRequest>>;
+type _SharedType0475 = Assert<Matches<N.MasteringNormalizeLoudnessRequest, W0.MasteringNormalizeLoudnessRequest>>;
 // MasteringNormalizeLoudnessResult@index.ts
-type _SharedType0474 = Assert<Matches<N.MasteringNormalizeLoudnessResult, W0.MasteringNormalizeLoudnessResult>>;
+type _SharedType0476 = Assert<Matches<N.MasteringNormalizeLoudnessResult, W0.MasteringNormalizeLoudnessResult>>;
 // MasteringNormalizeLoudnessResult@analysis.ts
-type _SharedType0475 = Assert<Matches<N.MasteringNormalizeLoudnessResult, W1.MasteringNormalizeLoudnessResult>>;
+type _SharedType0477 = Assert<Matches<N.MasteringNormalizeLoudnessResult, W1.MasteringNormalizeLoudnessResult>>;
 // MasteringPairParams@index.ts
-type _SharedType0476 = Assert<Matches<N.MasteringPairParams, W0.MasteringPairParams>>;
+type _SharedType0478 = Assert<Matches<N.MasteringPairParams, W0.MasteringPairParams>>;
 // MasteringPairParams@analysis.ts
-type _SharedType0477 = Assert<Matches<N.MasteringPairParams, W1.MasteringPairParams>>;
+type _SharedType0479 = Assert<Matches<N.MasteringPairParams, W1.MasteringPairParams>>;
 // MasteringPlatform@index.ts
-type _SharedType0478 = Assert<Matches<N.MasteringPlatform, W0.MasteringPlatform>>;
+type _SharedType0480 = Assert<Matches<N.MasteringPlatform, W0.MasteringPlatform>>;
 // MasteringPlatform@analysis.ts
-type _SharedType0479 = Assert<Matches<N.MasteringPlatform, W1.MasteringPlatform>>;
+type _SharedType0481 = Assert<Matches<N.MasteringPlatform, W1.MasteringPlatform>>;
 // MasteringPreset@index.ts
-type _SharedType0480 = Assert<Matches<N.MasteringPreset, W0.MasteringPreset>>;
+type _SharedType0482 = Assert<Matches<N.MasteringPreset, W0.MasteringPreset>>;
 // MasteringPreset@analysis.ts
-type _SharedType0481 = Assert<Matches<N.MasteringPreset, W1.MasteringPreset>>;
+type _SharedType0483 = Assert<Matches<N.MasteringPreset, W1.MasteringPreset>>;
 // MasteringPresetCatalogEntry@index.ts
-type _SharedType0482 = Assert<Matches<N.MasteringPresetCatalogEntry, W0.MasteringPresetCatalogEntry>>;
+type _SharedType0484 = Assert<Matches<N.MasteringPresetCatalogEntry, W0.MasteringPresetCatalogEntry>>;
 // MasteringPresetCatalogEntry@analysis.ts
-type _SharedType0483 = Assert<Matches<N.MasteringPresetCatalogEntry, W1.MasteringPresetCatalogEntry>>;
+type _SharedType0485 = Assert<Matches<N.MasteringPresetCatalogEntry, W1.MasteringPresetCatalogEntry>>;
 // MasteringProcessorCatalogEntry@index.ts
-type _SharedType0484 = Assert<Matches<N.MasteringProcessorCatalogEntry, W0.MasteringProcessorCatalogEntry>>;
+type _SharedType0486 = Assert<Matches<N.MasteringProcessorCatalogEntry, W0.MasteringProcessorCatalogEntry>>;
 // MasteringProcessorCatalogEntry@analysis.ts
-type _SharedType0485 = Assert<Matches<N.MasteringProcessorCatalogEntry, W1.MasteringProcessorCatalogEntry>>;
+type _SharedType0487 = Assert<Matches<N.MasteringProcessorCatalogEntry, W1.MasteringProcessorCatalogEntry>>;
 // MasteringProcessorCategory@index.ts
-type _SharedType0486 = Assert<Matches<N.MasteringProcessorCategory, W0.MasteringProcessorCategory>>;
+type _SharedType0488 = Assert<Matches<N.MasteringProcessorCategory, W0.MasteringProcessorCategory>>;
 // MasteringProcessorCategory@analysis.ts
-type _SharedType0487 = Assert<Matches<N.MasteringProcessorCategory, W1.MasteringProcessorCategory>>;
+type _SharedType0489 = Assert<Matches<N.MasteringProcessorCategory, W1.MasteringProcessorCategory>>;
 // MasteringProcessorParamMap@index.ts
-type _SharedType0488 = Assert<Matches<N.MasteringProcessorParamMap, W0.MasteringProcessorParamMap>>;
+type _SharedType0490 = Assert<Matches<N.MasteringProcessorParamMap, W0.MasteringProcessorParamMap>>;
 // MasteringProcessorParamMap@analysis.ts
-type _SharedType0489 = Assert<Matches<N.MasteringProcessorParamMap, W1.MasteringProcessorParamMap>>;
+type _SharedType0491 = Assert<Matches<N.MasteringProcessorParamMap, W1.MasteringProcessorParamMap>>;
 // MasteringProcessorParams@index.ts
-type _SharedType0490 = Assert<Matches<N.MasteringProcessorParams<keyof N.MasteringProcessorParamMap>, W0.MasteringProcessorParams<keyof W0.MasteringProcessorParamMap>>>;
+type _SharedType0492 = Assert<Matches<N.MasteringProcessorParams<keyof N.MasteringProcessorParamMap>, W0.MasteringProcessorParams<keyof W0.MasteringProcessorParamMap>>>;
 // MasteringProcessorParams@analysis.ts
-type _SharedType0491 = Assert<Matches<N.MasteringProcessorParams<keyof N.MasteringProcessorParamMap>, W1.MasteringProcessorParams<keyof W1.MasteringProcessorParamMap>>>;
+type _SharedType0493 = Assert<Matches<N.MasteringProcessorParams<keyof N.MasteringProcessorParamMap>, W1.MasteringProcessorParams<keyof W1.MasteringProcessorParamMap>>>;
 // MasteringRealtimeCost@index.ts
-type _SharedType0492 = Assert<Matches<N.MasteringRealtimeCost, W0.MasteringRealtimeCost>>;
+type _SharedType0494 = Assert<Matches<N.MasteringRealtimeCost, W0.MasteringRealtimeCost>>;
 // MasteringRealtimeCost@analysis.ts
-type _SharedType0493 = Assert<Matches<N.MasteringRealtimeCost, W1.MasteringRealtimeCost>>;
+type _SharedType0495 = Assert<Matches<N.MasteringRealtimeCost, W1.MasteringRealtimeCost>>;
 // MasteringRepairAnalysis@index.ts
-type _SharedType0494 = Assert<Matches<N.MasteringRepairAnalysis, W0.MasteringRepairAnalysis>>;
+type _SharedType0496 = Assert<Matches<N.MasteringRepairAnalysis, W0.MasteringRepairAnalysis>>;
 // MasteringRepairAnalyzeRequest@index.ts
-type _SharedType0495 = Assert<Matches<N.MasteringRepairAnalyzeRequest, W0.MasteringRepairAnalyzeRequest>>;
+type _SharedType0497 = Assert<Matches<N.MasteringRepairAnalyzeRequest, W0.MasteringRepairAnalyzeRequest>>;
 // MasteringRepairApplyRequest@index.ts
-type _SharedType0496 = Assert<Matches<N.MasteringRepairApplyRequest, W0.MasteringRepairApplyRequest>>;
+type _SharedType0498 = Assert<Matches<N.MasteringRepairApplyRequest, W0.MasteringRepairApplyRequest>>;
 // MasteringRepairApplyResult@index.ts
-type _SharedType0497 = Assert<Matches<N.MasteringRepairApplyResult, W0.MasteringRepairApplyResult>>;
+type _SharedType0499 = Assert<Matches<N.MasteringRepairApplyResult, W0.MasteringRepairApplyResult>>;
 // MasteringRepairChannelChange@index.ts
-type _SharedType0498 = Assert<Matches<N.MasteringRepairChannelChange, W0.MasteringRepairChannelChange>>;
+type _SharedType0500 = Assert<Matches<N.MasteringRepairChannelChange, W0.MasteringRepairChannelChange>>;
 // MasteringRepairDeclickRequest@index.ts
-type _SharedType0499 = Assert<Matches<N.MasteringRepairDeclickRequest, W0.MasteringRepairDeclickRequest>>;
+type _SharedType0501 = Assert<Matches<N.MasteringRepairDeclickRequest, W0.MasteringRepairDeclickRequest>>;
 // MasteringRepairDeclickResult@index.ts
-type _SharedType0500 = Assert<Matches<N.MasteringRepairDeclickResult, W0.MasteringRepairDeclickResult>>;
+type _SharedType0502 = Assert<Matches<N.MasteringRepairDeclickResult, W0.MasteringRepairDeclickResult>>;
 // MasteringRepairDeclickResult@analysis.ts
-type _SharedType0501 = Assert<Matches<N.MasteringRepairDeclickResult, W1.MasteringRepairDeclickResult>>;
+type _SharedType0503 = Assert<Matches<N.MasteringRepairDeclickResult, W1.MasteringRepairDeclickResult>>;
 // MasteringRepairDeclickStereoRequest@index.ts
-type _SharedType0502 = Assert<Matches<N.MasteringRepairDeclickStereoRequest, W0.MasteringRepairDeclickStereoRequest>>;
+type _SharedType0504 = Assert<Matches<N.MasteringRepairDeclickStereoRequest, W0.MasteringRepairDeclickStereoRequest>>;
 // MasteringRepairDeclipRequest@index.ts
-type _SharedType0503 = Assert<Matches<N.MasteringRepairDeclipRequest, W0.MasteringRepairDeclipRequest>>;
+type _SharedType0505 = Assert<Matches<N.MasteringRepairDeclipRequest, W0.MasteringRepairDeclipRequest>>;
 // MasteringRepairDeclipResult@index.ts
-type _SharedType0504 = Assert<Matches<N.MasteringRepairDeclipResult, W0.MasteringRepairDeclipResult>>;
+type _SharedType0506 = Assert<Matches<N.MasteringRepairDeclipResult, W0.MasteringRepairDeclipResult>>;
 // MasteringRepairDeclipResult@analysis.ts
-type _SharedType0505 = Assert<Matches<N.MasteringRepairDeclipResult, W1.MasteringRepairDeclipResult>>;
+type _SharedType0507 = Assert<Matches<N.MasteringRepairDeclipResult, W1.MasteringRepairDeclipResult>>;
 // MasteringRepairDeclipStereoRequest@index.ts
-type _SharedType0506 = Assert<Matches<N.MasteringRepairDeclipStereoRequest, W0.MasteringRepairDeclipStereoRequest>>;
+type _SharedType0508 = Assert<Matches<N.MasteringRepairDeclipStereoRequest, W0.MasteringRepairDeclipStereoRequest>>;
 // MasteringRepairDecrackleRequest@index.ts
-type _SharedType0507 = Assert<Matches<N.MasteringRepairDecrackleRequest, W0.MasteringRepairDecrackleRequest>>;
+type _SharedType0509 = Assert<Matches<N.MasteringRepairDecrackleRequest, W0.MasteringRepairDecrackleRequest>>;
 // MasteringRepairDecrackleResult@index.ts
-type _SharedType0508 = Assert<Matches<N.MasteringRepairDecrackleResult, W0.MasteringRepairDecrackleResult>>;
+type _SharedType0510 = Assert<Matches<N.MasteringRepairDecrackleResult, W0.MasteringRepairDecrackleResult>>;
 // MasteringRepairDecrackleResult@analysis.ts
-type _SharedType0509 = Assert<Matches<N.MasteringRepairDecrackleResult, W1.MasteringRepairDecrackleResult>>;
+type _SharedType0511 = Assert<Matches<N.MasteringRepairDecrackleResult, W1.MasteringRepairDecrackleResult>>;
 // MasteringRepairDecrackleStereoRequest@index.ts
-type _SharedType0510 = Assert<Matches<N.MasteringRepairDecrackleStereoRequest, W0.MasteringRepairDecrackleStereoRequest>>;
+type _SharedType0512 = Assert<Matches<N.MasteringRepairDecrackleStereoRequest, W0.MasteringRepairDecrackleStereoRequest>>;
 // MasteringRepairDehumRequest@index.ts
-type _SharedType0511 = Assert<Matches<N.MasteringRepairDehumRequest, W0.MasteringRepairDehumRequest>>;
+type _SharedType0513 = Assert<Matches<N.MasteringRepairDehumRequest, W0.MasteringRepairDehumRequest>>;
 // MasteringRepairDehumResult@index.ts
-type _SharedType0512 = Assert<Matches<N.MasteringRepairDehumResult, W0.MasteringRepairDehumResult>>;
+type _SharedType0514 = Assert<Matches<N.MasteringRepairDehumResult, W0.MasteringRepairDehumResult>>;
 // MasteringRepairDehumResult@analysis.ts
-type _SharedType0513 = Assert<Matches<N.MasteringRepairDehumResult, W1.MasteringRepairDehumResult>>;
+type _SharedType0515 = Assert<Matches<N.MasteringRepairDehumResult, W1.MasteringRepairDehumResult>>;
 // MasteringRepairDehumStereoRequest@index.ts
-type _SharedType0514 = Assert<Matches<N.MasteringRepairDehumStereoRequest, W0.MasteringRepairDehumStereoRequest>>;
+type _SharedType0516 = Assert<Matches<N.MasteringRepairDehumStereoRequest, W0.MasteringRepairDehumStereoRequest>>;
 // MasteringRepairDenoiseClassicalLinkedRequest@index.ts
-type _SharedType0515 = Assert<Matches<N.MasteringRepairDenoiseClassicalLinkedRequest, W0.MasteringRepairDenoiseClassicalLinkedRequest>>;
+type _SharedType0517 = Assert<Matches<N.MasteringRepairDenoiseClassicalLinkedRequest, W0.MasteringRepairDenoiseClassicalLinkedRequest>>;
 // MasteringRepairDenoiseClassicalRequest@index.ts
-type _SharedType0516 = Assert<Matches<N.MasteringRepairDenoiseClassicalRequest, W0.MasteringRepairDenoiseClassicalRequest>>;
+type _SharedType0518 = Assert<Matches<N.MasteringRepairDenoiseClassicalRequest, W0.MasteringRepairDenoiseClassicalRequest>>;
 // MasteringRepairDenoiseClassicalResult@index.ts
-type _SharedType0517 = Assert<Matches<N.MasteringRepairDenoiseClassicalResult, W0.MasteringRepairDenoiseClassicalResult>>;
+type _SharedType0519 = Assert<Matches<N.MasteringRepairDenoiseClassicalResult, W0.MasteringRepairDenoiseClassicalResult>>;
 // MasteringRepairDenoiseClassicalResult@analysis.ts
-type _SharedType0518 = Assert<Matches<N.MasteringRepairDenoiseClassicalResult, W1.MasteringRepairDenoiseClassicalResult>>;
+type _SharedType0520 = Assert<Matches<N.MasteringRepairDenoiseClassicalResult, W1.MasteringRepairDenoiseClassicalResult>>;
 // MasteringRepairDenoiseClassicalStereoRequest@index.ts
-type _SharedType0519 = Assert<Matches<N.MasteringRepairDenoiseClassicalStereoRequest, W0.MasteringRepairDenoiseClassicalStereoRequest>>;
+type _SharedType0521 = Assert<Matches<N.MasteringRepairDenoiseClassicalStereoRequest, W0.MasteringRepairDenoiseClassicalStereoRequest>>;
 // MasteringRepairDereverbClassicalLinkedRequest@index.ts
-type _SharedType0520 = Assert<Matches<N.MasteringRepairDereverbClassicalLinkedRequest, W0.MasteringRepairDereverbClassicalLinkedRequest>>;
+type _SharedType0522 = Assert<Matches<N.MasteringRepairDereverbClassicalLinkedRequest, W0.MasteringRepairDereverbClassicalLinkedRequest>>;
 // MasteringRepairDereverbClassicalRequest@index.ts
-type _SharedType0521 = Assert<Matches<N.MasteringRepairDereverbClassicalRequest, W0.MasteringRepairDereverbClassicalRequest>>;
+type _SharedType0523 = Assert<Matches<N.MasteringRepairDereverbClassicalRequest, W0.MasteringRepairDereverbClassicalRequest>>;
 // MasteringRepairDereverbClassicalResult@index.ts
-type _SharedType0522 = Assert<Matches<N.MasteringRepairDereverbClassicalResult, W0.MasteringRepairDereverbClassicalResult>>;
+type _SharedType0524 = Assert<Matches<N.MasteringRepairDereverbClassicalResult, W0.MasteringRepairDereverbClassicalResult>>;
 // MasteringRepairDereverbClassicalResult@analysis.ts
-type _SharedType0523 = Assert<Matches<N.MasteringRepairDereverbClassicalResult, W1.MasteringRepairDereverbClassicalResult>>;
+type _SharedType0525 = Assert<Matches<N.MasteringRepairDereverbClassicalResult, W1.MasteringRepairDereverbClassicalResult>>;
 // MasteringRepairDereverbClassicalStereoRequest@index.ts
-type _SharedType0524 = Assert<Matches<N.MasteringRepairDereverbClassicalStereoRequest, W0.MasteringRepairDereverbClassicalStereoRequest>>;
+type _SharedType0526 = Assert<Matches<N.MasteringRepairDereverbClassicalStereoRequest, W0.MasteringRepairDereverbClassicalStereoRequest>>;
 // MasteringRepairDereverbConfigForRoomRequest@index.ts
-type _SharedType0525 = Assert<Matches<N.MasteringRepairDereverbConfigForRoomRequest, W0.MasteringRepairDereverbConfigForRoomRequest>>;
+type _SharedType0527 = Assert<Matches<N.MasteringRepairDereverbConfigForRoomRequest, W0.MasteringRepairDereverbConfigForRoomRequest>>;
 // MasteringRepairDetectClicksRequest@index.ts
-type _SharedType0526 = Assert<Matches<N.MasteringRepairDetectClicksRequest, W0.MasteringRepairDetectClicksRequest>>;
+type _SharedType0528 = Assert<Matches<N.MasteringRepairDetectClicksRequest, W0.MasteringRepairDetectClicksRequest>>;
 // MasteringRepairDetectClippingRequest@index.ts
-type _SharedType0527 = Assert<Matches<N.MasteringRepairDetectClippingRequest, W0.MasteringRepairDetectClippingRequest>>;
+type _SharedType0529 = Assert<Matches<N.MasteringRepairDetectClippingRequest, W0.MasteringRepairDetectClippingRequest>>;
 // MasteringRepairDetectCrackleRequest@index.ts
-type _SharedType0528 = Assert<Matches<N.MasteringRepairDetectCrackleRequest, W0.MasteringRepairDetectCrackleRequest>>;
+type _SharedType0530 = Assert<Matches<N.MasteringRepairDetectCrackleRequest, W0.MasteringRepairDetectCrackleRequest>>;
 // MasteringRepairDetectHumRequest@index.ts
-type _SharedType0529 = Assert<Matches<N.MasteringRepairDetectHumRequest, W0.MasteringRepairDetectHumRequest>>;
+type _SharedType0531 = Assert<Matches<N.MasteringRepairDetectHumRequest, W0.MasteringRepairDetectHumRequest>>;
 // MasteringRepairDetectNoiseFloorRequest@index.ts
-type _SharedType0530 = Assert<Matches<N.MasteringRepairDetectNoiseFloorRequest, W0.MasteringRepairDetectNoiseFloorRequest>>;
+type _SharedType0532 = Assert<Matches<N.MasteringRepairDetectNoiseFloorRequest, W0.MasteringRepairDetectNoiseFloorRequest>>;
 // MasteringRepairDetectReverbRequest@index.ts
-type _SharedType0531 = Assert<Matches<N.MasteringRepairDetectReverbRequest, W0.MasteringRepairDetectReverbRequest>>;
+type _SharedType0533 = Assert<Matches<N.MasteringRepairDetectReverbRequest, W0.MasteringRepairDetectReverbRequest>>;
 // MasteringRepairDetectTrimRangeRequest@index.ts
-type _SharedType0532 = Assert<Matches<N.MasteringRepairDetectTrimRangeRequest, W0.MasteringRepairDetectTrimRangeRequest>>;
+type _SharedType0534 = Assert<Matches<N.MasteringRepairDetectTrimRangeRequest, W0.MasteringRepairDetectTrimRangeRequest>>;
 // MasteringRepairDetectTrimRangeStereoRequest@index.ts
-type _SharedType0533 = Assert<Matches<N.MasteringRepairDetectTrimRangeStereoRequest, W0.MasteringRepairDetectTrimRangeStereoRequest>>;
+type _SharedType0535 = Assert<Matches<N.MasteringRepairDetectTrimRangeStereoRequest, W0.MasteringRepairDetectTrimRangeStereoRequest>>;
 // MasteringRepairNoiseBandBinsRequest@index.ts
-type _SharedType0534 = Assert<Matches<N.MasteringRepairNoiseBandBinsRequest, W0.MasteringRepairNoiseBandBinsRequest>>;
+type _SharedType0536 = Assert<Matches<N.MasteringRepairNoiseBandBinsRequest, W0.MasteringRepairNoiseBandBinsRequest>>;
 // MasteringRepairStage@index.ts
-type _SharedType0535 = Assert<Matches<N.MasteringRepairStage, W0.MasteringRepairStage>>;
+type _SharedType0537 = Assert<Matches<N.MasteringRepairStage, W0.MasteringRepairStage>>;
 // MasteringRepairStageName@index.ts
-type _SharedType0536 = Assert<Matches<N.MasteringRepairStageName, W0.MasteringRepairStageName>>;
+type _SharedType0538 = Assert<Matches<N.MasteringRepairStageName, W0.MasteringRepairStageName>>;
 // MasteringRepairStageReports@index.ts
-type _SharedType0537 = Assert<Matches<N.MasteringRepairStageReports, W0.MasteringRepairStageReports>>;
+type _SharedType0539 = Assert<Matches<N.MasteringRepairStageReports, W0.MasteringRepairStageReports>>;
 // MasteringRepairTrimSilenceRequest@index.ts
-type _SharedType0538 = Assert<Matches<N.MasteringRepairTrimSilenceRequest, W0.MasteringRepairTrimSilenceRequest>>;
+type _SharedType0540 = Assert<Matches<N.MasteringRepairTrimSilenceRequest, W0.MasteringRepairTrimSilenceRequest>>;
 // MasteringRepairTrimSilenceResult@index.ts
-type _SharedType0539 = Assert<Matches<N.MasteringRepairTrimSilenceResult, W0.MasteringRepairTrimSilenceResult>>;
+type _SharedType0541 = Assert<Matches<N.MasteringRepairTrimSilenceResult, W0.MasteringRepairTrimSilenceResult>>;
 // MasteringRepairTrimSilenceResult@analysis.ts
-type _SharedType0540 = Assert<Matches<N.MasteringRepairTrimSilenceResult, W1.MasteringRepairTrimSilenceResult>>;
+type _SharedType0542 = Assert<Matches<N.MasteringRepairTrimSilenceResult, W1.MasteringRepairTrimSilenceResult>>;
 // MasteringRepairTrimSilenceStereoRequest@index.ts
-type _SharedType0541 = Assert<Matches<N.MasteringRepairTrimSilenceStereoRequest, W0.MasteringRepairTrimSilenceStereoRequest>>;
+type _SharedType0543 = Assert<Matches<N.MasteringRepairTrimSilenceStereoRequest, W0.MasteringRepairTrimSilenceStereoRequest>>;
 // MasteringReport@index.ts
-type _SharedType0542 = Assert<Matches<N.MasteringReport, W0.MasteringReport>>;
+type _SharedType0544 = Assert<Matches<N.MasteringReport, W0.MasteringReport>>;
 // MasteringReport@analysis.ts
-type _SharedType0543 = Assert<Matches<N.MasteringReport, W1.MasteringReport>>;
+type _SharedType0545 = Assert<Matches<N.MasteringReport, W1.MasteringReport>>;
 // MasteringResult@index.ts
-type _SharedType0544 = Assert<Matches<N.MasteringResult, W0.MasteringResult>>;
+type _SharedType0546 = Assert<Matches<N.MasteringResult, W0.MasteringResult>>;
 // MasteringResult@analysis.ts
-type _SharedType0545 = Assert<Matches<N.MasteringResult, W1.MasteringResult>>;
+type _SharedType0547 = Assert<Matches<N.MasteringResult, W1.MasteringResult>>;
 // MasteringStereoResult@index.ts
-type _SharedType0546 = Assert<Matches<N.MasteringStereoResult, W0.MasteringStereoResult>>;
+type _SharedType0548 = Assert<Matches<N.MasteringStereoResult, W0.MasteringStereoResult>>;
 // MasteringStereoResult@analysis.ts
-type _SharedType0547 = Assert<Matches<N.MasteringStereoResult, W1.MasteringStereoResult>>;
+type _SharedType0549 = Assert<Matches<N.MasteringStereoResult, W1.MasteringStereoResult>>;
 // MasteringStreamingPreviewPlatform@index.ts
-type _SharedType0548 = Assert<Matches<N.MasteringStreamingPreviewPlatform, W0.MasteringStreamingPreviewPlatform>>;
+type _SharedType0550 = Assert<Matches<N.MasteringStreamingPreviewPlatform, W0.MasteringStreamingPreviewPlatform>>;
 // MasteringStreamingPreviewPlatform@analysis.ts
-type _SharedType0549 = Assert<Matches<N.MasteringStreamingPreviewPlatform, W1.MasteringStreamingPreviewPlatform>>;
+type _SharedType0551 = Assert<Matches<N.MasteringStreamingPreviewPlatform, W1.MasteringStreamingPreviewPlatform>>;
 // MasteringStreamingPreviewRequest@index.ts
-type _SharedType0550 = Assert<Matches<N.MasteringStreamingPreviewRequest, W0.MasteringStreamingPreviewRequest>>;
+type _SharedType0552 = Assert<Matches<N.MasteringStreamingPreviewRequest, W0.MasteringStreamingPreviewRequest>>;
 // MasteringStreamingPreviewResult@index.ts
-type _SharedType0551 = Assert<Matches<N.MasteringStreamingPreviewResult, W0.MasteringStreamingPreviewResult>>;
+type _SharedType0553 = Assert<Matches<N.MasteringStreamingPreviewResult, W0.MasteringStreamingPreviewResult>>;
 // MasteringStreamingPreviewResult@analysis.ts
-type _SharedType0552 = Assert<Matches<N.MasteringStreamingPreviewResult, W1.MasteringStreamingPreviewResult>>;
+type _SharedType0554 = Assert<Matches<N.MasteringStreamingPreviewResult, W1.MasteringStreamingPreviewResult>>;
 // MasteringStreamingPreviewStereoRequest@index.ts
-type _SharedType0553 = Assert<Matches<N.MasteringStreamingPreviewStereoRequest, W0.MasteringStreamingPreviewStereoRequest>>;
+type _SharedType0555 = Assert<Matches<N.MasteringStreamingPreviewStereoRequest, W0.MasteringStreamingPreviewStereoRequest>>;
 // MatchEqCurveResult@index.ts
-type _SharedType0554 = Assert<Matches<N.MatchEqCurveResult, W0.MatchEqCurveResult>>;
+type _SharedType0556 = Assert<Matches<N.MatchEqCurveResult, W0.MatchEqCurveResult>>;
 // MatchEqCurveResult@analysis.ts
-type _SharedType0555 = Assert<Matches<N.MatchEqCurveResult, W1.MatchEqCurveResult>>;
+type _SharedType0557 = Assert<Matches<N.MatchEqCurveResult, W1.MatchEqCurveResult>>;
 // MatchEstimateReferenceDelaySamplesResult@index.ts
-type _SharedType0556 = Assert<Matches<N.MatchEstimateReferenceDelaySamplesResult, W0.MatchEstimateReferenceDelaySamplesResult>>;
+type _SharedType0558 = Assert<Matches<N.MatchEstimateReferenceDelaySamplesResult, W0.MatchEstimateReferenceDelaySamplesResult>>;
 // MatchEstimateReferenceDelaySamplesResult@analysis.ts
-type _SharedType0557 = Assert<Matches<N.MatchEstimateReferenceDelaySamplesResult, W1.MatchEstimateReferenceDelaySamplesResult>>;
+type _SharedType0559 = Assert<Matches<N.MatchEstimateReferenceDelaySamplesResult, W1.MatchEstimateReferenceDelaySamplesResult>>;
 // MatchReferenceLoudnessResult@index.ts
-type _SharedType0558 = Assert<Matches<N.MatchReferenceLoudnessResult, W0.MatchReferenceLoudnessResult>>;
+type _SharedType0560 = Assert<Matches<N.MatchReferenceLoudnessResult, W0.MatchReferenceLoudnessResult>>;
 // MatchReferenceLoudnessResult@analysis.ts
-type _SharedType0559 = Assert<Matches<N.MatchReferenceLoudnessResult, W1.MatchReferenceLoudnessResult>>;
+type _SharedType0561 = Assert<Matches<N.MatchReferenceLoudnessResult, W1.MatchReferenceLoudnessResult>>;
 // MatchTonalBalanceBand@index.ts
-type _SharedType0560 = Assert<Matches<N.MatchTonalBalanceBand, W0.MatchTonalBalanceBand>>;
+type _SharedType0562 = Assert<Matches<N.MatchTonalBalanceBand, W0.MatchTonalBalanceBand>>;
 // MatchTonalBalanceBand@analysis.ts
-type _SharedType0561 = Assert<Matches<N.MatchTonalBalanceBand, W1.MatchTonalBalanceBand>>;
+type _SharedType0563 = Assert<Matches<N.MatchTonalBalanceBand, W1.MatchTonalBalanceBand>>;
 // MatchTonalBalanceResult@index.ts
-type _SharedType0562 = Assert<Matches<N.MatchTonalBalanceResult, W0.MatchTonalBalanceResult>>;
+type _SharedType0564 = Assert<Matches<N.MatchTonalBalanceResult, W0.MatchTonalBalanceResult>>;
 // MatchTonalBalanceResult@analysis.ts
-type _SharedType0563 = Assert<Matches<N.MatchTonalBalanceResult, W1.MatchTonalBalanceResult>>;
+type _SharedType0565 = Assert<Matches<N.MatchTonalBalanceResult, W1.MatchTonalBalanceResult>>;
 // MaterialPresetName@index.ts
-type _SharedType0564 = Assert<Matches<N.MaterialPresetName, W0.MaterialPresetName>>;
+type _SharedType0566 = Assert<Matches<N.MaterialPresetName, W0.MaterialPresetName>>;
 // MaterialPresetName@analysis.ts
-type _SharedType0565 = Assert<Matches<N.MaterialPresetName, W1.MaterialPresetName>>;
+type _SharedType0567 = Assert<Matches<N.MaterialPresetName, W1.MaterialPresetName>>;
 // Matrix2D@index.ts
-type _SharedType0566 = Assert<Matches<N.Matrix2D, W0.Matrix2D>>;
+type _SharedType0568 = Assert<Matches<N.Matrix2D, W0.Matrix2D>>;
 // Matrix2D@analysis.ts
-type _SharedType0567 = Assert<Matches<N.Matrix2D, W1.Matrix2D>>;
+type _SharedType0569 = Assert<Matches<N.Matrix2D, W1.Matrix2D>>;
 // MelDeltaRequest@index.ts
-type _SharedType0568 = Assert<Matches<N.MelDeltaRequest, W0.MelDeltaRequest>>;
+type _SharedType0570 = Assert<Matches<N.MelDeltaRequest, W0.MelDeltaRequest>>;
 // MelDeltaRequest@analysis.ts
-type _SharedType0569 = Assert<Matches<N.MelDeltaRequest, W1.MelDeltaRequest>>;
+type _SharedType0571 = Assert<Matches<N.MelDeltaRequest, W1.MelDeltaRequest>>;
 // MelFilterbankRequest@index.ts
-type _SharedType0570 = Assert<Matches<N.MelFilterbankRequest, W0.MelFilterbankRequest>>;
+type _SharedType0572 = Assert<Matches<N.MelFilterbankRequest, W0.MelFilterbankRequest>>;
 // MelFilterbankRequest@analysis.ts
-type _SharedType0571 = Assert<Matches<N.MelFilterbankRequest, W1.MelFilterbankRequest>>;
+type _SharedType0573 = Assert<Matches<N.MelFilterbankRequest, W1.MelFilterbankRequest>>;
 // MelFrequenciesRequest@index.ts
-type _SharedType0572 = Assert<Matches<N.MelFrequenciesRequest, W0.MelFrequenciesRequest>>;
+type _SharedType0574 = Assert<Matches<N.MelFrequenciesRequest, W0.MelFrequenciesRequest>>;
 // MelFrequenciesRequest@analysis.ts
-type _SharedType0573 = Assert<Matches<N.MelFrequenciesRequest, W1.MelFrequenciesRequest>>;
+type _SharedType0575 = Assert<Matches<N.MelFrequenciesRequest, W1.MelFrequenciesRequest>>;
 // MelNorm@index.ts
-type _SharedType0574 = Assert<Matches<N.MelNorm, W0.MelNorm>>;
+type _SharedType0576 = Assert<Matches<N.MelNorm, W0.MelNorm>>;
 // MelNorm@analysis.ts
-type _SharedType0575 = Assert<Matches<N.MelNorm, W1.MelNorm>>;
+type _SharedType0577 = Assert<Matches<N.MelNorm, W1.MelNorm>>;
 // MelodyOptions@index.ts
-type _SharedType0576 = Assert<Matches<N.MelodyOptions, W0.MelodyOptions>>;
+type _SharedType0578 = Assert<Matches<N.MelodyOptions, W0.MelodyOptions>>;
 // MelodyOptions@analysis.ts
-type _SharedType0577 = Assert<Matches<N.MelodyOptions, W1.MelodyOptions>>;
+type _SharedType0579 = Assert<Matches<N.MelodyOptions, W1.MelodyOptions>>;
 // MelodyPoint@index.ts
-type _SharedType0578 = Assert<Matches<N.MelodyPoint, W0.MelodyPoint>>;
+type _SharedType0580 = Assert<Matches<N.MelodyPoint, W0.MelodyPoint>>;
 // MelodyPoint@analysis.ts
-type _SharedType0579 = Assert<Matches<N.MelodyPoint, W1.MelodyPoint>>;
+type _SharedType0581 = Assert<Matches<N.MelodyPoint, W1.MelodyPoint>>;
 // MelodyResult@index.ts
-type _SharedType0580 = Assert<Matches<N.MelodyResult, W0.MelodyResult>>;
+type _SharedType0582 = Assert<Matches<N.MelodyResult, W0.MelodyResult>>;
 // MelodyResult@analysis.ts
-type _SharedType0581 = Assert<Matches<N.MelodyResult, W1.MelodyResult>>;
+type _SharedType0583 = Assert<Matches<N.MelodyResult, W1.MelodyResult>>;
 // MelSpectrogramRequest@index.ts
-type _SharedType0582 = Assert<Matches<N.MelSpectrogramRequest, W0.MelSpectrogramRequest>>;
+type _SharedType0584 = Assert<Matches<N.MelSpectrogramRequest, W0.MelSpectrogramRequest>>;
 // MelSpectrogramRequest@analysis.ts
-type _SharedType0583 = Assert<Matches<N.MelSpectrogramRequest, W1.MelSpectrogramRequest>>;
+type _SharedType0585 = Assert<Matches<N.MelSpectrogramRequest, W1.MelSpectrogramRequest>>;
 // MelSpectrogramResult@index.ts
-type _SharedType0584 = Assert<Matches<N.MelSpectrogramResult, W0.MelSpectrogramResult>>;
+type _SharedType0586 = Assert<Matches<N.MelSpectrogramResult, W0.MelSpectrogramResult>>;
 // MelSpectrogramResult@analysis.ts
-type _SharedType0585 = Assert<Matches<N.MelSpectrogramResult, W1.MelSpectrogramResult>>;
+type _SharedType0587 = Assert<Matches<N.MelSpectrogramResult, W1.MelSpectrogramResult>>;
 // MelToAudioRequest@index.ts
-type _SharedType0586 = Assert<Matches<N.MelToAudioRequest, W0.MelToAudioRequest>>;
+type _SharedType0588 = Assert<Matches<N.MelToAudioRequest, W0.MelToAudioRequest>>;
 // MelToAudioRequest@analysis.ts
-type _SharedType0587 = Assert<Matches<N.MelToAudioRequest, W1.MelToAudioRequest>>;
+type _SharedType0589 = Assert<Matches<N.MelToAudioRequest, W1.MelToAudioRequest>>;
 // MelToStftRequest@index.ts
-type _SharedType0588 = Assert<Matches<N.MelToStftRequest, W0.MelToStftRequest>>;
+type _SharedType0590 = Assert<Matches<N.MelToStftRequest, W0.MelToStftRequest>>;
 // MelToStftRequest@analysis.ts
-type _SharedType0589 = Assert<Matches<N.MelToStftRequest, W1.MelToStftRequest>>;
+type _SharedType0591 = Assert<Matches<N.MelToStftRequest, W1.MelToStftRequest>>;
 // MergeNotesRequest@index.ts
-type _SharedType0590 = Assert<Matches<N.MergeNotesRequest, W0.MergeNotesRequest>>;
+type _SharedType0592 = Assert<Matches<N.MergeNotesRequest, W0.MergeNotesRequest>>;
 // MeterEstimate@index.ts
-type _SharedType0591 = Assert<Matches<N.MeterEstimate, W0.MeterEstimate>>;
+type _SharedType0593 = Assert<Matches<N.MeterEstimate, W0.MeterEstimate>>;
 // MeterEstimate@analysis.ts
-type _SharedType0592 = Assert<Matches<N.MeterEstimate, W1.MeterEstimate>>;
+type _SharedType0594 = Assert<Matches<N.MeterEstimate, W1.MeterEstimate>>;
 // MeteringCrestFactorDbRequest@index.ts
-type _SharedType0593 = Assert<Matches<N.MeteringCrestFactorDbRequest, W0.MeteringCrestFactorDbRequest>>;
+type _SharedType0595 = Assert<Matches<N.MeteringCrestFactorDbRequest, W0.MeteringCrestFactorDbRequest>>;
 // MeteringCrestFactorDbRequest@analysis.ts
-type _SharedType0594 = Assert<Matches<N.MeteringCrestFactorDbRequest, W1.MeteringCrestFactorDbRequest>>;
+type _SharedType0596 = Assert<Matches<N.MeteringCrestFactorDbRequest, W1.MeteringCrestFactorDbRequest>>;
 // MeteringCrestFactorDbStereoRequest@index.ts
-type _SharedType0595 = Assert<Matches<N.MeteringCrestFactorDbStereoRequest, W0.MeteringCrestFactorDbStereoRequest>>;
+type _SharedType0597 = Assert<Matches<N.MeteringCrestFactorDbStereoRequest, W0.MeteringCrestFactorDbStereoRequest>>;
 // MeteringCrestFactorDbStereoRequest@analysis.ts
-type _SharedType0596 = Assert<Matches<N.MeteringCrestFactorDbStereoRequest, W1.MeteringCrestFactorDbStereoRequest>>;
+type _SharedType0598 = Assert<Matches<N.MeteringCrestFactorDbStereoRequest, W1.MeteringCrestFactorDbStereoRequest>>;
 // MeteringDcOffsetRequest@index.ts
-type _SharedType0597 = Assert<Matches<N.MeteringDcOffsetRequest, W0.MeteringDcOffsetRequest>>;
+type _SharedType0599 = Assert<Matches<N.MeteringDcOffsetRequest, W0.MeteringDcOffsetRequest>>;
 // MeteringDcOffsetRequest@analysis.ts
-type _SharedType0598 = Assert<Matches<N.MeteringDcOffsetRequest, W1.MeteringDcOffsetRequest>>;
+type _SharedType0600 = Assert<Matches<N.MeteringDcOffsetRequest, W1.MeteringDcOffsetRequest>>;
 // MeteringDetectClippingOptions@index.ts
-type _SharedType0599 = Assert<Matches<N.MeteringDetectClippingOptions, W0.MeteringDetectClippingOptions>>;
+type _SharedType0601 = Assert<Matches<N.MeteringDetectClippingOptions, W0.MeteringDetectClippingOptions>>;
 // MeteringDetectClippingOptions@analysis.ts
-type _SharedType0600 = Assert<Matches<N.MeteringDetectClippingOptions, W1.MeteringDetectClippingOptions>>;
+type _SharedType0602 = Assert<Matches<N.MeteringDetectClippingOptions, W1.MeteringDetectClippingOptions>>;
 // MeteringDetectClippingRequest@index.ts
-type _SharedType0601 = Assert<Matches<N.MeteringDetectClippingRequest, W0.MeteringDetectClippingRequest>>;
+type _SharedType0603 = Assert<Matches<N.MeteringDetectClippingRequest, W0.MeteringDetectClippingRequest>>;
 // MeteringDetectClippingRequest@analysis.ts
-type _SharedType0602 = Assert<Matches<N.MeteringDetectClippingRequest, W1.MeteringDetectClippingRequest>>;
+type _SharedType0604 = Assert<Matches<N.MeteringDetectClippingRequest, W1.MeteringDetectClippingRequest>>;
 // MeteringDynamicRangeOptions@index.ts
-type _SharedType0603 = Assert<Matches<N.MeteringDynamicRangeOptions, W0.MeteringDynamicRangeOptions>>;
+type _SharedType0605 = Assert<Matches<N.MeteringDynamicRangeOptions, W0.MeteringDynamicRangeOptions>>;
 // MeteringDynamicRangeOptions@analysis.ts
-type _SharedType0604 = Assert<Matches<N.MeteringDynamicRangeOptions, W1.MeteringDynamicRangeOptions>>;
+type _SharedType0606 = Assert<Matches<N.MeteringDynamicRangeOptions, W1.MeteringDynamicRangeOptions>>;
 // MeteringDynamicRangeRequest@index.ts
-type _SharedType0605 = Assert<Matches<N.MeteringDynamicRangeRequest, W0.MeteringDynamicRangeRequest>>;
+type _SharedType0607 = Assert<Matches<N.MeteringDynamicRangeRequest, W0.MeteringDynamicRangeRequest>>;
 // MeteringDynamicRangeRequest@analysis.ts
-type _SharedType0606 = Assert<Matches<N.MeteringDynamicRangeRequest, W1.MeteringDynamicRangeRequest>>;
+type _SharedType0608 = Assert<Matches<N.MeteringDynamicRangeRequest, W1.MeteringDynamicRangeRequest>>;
 // MeteringPeakDbRequest@index.ts
-type _SharedType0607 = Assert<Matches<N.MeteringPeakDbRequest, W0.MeteringPeakDbRequest>>;
+type _SharedType0609 = Assert<Matches<N.MeteringPeakDbRequest, W0.MeteringPeakDbRequest>>;
 // MeteringPeakDbRequest@analysis.ts
-type _SharedType0608 = Assert<Matches<N.MeteringPeakDbRequest, W1.MeteringPeakDbRequest>>;
+type _SharedType0610 = Assert<Matches<N.MeteringPeakDbRequest, W1.MeteringPeakDbRequest>>;
 // MeteringPhaseScopeRequest@index.ts
-type _SharedType0609 = Assert<Matches<N.MeteringPhaseScopeRequest, W0.MeteringPhaseScopeRequest>>;
+type _SharedType0611 = Assert<Matches<N.MeteringPhaseScopeRequest, W0.MeteringPhaseScopeRequest>>;
 // MeteringPhaseScopeRequest@analysis.ts
-type _SharedType0610 = Assert<Matches<N.MeteringPhaseScopeRequest, W1.MeteringPhaseScopeRequest>>;
+type _SharedType0612 = Assert<Matches<N.MeteringPhaseScopeRequest, W1.MeteringPhaseScopeRequest>>;
 // MeteringRmsDbRequest@index.ts
-type _SharedType0611 = Assert<Matches<N.MeteringRmsDbRequest, W0.MeteringRmsDbRequest>>;
+type _SharedType0613 = Assert<Matches<N.MeteringRmsDbRequest, W0.MeteringRmsDbRequest>>;
 // MeteringRmsDbRequest@analysis.ts
-type _SharedType0612 = Assert<Matches<N.MeteringRmsDbRequest, W1.MeteringRmsDbRequest>>;
+type _SharedType0614 = Assert<Matches<N.MeteringRmsDbRequest, W1.MeteringRmsDbRequest>>;
 // MeteringSilenceRatioRequest@index.ts
-type _SharedType0613 = Assert<Matches<N.MeteringSilenceRatioRequest, W0.MeteringSilenceRatioRequest>>;
+type _SharedType0615 = Assert<Matches<N.MeteringSilenceRatioRequest, W0.MeteringSilenceRatioRequest>>;
 // MeteringSilenceRatioRequest@analysis.ts
-type _SharedType0614 = Assert<Matches<N.MeteringSilenceRatioRequest, W1.MeteringSilenceRatioRequest>>;
+type _SharedType0616 = Assert<Matches<N.MeteringSilenceRatioRequest, W1.MeteringSilenceRatioRequest>>;
 // MeteringSpectrumFrameRequest@index.ts
-type _SharedType0615 = Assert<Matches<N.MeteringSpectrumFrameRequest, W0.MeteringSpectrumFrameRequest>>;
+type _SharedType0617 = Assert<Matches<N.MeteringSpectrumFrameRequest, W0.MeteringSpectrumFrameRequest>>;
 // MeteringSpectrumFrameRequest@analysis.ts
-type _SharedType0616 = Assert<Matches<N.MeteringSpectrumFrameRequest, W1.MeteringSpectrumFrameRequest>>;
+type _SharedType0618 = Assert<Matches<N.MeteringSpectrumFrameRequest, W1.MeteringSpectrumFrameRequest>>;
 // MeteringSpectrumRequest@index.ts
-type _SharedType0617 = Assert<Matches<N.MeteringSpectrumRequest, W0.MeteringSpectrumRequest>>;
+type _SharedType0619 = Assert<Matches<N.MeteringSpectrumRequest, W0.MeteringSpectrumRequest>>;
 // MeteringSpectrumRequest@analysis.ts
-type _SharedType0618 = Assert<Matches<N.MeteringSpectrumRequest, W1.MeteringSpectrumRequest>>;
+type _SharedType0620 = Assert<Matches<N.MeteringSpectrumRequest, W1.MeteringSpectrumRequest>>;
 // MeteringStereoCorrelationRequest@index.ts
-type _SharedType0619 = Assert<Matches<N.MeteringStereoCorrelationRequest, W0.MeteringStereoCorrelationRequest>>;
+type _SharedType0621 = Assert<Matches<N.MeteringStereoCorrelationRequest, W0.MeteringStereoCorrelationRequest>>;
 // MeteringStereoCorrelationRequest@analysis.ts
-type _SharedType0620 = Assert<Matches<N.MeteringStereoCorrelationRequest, W1.MeteringStereoCorrelationRequest>>;
+type _SharedType0622 = Assert<Matches<N.MeteringStereoCorrelationRequest, W1.MeteringStereoCorrelationRequest>>;
 // MeteringStereoWidthRequest@index.ts
-type _SharedType0621 = Assert<Matches<N.MeteringStereoWidthRequest, W0.MeteringStereoWidthRequest>>;
+type _SharedType0623 = Assert<Matches<N.MeteringStereoWidthRequest, W0.MeteringStereoWidthRequest>>;
 // MeteringStereoWidthRequest@analysis.ts
-type _SharedType0622 = Assert<Matches<N.MeteringStereoWidthRequest, W1.MeteringStereoWidthRequest>>;
+type _SharedType0624 = Assert<Matches<N.MeteringStereoWidthRequest, W1.MeteringStereoWidthRequest>>;
 // MeteringTruePeakDbtpRequest@index.ts
-type _SharedType0623 = Assert<Matches<N.MeteringTruePeakDbtpRequest, W0.MeteringTruePeakDbtpRequest>>;
+type _SharedType0625 = Assert<Matches<N.MeteringTruePeakDbtpRequest, W0.MeteringTruePeakDbtpRequest>>;
 // MeteringTruePeakDbtpRequest@analysis.ts
-type _SharedType0624 = Assert<Matches<N.MeteringTruePeakDbtpRequest, W1.MeteringTruePeakDbtpRequest>>;
+type _SharedType0626 = Assert<Matches<N.MeteringTruePeakDbtpRequest, W1.MeteringTruePeakDbtpRequest>>;
 // MeteringVectorscopeRequest@index.ts
-type _SharedType0625 = Assert<Matches<N.MeteringVectorscopeRequest, W0.MeteringVectorscopeRequest>>;
+type _SharedType0627 = Assert<Matches<N.MeteringVectorscopeRequest, W0.MeteringVectorscopeRequest>>;
 // MeteringVectorscopeRequest@analysis.ts
-type _SharedType0626 = Assert<Matches<N.MeteringVectorscopeRequest, W1.MeteringVectorscopeRequest>>;
+type _SharedType0628 = Assert<Matches<N.MeteringVectorscopeRequest, W1.MeteringVectorscopeRequest>>;
 // MeterTap@index.ts
-type _SharedType0627 = Assert<Matches<N.MeterTap, W0.MeterTap>>;
+type _SharedType0629 = Assert<Matches<N.MeterTap, W0.MeterTap>>;
 // MeterTap@analysis.ts
-type _SharedType0628 = Assert<Matches<N.MeterTap, W1.MeterTap>>;
+type _SharedType0630 = Assert<Matches<N.MeterTap, W1.MeterTap>>;
 // MfccRequest@index.ts
-type _SharedType0629 = Assert<Matches<N.MfccRequest, W0.MfccRequest>>;
+type _SharedType0631 = Assert<Matches<N.MfccRequest, W0.MfccRequest>>;
 // MfccRequest@analysis.ts
-type _SharedType0630 = Assert<Matches<N.MfccRequest, W1.MfccRequest>>;
+type _SharedType0632 = Assert<Matches<N.MfccRequest, W1.MfccRequest>>;
 // MfccResult@index.ts
-type _SharedType0631 = Assert<Matches<N.MfccResult, W0.MfccResult>>;
+type _SharedType0633 = Assert<Matches<N.MfccResult, W0.MfccResult>>;
 // MfccResult@analysis.ts
-type _SharedType0632 = Assert<Matches<N.MfccResult, W1.MfccResult>>;
+type _SharedType0634 = Assert<Matches<N.MfccResult, W1.MfccResult>>;
 // MfccToAudioRequest@index.ts
-type _SharedType0633 = Assert<Matches<N.MfccToAudioRequest, W0.MfccToAudioRequest>>;
+type _SharedType0635 = Assert<Matches<N.MfccToAudioRequest, W0.MfccToAudioRequest>>;
 // MfccToAudioRequest@analysis.ts
-type _SharedType0634 = Assert<Matches<N.MfccToAudioRequest, W1.MfccToAudioRequest>>;
+type _SharedType0636 = Assert<Matches<N.MfccToAudioRequest, W1.MfccToAudioRequest>>;
 // MfccToMelRequest@index.ts
-type _SharedType0635 = Assert<Matches<N.MfccToMelRequest, W0.MfccToMelRequest>>;
+type _SharedType0637 = Assert<Matches<N.MfccToMelRequest, W0.MfccToMelRequest>>;
 // MfccToMelRequest@analysis.ts
-type _SharedType0636 = Assert<Matches<N.MfccToMelRequest, W1.MfccToMelRequest>>;
+type _SharedType0638 = Assert<Matches<N.MfccToMelRequest, W1.MfccToMelRequest>>;
 // Midi2AssignableControllerRequest@index.ts
-type _SharedType0637 = Assert<Matches<N.Midi2AssignableControllerRequest, W0.Midi2AssignableControllerRequest>>;
+type _SharedType0639 = Assert<Matches<N.Midi2AssignableControllerRequest, W0.Midi2AssignableControllerRequest>>;
 // Midi2AssignablePerNoteControllerRequest@index.ts
-type _SharedType0638 = Assert<Matches<N.Midi2AssignablePerNoteControllerRequest, W0.Midi2AssignablePerNoteControllerRequest>>;
+type _SharedType0640 = Assert<Matches<N.Midi2AssignablePerNoteControllerRequest, W0.Midi2AssignablePerNoteControllerRequest>>;
 // Midi2CcRequest@index.ts
-type _SharedType0639 = Assert<Matches<N.Midi2CcRequest, W0.Midi2CcRequest>>;
+type _SharedType0641 = Assert<Matches<N.Midi2CcRequest, W0.Midi2CcRequest>>;
 // Midi2ChannelPressureRequest@index.ts
-type _SharedType0640 = Assert<Matches<N.Midi2ChannelPressureRequest, W0.Midi2ChannelPressureRequest>>;
+type _SharedType0642 = Assert<Matches<N.Midi2ChannelPressureRequest, W0.Midi2ChannelPressureRequest>>;
 // Midi2NoteOffRequest@index.ts
-type _SharedType0641 = Assert<Matches<N.Midi2NoteOffRequest, W0.Midi2NoteOffRequest>>;
+type _SharedType0643 = Assert<Matches<N.Midi2NoteOffRequest, W0.Midi2NoteOffRequest>>;
 // Midi2NoteOnRequest@index.ts
-type _SharedType0642 = Assert<Matches<N.Midi2NoteOnRequest, W0.Midi2NoteOnRequest>>;
+type _SharedType0644 = Assert<Matches<N.Midi2NoteOnRequest, W0.Midi2NoteOnRequest>>;
 // Midi2PerNoteManagementRequest@index.ts
-type _SharedType0643 = Assert<Matches<N.Midi2PerNoteManagementRequest, W0.Midi2PerNoteManagementRequest>>;
+type _SharedType0645 = Assert<Matches<N.Midi2PerNoteManagementRequest, W0.Midi2PerNoteManagementRequest>>;
 // Midi2PerNotePitchBendRequest@index.ts
-type _SharedType0644 = Assert<Matches<N.Midi2PerNotePitchBendRequest, W0.Midi2PerNotePitchBendRequest>>;
+type _SharedType0646 = Assert<Matches<N.Midi2PerNotePitchBendRequest, W0.Midi2PerNotePitchBendRequest>>;
 // Midi2PitchBendRequest@index.ts
-type _SharedType0645 = Assert<Matches<N.Midi2PitchBendRequest, W0.Midi2PitchBendRequest>>;
+type _SharedType0647 = Assert<Matches<N.Midi2PitchBendRequest, W0.Midi2PitchBendRequest>>;
 // Midi2PolyPressureRequest@index.ts
-type _SharedType0646 = Assert<Matches<N.Midi2PolyPressureRequest, W0.Midi2PolyPressureRequest>>;
+type _SharedType0648 = Assert<Matches<N.Midi2PolyPressureRequest, W0.Midi2PolyPressureRequest>>;
 // Midi2ProgramRequest@index.ts
-type _SharedType0647 = Assert<Matches<N.Midi2ProgramRequest, W0.Midi2ProgramRequest>>;
+type _SharedType0649 = Assert<Matches<N.Midi2ProgramRequest, W0.Midi2ProgramRequest>>;
 // Midi2RegisteredControllerRequest@index.ts
-type _SharedType0648 = Assert<Matches<N.Midi2RegisteredControllerRequest, W0.Midi2RegisteredControllerRequest>>;
+type _SharedType0650 = Assert<Matches<N.Midi2RegisteredControllerRequest, W0.Midi2RegisteredControllerRequest>>;
 // Midi2RegisteredPerNoteControllerRequest@index.ts
-type _SharedType0649 = Assert<Matches<N.Midi2RegisteredPerNoteControllerRequest, W0.Midi2RegisteredPerNoteControllerRequest>>;
+type _SharedType0651 = Assert<Matches<N.Midi2RegisteredPerNoteControllerRequest, W0.Midi2RegisteredPerNoteControllerRequest>>;
 // Midi2RelativeAssignableControllerRequest@index.ts
-type _SharedType0650 = Assert<Matches<N.Midi2RelativeAssignableControllerRequest, W0.Midi2RelativeAssignableControllerRequest>>;
+type _SharedType0652 = Assert<Matches<N.Midi2RelativeAssignableControllerRequest, W0.Midi2RelativeAssignableControllerRequest>>;
 // Midi2RelativeRegisteredControllerRequest@index.ts
-type _SharedType0651 = Assert<Matches<N.Midi2RelativeRegisteredControllerRequest, W0.Midi2RelativeRegisteredControllerRequest>>;
+type _SharedType0653 = Assert<Matches<N.Midi2RelativeRegisteredControllerRequest, W0.Midi2RelativeRegisteredControllerRequest>>;
 // MidiBank@index.ts
-type _SharedType0652 = Assert<Matches<N.MidiBank, W0.MidiBank>>;
+type _SharedType0654 = Assert<Matches<N.MidiBank, W0.MidiBank>>;
 // MidiBankProgramRequest@index.ts
-type _SharedType0653 = Assert<Matches<N.MidiBankProgramRequest, W0.MidiBankProgramRequest>>;
+type _SharedType0655 = Assert<Matches<N.MidiBankProgramRequest, W0.MidiBankProgramRequest>>;
 // MidiCcLearnRequest@index.ts
-type _SharedType0654 = Assert<Matches<N.MidiCcLearnRequest, W0.MidiCcLearnRequest>>;
+type _SharedType0656 = Assert<Matches<N.MidiCcLearnRequest, W0.MidiCcLearnRequest>>;
 // MidiCcRequest@index.ts
-type _SharedType0655 = Assert<Matches<N.MidiCcRequest, W0.MidiCcRequest>>;
+type _SharedType0657 = Assert<Matches<N.MidiCcRequest, W0.MidiCcRequest>>;
 // MidiCcToBreakpointRequest@index.ts
-type _SharedType0656 = Assert<Matches<N.MidiCcToBreakpointRequest, W0.MidiCcToBreakpointRequest>>;
+type _SharedType0658 = Assert<Matches<N.MidiCcToBreakpointRequest, W0.MidiCcToBreakpointRequest>>;
 // MidiChannelPressureRequest@index.ts
-type _SharedType0657 = Assert<Matches<N.MidiChannelPressureRequest, W0.MidiChannelPressureRequest>>;
+type _SharedType0659 = Assert<Matches<N.MidiChannelPressureRequest, W0.MidiChannelPressureRequest>>;
 // MidiFxConfig@index.ts
-type _SharedType0658 = Assert<Matches<N.MidiFxConfig, W0.MidiFxConfig>>;
+type _SharedType0660 = Assert<Matches<N.MidiFxConfig, W0.MidiFxConfig>>;
 // MidiFxConfig@analysis.ts
-type _SharedType0659 = Assert<Matches<N.MidiFxConfig, W1.MidiFxConfig>>;
+type _SharedType0661 = Assert<Matches<N.MidiFxConfig, W1.MidiFxConfig>>;
 // MidiNoteOffRequest@index.ts
-type _SharedType0660 = Assert<Matches<N.MidiNoteOffRequest, W0.MidiNoteOffRequest>>;
+type _SharedType0662 = Assert<Matches<N.MidiNoteOffRequest, W0.MidiNoteOffRequest>>;
 // MidiNoteOnRequest@index.ts
-type _SharedType0661 = Assert<Matches<N.MidiNoteOnRequest, W0.MidiNoteOnRequest>>;
+type _SharedType0663 = Assert<Matches<N.MidiNoteOnRequest, W0.MidiNoteOnRequest>>;
 // MidiParamToCcRequest@index.ts
-type _SharedType0662 = Assert<Matches<N.MidiParamToCcRequest, W0.MidiParamToCcRequest>>;
+type _SharedType0664 = Assert<Matches<N.MidiParamToCcRequest, W0.MidiParamToCcRequest>>;
 // MidiPitchBendRequest@index.ts
-type _SharedType0663 = Assert<Matches<N.MidiPitchBendRequest, W0.MidiPitchBendRequest>>;
+type _SharedType0665 = Assert<Matches<N.MidiPitchBendRequest, W0.MidiPitchBendRequest>>;
 // MidiPolyPressureRequest@index.ts
-type _SharedType0664 = Assert<Matches<N.MidiPolyPressureRequest, W0.MidiPolyPressureRequest>>;
+type _SharedType0666 = Assert<Matches<N.MidiPolyPressureRequest, W0.MidiPolyPressureRequest>>;
 // MidiProgramRequest@index.ts
-type _SharedType0665 = Assert<Matches<N.MidiProgramRequest, W0.MidiProgramRequest>>;
+type _SharedType0667 = Assert<Matches<N.MidiProgramRequest, W0.MidiProgramRequest>>;
 // MidiRelease@index.ts
-type _SharedType0666 = Assert<Matches<N.MidiRelease, W0.MidiRelease>>;
+type _SharedType0668 = Assert<Matches<N.MidiRelease, W0.MidiRelease>>;
 // MidiRelease@analysis.ts
-type _SharedType0667 = Assert<Matches<N.MidiRelease, W1.MidiRelease>>;
+type _SharedType0669 = Assert<Matches<N.MidiRelease, W1.MidiRelease>>;
 // MidiRouteEventsRequest@index.ts
-type _SharedType0668 = Assert<Matches<N.MidiRouteEventsRequest, W0.MidiRouteEventsRequest>>;
+type _SharedType0670 = Assert<Matches<N.MidiRouteEventsRequest, W0.MidiRouteEventsRequest>>;
 // MixAnalysisBand@index.ts
-type _SharedType0669 = Assert<Matches<N.MixAnalysisBand, W0.MixAnalysisBand>>;
+type _SharedType0671 = Assert<Matches<N.MixAnalysisBand, W0.MixAnalysisBand>>;
 // MixAnalysisBand@analysis.ts
-type _SharedType0670 = Assert<Matches<N.MixAnalysisBand, W1.MixAnalysisBand>>;
+type _SharedType0672 = Assert<Matches<N.MixAnalysisBand, W1.MixAnalysisBand>>;
 // MixAssistantMixProfile@index.ts
-type _SharedType0671 = Assert<Matches<N.MixAssistantMixProfile, W0.MixAssistantMixProfile>>;
+type _SharedType0673 = Assert<Matches<N.MixAssistantMixProfile, W0.MixAssistantMixProfile>>;
 // MixAssistantMixProfile@analysis.ts
-type _SharedType0672 = Assert<Matches<N.MixAssistantMixProfile, W1.MixAssistantMixProfile>>;
+type _SharedType0674 = Assert<Matches<N.MixAssistantMixProfile, W1.MixAssistantMixProfile>>;
 // MixAssistantResult@index.ts
-type _SharedType0673 = Assert<Matches<N.MixAssistantResult, W0.MixAssistantResult>>;
+type _SharedType0675 = Assert<Matches<N.MixAssistantResult, W0.MixAssistantResult>>;
 // MixAssistantResult@analysis.ts
-type _SharedType0674 = Assert<Matches<N.MixAssistantResult, W1.MixAssistantResult>>;
+type _SharedType0676 = Assert<Matches<N.MixAssistantResult, W1.MixAssistantResult>>;
 // MixAssistantTrack@index.ts
-type _SharedType0675 = Assert<Matches<N.MixAssistantTrack, W0.MixAssistantTrack>>;
+type _SharedType0677 = Assert<Matches<N.MixAssistantTrack, W0.MixAssistantTrack>>;
 // MixAssistantTrack@analysis.ts
-type _SharedType0676 = Assert<Matches<N.MixAssistantTrack, W1.MixAssistantTrack>>;
+type _SharedType0678 = Assert<Matches<N.MixAssistantTrack, W1.MixAssistantTrack>>;
 // MixAssistantTrackProfile@index.ts
-type _SharedType0677 = Assert<Matches<N.MixAssistantTrackProfile, W0.MixAssistantTrackProfile>>;
+type _SharedType0679 = Assert<Matches<N.MixAssistantTrackProfile, W0.MixAssistantTrackProfile>>;
 // MixAssistantTrackProfile@analysis.ts
-type _SharedType0678 = Assert<Matches<N.MixAssistantTrackProfile, W1.MixAssistantTrackProfile>>;
+type _SharedType0680 = Assert<Matches<N.MixAssistantTrackProfile, W1.MixAssistantTrackProfile>>;
 // MixBandDominance@index.ts
-type _SharedType0679 = Assert<Matches<N.MixBandDominance, W0.MixBandDominance>>;
+type _SharedType0681 = Assert<Matches<N.MixBandDominance, W0.MixBandDominance>>;
 // MixBandDominance@analysis.ts
-type _SharedType0680 = Assert<Matches<N.MixBandDominance, W1.MixBandDominance>>;
+type _SharedType0682 = Assert<Matches<N.MixBandDominance, W1.MixBandDominance>>;
 // MixBandOccupancy@index.ts
-type _SharedType0681 = Assert<Matches<N.MixBandOccupancy, W0.MixBandOccupancy>>;
+type _SharedType0683 = Assert<Matches<N.MixBandOccupancy, W0.MixBandOccupancy>>;
 // MixBandOccupancy@analysis.ts
-type _SharedType0682 = Assert<Matches<N.MixBandOccupancy, W1.MixBandOccupancy>>;
+type _SharedType0684 = Assert<Matches<N.MixBandOccupancy, W1.MixBandOccupancy>>;
 // MixBusRole@index.ts
-type _SharedType0683 = Assert<Matches<N.MixBusRole, W0.MixBusRole>>;
+type _SharedType0685 = Assert<Matches<N.MixBusRole, W0.MixBusRole>>;
 // MixCrowdedBand@index.ts
-type _SharedType0684 = Assert<Matches<N.MixCrowdedBand, W0.MixCrowdedBand>>;
+type _SharedType0686 = Assert<Matches<N.MixCrowdedBand, W0.MixCrowdedBand>>;
 // MixCrowdedBand@analysis.ts
-type _SharedType0685 = Assert<Matches<N.MixCrowdedBand, W1.MixCrowdedBand>>;
+type _SharedType0687 = Assert<Matches<N.MixCrowdedBand, W1.MixCrowdedBand>>;
 // MixerAutomationPointBase@index.ts
-type _SharedType0686 = Assert<Matches<N.MixerAutomationPointBase, W0.MixerAutomationPointBase>>;
+type _SharedType0688 = Assert<Matches<N.MixerAutomationPointBase, W0.MixerAutomationPointBase>>;
 // MixerConfig@index.ts
-type _SharedType0687 = Assert<Matches<N.MixerConfig, W0.MixerConfig>>;
+type _SharedType0689 = Assert<Matches<N.MixerConfig, W0.MixerConfig>>;
 // MixerConfig@worklet.ts
-type _SharedType0688 = Assert<Matches<N.MixerConfig, W2.MixerConfig>>;
+type _SharedType0690 = Assert<Matches<N.MixerConfig, W2.MixerConfig>>;
 // MixerJsonOptions@index.ts
-type _SharedType0689 = Assert<Matches<N.MixerJsonOptions, W0.MixerJsonOptions>>;
+type _SharedType0691 = Assert<Matches<N.MixerJsonOptions, W0.MixerJsonOptions>>;
 // MixerMeterOptions@index.ts
-type _SharedType0690 = Assert<Matches<N.MixerMeterOptions, W0.MixerMeterOptions>>;
+type _SharedType0692 = Assert<Matches<N.MixerMeterOptions, W0.MixerMeterOptions>>;
 // MixerProcessResult@index.ts
-type _SharedType0691 = Assert<Matches<N.MixerProcessResult, W0.MixerProcessResult>>;
+type _SharedType0693 = Assert<Matches<N.MixerProcessResult, W0.MixerProcessResult>>;
 // MixerProcessResult@analysis.ts
-type _SharedType0692 = Assert<Matches<N.MixerProcessResult, W1.MixerProcessResult>>;
+type _SharedType0694 = Assert<Matches<N.MixerProcessResult, W1.MixerProcessResult>>;
 // MixerProcessResult@worklet.ts
-type _SharedType0693 = Assert<Matches<N.MixerProcessResult, W2.MixerProcessResult>>;
+type _SharedType0695 = Assert<Matches<N.MixerProcessResult, W2.MixerProcessResult>>;
 // MixerSend@index.ts
-type _SharedType0694 = Assert<Matches<N.MixerSend, W0.MixerSend>>;
+type _SharedType0696 = Assert<Matches<N.MixerSend, W0.MixerSend>>;
 // MixingAssistantSuggestRequest@index.ts
-type _SharedType0695 = Assert<Matches<N.MixingAssistantSuggestRequest, W0.MixingAssistantSuggestRequest>>;
+type _SharedType0697 = Assert<Matches<N.MixingAssistantSuggestRequest, W0.MixingAssistantSuggestRequest>>;
 // MixMeterSnapshot@index.ts
-type _SharedType0696 = Assert<Matches<N.MixMeterSnapshot, W0.MixMeterSnapshot>>;
+type _SharedType0698 = Assert<Matches<N.MixMeterSnapshot, W0.MixMeterSnapshot>>;
 // MixMeterSnapshot@analysis.ts
-type _SharedType0697 = Assert<Matches<N.MixMeterSnapshot, W1.MixMeterSnapshot>>;
+type _SharedType0699 = Assert<Matches<N.MixMeterSnapshot, W1.MixMeterSnapshot>>;
 // MixMonoRisk@index.ts
-type _SharedType0698 = Assert<Matches<N.MixMonoRisk, W0.MixMonoRisk>>;
+type _SharedType0700 = Assert<Matches<N.MixMonoRisk, W0.MixMonoRisk>>;
 // MixMonoRisk@analysis.ts
-type _SharedType0699 = Assert<Matches<N.MixMonoRisk, W1.MixMonoRisk>>;
+type _SharedType0701 = Assert<Matches<N.MixMonoRisk, W1.MixMonoRisk>>;
 // MixResult@index.ts
-type _SharedType0700 = Assert<Matches<N.MixResult, W0.MixResult>>;
+type _SharedType0702 = Assert<Matches<N.MixResult, W0.MixResult>>;
 // MixResult@analysis.ts
-type _SharedType0701 = Assert<Matches<N.MixResult, W1.MixResult>>;
+type _SharedType0703 = Assert<Matches<N.MixResult, W1.MixResult>>;
 // MixSceneBus@index.ts
-type _SharedType0702 = Assert<Matches<N.MixSceneBus, W0.MixSceneBus>>;
+type _SharedType0704 = Assert<Matches<N.MixSceneBus, W0.MixSceneBus>>;
 // MixSceneBus@analysis.ts
-type _SharedType0703 = Assert<Matches<N.MixSceneBus, W1.MixSceneBus>>;
+type _SharedType0705 = Assert<Matches<N.MixSceneBus, W1.MixSceneBus>>;
 // MixSceneBusInput@index.ts
-type _SharedType0704 = Assert<Matches<N.MixSceneBusInput, W0.MixSceneBusInput>>;
+type _SharedType0706 = Assert<Matches<N.MixSceneBusInput, W0.MixSceneBusInput>>;
 // MixSceneBusInput@analysis.ts
-type _SharedType0705 = Assert<Matches<N.MixSceneBusInput, W1.MixSceneBusInput>>;
+type _SharedType0707 = Assert<Matches<N.MixSceneBusInput, W1.MixSceneBusInput>>;
 // MixSceneConnection@index.ts
-type _SharedType0706 = Assert<Matches<N.MixSceneConnection, W0.MixSceneConnection>>;
+type _SharedType0708 = Assert<Matches<N.MixSceneConnection, W0.MixSceneConnection>>;
 // MixSceneConnection@analysis.ts
-type _SharedType0707 = Assert<Matches<N.MixSceneConnection, W1.MixSceneConnection>>;
+type _SharedType0709 = Assert<Matches<N.MixSceneConnection, W1.MixSceneConnection>>;
 // MixSceneDocument@index.ts
-type _SharedType0708 = Assert<Matches<N.MixSceneDocument, W0.MixSceneDocument>>;
+type _SharedType0710 = Assert<Matches<N.MixSceneDocument, W0.MixSceneDocument>>;
 // MixSceneDocument@analysis.ts
-type _SharedType0709 = Assert<Matches<N.MixSceneDocument, W1.MixSceneDocument>>;
+type _SharedType0711 = Assert<Matches<N.MixSceneDocument, W1.MixSceneDocument>>;
 // MixSceneDocumentInput@index.ts
-type _SharedType0710 = Assert<Matches<N.MixSceneDocumentInput, W0.MixSceneDocumentInput>>;
+type _SharedType0712 = Assert<Matches<N.MixSceneDocumentInput, W0.MixSceneDocumentInput>>;
 // MixSceneDocumentInput@analysis.ts
-type _SharedType0711 = Assert<Matches<N.MixSceneDocumentInput, W1.MixSceneDocumentInput>>;
+type _SharedType0713 = Assert<Matches<N.MixSceneDocumentInput, W1.MixSceneDocumentInput>>;
 // MixSceneInsert@index.ts
-type _SharedType0712 = Assert<Matches<N.MixSceneInsert, W0.MixSceneInsert>>;
+type _SharedType0714 = Assert<Matches<N.MixSceneInsert, W0.MixSceneInsert>>;
 // MixSceneInsert@analysis.ts
-type _SharedType0713 = Assert<Matches<N.MixSceneInsert, W1.MixSceneInsert>>;
+type _SharedType0715 = Assert<Matches<N.MixSceneInsert, W1.MixSceneInsert>>;
 // MixScenePreset@index.ts
-type _SharedType0714 = Assert<Matches<N.MixScenePreset, W0.MixScenePreset>>;
+type _SharedType0716 = Assert<Matches<N.MixScenePreset, W0.MixScenePreset>>;
 // MixScenePreset@analysis.ts
-type _SharedType0715 = Assert<Matches<N.MixScenePreset, W1.MixScenePreset>>;
+type _SharedType0717 = Assert<Matches<N.MixScenePreset, W1.MixScenePreset>>;
 // MixSceneSend@index.ts
-type _SharedType0716 = Assert<Matches<N.MixSceneSend, W0.MixSceneSend>>;
+type _SharedType0718 = Assert<Matches<N.MixSceneSend, W0.MixSceneSend>>;
 // MixSceneSend@analysis.ts
-type _SharedType0717 = Assert<Matches<N.MixSceneSend, W1.MixSceneSend>>;
+type _SharedType0719 = Assert<Matches<N.MixSceneSend, W1.MixSceneSend>>;
 // MixSceneSendInput@index.ts
-type _SharedType0718 = Assert<Matches<N.MixSceneSendInput, W0.MixSceneSendInput>>;
+type _SharedType0720 = Assert<Matches<N.MixSceneSendInput, W0.MixSceneSendInput>>;
 // MixSceneSendInput@analysis.ts
-type _SharedType0719 = Assert<Matches<N.MixSceneSendInput, W1.MixSceneSendInput>>;
+type _SharedType0721 = Assert<Matches<N.MixSceneSendInput, W1.MixSceneSendInput>>;
 // MixSceneStrip@index.ts
-type _SharedType0720 = Assert<Matches<N.MixSceneStrip, W0.MixSceneStrip>>;
+type _SharedType0722 = Assert<Matches<N.MixSceneStrip, W0.MixSceneStrip>>;
 // MixSceneStrip@analysis.ts
-type _SharedType0721 = Assert<Matches<N.MixSceneStrip, W1.MixSceneStrip>>;
+type _SharedType0723 = Assert<Matches<N.MixSceneStrip, W1.MixSceneStrip>>;
 // MixSceneStripInput@index.ts
-type _SharedType0722 = Assert<Matches<N.MixSceneStripInput, W0.MixSceneStripInput>>;
+type _SharedType0724 = Assert<Matches<N.MixSceneStripInput, W0.MixSceneStripInput>>;
 // MixSceneStripInput@analysis.ts
-type _SharedType0723 = Assert<Matches<N.MixSceneStripInput, W1.MixSceneStripInput>>;
+type _SharedType0725 = Assert<Matches<N.MixSceneStripInput, W1.MixSceneStripInput>>;
 // MixSceneVcaGroup@index.ts
-type _SharedType0724 = Assert<Matches<N.MixSceneVcaGroup, W0.MixSceneVcaGroup>>;
+type _SharedType0726 = Assert<Matches<N.MixSceneVcaGroup, W0.MixSceneVcaGroup>>;
 // MixSceneVcaGroup@analysis.ts
-type _SharedType0725 = Assert<Matches<N.MixSceneVcaGroup, W1.MixSceneVcaGroup>>;
+type _SharedType0727 = Assert<Matches<N.MixSceneVcaGroup, W1.MixSceneVcaGroup>>;
 // MixSceneVcaGroupInput@index.ts
-type _SharedType0726 = Assert<Matches<N.MixSceneVcaGroupInput, W0.MixSceneVcaGroupInput>>;
+type _SharedType0728 = Assert<Matches<N.MixSceneVcaGroupInput, W0.MixSceneVcaGroupInput>>;
 // MixSceneVcaGroupInput@analysis.ts
-type _SharedType0727 = Assert<Matches<N.MixSceneVcaGroupInput, W1.MixSceneVcaGroupInput>>;
+type _SharedType0729 = Assert<Matches<N.MixSceneVcaGroupInput, W1.MixSceneVcaGroupInput>>;
 // MixSourceClass@index.ts
-type _SharedType0728 = Assert<Matches<N.MixSourceClass, W0.MixSourceClass>>;
+type _SharedType0730 = Assert<Matches<N.MixSourceClass, W0.MixSourceClass>>;
 // MixSourceClass@analysis.ts
-type _SharedType0729 = Assert<Matches<N.MixSourceClass, W1.MixSourceClass>>;
+type _SharedType0731 = Assert<Matches<N.MixSourceClass, W1.MixSourceClass>>;
 // MixStereoRequest@index.ts
-type _SharedType0730 = Assert<Matches<N.MixStereoRequest, W0.MixStereoRequest>>;
+type _SharedType0732 = Assert<Matches<N.MixStereoRequest, W0.MixStereoRequest>>;
 // MixStereoStrip@index.ts
-type _SharedType0731 = Assert<Matches<N.MixStereoStrip, W0.MixStereoStrip>>;
+type _SharedType0733 = Assert<Matches<N.MixStereoStrip, W0.MixStereoStrip>>;
 // MixTrackAlignment@index.ts
-type _SharedType0732 = Assert<Matches<N.MixTrackAlignment, W0.MixTrackAlignment>>;
+type _SharedType0734 = Assert<Matches<N.MixTrackAlignment, W0.MixTrackAlignment>>;
 // MixTrackAlignment@analysis.ts
-type _SharedType0733 = Assert<Matches<N.MixTrackAlignment, W1.MixTrackAlignment>>;
+type _SharedType0735 = Assert<Matches<N.MixTrackAlignment, W1.MixTrackAlignment>>;
 // MomentaryLufsRequest@index.ts
-type _SharedType0734 = Assert<Matches<N.MomentaryLufsRequest, W0.MomentaryLufsRequest>>;
+type _SharedType0736 = Assert<Matches<N.MomentaryLufsRequest, W0.MomentaryLufsRequest>>;
 // MomentaryLufsRequest@analysis.ts
-type _SharedType0735 = Assert<Matches<N.MomentaryLufsRequest, W1.MomentaryLufsRequest>>;
+type _SharedType0737 = Assert<Matches<N.MomentaryLufsRequest, W1.MomentaryLufsRequest>>;
 // MpeDimension@index.ts
-type _SharedType0736 = Assert<Matches<N.MpeDimension, W0.MpeDimension>>;
+type _SharedType0738 = Assert<Matches<N.MpeDimension, W0.MpeDimension>>;
 // MultibandCompressorBand@index.ts
-type _SharedType0737 = Assert<Matches<N.MultibandCompressorBand, W0.MultibandCompressorBand>>;
+type _SharedType0739 = Assert<Matches<N.MultibandCompressorBand, W0.MultibandCompressorBand>>;
 // MultibandCompressorBand@analysis.ts
-type _SharedType0738 = Assert<Matches<N.MultibandCompressorBand, W1.MultibandCompressorBand>>;
+type _SharedType0740 = Assert<Matches<N.MultibandCompressorBand, W1.MultibandCompressorBand>>;
 // MusicAnalyzeOptions@index.ts
-type _SharedType0739 = Assert<Matches<N.MusicAnalyzeOptions, W0.MusicAnalyzeOptions>>;
+type _SharedType0741 = Assert<Matches<N.MusicAnalyzeOptions, W0.MusicAnalyzeOptions>>;
 // MusicAnalyzeOptions@analysis.ts
-type _SharedType0740 = Assert<Matches<N.MusicAnalyzeOptions, W1.MusicAnalyzeOptions>>;
+type _SharedType0742 = Assert<Matches<N.MusicAnalyzeOptions, W1.MusicAnalyzeOptions>>;
 // NmfInit@index.ts
-type _SharedType0741 = Assert<Matches<N.NmfInit, W0.NmfInit>>;
+type _SharedType0743 = Assert<Matches<N.NmfInit, W0.NmfInit>>;
 // NmfInit@analysis.ts
-type _SharedType0742 = Assert<Matches<N.NmfInit, W1.NmfInit>>;
+type _SharedType0744 = Assert<Matches<N.NmfInit, W1.NmfInit>>;
 // NnFilterAggregate@index.ts
-type _SharedType0743 = Assert<Matches<N.NnFilterAggregate, W0.NnFilterAggregate>>;
+type _SharedType0745 = Assert<Matches<N.NnFilterAggregate, W0.NnFilterAggregate>>;
 // NnFilterAggregate@analysis.ts
-type _SharedType0744 = Assert<Matches<N.NnFilterAggregate, W1.NnFilterAggregate>>;
+type _SharedType0746 = Assert<Matches<N.NnFilterAggregate, W1.NnFilterAggregate>>;
 // NnFilterRequest@index.ts
-type _SharedType0745 = Assert<Matches<N.NnFilterRequest, W0.NnFilterRequest>>;
+type _SharedType0747 = Assert<Matches<N.NnFilterRequest, W0.NnFilterRequest>>;
 // NnFilterRequest@analysis.ts
-type _SharedType0746 = Assert<Matches<N.NnFilterRequest, W1.NnFilterRequest>>;
+type _SharedType0748 = Assert<Matches<N.NnFilterRequest, W1.NnFilterRequest>>;
 // NnlsChromaRequest@index.ts
-type _SharedType0747 = Assert<Matches<N.NnlsChromaRequest, W0.NnlsChromaRequest>>;
+type _SharedType0749 = Assert<Matches<N.NnlsChromaRequest, W0.NnlsChromaRequest>>;
 // NnlsChromaRequest@analysis.ts
-type _SharedType0748 = Assert<Matches<N.NnlsChromaRequest, W1.NnlsChromaRequest>>;
+type _SharedType0750 = Assert<Matches<N.NnlsChromaRequest, W1.NnlsChromaRequest>>;
 // NoiseDetection@index.ts
-type _SharedType0749 = Assert<Matches<N.NoiseDetection, W0.NoiseDetection>>;
+type _SharedType0751 = Assert<Matches<N.NoiseDetection, W0.NoiseDetection>>;
 // NoiseDetection@analysis.ts
-type _SharedType0750 = Assert<Matches<N.NoiseDetection, W1.NoiseDetection>>;
+type _SharedType0752 = Assert<Matches<N.NoiseDetection, W1.NoiseDetection>>;
 // NormalizeMode@index.ts
-type _SharedType0751 = Assert<Matches<N.NormalizeMode, W0.NormalizeMode>>;
+type _SharedType0753 = Assert<Matches<N.NormalizeMode, W0.NormalizeMode>>;
 // NormalizeRequest@index.ts
-type _SharedType0752 = Assert<Matches<N.NormalizeRequest, W0.NormalizeRequest>>;
+type _SharedType0754 = Assert<Matches<N.NormalizeRequest, W0.NormalizeRequest>>;
 // NormalizeStereoRequest@index.ts
-type _SharedType0753 = Assert<Matches<N.NormalizeStereoRequest, W0.NormalizeStereoRequest>>;
+type _SharedType0755 = Assert<Matches<N.NormalizeStereoRequest, W0.NormalizeStereoRequest>>;
 // NormalizeStereoResult@index.ts
-type _SharedType0754 = Assert<Matches<N.NormalizeStereoResult, W0.NormalizeStereoResult>>;
+type _SharedType0756 = Assert<Matches<N.NormalizeStereoResult, W0.NormalizeStereoResult>>;
 // NormType@index.ts
-type _SharedType0755 = Assert<Matches<N.NormType, W0.NormType>>;
+type _SharedType0757 = Assert<Matches<N.NormType, W0.NormType>>;
 // NormType@analysis.ts
-type _SharedType0756 = Assert<Matches<N.NormType, W1.NormType>>;
+type _SharedType0758 = Assert<Matches<N.NormType, W1.NormType>>;
 // NoteDivision@index.ts
-type _SharedType0757 = Assert<Matches<N.NoteDivision, W0.NoteDivision>>;
+type _SharedType0759 = Assert<Matches<N.NoteDivision, W0.NoteDivision>>;
 // NoteDivision@analysis.ts
-type _SharedType0758 = Assert<Matches<N.NoteDivision, W1.NoteDivision>>;
+type _SharedType0760 = Assert<Matches<N.NoteDivision, W1.NoteDivision>>;
 // NoteEdit@index.ts
-type _SharedType0759 = Assert<Matches<N.NoteEdit, W0.NoteEdit>>;
+type _SharedType0761 = Assert<Matches<N.NoteEdit, W0.NoteEdit>>;
 // NoteEdit@analysis.ts
-type _SharedType0760 = Assert<Matches<N.NoteEdit, W1.NoteEdit>>;
+type _SharedType0762 = Assert<Matches<N.NoteEdit, W1.NoteEdit>>;
 // NoteEditInput@index.ts
-type _SharedType0761 = Assert<Matches<N.NoteEditInput, W0.NoteEditInput>>;
+type _SharedType0763 = Assert<Matches<N.NoteEditInput, W0.NoteEditInput>>;
 // NoteEditInput@analysis.ts
-type _SharedType0762 = Assert<Matches<N.NoteEditInput, W1.NoteEditInput>>;
+type _SharedType0764 = Assert<Matches<N.NoteEditInput, W1.NoteEditInput>>;
 // NoteExtractorOptions@index.ts
-type _SharedType0763 = Assert<Matches<N.NoteExtractorOptions, W0.NoteExtractorOptions>>;
+type _SharedType0765 = Assert<Matches<N.NoteExtractorOptions, W0.NoteExtractorOptions>>;
 // NoteExtractorOptions@analysis.ts
-type _SharedType0764 = Assert<Matches<N.NoteExtractorOptions, W1.NoteExtractorOptions>>;
+type _SharedType0766 = Assert<Matches<N.NoteExtractorOptions, W1.NoteExtractorOptions>>;
 // NoteMoveOptions@index.ts
-type _SharedType0765 = Assert<Matches<N.NoteMoveOptions, W0.NoteMoveOptions>>;
+type _SharedType0767 = Assert<Matches<N.NoteMoveOptions, W0.NoteMoveOptions>>;
 // NoteMoveOptions@analysis.ts
-type _SharedType0766 = Assert<Matches<N.NoteMoveOptions, W1.NoteMoveOptions>>;
+type _SharedType0768 = Assert<Matches<N.NoteMoveOptions, W1.NoteMoveOptions>>;
 // NoteMoveRequest@index.ts
-type _SharedType0767 = Assert<Matches<N.NoteMoveRequest, W0.NoteMoveRequest>>;
+type _SharedType0769 = Assert<Matches<N.NoteMoveRequest, W0.NoteMoveRequest>>;
 // NoteObject@index.ts
-type _SharedType0768 = Assert<Matches<N.NoteObject, W0.NoteObject>>;
+type _SharedType0770 = Assert<Matches<N.NoteObject, W0.NoteObject>>;
 // NoteObject@analysis.ts
-type _SharedType0769 = Assert<Matches<N.NoteObject, W1.NoteObject>>;
+type _SharedType0771 = Assert<Matches<N.NoteObject, W1.NoteObject>>;
 // NoteObjectInput@index.ts
-type _SharedType0770 = Assert<Matches<N.NoteObjectInput, W0.NoteObjectInput>>;
+type _SharedType0772 = Assert<Matches<N.NoteObjectInput, W0.NoteObjectInput>>;
 // NoteObjectInput@analysis.ts
-type _SharedType0771 = Assert<Matches<N.NoteObjectInput, W1.NoteObjectInput>>;
+type _SharedType0773 = Assert<Matches<N.NoteObjectInput, W1.NoteObjectInput>>;
 // NoteSegment@index.ts
-type _SharedType0772 = Assert<Matches<N.NoteSegment, W0.NoteSegment>>;
+type _SharedType0774 = Assert<Matches<N.NoteSegment, W0.NoteSegment>>;
 // NoteSegment@analysis.ts
-type _SharedType0773 = Assert<Matches<N.NoteSegment, W1.NoteSegment>>;
+type _SharedType0775 = Assert<Matches<N.NoteSegment, W1.NoteSegment>>;
 // NoteSegmentsRequest@index.ts
-type _SharedType0774 = Assert<Matches<N.NoteSegmentsRequest, W0.NoteSegmentsRequest>>;
+type _SharedType0776 = Assert<Matches<N.NoteSegmentsRequest, W0.NoteSegmentsRequest>>;
 // NoteSegmentsRequest@analysis.ts
-type _SharedType0775 = Assert<Matches<N.NoteSegmentsRequest, W1.NoteSegmentsRequest>>;
+type _SharedType0777 = Assert<Matches<N.NoteSegmentsRequest, W1.NoteSegmentsRequest>>;
 // NoteSetEntry@index.ts
-type _SharedType0776 = Assert<Matches<N.NoteSetEntry, W0.NoteSetEntry>>;
+type _SharedType0778 = Assert<Matches<N.NoteSetEntry, W0.NoteSetEntry>>;
 // NoteSetEntry@analysis.ts
-type _SharedType0777 = Assert<Matches<N.NoteSetEntry, W1.NoteSetEntry>>;
+type _SharedType0779 = Assert<Matches<N.NoteSetEntry, W1.NoteSetEntry>>;
 // NoteStretchOptions@index.ts
-type _SharedType0778 = Assert<Matches<N.NoteStretchOptions, W0.NoteStretchOptions>>;
+type _SharedType0780 = Assert<Matches<N.NoteStretchOptions, W0.NoteStretchOptions>>;
 // NoteStretchOptions@analysis.ts
-type _SharedType0779 = Assert<Matches<N.NoteStretchOptions, W1.NoteStretchOptions>>;
+type _SharedType0781 = Assert<Matches<N.NoteStretchOptions, W1.NoteStretchOptions>>;
 // NoteStretchRequest@index.ts
-type _SharedType0780 = Assert<Matches<N.NoteStretchRequest, W0.NoteStretchRequest>>;
+type _SharedType0782 = Assert<Matches<N.NoteStretchRequest, W0.NoteStretchRequest>>;
 // NoteTarget@index.ts
-type _SharedType0781 = Assert<Matches<N.NoteTarget, W0.NoteTarget>>;
+type _SharedType0783 = Assert<Matches<N.NoteTarget, W0.NoteTarget>>;
 // NoteTarget@analysis.ts
-type _SharedType0782 = Assert<Matches<N.NoteTarget, W1.NoteTarget>>;
+type _SharedType0784 = Assert<Matches<N.NoteTarget, W1.NoteTarget>>;
 // NoteTargetsFromSmfRequest@index.ts
-type _SharedType0783 = Assert<Matches<N.NoteTargetsFromSmfRequest, W0.NoteTargetsFromSmfRequest>>;
+type _SharedType0785 = Assert<Matches<N.NoteTargetsFromSmfRequest, W0.NoteTargetsFromSmfRequest>>;
 // NoteTargetUnmatchedPolicy@index.ts
-type _SharedType0784 = Assert<Matches<N.NoteTargetUnmatchedPolicy, W0.NoteTargetUnmatchedPolicy>>;
+type _SharedType0786 = Assert<Matches<N.NoteTargetUnmatchedPolicy, W0.NoteTargetUnmatchedPolicy>>;
 // NoteTargetUnmatchedPolicy@analysis.ts
-type _SharedType0785 = Assert<Matches<N.NoteTargetUnmatchedPolicy, W1.NoteTargetUnmatchedPolicy>>;
+type _SharedType0787 = Assert<Matches<N.NoteTargetUnmatchedPolicy, W1.NoteTargetUnmatchedPolicy>>;
 // NoteTracking@index.ts
-type _SharedType0786 = Assert<Matches<N.NoteTracking, W0.NoteTracking>>;
+type _SharedType0788 = Assert<Matches<N.NoteTracking, W0.NoteTracking>>;
 // OnsetBacktrackRequest@index.ts
-type _SharedType0787 = Assert<Matches<N.OnsetBacktrackRequest, W0.OnsetBacktrackRequest>>;
+type _SharedType0789 = Assert<Matches<N.OnsetBacktrackRequest, W0.OnsetBacktrackRequest>>;
 // OnsetBacktrackRequest@analysis.ts
-type _SharedType0788 = Assert<Matches<N.OnsetBacktrackRequest, W1.OnsetBacktrackRequest>>;
+type _SharedType0790 = Assert<Matches<N.OnsetBacktrackRequest, W1.OnsetBacktrackRequest>>;
 // OnsetDetectOptions@index.ts
-type _SharedType0789 = Assert<Matches<N.OnsetDetectOptions, W0.OnsetDetectOptions>>;
+type _SharedType0791 = Assert<Matches<N.OnsetDetectOptions, W0.OnsetDetectOptions>>;
 // OnsetStrengthMultiRequest@index.ts
-type _SharedType0790 = Assert<Matches<N.OnsetStrengthMultiRequest, W0.OnsetStrengthMultiRequest>>;
+type _SharedType0792 = Assert<Matches<N.OnsetStrengthMultiRequest, W0.OnsetStrengthMultiRequest>>;
 // OnsetStrengthMultiRequest@analysis.ts
-type _SharedType0791 = Assert<Matches<N.OnsetStrengthMultiRequest, W1.OnsetStrengthMultiRequest>>;
+type _SharedType0793 = Assert<Matches<N.OnsetStrengthMultiRequest, W1.OnsetStrengthMultiRequest>>;
 // OnsetStrengthRequest@index.ts
-type _SharedType0792 = Assert<Matches<N.OnsetStrengthRequest, W0.OnsetStrengthRequest>>;
+type _SharedType0794 = Assert<Matches<N.OnsetStrengthRequest, W0.OnsetStrengthRequest>>;
 // OnsetStrengthRequest@analysis.ts
-type _SharedType0793 = Assert<Matches<N.OnsetStrengthRequest, W1.OnsetStrengthRequest>>;
+type _SharedType0795 = Assert<Matches<N.OnsetStrengthRequest, W1.OnsetStrengthRequest>>;
 // OptionsOf@index.ts
-type _SharedType0794 = Assert<Matches<N.OptionsOf<{ samples: Float32Array; sampleRate: number; value: number }>, W0.OptionsOf<{ samples: Float32Array; sampleRate: number; value: number }>>>;
+type _SharedType0796 = Assert<Matches<N.OptionsOf<{ samples: Float32Array; sampleRate: number; value: number }>, W0.OptionsOf<{ samples: Float32Array; sampleRate: number; value: number }>>>;
 // PadCenterRequest@index.ts
-type _SharedType0795 = Assert<Matches<N.PadCenterRequest, W0.PadCenterRequest>>;
+type _SharedType0797 = Assert<Matches<N.PadCenterRequest, W0.PadCenterRequest>>;
 // PadCenterRequest@analysis.ts
-type _SharedType0796 = Assert<Matches<N.PadCenterRequest, W1.PadCenterRequest>>;
+type _SharedType0798 = Assert<Matches<N.PadCenterRequest, W1.PadCenterRequest>>;
 // PairAnalysis@index.ts
-type _SharedType0797 = Assert<Matches<N.PairAnalysis, W0.PairAnalysis>>;
+type _SharedType0799 = Assert<Matches<N.PairAnalysis, W0.PairAnalysis>>;
 // PairAnalysis@analysis.ts
-type _SharedType0798 = Assert<Matches<N.PairAnalysis, W1.PairAnalysis>>;
+type _SharedType0800 = Assert<Matches<N.PairAnalysis, W1.PairAnalysis>>;
 // PairAnalysisResultMap@index.ts
-type _SharedType0799 = Assert<Matches<N.PairAnalysisResultMap, W0.PairAnalysisResultMap>>;
+type _SharedType0801 = Assert<Matches<N.PairAnalysisResultMap, W0.PairAnalysisResultMap>>;
 // PairAnalysisResultMap@analysis.ts
-type _SharedType0800 = Assert<Matches<N.PairAnalysisResultMap, W1.PairAnalysisResultMap>>;
+type _SharedType0802 = Assert<Matches<N.PairAnalysisResultMap, W1.PairAnalysisResultMap>>;
 // PairProcessor@index.ts
-type _SharedType0801 = Assert<Matches<N.PairProcessor, W0.PairProcessor>>;
+type _SharedType0803 = Assert<Matches<N.PairProcessor, W0.PairProcessor>>;
 // PairProcessor@analysis.ts
-type _SharedType0802 = Assert<Matches<N.PairProcessor, W1.PairProcessor>>;
+type _SharedType0804 = Assert<Matches<N.PairProcessor, W1.PairProcessor>>;
 // PanAutomationPoint@index.ts
-type _SharedType0803 = Assert<Matches<N.PanAutomationPoint, W0.PanAutomationPoint>>;
+type _SharedType0805 = Assert<Matches<N.PanAutomationPoint, W0.PanAutomationPoint>>;
 // PanLaw@index.ts
-type _SharedType0804 = Assert<Matches<N.PanLaw, W0.PanLaw>>;
+type _SharedType0806 = Assert<Matches<N.PanLaw, W0.PanLaw>>;
 // PanLaw@analysis.ts
-type _SharedType0805 = Assert<Matches<N.PanLaw, W1.PanLaw>>;
+type _SharedType0807 = Assert<Matches<N.PanLaw, W1.PanLaw>>;
 // PanMode@index.ts
-type _SharedType0806 = Assert<Matches<N.PanMode, W0.PanMode>>;
+type _SharedType0808 = Assert<Matches<N.PanMode, W0.PanMode>>;
 // PanMode@analysis.ts
-type _SharedType0807 = Assert<Matches<N.PanMode, W1.PanMode>>;
+type _SharedType0809 = Assert<Matches<N.PanMode, W1.PanMode>>;
 // PartRigEntry@index.ts
-type _SharedType0808 = Assert<Matches<N.PartRigEntry, W0.PartRigEntry>>;
+type _SharedType0810 = Assert<Matches<N.PartRigEntry, W0.PartRigEntry>>;
 // PartRigInsert@index.ts
-type _SharedType0809 = Assert<Matches<N.PartRigInsert, W0.PartRigInsert>>;
+type _SharedType0811 = Assert<Matches<N.PartRigInsert, W0.PartRigInsert>>;
 // PartRigKey@index.ts
-type _SharedType0810 = Assert<Matches<N.PartRigKey, W0.PartRigKey>>;
+type _SharedType0812 = Assert<Matches<N.PartRigKey, W0.PartRigKey>>;
 // PartRigMode@index.ts
-type _SharedType0811 = Assert<Matches<N.PartRigMode, W0.PartRigMode>>;
+type _SharedType0813 = Assert<Matches<N.PartRigMode, W0.PartRigMode>>;
 // PartRigRequest@index.ts
-type _SharedType0812 = Assert<Matches<N.PartRigRequest, W0.PartRigRequest>>;
+type _SharedType0814 = Assert<Matches<N.PartRigRequest, W0.PartRigRequest>>;
 // PcenRequest@index.ts
-type _SharedType0813 = Assert<Matches<N.PcenRequest, W0.PcenRequest>>;
+type _SharedType0815 = Assert<Matches<N.PcenRequest, W0.PcenRequest>>;
 // PcenRequest@analysis.ts
-type _SharedType0814 = Assert<Matches<N.PcenRequest, W1.PcenRequest>>;
+type _SharedType0816 = Assert<Matches<N.PcenRequest, W1.PcenRequest>>;
 // PeakPickRequest@index.ts
-type _SharedType0815 = Assert<Matches<N.PeakPickRequest, W0.PeakPickRequest>>;
+type _SharedType0817 = Assert<Matches<N.PeakPickRequest, W0.PeakPickRequest>>;
 // PeakPickRequest@analysis.ts
-type _SharedType0816 = Assert<Matches<N.PeakPickRequest, W1.PeakPickRequest>>;
+type _SharedType0818 = Assert<Matches<N.PeakPickRequest, W1.PeakPickRequest>>;
 // PercussiveEvent@index.ts
-type _SharedType0817 = Assert<Matches<N.PercussiveEvent, W0.PercussiveEvent>>;
+type _SharedType0819 = Assert<Matches<N.PercussiveEvent, W0.PercussiveEvent>>;
 // PercussiveEvent@analysis.ts
-type _SharedType0818 = Assert<Matches<N.PercussiveEvent, W1.PercussiveEvent>>;
+type _SharedType0820 = Assert<Matches<N.PercussiveEvent, W1.PercussiveEvent>>;
 // PercussiveEventEdit@index.ts
-type _SharedType0819 = Assert<Matches<N.PercussiveEventEdit, W0.PercussiveEventEdit>>;
+type _SharedType0821 = Assert<Matches<N.PercussiveEventEdit, W0.PercussiveEventEdit>>;
 // PercussiveEventEdit@analysis.ts
-type _SharedType0820 = Assert<Matches<N.PercussiveEventEdit, W1.PercussiveEventEdit>>;
+type _SharedType0822 = Assert<Matches<N.PercussiveEventEdit, W1.PercussiveEventEdit>>;
 // PercussiveEventEditInput@index.ts
-type _SharedType0821 = Assert<Matches<N.PercussiveEventEditInput, W0.PercussiveEventEditInput>>;
+type _SharedType0823 = Assert<Matches<N.PercussiveEventEditInput, W0.PercussiveEventEditInput>>;
 // PercussiveEventEditInput@analysis.ts
-type _SharedType0822 = Assert<Matches<N.PercussiveEventEditInput, W1.PercussiveEventEditInput>>;
+type _SharedType0824 = Assert<Matches<N.PercussiveEventEditInput, W1.PercussiveEventEditInput>>;
 // PercussiveEventInput@index.ts
-type _SharedType0823 = Assert<Matches<N.PercussiveEventInput, W0.PercussiveEventInput>>;
+type _SharedType0825 = Assert<Matches<N.PercussiveEventInput, W0.PercussiveEventInput>>;
 // PercussiveEventInput@analysis.ts
-type _SharedType0824 = Assert<Matches<N.PercussiveEventInput, W1.PercussiveEventInput>>;
+type _SharedType0826 = Assert<Matches<N.PercussiveEventInput, W1.PercussiveEventInput>>;
 // PercussiveRequest@index.ts
-type _SharedType0825 = Assert<Matches<N.PercussiveRequest, W0.PercussiveRequest>>;
+type _SharedType0827 = Assert<Matches<N.PercussiveRequest, W0.PercussiveRequest>>;
 // PercussiveSeparationOptions@index.ts
-type _SharedType0826 = Assert<Matches<N.PercussiveSeparationOptions, W0.PercussiveSeparationOptions>>;
+type _SharedType0828 = Assert<Matches<N.PercussiveSeparationOptions, W0.PercussiveSeparationOptions>>;
 // PhaseScopeReport@index.ts
-type _SharedType0827 = Assert<Matches<N.PhaseScopeReport, W0.PhaseScopeReport>>;
+type _SharedType0829 = Assert<Matches<N.PhaseScopeReport, W0.PhaseScopeReport>>;
 // PhaseScopeReport@analysis.ts
-type _SharedType0828 = Assert<Matches<N.PhaseScopeReport, W1.PhaseScopeReport>>;
+type _SharedType0830 = Assert<Matches<N.PhaseScopeReport, W1.PhaseScopeReport>>;
 // PhaseVocoderRequest@index.ts
-type _SharedType0829 = Assert<Matches<N.PhaseVocoderRequest, W0.PhaseVocoderRequest>>;
+type _SharedType0831 = Assert<Matches<N.PhaseVocoderRequest, W0.PhaseVocoderRequest>>;
 // PhaseVocoderRequest@analysis.ts
-type _SharedType0830 = Assert<Matches<N.PhaseVocoderRequest, W1.PhaseVocoderRequest>>;
+type _SharedType0832 = Assert<Matches<N.PhaseVocoderRequest, W1.PhaseVocoderRequest>>;
 // PiptrackRequest@index.ts
-type _SharedType0831 = Assert<Matches<N.PiptrackRequest, W0.PiptrackRequest>>;
+type _SharedType0833 = Assert<Matches<N.PiptrackRequest, W0.PiptrackRequest>>;
 // PiptrackRequest@analysis.ts
-type _SharedType0832 = Assert<Matches<N.PiptrackRequest, W1.PiptrackRequest>>;
+type _SharedType0834 = Assert<Matches<N.PiptrackRequest, W1.PiptrackRequest>>;
 // PiptrackResult@index.ts
-type _SharedType0833 = Assert<Matches<N.PiptrackResult, W0.PiptrackResult>>;
+type _SharedType0835 = Assert<Matches<N.PiptrackResult, W0.PiptrackResult>>;
 // PiptrackResult@analysis.ts
-type _SharedType0834 = Assert<Matches<N.PiptrackResult, W1.PiptrackResult>>;
+type _SharedType0836 = Assert<Matches<N.PiptrackResult, W1.PiptrackResult>>;
 // PitchClass@index.ts
-type _SharedType0835 = Assert<Matches<N.PitchClass, W0.PitchClass>>;
+type _SharedType0837 = Assert<Matches<N.PitchClass, W0.PitchClass>>;
 // PitchClass@analysis.ts
-type _SharedType0836 = Assert<Matches<N.PitchClass, W1.PitchClass>>;
+type _SharedType0838 = Assert<Matches<N.PitchClass, W1.PitchClass>>;
 // PitchCorrectionMode@index.ts
-type _SharedType0837 = Assert<Matches<N.PitchCorrectionMode, W0.PitchCorrectionMode>>;
+type _SharedType0839 = Assert<Matches<N.PitchCorrectionMode, W0.PitchCorrectionMode>>;
 // PitchCorrectionMode@analysis.ts
-type _SharedType0838 = Assert<Matches<N.PitchCorrectionMode, W1.PitchCorrectionMode>>;
+type _SharedType0840 = Assert<Matches<N.PitchCorrectionMode, W1.PitchCorrectionMode>>;
 // PitchCorrectOptions@index.ts
-type _SharedType0839 = Assert<Matches<N.PitchCorrectOptions, W0.PitchCorrectOptions>>;
+type _SharedType0841 = Assert<Matches<N.PitchCorrectOptions, W0.PitchCorrectOptions>>;
 // PitchCorrectOptions@analysis.ts
-type _SharedType0840 = Assert<Matches<N.PitchCorrectOptions, W1.PitchCorrectOptions>>;
+type _SharedType0842 = Assert<Matches<N.PitchCorrectOptions, W1.PitchCorrectOptions>>;
 // PitchCorrectTimevaryingRequest@index.ts
-type _SharedType0841 = Assert<Matches<N.PitchCorrectTimevaryingRequest, W0.PitchCorrectTimevaryingRequest>>;
+type _SharedType0843 = Assert<Matches<N.PitchCorrectTimevaryingRequest, W0.PitchCorrectTimevaryingRequest>>;
 // PitchCorrectToMidiRequest@index.ts
-type _SharedType0842 = Assert<Matches<N.PitchCorrectToMidiRequest, W0.PitchCorrectToMidiRequest>>;
+type _SharedType0844 = Assert<Matches<N.PitchCorrectToMidiRequest, W0.PitchCorrectToMidiRequest>>;
 // PitchDecompositionResult@index.ts
-type _SharedType0843 = Assert<Matches<N.PitchDecompositionResult, W0.PitchDecompositionResult>>;
+type _SharedType0845 = Assert<Matches<N.PitchDecompositionResult, W0.PitchDecompositionResult>>;
 // PitchDecompositionResult@analysis.ts
-type _SharedType0844 = Assert<Matches<N.PitchDecompositionResult, W1.PitchDecompositionResult>>;
+type _SharedType0846 = Assert<Matches<N.PitchDecompositionResult, W1.PitchDecompositionResult>>;
 // PitchPyinRequest@index.ts
-type _SharedType0845 = Assert<Matches<N.PitchPyinRequest, W0.PitchPyinRequest>>;
+type _SharedType0847 = Assert<Matches<N.PitchPyinRequest, W0.PitchPyinRequest>>;
 // PitchPyinRequest@analysis.ts
-type _SharedType0846 = Assert<Matches<N.PitchPyinRequest, W1.PitchPyinRequest>>;
+type _SharedType0848 = Assert<Matches<N.PitchPyinRequest, W1.PitchPyinRequest>>;
 // PitchResult@index.ts
-type _SharedType0847 = Assert<Matches<N.PitchResult, W0.PitchResult>>;
+type _SharedType0849 = Assert<Matches<N.PitchResult, W0.PitchResult>>;
 // PitchResult@analysis.ts
-type _SharedType0848 = Assert<Matches<N.PitchResult, W1.PitchResult>>;
+type _SharedType0850 = Assert<Matches<N.PitchResult, W1.PitchResult>>;
 // PitchShiftRequest@index.ts
-type _SharedType0849 = Assert<Matches<N.PitchShiftRequest, W0.PitchShiftRequest>>;
+type _SharedType0851 = Assert<Matches<N.PitchShiftRequest, W0.PitchShiftRequest>>;
 // PitchTuningRequest@index.ts
-type _SharedType0850 = Assert<Matches<N.PitchTuningRequest, W0.PitchTuningRequest>>;
+type _SharedType0852 = Assert<Matches<N.PitchTuningRequest, W0.PitchTuningRequest>>;
 // PitchTuningRequest@analysis.ts
-type _SharedType0851 = Assert<Matches<N.PitchTuningRequest, W1.PitchTuningRequest>>;
+type _SharedType0853 = Assert<Matches<N.PitchTuningRequest, W1.PitchTuningRequest>>;
 // PitchYinRequest@index.ts
-type _SharedType0852 = Assert<Matches<N.PitchYinRequest, W0.PitchYinRequest>>;
+type _SharedType0854 = Assert<Matches<N.PitchYinRequest, W0.PitchYinRequest>>;
 // PitchYinRequest@analysis.ts
-type _SharedType0853 = Assert<Matches<N.PitchYinRequest, W1.PitchYinRequest>>;
+type _SharedType0855 = Assert<Matches<N.PitchYinRequest, W1.PitchYinRequest>>;
 // PlaybackBassManagementConfig@index.ts
-type _SharedType0854 = Assert<Matches<N.PlaybackBassManagementConfig, W0.PlaybackBassManagementConfig>>;
+type _SharedType0856 = Assert<Matches<N.PlaybackBassManagementConfig, W0.PlaybackBassManagementConfig>>;
 // PlaybackBassManagementConfig@analysis.ts
-type _SharedType0855 = Assert<Matches<N.PlaybackBassManagementConfig, W1.PlaybackBassManagementConfig>>;
+type _SharedType0857 = Assert<Matches<N.PlaybackBassManagementConfig, W1.PlaybackBassManagementConfig>>;
 // PlaybackChannelRole@index.ts
-type _SharedType0856 = Assert<Matches<N.PlaybackChannelRole, W0.PlaybackChannelRole>>;
+type _SharedType0858 = Assert<Matches<N.PlaybackChannelRole, W0.PlaybackChannelRole>>;
 // PlaybackChannelRole@analysis.ts
-type _SharedType0857 = Assert<Matches<N.PlaybackChannelRole, W1.PlaybackChannelRole>>;
+type _SharedType0859 = Assert<Matches<N.PlaybackChannelRole, W1.PlaybackChannelRole>>;
 // PlaybackDiagnostics@index.ts
-type _SharedType0858 = Assert<Matches<N.PlaybackDiagnostics, W0.PlaybackDiagnostics>>;
+type _SharedType0860 = Assert<Matches<N.PlaybackDiagnostics, W0.PlaybackDiagnostics>>;
 // PlaybackDiagnostics@analysis.ts
-type _SharedType0859 = Assert<Matches<N.PlaybackDiagnostics, W1.PlaybackDiagnostics>>;
+type _SharedType0861 = Assert<Matches<N.PlaybackDiagnostics, W1.PlaybackDiagnostics>>;
 // PlaybackHeadTrackingConfig@index.ts
-type _SharedType0860 = Assert<Matches<N.PlaybackHeadTrackingConfig, W0.PlaybackHeadTrackingConfig>>;
+type _SharedType0862 = Assert<Matches<N.PlaybackHeadTrackingConfig, W0.PlaybackHeadTrackingConfig>>;
 // PlaybackHeadTrackingConfig@analysis.ts
-type _SharedType0861 = Assert<Matches<N.PlaybackHeadTrackingConfig, W1.PlaybackHeadTrackingConfig>>;
+type _SharedType0863 = Assert<Matches<N.PlaybackHeadTrackingConfig, W1.PlaybackHeadTrackingConfig>>;
 // PlaybackInputConfig@index.ts
-type _SharedType0862 = Assert<Matches<N.PlaybackInputConfig, W0.PlaybackInputConfig>>;
+type _SharedType0864 = Assert<Matches<N.PlaybackInputConfig, W0.PlaybackInputConfig>>;
 // PlaybackInputConfig@analysis.ts
-type _SharedType0863 = Assert<Matches<N.PlaybackInputConfig, W1.PlaybackInputConfig>>;
+type _SharedType0865 = Assert<Matches<N.PlaybackInputConfig, W1.PlaybackInputConfig>>;
 // PlaybackLoudnessConfig@index.ts
-type _SharedType0864 = Assert<Matches<N.PlaybackLoudnessConfig, W0.PlaybackLoudnessConfig>>;
+type _SharedType0866 = Assert<Matches<N.PlaybackLoudnessConfig, W0.PlaybackLoudnessConfig>>;
 // PlaybackLoudnessConfig@analysis.ts
-type _SharedType0865 = Assert<Matches<N.PlaybackLoudnessConfig, W1.PlaybackLoudnessConfig>>;
+type _SharedType0867 = Assert<Matches<N.PlaybackLoudnessConfig, W1.PlaybackLoudnessConfig>>;
 // PlaybackLoudnessMeterOptions@index.ts
-type _SharedType0866 = Assert<Matches<N.PlaybackLoudnessMeterOptions, W0.PlaybackLoudnessMeterOptions>>;
+type _SharedType0868 = Assert<Matches<N.PlaybackLoudnessMeterOptions, W0.PlaybackLoudnessMeterOptions>>;
 // PlaybackLoudnessMeterOptions@analysis.ts
-type _SharedType0867 = Assert<Matches<N.PlaybackLoudnessMeterOptions, W1.PlaybackLoudnessMeterOptions>>;
+type _SharedType0869 = Assert<Matches<N.PlaybackLoudnessMeterOptions, W1.PlaybackLoudnessMeterOptions>>;
 // PlaybackNightModeConfig@index.ts
-type _SharedType0868 = Assert<Matches<N.PlaybackNightModeConfig, W0.PlaybackNightModeConfig>>;
+type _SharedType0870 = Assert<Matches<N.PlaybackNightModeConfig, W0.PlaybackNightModeConfig>>;
 // PlaybackNightModeConfig@analysis.ts
-type _SharedType0869 = Assert<Matches<N.PlaybackNightModeConfig, W1.PlaybackNightModeConfig>>;
+type _SharedType0871 = Assert<Matches<N.PlaybackNightModeConfig, W1.PlaybackNightModeConfig>>;
 // PlaybackOutputLimiterConfig@index.ts
-type _SharedType0870 = Assert<Matches<N.PlaybackOutputLimiterConfig, W0.PlaybackOutputLimiterConfig>>;
+type _SharedType0872 = Assert<Matches<N.PlaybackOutputLimiterConfig, W0.PlaybackOutputLimiterConfig>>;
 // PlaybackOutputLimiterConfig@analysis.ts
-type _SharedType0871 = Assert<Matches<N.PlaybackOutputLimiterConfig, W1.PlaybackOutputLimiterConfig>>;
+type _SharedType0873 = Assert<Matches<N.PlaybackOutputLimiterConfig, W1.PlaybackOutputLimiterConfig>>;
 // PlaybackRendererConfig@index.ts
-type _SharedType0872 = Assert<Matches<N.PlaybackRendererConfig, W0.PlaybackRendererConfig>>;
+type _SharedType0874 = Assert<Matches<N.PlaybackRendererConfig, W0.PlaybackRendererConfig>>;
 // PlaybackRendererConfig@analysis.ts
-type _SharedType0873 = Assert<Matches<N.PlaybackRendererConfig, W1.PlaybackRendererConfig>>;
+type _SharedType0875 = Assert<Matches<N.PlaybackRendererConfig, W1.PlaybackRendererConfig>>;
 // EXCEPTION PlaybackRendererOptions@index.ts: The HrtfSet is a backend-owned handle.
-type _SharedType0874 = Assert<Matches<N.PlaybackRendererOptions, W0.PlaybackRendererOptions> extends false ? true : false>;
+type _SharedType0876 = Assert<Matches<N.PlaybackRendererOptions, W0.PlaybackRendererOptions> extends false ? true : false>;
 // EXCEPTION PlaybackRendererOptions@analysis.ts: The HrtfSet is a backend-owned handle.
-type _SharedType0875 = Assert<Matches<N.PlaybackRendererOptions, W1.PlaybackRendererOptions> extends false ? true : false>;
+type _SharedType0877 = Assert<Matches<N.PlaybackRendererOptions, W1.PlaybackRendererOptions> extends false ? true : false>;
 // PlaybackRoomConfig@index.ts
-type _SharedType0876 = Assert<Matches<N.PlaybackRoomConfig, W0.PlaybackRoomConfig>>;
+type _SharedType0878 = Assert<Matches<N.PlaybackRoomConfig, W0.PlaybackRoomConfig>>;
 // PlaybackRoomConfig@analysis.ts
-type _SharedType0877 = Assert<Matches<N.PlaybackRoomConfig, W1.PlaybackRoomConfig>>;
+type _SharedType0879 = Assert<Matches<N.PlaybackRoomConfig, W1.PlaybackRoomConfig>>;
 // PlaybackSpeakerConfig@index.ts
-type _SharedType0878 = Assert<Matches<N.PlaybackSpeakerConfig, W0.PlaybackSpeakerConfig>>;
+type _SharedType0880 = Assert<Matches<N.PlaybackSpeakerConfig, W0.PlaybackSpeakerConfig>>;
 // PlaybackSpeakerConfig@analysis.ts
-type _SharedType0879 = Assert<Matches<N.PlaybackSpeakerConfig, W1.PlaybackSpeakerConfig>>;
+type _SharedType0881 = Assert<Matches<N.PlaybackSpeakerConfig, W1.PlaybackSpeakerConfig>>;
 // PlaybackStageLatency@index.ts
-type _SharedType0880 = Assert<Matches<N.PlaybackStageLatency, W0.PlaybackStageLatency>>;
+type _SharedType0882 = Assert<Matches<N.PlaybackStageLatency, W0.PlaybackStageLatency>>;
 // PlaybackStageLatency@analysis.ts
-type _SharedType0881 = Assert<Matches<N.PlaybackStageLatency, W1.PlaybackStageLatency>>;
+type _SharedType0883 = Assert<Matches<N.PlaybackStageLatency, W1.PlaybackStageLatency>>;
 // PlaybackStageName@index.ts
-type _SharedType0882 = Assert<Matches<N.PlaybackStageName, W0.PlaybackStageName>>;
+type _SharedType0884 = Assert<Matches<N.PlaybackStageName, W0.PlaybackStageName>>;
 // PlaybackStageName@analysis.ts
-type _SharedType0883 = Assert<Matches<N.PlaybackStageName, W1.PlaybackStageName>>;
+type _SharedType0885 = Assert<Matches<N.PlaybackStageName, W1.PlaybackStageName>>;
 // PlaybackTargetConfig@index.ts
-type _SharedType0884 = Assert<Matches<N.PlaybackTargetConfig, W0.PlaybackTargetConfig>>;
+type _SharedType0886 = Assert<Matches<N.PlaybackTargetConfig, W0.PlaybackTargetConfig>>;
 // PlaybackTargetConfig@analysis.ts
-type _SharedType0885 = Assert<Matches<N.PlaybackTargetConfig, W1.PlaybackTargetConfig>>;
+type _SharedType0887 = Assert<Matches<N.PlaybackTargetConfig, W1.PlaybackTargetConfig>>;
 // PlaybackUpmixConfig@index.ts
-type _SharedType0886 = Assert<Matches<N.PlaybackUpmixConfig, W0.PlaybackUpmixConfig>>;
+type _SharedType0888 = Assert<Matches<N.PlaybackUpmixConfig, W0.PlaybackUpmixConfig>>;
 // PlaybackUpmixConfig@analysis.ts
-type _SharedType0887 = Assert<Matches<N.PlaybackUpmixConfig, W1.PlaybackUpmixConfig>>;
+type _SharedType0889 = Assert<Matches<N.PlaybackUpmixConfig, W1.PlaybackUpmixConfig>>;
 // PlpRequest@index.ts
-type _SharedType0888 = Assert<Matches<N.PlpRequest, W0.PlpRequest>>;
+type _SharedType0890 = Assert<Matches<N.PlpRequest, W0.PlpRequest>>;
 // PlpRequest@analysis.ts
-type _SharedType0889 = Assert<Matches<N.PlpRequest, W1.PlpRequest>>;
+type _SharedType0891 = Assert<Matches<N.PlpRequest, W1.PlpRequest>>;
 // PolarityInvert@index.ts
-type _SharedType0890 = Assert<Matches<N.PolarityInvert, W0.PolarityInvert>>;
+type _SharedType0892 = Assert<Matches<N.PolarityInvert, W0.PolarityInvert>>;
 // PolyFeaturesRequest@index.ts
-type _SharedType0891 = Assert<Matches<N.PolyFeaturesRequest, W0.PolyFeaturesRequest>>;
+type _SharedType0893 = Assert<Matches<N.PolyFeaturesRequest, W0.PolyFeaturesRequest>>;
 // PolyFeaturesRequest@analysis.ts
-type _SharedType0892 = Assert<Matches<N.PolyFeaturesRequest, W1.PolyFeaturesRequest>>;
+type _SharedType0894 = Assert<Matches<N.PolyFeaturesRequest, W1.PolyFeaturesRequest>>;
 // PolyphonicAnalysisOptions@index.ts
-type _SharedType0893 = Assert<Matches<N.PolyphonicAnalysisOptions, W0.PolyphonicAnalysisOptions>>;
+type _SharedType0895 = Assert<Matches<N.PolyphonicAnalysisOptions, W0.PolyphonicAnalysisOptions>>;
 // PolyphonicAnalysisOptions@analysis.ts
-type _SharedType0894 = Assert<Matches<N.PolyphonicAnalysisOptions, W1.PolyphonicAnalysisOptions>>;
+type _SharedType0896 = Assert<Matches<N.PolyphonicAnalysisOptions, W1.PolyphonicAnalysisOptions>>;
 // PolyphonicRenderOptions@index.ts
-type _SharedType0895 = Assert<Matches<N.PolyphonicRenderOptions, W0.PolyphonicRenderOptions>>;
+type _SharedType0897 = Assert<Matches<N.PolyphonicRenderOptions, W0.PolyphonicRenderOptions>>;
 // PolyphonicRenderOptions@analysis.ts
-type _SharedType0896 = Assert<Matches<N.PolyphonicRenderOptions, W1.PolyphonicRenderOptions>>;
+type _SharedType0898 = Assert<Matches<N.PolyphonicRenderOptions, W1.PolyphonicRenderOptions>>;
 // PowerToDbRequest@index.ts
-type _SharedType0897 = Assert<Matches<N.PowerToDbRequest, W0.PowerToDbRequest>>;
+type _SharedType0899 = Assert<Matches<N.PowerToDbRequest, W0.PowerToDbRequest>>;
 // PowerToDbRequest@analysis.ts
-type _SharedType0898 = Assert<Matches<N.PowerToDbRequest, W1.PowerToDbRequest>>;
+type _SharedType0900 = Assert<Matches<N.PowerToDbRequest, W1.PowerToDbRequest>>;
 // PreemphasisRequest@index.ts
-type _SharedType0899 = Assert<Matches<N.PreemphasisRequest, W0.PreemphasisRequest>>;
+type _SharedType0901 = Assert<Matches<N.PreemphasisRequest, W0.PreemphasisRequest>>;
 // PreemphasisRequest@analysis.ts
-type _SharedType0900 = Assert<Matches<N.PreemphasisRequest, W1.PreemphasisRequest>>;
+type _SharedType0902 = Assert<Matches<N.PreemphasisRequest, W1.PreemphasisRequest>>;
 // ProgressCallback@index.ts
-type _SharedType0901 = Assert<Matches<N.ProgressCallback, W0.ProgressCallback>>;
+type _SharedType0903 = Assert<Matches<N.ProgressCallback, W0.ProgressCallback>>;
 // ProgressCallback@analysis.ts
-type _SharedType0902 = Assert<Matches<N.ProgressCallback, W1.ProgressCallback>>;
+type _SharedType0904 = Assert<Matches<N.ProgressCallback, W1.ProgressCallback>>;
 // ProjectAnalyzeTempoRequest@index.ts
-type _SharedType0903 = Assert<Matches<N.ProjectAnalyzeTempoRequest, W0.ProjectAnalyzeTempoRequest>>;
+type _SharedType0905 = Assert<Matches<N.ProjectAnalyzeTempoRequest, W0.ProjectAnalyzeTempoRequest>>;
 // ProjectArticulationBinding@index.ts
-type _SharedType0904 = Assert<Matches<N.ProjectArticulationBinding, W0.ProjectArticulationBinding>>;
+type _SharedType0906 = Assert<Matches<N.ProjectArticulationBinding, W0.ProjectArticulationBinding>>;
 // ProjectAssistSidecar@index.ts
-type _SharedType0905 = Assert<Matches<N.ProjectAssistSidecar, W0.ProjectAssistSidecar>>;
+type _SharedType0907 = Assert<Matches<N.ProjectAssistSidecar, W0.ProjectAssistSidecar>>;
 // ProjectAssistSidecarInput@index.ts
-type _SharedType0906 = Assert<Matches<N.ProjectAssistSidecarInput, W0.ProjectAssistSidecarInput>>;
+type _SharedType0908 = Assert<Matches<N.ProjectAssistSidecarInput, W0.ProjectAssistSidecarInput>>;
 // ProjectAutomationCurve@index.ts
-type _SharedType0907 = Assert<Matches<N.ProjectAutomationCurve, W0.ProjectAutomationCurve>>;
+type _SharedType0909 = Assert<Matches<N.ProjectAutomationCurve, W0.ProjectAutomationCurve>>;
 // ProjectAutomationLane@index.ts
-type _SharedType0908 = Assert<Matches<N.ProjectAutomationLane, W0.ProjectAutomationLane>>;
+type _SharedType0910 = Assert<Matches<N.ProjectAutomationLane, W0.ProjectAutomationLane>>;
 // ProjectAutomationLaneDesc@index.ts
-type _SharedType0909 = Assert<Matches<N.ProjectAutomationLaneDesc, W0.ProjectAutomationLaneDesc>>;
+type _SharedType0911 = Assert<Matches<N.ProjectAutomationLaneDesc, W0.ProjectAutomationLaneDesc>>;
 // ProjectAutomationLaneEditDesc@index.ts
-type _SharedType0910 = Assert<Matches<N.ProjectAutomationLaneEditDesc, W0.ProjectAutomationLaneEditDesc>>;
+type _SharedType0912 = Assert<Matches<N.ProjectAutomationLaneEditDesc, W0.ProjectAutomationLaneEditDesc>>;
 // ProjectAutomationLanePoints@index.ts
-type _SharedType0911 = Assert<Matches<N.ProjectAutomationLanePoints, W0.ProjectAutomationLanePoints>>;
+type _SharedType0913 = Assert<Matches<N.ProjectAutomationLanePoints, W0.ProjectAutomationLanePoints>>;
 // ProjectAutomationPoint@index.ts
-type _SharedType0912 = Assert<Matches<N.ProjectAutomationPoint, W0.ProjectAutomationPoint>>;
+type _SharedType0914 = Assert<Matches<N.ProjectAutomationPoint, W0.ProjectAutomationPoint>>;
 // ProjectAutomationTargetKind@index.ts
-type _SharedType0913 = Assert<Matches<N.ProjectAutomationTargetKind, W0.ProjectAutomationTargetKind>>;
+type _SharedType0915 = Assert<Matches<N.ProjectAutomationTargetKind, W0.ProjectAutomationTargetKind>>;
 // ProjectAutoTempoOptions@index.ts
-type _SharedType0914 = Assert<Matches<N.ProjectAutoTempoOptions, W0.ProjectAutoTempoOptions>>;
+type _SharedType0916 = Assert<Matches<N.ProjectAutoTempoOptions, W0.ProjectAutoTempoOptions>>;
 // ProjectAutoTempoRequest@index.ts
-type _SharedType0915 = Assert<Matches<N.ProjectAutoTempoRequest, W0.ProjectAutoTempoRequest>>;
+type _SharedType0917 = Assert<Matches<N.ProjectAutoTempoRequest, W0.ProjectAutoTempoRequest>>;
 // ProjectAutoTempoResult@index.ts
-type _SharedType0916 = Assert<Matches<N.ProjectAutoTempoResult, W0.ProjectAutoTempoResult>>;
+type _SharedType0918 = Assert<Matches<N.ProjectAutoTempoResult, W0.ProjectAutoTempoResult>>;
 // EXCEPTION ProjectBounceOptions@index.ts: Synth bindings contain backend-owned SampleBank handles.
-type _SharedType0917 = Assert<Matches<N.ProjectBounceOptions, W0.ProjectBounceOptions> extends false ? true : false>;
+type _SharedType0919 = Assert<Matches<N.ProjectBounceOptions, W0.ProjectBounceOptions> extends false ? true : false>;
 // ProjectBounceResult@index.ts
-type _SharedType0918 = Assert<Matches<N.ProjectBounceResult, W0.ProjectBounceResult>>;
+type _SharedType0920 = Assert<Matches<N.ProjectBounceResult, W0.ProjectBounceResult>>;
 // ProjectChordQuality@index.ts
-type _SharedType0919 = Assert<Matches<N.ProjectChordQuality, W0.ProjectChordQuality>>;
+type _SharedType0921 = Assert<Matches<N.ProjectChordQuality, W0.ProjectChordQuality>>;
 // ProjectChordSymbol@index.ts
-type _SharedType0920 = Assert<Matches<N.ProjectChordSymbol, W0.ProjectChordSymbol>>;
+type _SharedType0922 = Assert<Matches<N.ProjectChordSymbol, W0.ProjectChordSymbol>>;
 // ProjectClip@index.ts
-type _SharedType0921 = Assert<Matches<N.ProjectClip, W0.ProjectClip>>;
+type _SharedType0923 = Assert<Matches<N.ProjectClip, W0.ProjectClip>>;
 // ProjectClipCompSegment@index.ts
-type _SharedType0922 = Assert<Matches<N.ProjectClipCompSegment, W0.ProjectClipCompSegment>>;
+type _SharedType0924 = Assert<Matches<N.ProjectClipCompSegment, W0.ProjectClipCompSegment>>;
 // ProjectClipDesc@index.ts
-type _SharedType0923 = Assert<Matches<N.ProjectClipDesc, W0.ProjectClipDesc>>;
+type _SharedType0925 = Assert<Matches<N.ProjectClipDesc, W0.ProjectClipDesc>>;
 // ProjectClipTake@index.ts
-type _SharedType0924 = Assert<Matches<N.ProjectClipTake, W0.ProjectClipTake>>;
+type _SharedType0926 = Assert<Matches<N.ProjectClipTake, W0.ProjectClipTake>>;
 // ProjectClipTakesOptions@index.ts
-type _SharedType0925 = Assert<Matches<N.ProjectClipTakesOptions, W0.ProjectClipTakesOptions>>;
+type _SharedType0927 = Assert<Matches<N.ProjectClipTakesOptions, W0.ProjectClipTakesOptions>>;
 // ProjectCompileOptions@index.ts
-type _SharedType0926 = Assert<Matches<N.ProjectCompileOptions, W0.ProjectCompileOptions>>;
+type _SharedType0928 = Assert<Matches<N.ProjectCompileOptions, W0.ProjectCompileOptions>>;
 // EXCEPTION ProjectCompileResult@index.ts: The optional ProjectTimeline is a backend-owned handle.
-type _SharedType0927 = Assert<Matches<N.ProjectCompileResult, W0.ProjectCompileResult> extends false ? true : false>;
+type _SharedType0929 = Assert<Matches<N.ProjectCompileResult, W0.ProjectCompileResult> extends false ? true : false>;
 // ProjectControllerProfileBinding@index.ts
-type _SharedType0928 = Assert<Matches<N.ProjectControllerProfileBinding, W0.ProjectControllerProfileBinding>>;
+type _SharedType0930 = Assert<Matches<N.ProjectControllerProfileBinding, W0.ProjectControllerProfileBinding>>;
 // ProjectDestinationInstrumentBinding@index.ts
-type _SharedType0929 = Assert<Matches<N.ProjectDestinationInstrumentBinding<{ samples: Float32Array; sampleRate: number; value: number }>, W0.ProjectDestinationInstrumentBinding<{ samples: Float32Array; sampleRate: number; value: number }>>>;
+type _SharedType0931 = Assert<Matches<N.ProjectDestinationInstrumentBinding<{ samples: Float32Array; sampleRate: number; value: number }>, W0.ProjectDestinationInstrumentBinding<{ samples: Float32Array; sampleRate: number; value: number }>>>;
 // ProjectDestinationInstrumentOptions@index.ts
-type _SharedType0930 = Assert<Matches<N.ProjectDestinationInstrumentOptions, W0.ProjectDestinationInstrumentOptions>>;
+type _SharedType0932 = Assert<Matches<N.ProjectDestinationInstrumentOptions, W0.ProjectDestinationInstrumentOptions>>;
 // ProjectDiagnosticCode@index.ts
-type _SharedType0931 = Assert<Matches<N.ProjectDiagnosticCode, W0.ProjectDiagnosticCode>>;
+type _SharedType0933 = Assert<Matches<N.ProjectDiagnosticCode, W0.ProjectDiagnosticCode>>;
 // ProjectFadeCurve@index.ts
-type _SharedType0932 = Assert<Matches<N.ProjectFadeCurve, W0.ProjectFadeCurve>>;
+type _SharedType0934 = Assert<Matches<N.ProjectFadeCurve, W0.ProjectFadeCurve>>;
 // EXCEPTION ProjectInstrument@index.ts: The synth variant contains a backend-owned SampleBank handle.
-type _SharedType0933 = Assert<Matches<N.ProjectInstrument, W0.ProjectInstrument> extends false ? true : false>;
+type _SharedType0935 = Assert<Matches<N.ProjectInstrument, W0.ProjectInstrument> extends false ? true : false>;
 // ProjectInstrumentBinding@index.ts
-type _SharedType0934 = Assert<Matches<N.ProjectInstrumentBinding<{ samples: Float32Array; sampleRate: number; value: number }>, W0.ProjectInstrumentBinding<{ samples: Float32Array; sampleRate: number; value: number }>>>;
+type _SharedType0936 = Assert<Matches<N.ProjectInstrumentBinding<{ samples: Float32Array; sampleRate: number; value: number }>, W0.ProjectInstrumentBinding<{ samples: Float32Array; sampleRate: number; value: number }>>>;
 // ProjectKeyMode@index.ts
-type _SharedType0935 = Assert<Matches<N.ProjectKeyMode, W0.ProjectKeyMode>>;
+type _SharedType0937 = Assert<Matches<N.ProjectKeyMode, W0.ProjectKeyMode>>;
 // ProjectKeySegment@index.ts
-type _SharedType0936 = Assert<Matches<N.ProjectKeySegment, W0.ProjectKeySegment>>;
+type _SharedType0938 = Assert<Matches<N.ProjectKeySegment, W0.ProjectKeySegment>>;
 // ProjectLoopMode@index.ts
-type _SharedType0937 = Assert<Matches<N.ProjectLoopMode, W0.ProjectLoopMode>>;
+type _SharedType0939 = Assert<Matches<N.ProjectLoopMode, W0.ProjectLoopMode>>;
 // ProjectLoopRecordingCommon@index.ts
-type _SharedType0938 = Assert<Matches<N.ProjectLoopRecordingCommon, W0.ProjectLoopRecordingCommon>>;
+type _SharedType0940 = Assert<Matches<N.ProjectLoopRecordingCommon, W0.ProjectLoopRecordingCommon>>;
 // ProjectLoopRecordingDesc@index.ts
-type _SharedType0939 = Assert<Matches<N.ProjectLoopRecordingDesc, W0.ProjectLoopRecordingDesc>>;
+type _SharedType0941 = Assert<Matches<N.ProjectLoopRecordingDesc, W0.ProjectLoopRecordingDesc>>;
 // ProjectLoopRecordingResult@index.ts
-type _SharedType0940 = Assert<Matches<N.ProjectLoopRecordingResult, W0.ProjectLoopRecordingResult>>;
+type _SharedType0942 = Assert<Matches<N.ProjectLoopRecordingResult, W0.ProjectLoopRecordingResult>>;
 // ProjectMarker@index.ts
-type _SharedType0941 = Assert<Matches<N.ProjectMarker, W0.ProjectMarker>>;
+type _SharedType0943 = Assert<Matches<N.ProjectMarker, W0.ProjectMarker>>;
 // ProjectMarkerInput@index.ts
-type _SharedType0942 = Assert<Matches<N.ProjectMarkerInput, W0.ProjectMarkerInput>>;
+type _SharedType0944 = Assert<Matches<N.ProjectMarkerInput, W0.ProjectMarkerInput>>;
 // ProjectMarkerKind@index.ts
-type _SharedType0943 = Assert<Matches<N.ProjectMarkerKind, W0.ProjectMarkerKind>>;
+type _SharedType0945 = Assert<Matches<N.ProjectMarkerKind, W0.ProjectMarkerKind>>;
 // ProjectMidiCcBinding@index.ts
-type _SharedType0944 = Assert<Matches<N.ProjectMidiCcBinding, W0.ProjectMidiCcBinding>>;
+type _SharedType0946 = Assert<Matches<N.ProjectMidiCcBinding, W0.ProjectMidiCcBinding>>;
 // ProjectMidiCcBindingKind@index.ts
-type _SharedType0945 = Assert<Matches<N.ProjectMidiCcBindingKind, W0.ProjectMidiCcBindingKind>>;
+type _SharedType0947 = Assert<Matches<N.ProjectMidiCcBindingKind, W0.ProjectMidiCcBindingKind>>;
 // ProjectMidiClipResult@index.ts
-type _SharedType0946 = Assert<Matches<N.ProjectMidiClipResult, W0.ProjectMidiClipResult>>;
+type _SharedType0948 = Assert<Matches<N.ProjectMidiClipResult, W0.ProjectMidiClipResult>>;
 // ProjectMidiEvent@index.ts
-type _SharedType0947 = Assert<Matches<N.ProjectMidiEvent, W0.ProjectMidiEvent>>;
+type _SharedType0949 = Assert<Matches<N.ProjectMidiEvent, W0.ProjectMidiEvent>>;
 // ProjectMidiFxBakeRequest@index.ts
-type _SharedType0948 = Assert<Matches<N.ProjectMidiFxBakeRequest, W0.ProjectMidiFxBakeRequest>>;
+type _SharedType0950 = Assert<Matches<N.ProjectMidiFxBakeRequest, W0.ProjectMidiFxBakeRequest>>;
 // ProjectMidiFxBakeResult@index.ts
-type _SharedType0949 = Assert<Matches<N.ProjectMidiFxBakeResult, W0.ProjectMidiFxBakeResult>>;
+type _SharedType0951 = Assert<Matches<N.ProjectMidiFxBakeResult, W0.ProjectMidiFxBakeResult>>;
 // ProjectMidiFxPreviewRequest@index.ts
-type _SharedType0950 = Assert<Matches<N.ProjectMidiFxPreviewRequest, W0.ProjectMidiFxPreviewRequest>>;
+type _SharedType0952 = Assert<Matches<N.ProjectMidiFxPreviewRequest, W0.ProjectMidiFxPreviewRequest>>;
 // ProjectMidiRouteConfig@index.ts
-type _SharedType0951 = Assert<Matches<N.ProjectMidiRouteConfig, W0.ProjectMidiRouteConfig>>;
+type _SharedType0953 = Assert<Matches<N.ProjectMidiRouteConfig, W0.ProjectMidiRouteConfig>>;
 // ProjectMidiRouteResult@index.ts
-type _SharedType0952 = Assert<Matches<N.ProjectMidiRouteResult, W0.ProjectMidiRouteResult>>;
+type _SharedType0954 = Assert<Matches<N.ProjectMidiRouteResult, W0.ProjectMidiRouteResult>>;
 // EXCEPTION ProjectNotePairValidation@index.ts: Published WASM exposes mutable fields. Node exposes readonly fields.
-type _SharedType0953 = Assert<Matches<N.ProjectNotePairValidation, W0.ProjectNotePairValidation> extends false ? true : false>;
+type _SharedType0955 = Assert<Matches<N.ProjectNotePairValidation, W0.ProjectNotePairValidation> extends false ? true : false>;
 // ProjectOverlapPolicy@index.ts
-type _SharedType0954 = Assert<Matches<N.ProjectOverlapPolicy, W0.ProjectOverlapPolicy>>;
+type _SharedType0956 = Assert<Matches<N.ProjectOverlapPolicy, W0.ProjectOverlapPolicy>>;
 // ProjectPosition@index.ts
-type _SharedType0955 = Assert<Matches<N.ProjectPosition, W0.ProjectPosition>>;
+type _SharedType0957 = Assert<Matches<N.ProjectPosition, W0.ProjectPosition>>;
 // ProjectProgramOptions@index.ts
-type _SharedType0956 = Assert<Matches<N.ProjectProgramOptions, W0.ProjectProgramOptions>>;
+type _SharedType0958 = Assert<Matches<N.ProjectProgramOptions, W0.ProjectProgramOptions>>;
 // ProjectSection@index.ts
-type _SharedType0957 = Assert<Matches<N.ProjectSection, W0.ProjectSection>>;
+type _SharedType0959 = Assert<Matches<N.ProjectSection, W0.ProjectSection>>;
 // ProjectSf2InstrumentBinding@index.ts
-type _SharedType0958 = Assert<Matches<N.ProjectSf2InstrumentBinding, W0.ProjectSf2InstrumentBinding>>;
+type _SharedType0960 = Assert<Matches<N.ProjectSf2InstrumentBinding, W0.ProjectSf2InstrumentBinding>>;
 // ProjectSoundFontOptions@index.ts
-type _SharedType0959 = Assert<Matches<N.ProjectSoundFontOptions, W0.ProjectSoundFontOptions>>;
+type _SharedType0961 = Assert<Matches<N.ProjectSoundFontOptions, W0.ProjectSoundFontOptions>>;
 // ProjectSource@index.ts
-type _SharedType0960 = Assert<Matches<N.ProjectSource, W0.ProjectSource>>;
+type _SharedType0962 = Assert<Matches<N.ProjectSource, W0.ProjectSource>>;
 // ProjectSourceKind@index.ts
-type _SharedType0961 = Assert<Matches<N.ProjectSourceKind, W0.ProjectSourceKind>>;
+type _SharedType0963 = Assert<Matches<N.ProjectSourceKind, W0.ProjectSourceKind>>;
 // ProjectStemLayout@index.ts
-type _SharedType0962 = Assert<Matches<N.ProjectStemLayout, W0.ProjectStemLayout>>;
+type _SharedType0964 = Assert<Matches<N.ProjectStemLayout, W0.ProjectStemLayout>>;
 // ProjectTempoCandidate@index.ts
-type _SharedType0963 = Assert<Matches<N.ProjectTempoCandidate, W0.ProjectTempoCandidate>>;
+type _SharedType0965 = Assert<Matches<N.ProjectTempoCandidate, W0.ProjectTempoCandidate>>;
 // ProjectTempoOptions@index.ts
-type _SharedType0964 = Assert<Matches<N.ProjectTempoOptions, W0.ProjectTempoOptions>>;
+type _SharedType0966 = Assert<Matches<N.ProjectTempoOptions, W0.ProjectTempoOptions>>;
 // ProjectTempoSegment@index.ts
-type _SharedType0965 = Assert<Matches<N.ProjectTempoSegment, W0.ProjectTempoSegment>>;
+type _SharedType0967 = Assert<Matches<N.ProjectTempoSegment, W0.ProjectTempoSegment>>;
 // ProjectTimeSignatureSegment@index.ts
-type _SharedType0966 = Assert<Matches<N.ProjectTimeSignatureSegment, W0.ProjectTimeSignatureSegment>>;
+type _SharedType0968 = Assert<Matches<N.ProjectTimeSignatureSegment, W0.ProjectTimeSignatureSegment>>;
 // ProjectTrack@index.ts
-type _SharedType0967 = Assert<Matches<N.ProjectTrack, W0.ProjectTrack>>;
+type _SharedType0969 = Assert<Matches<N.ProjectTrack, W0.ProjectTrack>>;
 // ProjectTrackDesc@index.ts
-type _SharedType0968 = Assert<Matches<N.ProjectTrackDesc, W0.ProjectTrackDesc>>;
+type _SharedType0970 = Assert<Matches<N.ProjectTrackDesc, W0.ProjectTrackDesc>>;
 // ProjectTrackKind@index.ts
-type _SharedType0969 = Assert<Matches<N.ProjectTrackKind, W0.ProjectTrackKind>>;
+type _SharedType0971 = Assert<Matches<N.ProjectTrackKind, W0.ProjectTrackKind>>;
 // ProjectTranscribeRequest@index.ts
-type _SharedType0970 = Assert<Matches<N.ProjectTranscribeRequest, W0.ProjectTranscribeRequest>>;
+type _SharedType0972 = Assert<Matches<N.ProjectTranscribeRequest, W0.ProjectTranscribeRequest>>;
 // ProjectVocalEditApplyRequest@index.ts
-type _SharedType0971 = Assert<Matches<N.ProjectVocalEditApplyRequest, W0.ProjectVocalEditApplyRequest>>;
+type _SharedType0973 = Assert<Matches<N.ProjectVocalEditApplyRequest, W0.ProjectVocalEditApplyRequest>>;
 // ProjectVocalEditApplyResult@index.ts
-type _SharedType0972 = Assert<Matches<N.ProjectVocalEditApplyResult, W0.ProjectVocalEditApplyResult>>;
+type _SharedType0974 = Assert<Matches<N.ProjectVocalEditApplyResult, W0.ProjectVocalEditApplyResult>>;
 // ProjectVocalEditDependency@index.ts
-type _SharedType0973 = Assert<Matches<N.ProjectVocalEditDependency, W0.ProjectVocalEditDependency>>;
+type _SharedType0975 = Assert<Matches<N.ProjectVocalEditDependency, W0.ProjectVocalEditDependency>>;
 // ProjectVocalOriginalSource@index.ts
-type _SharedType0974 = Assert<Matches<N.ProjectVocalOriginalSource, W0.ProjectVocalOriginalSource>>;
+type _SharedType0976 = Assert<Matches<N.ProjectVocalOriginalSource, W0.ProjectVocalOriginalSource>>;
 // ProjectVocalRehydrateItem@index.ts
-type _SharedType0975 = Assert<Matches<N.ProjectVocalRehydrateItem, W0.ProjectVocalRehydrateItem>>;
+type _SharedType0977 = Assert<Matches<N.ProjectVocalRehydrateItem, W0.ProjectVocalRehydrateItem>>;
 // ProjectVocalRehydrateOptions@index.ts
-type _SharedType0976 = Assert<Matches<N.ProjectVocalRehydrateOptions, W0.ProjectVocalRehydrateOptions>>;
+type _SharedType0978 = Assert<Matches<N.ProjectVocalRehydrateOptions, W0.ProjectVocalRehydrateOptions>>;
 // ProjectVocalRehydrateStatus@index.ts
-type _SharedType0977 = Assert<Matches<N.ProjectVocalRehydrateStatus, W0.ProjectVocalRehydrateStatus>>;
+type _SharedType0979 = Assert<Matches<N.ProjectVocalRehydrateStatus, W0.ProjectVocalRehydrateStatus>>;
 // ProjectWarpAnchor@index.ts
-type _SharedType0978 = Assert<Matches<N.ProjectWarpAnchor, W0.ProjectWarpAnchor>>;
+type _SharedType0980 = Assert<Matches<N.ProjectWarpAnchor, W0.ProjectWarpAnchor>>;
 // ProjectWarpMapDesc@index.ts
-type _SharedType0979 = Assert<Matches<N.ProjectWarpMapDesc, W0.ProjectWarpMapDesc>>;
+type _SharedType0981 = Assert<Matches<N.ProjectWarpMapDesc, W0.ProjectWarpMapDesc>>;
 // ProjectWarpMode@index.ts
-type _SharedType0980 = Assert<Matches<N.ProjectWarpMode, W0.ProjectWarpMode>>;
+type _SharedType0982 = Assert<Matches<N.ProjectWarpMode, W0.ProjectWarpMode>>;
 // PseudoCqtRequest@index.ts
-type _SharedType0981 = Assert<Matches<N.PseudoCqtRequest, W0.PseudoCqtRequest>>;
+type _SharedType0983 = Assert<Matches<N.PseudoCqtRequest, W0.PseudoCqtRequest>>;
 // PseudoCqtRequest@analysis.ts
-type _SharedType0982 = Assert<Matches<N.PseudoCqtRequest, W1.PseudoCqtRequest>>;
+type _SharedType0984 = Assert<Matches<N.PseudoCqtRequest, W1.PseudoCqtRequest>>;
 // ReadAudioTagsRequest@index.ts
-type _SharedType0983 = Assert<Matches<N.ReadAudioTagsRequest, W0.ReadAudioTagsRequest>>;
+type _SharedType0985 = Assert<Matches<N.ReadAudioTagsRequest, W0.ReadAudioTagsRequest>>;
 // ReadAudioTagsRequest@analysis.ts
-type _SharedType0984 = Assert<Matches<N.ReadAudioTagsRequest, W1.ReadAudioTagsRequest>>;
+type _SharedType0986 = Assert<Matches<N.ReadAudioTagsRequest, W1.ReadAudioTagsRequest>>;
 // RealtimeEngineConfig@index.ts
-type _SharedType0985 = Assert<Matches<N.RealtimeEngineConfig, W0.RealtimeEngineConfig>>;
+type _SharedType0987 = Assert<Matches<N.RealtimeEngineConfig, W0.RealtimeEngineConfig>>;
 // RealtimeVoiceChangerConfig@index.ts
-type _SharedType0986 = Assert<Matches<N.RealtimeVoiceChangerConfig, W0.RealtimeVoiceChangerConfig>>;
+type _SharedType0988 = Assert<Matches<N.RealtimeVoiceChangerConfig, W0.RealtimeVoiceChangerConfig>>;
 // RealtimeVoiceChangerConfig@analysis.ts
-type _SharedType0987 = Assert<Matches<N.RealtimeVoiceChangerConfig, W1.RealtimeVoiceChangerConfig>>;
+type _SharedType0989 = Assert<Matches<N.RealtimeVoiceChangerConfig, W1.RealtimeVoiceChangerConfig>>;
 // RealtimeVoiceChangerConfigInput@index.ts
-type _SharedType0988 = Assert<Matches<N.RealtimeVoiceChangerConfigInput, W0.RealtimeVoiceChangerConfigInput>>;
+type _SharedType0990 = Assert<Matches<N.RealtimeVoiceChangerConfigInput, W0.RealtimeVoiceChangerConfigInput>>;
 // RealtimeVoiceChangerConfigInput@analysis.ts
-type _SharedType0989 = Assert<Matches<N.RealtimeVoiceChangerConfigInput, W1.RealtimeVoiceChangerConfigInput>>;
+type _SharedType0991 = Assert<Matches<N.RealtimeVoiceChangerConfigInput, W1.RealtimeVoiceChangerConfigInput>>;
 // RealtimeVoiceChangerOptions@index.ts
-type _SharedType0990 = Assert<Matches<N.RealtimeVoiceChangerOptions, W0.RealtimeVoiceChangerOptions>>;
+type _SharedType0992 = Assert<Matches<N.RealtimeVoiceChangerOptions, W0.RealtimeVoiceChangerOptions>>;
 // RealtimeVoiceChangerOptions@worklet.ts
-type _SharedType0991 = Assert<Matches<N.RealtimeVoiceChangerOptions, W2.RealtimeVoiceChangerOptions>>;
+type _SharedType0993 = Assert<Matches<N.RealtimeVoiceChangerOptions, W2.RealtimeVoiceChangerOptions>>;
 // RealtimeVoiceChangerPreset@analysis.ts
-type _SharedType0992 = Assert<Matches<N.RealtimeVoiceChangerPreset, W1.RealtimeVoiceChangerPreset>>;
+type _SharedType0994 = Assert<Matches<N.RealtimeVoiceChangerPreset, W1.RealtimeVoiceChangerPreset>>;
 // RealtimeVoiceChangerPresetMetadata@analysis.ts
-type _SharedType0993 = Assert<Matches<N.RealtimeVoiceChangerPresetMetadata, W1.RealtimeVoiceChangerPresetMetadata>>;
+type _SharedType0995 = Assert<Matches<N.RealtimeVoiceChangerPresetMetadata, W1.RealtimeVoiceChangerPresetMetadata>>;
 // RealtimeVoiceChangerRenderRequest@index.ts
-type _SharedType0994 = Assert<Matches<N.RealtimeVoiceChangerRenderRequest, W0.RealtimeVoiceChangerRenderRequest>>;
+type _SharedType0996 = Assert<Matches<N.RealtimeVoiceChangerRenderRequest, W0.RealtimeVoiceChangerRenderRequest>>;
 // RealtimeVoiceChangerValidatePresetJsonResult@index.ts
-type _SharedType0995 = Assert<Matches<N.RealtimeVoiceChangerValidatePresetJsonResult, W0.RealtimeVoiceChangerValidatePresetJsonResult>>;
+type _SharedType0997 = Assert<Matches<N.RealtimeVoiceChangerValidatePresetJsonResult, W0.RealtimeVoiceChangerValidatePresetJsonResult>>;
 // ReassignedSpectrogramRequest@index.ts
-type _SharedType0996 = Assert<Matches<N.ReassignedSpectrogramRequest, W0.ReassignedSpectrogramRequest>>;
+type _SharedType0998 = Assert<Matches<N.ReassignedSpectrogramRequest, W0.ReassignedSpectrogramRequest>>;
 // ReassignedSpectrogramRequest@analysis.ts
-type _SharedType0997 = Assert<Matches<N.ReassignedSpectrogramRequest, W1.ReassignedSpectrogramRequest>>;
+type _SharedType0999 = Assert<Matches<N.ReassignedSpectrogramRequest, W1.ReassignedSpectrogramRequest>>;
 // ReassignedSpectrogramResult@index.ts
-type _SharedType0998 = Assert<Matches<N.ReassignedSpectrogramResult, W0.ReassignedSpectrogramResult>>;
+type _SharedType1000 = Assert<Matches<N.ReassignedSpectrogramResult, W0.ReassignedSpectrogramResult>>;
 // ReassignedSpectrogramResult@analysis.ts
-type _SharedType0999 = Assert<Matches<N.ReassignedSpectrogramResult, W1.ReassignedSpectrogramResult>>;
+type _SharedType1001 = Assert<Matches<N.ReassignedSpectrogramResult, W1.ReassignedSpectrogramResult>>;
 // RemixRequest@index.ts
-type _SharedType1000 = Assert<Matches<N.RemixRequest, W0.RemixRequest>>;
+type _SharedType1002 = Assert<Matches<N.RemixRequest, W0.RemixRequest>>;
 // RemixRequest@analysis.ts
-type _SharedType1001 = Assert<Matches<N.RemixRequest, W1.RemixRequest>>;
+type _SharedType1003 = Assert<Matches<N.RemixRequest, W1.RemixRequest>>;
 // RenderNotesRequest@index.ts
-type _SharedType1002 = Assert<Matches<N.RenderNotesRequest, W0.RenderNotesRequest>>;
+type _SharedType1004 = Assert<Matches<N.RenderNotesRequest, W0.RenderNotesRequest>>;
 // RenderOfflineRequest@index.ts
-type _SharedType1003 = Assert<Matches<N.RenderOfflineRequest, W0.RenderOfflineRequest>>;
+type _SharedType1005 = Assert<Matches<N.RenderOfflineRequest, W0.RenderOfflineRequest>>;
 // RenderPercussiveEventsRequest@index.ts
-type _SharedType1004 = Assert<Matches<N.RenderPercussiveEventsRequest, W0.RenderPercussiveEventsRequest>>;
+type _SharedType1006 = Assert<Matches<N.RenderPercussiveEventsRequest, W0.RenderPercussiveEventsRequest>>;
 // EXCEPTION RenderPlaybackRequest@index.ts: The HrtfSet is a backend-owned handle.
-type _SharedType1005 = Assert<Matches<N.RenderPlaybackRequest, W0.RenderPlaybackRequest> extends false ? true : false>;
+type _SharedType1007 = Assert<Matches<N.RenderPlaybackRequest, W0.RenderPlaybackRequest> extends false ? true : false>;
 // EXCEPTION RenderPlaybackRequest@analysis.ts: The HrtfSet is a backend-owned handle.
-type _SharedType1006 = Assert<Matches<N.RenderPlaybackRequest, W1.RenderPlaybackRequest> extends false ? true : false>;
+type _SharedType1008 = Assert<Matches<N.RenderPlaybackRequest, W1.RenderPlaybackRequest> extends false ? true : false>;
 // RenderPlaybackResult@index.ts
-type _SharedType1007 = Assert<Matches<N.RenderPlaybackResult, W0.RenderPlaybackResult>>;
+type _SharedType1009 = Assert<Matches<N.RenderPlaybackResult, W0.RenderPlaybackResult>>;
 // RenderPlaybackResult@analysis.ts
-type _SharedType1008 = Assert<Matches<N.RenderPlaybackResult, W1.RenderPlaybackResult>>;
+type _SharedType1010 = Assert<Matches<N.RenderPlaybackResult, W1.RenderPlaybackResult>>;
 // ResampleRequest@index.ts
-type _SharedType1009 = Assert<Matches<N.ResampleRequest, W0.ResampleRequest>>;
+type _SharedType1011 = Assert<Matches<N.ResampleRequest, W0.ResampleRequest>>;
 // ResampleRequest@analysis.ts
-type _SharedType1010 = Assert<Matches<N.ResampleRequest, W1.ResampleRequest>>;
+type _SharedType1012 = Assert<Matches<N.ResampleRequest, W1.ResampleRequest>>;
 // ReverbDetection@index.ts
-type _SharedType1011 = Assert<Matches<N.ReverbDetection, W0.ReverbDetection>>;
+type _SharedType1013 = Assert<Matches<N.ReverbDetection, W0.ReverbDetection>>;
 // ReverbDetection@analysis.ts
-type _SharedType1012 = Assert<Matches<N.ReverbDetection, W1.ReverbDetection>>;
+type _SharedType1014 = Assert<Matches<N.ReverbDetection, W1.ReverbDetection>>;
 // ReverbVariation@index.ts
-type _SharedType1013 = Assert<Matches<N.ReverbVariation, W0.ReverbVariation>>;
+type _SharedType1015 = Assert<Matches<N.ReverbVariation, W0.ReverbVariation>>;
 // ReverbVariation@analysis.ts
-type _SharedType1014 = Assert<Matches<N.ReverbVariation, W1.ReverbVariation>>;
+type _SharedType1016 = Assert<Matches<N.ReverbVariation, W1.ReverbVariation>>;
 // RhythmResult@index.ts
-type _SharedType1015 = Assert<Matches<N.RhythmResult, W0.RhythmResult>>;
+type _SharedType1017 = Assert<Matches<N.RhythmResult, W0.RhythmResult>>;
 // RhythmResult@analysis.ts
-type _SharedType1016 = Assert<Matches<N.RhythmResult, W1.RhythmResult>>;
+type _SharedType1018 = Assert<Matches<N.RhythmResult, W1.RhythmResult>>;
 // RirDiagnostic@index.ts
-type _SharedType1017 = Assert<Matches<N.RirDiagnostic, W0.RirDiagnostic>>;
+type _SharedType1019 = Assert<Matches<N.RirDiagnostic, W0.RirDiagnostic>>;
 // RirDiagnostic@analysis.ts
-type _SharedType1018 = Assert<Matches<N.RirDiagnostic, W1.RirDiagnostic>>;
+type _SharedType1020 = Assert<Matches<N.RirDiagnostic, W1.RirDiagnostic>>;
 // RirResult@index.ts
-type _SharedType1019 = Assert<Matches<N.RirResult, W0.RirResult>>;
+type _SharedType1021 = Assert<Matches<N.RirResult, W0.RirResult>>;
 // RirResult@analysis.ts
-type _SharedType1020 = Assert<Matches<N.RirResult, W1.RirResult>>;
+type _SharedType1022 = Assert<Matches<N.RirResult, W1.RirResult>>;
 // RmsEnergyRequest@index.ts
-type _SharedType1021 = Assert<Matches<N.RmsEnergyRequest, W0.RmsEnergyRequest>>;
+type _SharedType1023 = Assert<Matches<N.RmsEnergyRequest, W0.RmsEnergyRequest>>;
 // RmsEnergyRequest@analysis.ts
-type _SharedType1022 = Assert<Matches<N.RmsEnergyRequest, W1.RmsEnergyRequest>>;
+type _SharedType1024 = Assert<Matches<N.RmsEnergyRequest, W1.RmsEnergyRequest>>;
 // RoomEstimateOptions@index.ts
-type _SharedType1023 = Assert<Matches<N.RoomEstimateOptions, W0.RoomEstimateOptions>>;
+type _SharedType1025 = Assert<Matches<N.RoomEstimateOptions, W0.RoomEstimateOptions>>;
 // RoomEstimateOptions@analysis.ts
-type _SharedType1024 = Assert<Matches<N.RoomEstimateOptions, W1.RoomEstimateOptions>>;
+type _SharedType1026 = Assert<Matches<N.RoomEstimateOptions, W1.RoomEstimateOptions>>;
 // RoomEstimateResult@index.ts
-type _SharedType1025 = Assert<Matches<N.RoomEstimateResult, W0.RoomEstimateResult>>;
+type _SharedType1027 = Assert<Matches<N.RoomEstimateResult, W0.RoomEstimateResult>>;
 // RoomEstimateResult@analysis.ts
-type _SharedType1026 = Assert<Matches<N.RoomEstimateResult, W1.RoomEstimateResult>>;
+type _SharedType1028 = Assert<Matches<N.RoomEstimateResult, W1.RoomEstimateResult>>;
 // RoomGeometry@index.ts
-type _SharedType1027 = Assert<Matches<N.RoomGeometry, W0.RoomGeometry>>;
+type _SharedType1029 = Assert<Matches<N.RoomGeometry, W0.RoomGeometry>>;
 // RoomGeometry@analysis.ts
-type _SharedType1028 = Assert<Matches<N.RoomGeometry, W1.RoomGeometry>>;
+type _SharedType1030 = Assert<Matches<N.RoomGeometry, W1.RoomGeometry>>;
 // RoomGeometryEstimate@index.ts
-type _SharedType1029 = Assert<Matches<N.RoomGeometryEstimate, W0.RoomGeometryEstimate>>;
+type _SharedType1031 = Assert<Matches<N.RoomGeometryEstimate, W0.RoomGeometryEstimate>>;
 // RoomGeometryFromEstimateRequest@index.ts
-type _SharedType1030 = Assert<Matches<N.RoomGeometryFromEstimateRequest, W0.RoomGeometryFromEstimateRequest>>;
+type _SharedType1032 = Assert<Matches<N.RoomGeometryFromEstimateRequest, W0.RoomGeometryFromEstimateRequest>>;
 // RoomMorphOptions@index.ts
-type _SharedType1031 = Assert<Matches<N.RoomMorphOptions, W0.RoomMorphOptions>>;
+type _SharedType1033 = Assert<Matches<N.RoomMorphOptions, W0.RoomMorphOptions>>;
 // RoomMorphOptions@analysis.ts
-type _SharedType1032 = Assert<Matches<N.RoomMorphOptions, W1.RoomMorphOptions>>;
+type _SharedType1034 = Assert<Matches<N.RoomMorphOptions, W1.RoomMorphOptions>>;
 // RoomMorphRequest@index.ts
-type _SharedType1033 = Assert<Matches<N.RoomMorphRequest, W0.RoomMorphRequest>>;
+type _SharedType1035 = Assert<Matches<N.RoomMorphRequest, W0.RoomMorphRequest>>;
 // RoomMorphResult@index.ts
-type _SharedType1034 = Assert<Matches<N.RoomMorphResult, W0.RoomMorphResult>>;
+type _SharedType1036 = Assert<Matches<N.RoomMorphResult, W0.RoomMorphResult>>;
 // RoomMorphResult@analysis.ts
-type _SharedType1035 = Assert<Matches<N.RoomMorphResult, W1.RoomMorphResult>>;
+type _SharedType1037 = Assert<Matches<N.RoomMorphResult, W1.RoomMorphResult>>;
 // RoomMorphStereoRequest@index.ts
-type _SharedType1036 = Assert<Matches<N.RoomMorphStereoRequest, W0.RoomMorphStereoRequest>>;
+type _SharedType1038 = Assert<Matches<N.RoomMorphStereoRequest, W0.RoomMorphStereoRequest>>;
 // RoomMorphStereoResult@index.ts
-type _SharedType1037 = Assert<Matches<N.RoomMorphStereoResult, W0.RoomMorphStereoResult>>;
+type _SharedType1039 = Assert<Matches<N.RoomMorphStereoResult, W0.RoomMorphStereoResult>>;
 // RoomMorphStereoResult@analysis.ts
-type _SharedType1038 = Assert<Matches<N.RoomMorphStereoResult, W1.RoomMorphStereoResult>>;
+type _SharedType1040 = Assert<Matches<N.RoomMorphStereoResult, W1.RoomMorphStereoResult>>;
 // RoomPlacement@index.ts
-type _SharedType1039 = Assert<Matches<N.RoomPlacement, W0.RoomPlacement>>;
+type _SharedType1041 = Assert<Matches<N.RoomPlacement, W0.RoomPlacement>>;
 // RoomPlacement@analysis.ts
-type _SharedType1040 = Assert<Matches<N.RoomPlacement, W1.RoomPlacement>>;
+type _SharedType1042 = Assert<Matches<N.RoomPlacement, W1.RoomPlacement>>;
 // SampleDesc@index.ts
-type _SharedType1041 = Assert<Matches<N.SampleDesc, W0.SampleDesc>>;
+type _SharedType1043 = Assert<Matches<N.SampleDesc, W0.SampleDesc>>;
 // SampleDescLoopMode@index.ts
-type _SharedType1042 = Assert<Matches<N.SampleDescLoopMode, W0.SampleDescLoopMode>>;
+type _SharedType1044 = Assert<Matches<N.SampleDescLoopMode, W0.SampleDescLoopMode>>;
 // SampleKeyTrack@index.ts
-type _SharedType1043 = Assert<Matches<N.SampleKeyTrack, W0.SampleKeyTrack>>;
+type _SharedType1045 = Assert<Matches<N.SampleKeyTrack, W0.SampleKeyTrack>>;
 // SampleLoopMode@index.ts
-type _SharedType1044 = Assert<Matches<N.SampleLoopMode, W0.SampleLoopMode>>;
+type _SharedType1046 = Assert<Matches<N.SampleLoopMode, W0.SampleLoopMode>>;
 // SampleZoneDesc@index.ts
-type _SharedType1045 = Assert<Matches<N.SampleZoneDesc, W0.SampleZoneDesc>>;
+type _SharedType1047 = Assert<Matches<N.SampleZoneDesc, W0.SampleZoneDesc>>;
 // ScaleKind@index.ts
-type _SharedType1046 = Assert<Matches<N.ScaleKind, W0.ScaleKind>>;
+type _SharedType1048 = Assert<Matches<N.ScaleKind, W0.ScaleKind>>;
 // ScaleKind@analysis.ts
-type _SharedType1047 = Assert<Matches<N.ScaleKind, W1.ScaleKind>>;
+type _SharedType1049 = Assert<Matches<N.ScaleKind, W1.ScaleKind>>;
 // Section@index.ts
-type _SharedType1048 = Assert<Matches<N.Section, W0.Section>>;
+type _SharedType1050 = Assert<Matches<N.Section, W0.Section>>;
 // Section@analysis.ts
-type _SharedType1049 = Assert<Matches<N.Section, W1.Section>>;
+type _SharedType1051 = Assert<Matches<N.Section, W1.Section>>;
 // SectionAnalysis@index.ts
-type _SharedType1050 = Assert<Matches<N.SectionAnalysis, W0.SectionAnalysis>>;
+type _SharedType1052 = Assert<Matches<N.SectionAnalysis, W0.SectionAnalysis>>;
 // SectionAnalysis@analysis.ts
-type _SharedType1051 = Assert<Matches<N.SectionAnalysis, W1.SectionAnalysis>>;
+type _SharedType1053 = Assert<Matches<N.SectionAnalysis, W1.SectionAnalysis>>;
 // SectionType@index.ts
-type _SharedType1052 = Assert<Matches<N.SectionType, W0.SectionType>>;
+type _SharedType1054 = Assert<Matches<N.SectionType, W0.SectionType>>;
 // SectionType@analysis.ts
-type _SharedType1053 = Assert<Matches<N.SectionType, W1.SectionType>>;
+type _SharedType1055 = Assert<Matches<N.SectionType, W1.SectionType>>;
 // SegmentAgglomerativeRequest@index.ts
-type _SharedType1054 = Assert<Matches<N.SegmentAgglomerativeRequest, W0.SegmentAgglomerativeRequest>>;
+type _SharedType1056 = Assert<Matches<N.SegmentAgglomerativeRequest, W0.SegmentAgglomerativeRequest>>;
 // SegmentAgglomerativeRequest@analysis.ts
-type _SharedType1055 = Assert<Matches<N.SegmentAgglomerativeRequest, W1.SegmentAgglomerativeRequest>>;
+type _SharedType1057 = Assert<Matches<N.SegmentAgglomerativeRequest, W1.SegmentAgglomerativeRequest>>;
 // SegmentCrossSimilarityRequest@index.ts
-type _SharedType1056 = Assert<Matches<N.SegmentCrossSimilarityRequest, W0.SegmentCrossSimilarityRequest>>;
+type _SharedType1058 = Assert<Matches<N.SegmentCrossSimilarityRequest, W0.SegmentCrossSimilarityRequest>>;
 // SegmentCrossSimilarityRequest@analysis.ts
-type _SharedType1057 = Assert<Matches<N.SegmentCrossSimilarityRequest, W1.SegmentCrossSimilarityRequest>>;
+type _SharedType1059 = Assert<Matches<N.SegmentCrossSimilarityRequest, W1.SegmentCrossSimilarityRequest>>;
 // SegmentLagToRecurrenceRequest@index.ts
-type _SharedType1058 = Assert<Matches<N.SegmentLagToRecurrenceRequest, W0.SegmentLagToRecurrenceRequest>>;
+type _SharedType1060 = Assert<Matches<N.SegmentLagToRecurrenceRequest, W0.SegmentLagToRecurrenceRequest>>;
 // SegmentLagToRecurrenceRequest@analysis.ts
-type _SharedType1059 = Assert<Matches<N.SegmentLagToRecurrenceRequest, W1.SegmentLagToRecurrenceRequest>>;
+type _SharedType1061 = Assert<Matches<N.SegmentLagToRecurrenceRequest, W1.SegmentLagToRecurrenceRequest>>;
 // SegmentPathEnhanceRequest@index.ts
-type _SharedType1060 = Assert<Matches<N.SegmentPathEnhanceRequest, W0.SegmentPathEnhanceRequest>>;
+type _SharedType1062 = Assert<Matches<N.SegmentPathEnhanceRequest, W0.SegmentPathEnhanceRequest>>;
 // SegmentPathEnhanceRequest@analysis.ts
-type _SharedType1061 = Assert<Matches<N.SegmentPathEnhanceRequest, W1.SegmentPathEnhanceRequest>>;
+type _SharedType1063 = Assert<Matches<N.SegmentPathEnhanceRequest, W1.SegmentPathEnhanceRequest>>;
 // SegmentRecurrenceMatrixRequest@index.ts
-type _SharedType1062 = Assert<Matches<N.SegmentRecurrenceMatrixRequest, W0.SegmentRecurrenceMatrixRequest>>;
+type _SharedType1064 = Assert<Matches<N.SegmentRecurrenceMatrixRequest, W0.SegmentRecurrenceMatrixRequest>>;
 // SegmentRecurrenceMatrixRequest@analysis.ts
-type _SharedType1063 = Assert<Matches<N.SegmentRecurrenceMatrixRequest, W1.SegmentRecurrenceMatrixRequest>>;
+type _SharedType1065 = Assert<Matches<N.SegmentRecurrenceMatrixRequest, W1.SegmentRecurrenceMatrixRequest>>;
 // SegmentRecurrenceToLagRequest@index.ts
-type _SharedType1064 = Assert<Matches<N.SegmentRecurrenceToLagRequest, W0.SegmentRecurrenceToLagRequest>>;
+type _SharedType1066 = Assert<Matches<N.SegmentRecurrenceToLagRequest, W0.SegmentRecurrenceToLagRequest>>;
 // SegmentRecurrenceToLagRequest@analysis.ts
-type _SharedType1065 = Assert<Matches<N.SegmentRecurrenceToLagRequest, W1.SegmentRecurrenceToLagRequest>>;
+type _SharedType1067 = Assert<Matches<N.SegmentRecurrenceToLagRequest, W1.SegmentRecurrenceToLagRequest>>;
 // SegmentSubsegmentRequest@index.ts
-type _SharedType1066 = Assert<Matches<N.SegmentSubsegmentRequest, W0.SegmentSubsegmentRequest>>;
+type _SharedType1068 = Assert<Matches<N.SegmentSubsegmentRequest, W0.SegmentSubsegmentRequest>>;
 // SegmentSubsegmentRequest@analysis.ts
-type _SharedType1067 = Assert<Matches<N.SegmentSubsegmentRequest, W1.SegmentSubsegmentRequest>>;
+type _SharedType1069 = Assert<Matches<N.SegmentSubsegmentRequest, W1.SegmentSubsegmentRequest>>;
 // SendAutomationPoint@index.ts
-type _SharedType1068 = Assert<Matches<N.SendAutomationPoint, W0.SendAutomationPoint>>;
+type _SharedType1070 = Assert<Matches<N.SendAutomationPoint, W0.SendAutomationPoint>>;
 // SendTiming@index.ts
-type _SharedType1069 = Assert<Matches<N.SendTiming, W0.SendTiming>>;
+type _SharedType1071 = Assert<Matches<N.SendTiming, W0.SendTiming>>;
 // SendTiming@analysis.ts
-type _SharedType1070 = Assert<Matches<N.SendTiming, W1.SendTiming>>;
+type _SharedType1072 = Assert<Matches<N.SendTiming, W1.SendTiming>>;
 // Sf2InstrumentConfig@index.ts
-type _SharedType1071 = Assert<Matches<N.Sf2InstrumentConfig, W0.Sf2InstrumentConfig>>;
+type _SharedType1073 = Assert<Matches<N.Sf2InstrumentConfig, W0.Sf2InstrumentConfig>>;
 // Sf2ProgramStatus@index.ts
-type _SharedType1072 = Assert<Matches<N.Sf2ProgramStatus, W0.Sf2ProgramStatus>>;
+type _SharedType1074 = Assert<Matches<N.Sf2ProgramStatus, W0.Sf2ProgramStatus>>;
 // ShortTermLufsRequest@index.ts
-type _SharedType1073 = Assert<Matches<N.ShortTermLufsRequest, W0.ShortTermLufsRequest>>;
+type _SharedType1075 = Assert<Matches<N.ShortTermLufsRequest, W0.ShortTermLufsRequest>>;
 // ShortTermLufsRequest@analysis.ts
-type _SharedType1074 = Assert<Matches<N.ShortTermLufsRequest, W1.ShortTermLufsRequest>>;
+type _SharedType1076 = Assert<Matches<N.ShortTermLufsRequest, W1.ShortTermLufsRequest>>;
 // SidechainCheck@index.ts
-type _SharedType1075 = Assert<Matches<N.SidechainCheck, W0.SidechainCheck>>;
+type _SharedType1077 = Assert<Matches<N.SidechainCheck, W0.SidechainCheck>>;
 // SidechainCheck@analysis.ts
-type _SharedType1076 = Assert<Matches<N.SidechainCheck, W1.SidechainCheck>>;
+type _SharedType1078 = Assert<Matches<N.SidechainCheck, W1.SidechainCheck>>;
 // SidechainRefusal@index.ts
-type _SharedType1077 = Assert<Matches<N.SidechainRefusal, W0.SidechainRefusal>>;
+type _SharedType1079 = Assert<Matches<N.SidechainRefusal, W0.SidechainRefusal>>;
 // SidechainRefusal@analysis.ts
-type _SharedType1078 = Assert<Matches<N.SidechainRefusal, W1.SidechainRefusal>>;
+type _SharedType1080 = Assert<Matches<N.SidechainRefusal, W1.SidechainRefusal>>;
 // SidechainSource@index.ts
-type _SharedType1079 = Assert<Matches<N.SidechainSource, W0.SidechainSource>>;
+type _SharedType1081 = Assert<Matches<N.SidechainSource, W0.SidechainSource>>;
 // SidechainSourceKind@index.ts
-type _SharedType1080 = Assert<Matches<N.SidechainSourceKind, W0.SidechainSourceKind>>;
+type _SharedType1082 = Assert<Matches<N.SidechainSourceKind, W0.SidechainSourceKind>>;
 // SidechainSourceKind@analysis.ts
-type _SharedType1081 = Assert<Matches<N.SidechainSourceKind, W1.SidechainSourceKind>>;
+type _SharedType1083 = Assert<Matches<N.SidechainSourceKind, W1.SidechainSourceKind>>;
 // SilenceCommonReport@index.ts
-type _SharedType1082 = Assert<Matches<N.SilenceCommonReport, W0.SilenceCommonReport>>;
+type _SharedType1084 = Assert<Matches<N.SilenceCommonReport, W0.SilenceCommonReport>>;
 // SilenceCommonReport@analysis.ts
-type _SharedType1083 = Assert<Matches<N.SilenceCommonReport, W1.SilenceCommonReport>>;
+type _SharedType1085 = Assert<Matches<N.SilenceCommonReport, W1.SilenceCommonReport>>;
 // SoloProcessor@index.ts
-type _SharedType1084 = Assert<Matches<N.SoloProcessor, W0.SoloProcessor>>;
+type _SharedType1086 = Assert<Matches<N.SoloProcessor, W0.SoloProcessor>>;
 // SoloProcessor@analysis.ts
-type _SharedType1085 = Assert<Matches<N.SoloProcessor, W1.SoloProcessor>>;
+type _SharedType1087 = Assert<Matches<N.SoloProcessor, W1.SoloProcessor>>;
 // SonareErrorOptions@index.ts
-type _SharedType1086 = Assert<Matches<N.SonareErrorOptions, W0.SonareErrorOptions>>;
+type _SharedType1088 = Assert<Matches<N.SonareErrorOptions, W0.SonareErrorOptions>>;
 // SonareErrorOptions@analysis.ts
-type _SharedType1087 = Assert<Matches<N.SonareErrorOptions, W1.SonareErrorOptions>>;
+type _SharedType1089 = Assert<Matches<N.SonareErrorOptions, W1.SonareErrorOptions>>;
 // SourceBackend@index.ts
-type _SharedType1088 = Assert<Matches<N.SourceBackend, W0.SourceBackend>>;
+type _SharedType1090 = Assert<Matches<N.SourceBackend, W0.SourceBackend>>;
 // SpectralBandwidthRequest@index.ts
-type _SharedType1089 = Assert<Matches<N.SpectralBandwidthRequest, W0.SpectralBandwidthRequest>>;
+type _SharedType1091 = Assert<Matches<N.SpectralBandwidthRequest, W0.SpectralBandwidthRequest>>;
 // SpectralBandwidthRequest@analysis.ts
-type _SharedType1090 = Assert<Matches<N.SpectralBandwidthRequest, W1.SpectralBandwidthRequest>>;
+type _SharedType1092 = Assert<Matches<N.SpectralBandwidthRequest, W1.SpectralBandwidthRequest>>;
 // SpectralCentroidRequest@index.ts
-type _SharedType1091 = Assert<Matches<N.SpectralCentroidRequest, W0.SpectralCentroidRequest>>;
+type _SharedType1093 = Assert<Matches<N.SpectralCentroidRequest, W0.SpectralCentroidRequest>>;
 // SpectralCentroidRequest@analysis.ts
-type _SharedType1092 = Assert<Matches<N.SpectralCentroidRequest, W1.SpectralCentroidRequest>>;
+type _SharedType1094 = Assert<Matches<N.SpectralCentroidRequest, W1.SpectralCentroidRequest>>;
 // SpectralContrastRequest@index.ts
-type _SharedType1093 = Assert<Matches<N.SpectralContrastRequest, W0.SpectralContrastRequest>>;
+type _SharedType1095 = Assert<Matches<N.SpectralContrastRequest, W0.SpectralContrastRequest>>;
 // SpectralContrastRequest@analysis.ts
-type _SharedType1094 = Assert<Matches<N.SpectralContrastRequest, W1.SpectralContrastRequest>>;
+type _SharedType1096 = Assert<Matches<N.SpectralContrastRequest, W1.SpectralContrastRequest>>;
 // SpectralEditMode@index.ts
-type _SharedType1095 = Assert<Matches<N.SpectralEditMode, W0.SpectralEditMode>>;
+type _SharedType1097 = Assert<Matches<N.SpectralEditMode, W0.SpectralEditMode>>;
 // SpectralEditMode@analysis.ts
-type _SharedType1096 = Assert<Matches<N.SpectralEditMode, W1.SpectralEditMode>>;
+type _SharedType1098 = Assert<Matches<N.SpectralEditMode, W1.SpectralEditMode>>;
 // SpectralEditOptions@index.ts
-type _SharedType1097 = Assert<Matches<N.SpectralEditOptions, W0.SpectralEditOptions>>;
+type _SharedType1099 = Assert<Matches<N.SpectralEditOptions, W0.SpectralEditOptions>>;
 // SpectralEditOptions@analysis.ts
-type _SharedType1098 = Assert<Matches<N.SpectralEditOptions, W1.SpectralEditOptions>>;
+type _SharedType1100 = Assert<Matches<N.SpectralEditOptions, W1.SpectralEditOptions>>;
 // SpectralEditRequest@index.ts
-type _SharedType1099 = Assert<Matches<N.SpectralEditRequest, W0.SpectralEditRequest>>;
+type _SharedType1101 = Assert<Matches<N.SpectralEditRequest, W0.SpectralEditRequest>>;
 // SpectralFlatnessRequest@index.ts
-type _SharedType1100 = Assert<Matches<N.SpectralFlatnessRequest, W0.SpectralFlatnessRequest>>;
+type _SharedType1102 = Assert<Matches<N.SpectralFlatnessRequest, W0.SpectralFlatnessRequest>>;
 // SpectralFlatnessRequest@analysis.ts
-type _SharedType1101 = Assert<Matches<N.SpectralFlatnessRequest, W1.SpectralFlatnessRequest>>;
+type _SharedType1103 = Assert<Matches<N.SpectralFlatnessRequest, W1.SpectralFlatnessRequest>>;
 // SpectralFluxRequest@index.ts
-type _SharedType1102 = Assert<Matches<N.SpectralFluxRequest, W0.SpectralFluxRequest>>;
+type _SharedType1104 = Assert<Matches<N.SpectralFluxRequest, W0.SpectralFluxRequest>>;
 // SpectralFluxRequest@analysis.ts
-type _SharedType1103 = Assert<Matches<N.SpectralFluxRequest, W1.SpectralFluxRequest>>;
+type _SharedType1105 = Assert<Matches<N.SpectralFluxRequest, W1.SpectralFluxRequest>>;
 // SpectralRegionOp@index.ts
-type _SharedType1104 = Assert<Matches<N.SpectralRegionOp, W0.SpectralRegionOp>>;
+type _SharedType1106 = Assert<Matches<N.SpectralRegionOp, W0.SpectralRegionOp>>;
 // SpectralRegionOp@analysis.ts
-type _SharedType1105 = Assert<Matches<N.SpectralRegionOp, W1.SpectralRegionOp>>;
+type _SharedType1107 = Assert<Matches<N.SpectralRegionOp, W1.SpectralRegionOp>>;
 // SpectralRolloffRequest@index.ts
-type _SharedType1106 = Assert<Matches<N.SpectralRolloffRequest, W0.SpectralRolloffRequest>>;
+type _SharedType1108 = Assert<Matches<N.SpectralRolloffRequest, W0.SpectralRolloffRequest>>;
 // SpectralRolloffRequest@analysis.ts
-type _SharedType1107 = Assert<Matches<N.SpectralRolloffRequest, W1.SpectralRolloffRequest>>;
+type _SharedType1109 = Assert<Matches<N.SpectralRolloffRequest, W1.SpectralRolloffRequest>>;
 // SpectrumOptions@index.ts
-type _SharedType1108 = Assert<Matches<N.SpectrumOptions, W0.SpectrumOptions>>;
+type _SharedType1110 = Assert<Matches<N.SpectrumOptions, W0.SpectrumOptions>>;
 // SpectrumOptions@analysis.ts
-type _SharedType1109 = Assert<Matches<N.SpectrumOptions, W1.SpectrumOptions>>;
+type _SharedType1111 = Assert<Matches<N.SpectrumOptions, W1.SpectrumOptions>>;
 // SpectrumReport@index.ts
-type _SharedType1110 = Assert<Matches<N.SpectrumReport, W0.SpectrumReport>>;
+type _SharedType1112 = Assert<Matches<N.SpectrumReport, W0.SpectrumReport>>;
 // SpectrumReport@analysis.ts
-type _SharedType1111 = Assert<Matches<N.SpectrumReport, W1.SpectrumReport>>;
+type _SharedType1113 = Assert<Matches<N.SpectrumReport, W1.SpectrumReport>>;
 // SplitNoteRequest@index.ts
-type _SharedType1112 = Assert<Matches<N.SplitNoteRequest, W0.SplitNoteRequest>>;
+type _SharedType1114 = Assert<Matches<N.SplitNoteRequest, W0.SplitNoteRequest>>;
 // SplitSilenceCommonRequest@index.ts
-type _SharedType1113 = Assert<Matches<N.SplitSilenceCommonRequest, W0.SplitSilenceCommonRequest>>;
+type _SharedType1115 = Assert<Matches<N.SplitSilenceCommonRequest, W0.SplitSilenceCommonRequest>>;
 // SplitSilenceCommonRequest@analysis.ts
-type _SharedType1114 = Assert<Matches<N.SplitSilenceCommonRequest, W1.SplitSilenceCommonRequest>>;
+type _SharedType1116 = Assert<Matches<N.SplitSilenceCommonRequest, W1.SplitSilenceCommonRequest>>;
 // SplitSilenceCommonWithReportRequest@index.ts
-type _SharedType1115 = Assert<Matches<N.SplitSilenceCommonWithReportRequest, W0.SplitSilenceCommonWithReportRequest>>;
+type _SharedType1117 = Assert<Matches<N.SplitSilenceCommonWithReportRequest, W0.SplitSilenceCommonWithReportRequest>>;
 // SplitSilenceCommonWithReportRequest@analysis.ts
-type _SharedType1116 = Assert<Matches<N.SplitSilenceCommonWithReportRequest, W1.SplitSilenceCommonWithReportRequest>>;
+type _SharedType1118 = Assert<Matches<N.SplitSilenceCommonWithReportRequest, W1.SplitSilenceCommonWithReportRequest>>;
 // SplitSilenceCommonWithReportResult@index.ts
-type _SharedType1117 = Assert<Matches<N.SplitSilenceCommonWithReportResult, W0.SplitSilenceCommonWithReportResult>>;
+type _SharedType1119 = Assert<Matches<N.SplitSilenceCommonWithReportResult, W0.SplitSilenceCommonWithReportResult>>;
 // SplitSilenceCommonWithReportResult@analysis.ts
-type _SharedType1118 = Assert<Matches<N.SplitSilenceCommonWithReportResult, W1.SplitSilenceCommonWithReportResult>>;
+type _SharedType1120 = Assert<Matches<N.SplitSilenceCommonWithReportResult, W1.SplitSilenceCommonWithReportResult>>;
 // SplitSilenceRequest@index.ts
-type _SharedType1119 = Assert<Matches<N.SplitSilenceRequest, W0.SplitSilenceRequest>>;
+type _SharedType1121 = Assert<Matches<N.SplitSilenceRequest, W0.SplitSilenceRequest>>;
 // SplitSilenceRequest@analysis.ts
-type _SharedType1120 = Assert<Matches<N.SplitSilenceRequest, W1.SplitSilenceRequest>>;
+type _SharedType1122 = Assert<Matches<N.SplitSilenceRequest, W1.SplitSilenceRequest>>;
 // StageGainReduction@index.ts
-type _SharedType1121 = Assert<Matches<N.StageGainReduction, W0.StageGainReduction>>;
+type _SharedType1123 = Assert<Matches<N.StageGainReduction, W0.StageGainReduction>>;
 // StageGainReduction@analysis.ts
-type _SharedType1122 = Assert<Matches<N.StageGainReduction, W1.StageGainReduction>>;
+type _SharedType1124 = Assert<Matches<N.StageGainReduction, W1.StageGainReduction>>;
 // StereoAnalysis@index.ts
-type _SharedType1123 = Assert<Matches<N.StereoAnalysis, W0.StereoAnalysis>>;
+type _SharedType1125 = Assert<Matches<N.StereoAnalysis, W0.StereoAnalysis>>;
 // StereoAnalysis@analysis.ts
-type _SharedType1124 = Assert<Matches<N.StereoAnalysis, W1.StereoAnalysis>>;
+type _SharedType1126 = Assert<Matches<N.StereoAnalysis, W1.StereoAnalysis>>;
 // StereoAnalysisResultMap@index.ts
-type _SharedType1125 = Assert<Matches<N.StereoAnalysisResultMap, W0.StereoAnalysisResultMap>>;
+type _SharedType1127 = Assert<Matches<N.StereoAnalysisResultMap, W0.StereoAnalysisResultMap>>;
 // StereoAnalysisResultMap@analysis.ts
-type _SharedType1126 = Assert<Matches<N.StereoAnalysisResultMap, W1.StereoAnalysisResultMap>>;
+type _SharedType1128 = Assert<Matches<N.StereoAnalysisResultMap, W1.StereoAnalysisResultMap>>;
 // StereoBlock@index.ts
-type _SharedType1127 = Assert<Matches<N.StereoBlock, W0.StereoBlock>>;
+type _SharedType1129 = Assert<Matches<N.StereoBlock, W0.StereoBlock>>;
 // StereoBlock@worklet.ts
-type _SharedType1128 = Assert<Matches<N.StereoBlock, W2.StereoBlock>>;
+type _SharedType1130 = Assert<Matches<N.StereoBlock, W2.StereoBlock>>;
 // StereoMonoCompatBand@index.ts
-type _SharedType1129 = Assert<Matches<N.StereoMonoCompatBand, W0.StereoMonoCompatBand>>;
+type _SharedType1131 = Assert<Matches<N.StereoMonoCompatBand, W0.StereoMonoCompatBand>>;
 // StereoMonoCompatBand@analysis.ts
-type _SharedType1130 = Assert<Matches<N.StereoMonoCompatBand, W1.StereoMonoCompatBand>>;
+type _SharedType1132 = Assert<Matches<N.StereoMonoCompatBand, W1.StereoMonoCompatBand>>;
 // StereoMonoCompatCheckLogBandsResult@index.ts
-type _SharedType1131 = Assert<Matches<N.StereoMonoCompatCheckLogBandsResult, W0.StereoMonoCompatCheckLogBandsResult>>;
+type _SharedType1133 = Assert<Matches<N.StereoMonoCompatCheckLogBandsResult, W0.StereoMonoCompatCheckLogBandsResult>>;
 // StereoMonoCompatCheckLogBandsResult@analysis.ts
-type _SharedType1132 = Assert<Matches<N.StereoMonoCompatCheckLogBandsResult, W1.StereoMonoCompatCheckLogBandsResult>>;
+type _SharedType1134 = Assert<Matches<N.StereoMonoCompatCheckLogBandsResult, W1.StereoMonoCompatCheckLogBandsResult>>;
 // StereoMonoCompatCheckResult@index.ts
-type _SharedType1133 = Assert<Matches<N.StereoMonoCompatCheckResult, W0.StereoMonoCompatCheckResult>>;
+type _SharedType1135 = Assert<Matches<N.StereoMonoCompatCheckResult, W0.StereoMonoCompatCheckResult>>;
 // StereoMonoCompatCheckResult@analysis.ts
-type _SharedType1134 = Assert<Matches<N.StereoMonoCompatCheckResult, W1.StereoMonoCompatCheckResult>>;
+type _SharedType1136 = Assert<Matches<N.StereoMonoCompatCheckResult, W1.StereoMonoCompatCheckResult>>;
 // StereoPairProcessor@index.ts
-type _SharedType1135 = Assert<Matches<N.StereoPairProcessor, W0.StereoPairProcessor>>;
+type _SharedType1137 = Assert<Matches<N.StereoPairProcessor, W0.StereoPairProcessor>>;
 // StereoPairProcessor@analysis.ts
-type _SharedType1136 = Assert<Matches<N.StereoPairProcessor, W1.StereoPairProcessor>>;
+type _SharedType1138 = Assert<Matches<N.StereoPairProcessor, W1.StereoPairProcessor>>;
 // StftRequest@index.ts
-type _SharedType1137 = Assert<Matches<N.StftRequest, W0.StftRequest>>;
+type _SharedType1139 = Assert<Matches<N.StftRequest, W0.StftRequest>>;
 // StftRequest@analysis.ts
-type _SharedType1138 = Assert<Matches<N.StftRequest, W1.StftRequest>>;
+type _SharedType1140 = Assert<Matches<N.StftRequest, W1.StftRequest>>;
 // StftResult@index.ts
-type _SharedType1139 = Assert<Matches<N.StftResult, W0.StftResult>>;
+type _SharedType1141 = Assert<Matches<N.StftResult, W0.StftResult>>;
 // StftResult@analysis.ts
-type _SharedType1140 = Assert<Matches<N.StftResult, W1.StftResult>>;
+type _SharedType1142 = Assert<Matches<N.StftResult, W1.StftResult>>;
 // StreamBarChord@index.ts
-type _SharedType1141 = Assert<Matches<N.StreamBarChord, W0.StreamBarChord>>;
+type _SharedType1143 = Assert<Matches<N.StreamBarChord, W0.StreamBarChord>>;
 // StreamBarChord@worklet.ts
-type _SharedType1142 = Assert<Matches<N.StreamBarChord, W2.StreamBarChord>>;
+type _SharedType1144 = Assert<Matches<N.StreamBarChord, W2.StreamBarChord>>;
 // StreamChordChange@index.ts
-type _SharedType1143 = Assert<Matches<N.StreamChordChange, W0.StreamChordChange>>;
+type _SharedType1145 = Assert<Matches<N.StreamChordChange, W0.StreamChordChange>>;
 // StreamChordChange@worklet.ts
-type _SharedType1144 = Assert<Matches<N.StreamChordChange, W2.StreamChordChange>>;
+type _SharedType1146 = Assert<Matches<N.StreamChordChange, W2.StreamChordChange>>;
 // StreamConfig@index.ts
-type _SharedType1145 = Assert<Matches<N.StreamConfig, W0.StreamConfig>>;
+type _SharedType1147 = Assert<Matches<N.StreamConfig, W0.StreamConfig>>;
 // StreamConfig@worklet.ts
-type _SharedType1146 = Assert<Matches<N.StreamConfig, W2.StreamConfig>>;
+type _SharedType1148 = Assert<Matches<N.StreamConfig, W2.StreamConfig>>;
 // StreamFrames@index.ts
-type _SharedType1147 = Assert<Matches<N.StreamFrames, W0.StreamFrames>>;
+type _SharedType1149 = Assert<Matches<N.StreamFrames, W0.StreamFrames>>;
 // StreamFrames@worklet.ts
-type _SharedType1148 = Assert<Matches<N.StreamFrames, W2.StreamFrames>>;
+type _SharedType1150 = Assert<Matches<N.StreamFrames, W2.StreamFrames>>;
 // StreamFramesI16@index.ts
-type _SharedType1149 = Assert<Matches<N.StreamFramesI16, W0.StreamFramesI16>>;
+type _SharedType1151 = Assert<Matches<N.StreamFramesI16, W0.StreamFramesI16>>;
 // StreamFramesI16@worklet.ts
-type _SharedType1150 = Assert<Matches<N.StreamFramesI16, W2.StreamFramesI16>>;
+type _SharedType1152 = Assert<Matches<N.StreamFramesI16, W2.StreamFramesI16>>;
 // StreamFramesU8@index.ts
-type _SharedType1151 = Assert<Matches<N.StreamFramesU8, W0.StreamFramesU8>>;
+type _SharedType1153 = Assert<Matches<N.StreamFramesU8, W0.StreamFramesU8>>;
 // StreamFramesU8@worklet.ts
-type _SharedType1152 = Assert<Matches<N.StreamFramesU8, W2.StreamFramesU8>>;
+type _SharedType1154 = Assert<Matches<N.StreamFramesU8, W2.StreamFramesU8>>;
 // StreamingEqualizerConfig@index.ts
-type _SharedType1153 = Assert<Matches<N.StreamingEqualizerConfig, W0.StreamingEqualizerConfig>>;
+type _SharedType1155 = Assert<Matches<N.StreamingEqualizerConfig, W0.StreamingEqualizerConfig>>;
 // StreamingEqualizerConfig@analysis.ts
-type _SharedType1154 = Assert<Matches<N.StreamingEqualizerConfig, W1.StreamingEqualizerConfig>>;
+type _SharedType1156 = Assert<Matches<N.StreamingEqualizerConfig, W1.StreamingEqualizerConfig>>;
 // StreamingEqualizerConfig@worklet.ts
-type _SharedType1155 = Assert<Matches<N.StreamingEqualizerConfig, W2.StreamingEqualizerConfig>>;
+type _SharedType1157 = Assert<Matches<N.StreamingEqualizerConfig, W2.StreamingEqualizerConfig>>;
 // StreamingLoudnessGainRequest@index.ts
-type _SharedType1156 = Assert<Matches<N.StreamingLoudnessGainRequest, W0.StreamingLoudnessGainRequest>>;
+type _SharedType1158 = Assert<Matches<N.StreamingLoudnessGainRequest, W0.StreamingLoudnessGainRequest>>;
 // StreamingLoudnessGainResult@index.ts
-type _SharedType1157 = Assert<Matches<N.StreamingLoudnessGainResult, W0.StreamingLoudnessGainResult>>;
+type _SharedType1159 = Assert<Matches<N.StreamingLoudnessGainResult, W0.StreamingLoudnessGainResult>>;
 // StreamingLoudnessGainResult@analysis.ts
-type _SharedType1158 = Assert<Matches<N.StreamingLoudnessGainResult, W1.StreamingLoudnessGainResult>>;
+type _SharedType1160 = Assert<Matches<N.StreamingLoudnessGainResult, W1.StreamingLoudnessGainResult>>;
 // StreamingLoudnessGainStereoRequest@index.ts
-type _SharedType1159 = Assert<Matches<N.StreamingLoudnessGainStereoRequest, W0.StreamingLoudnessGainStereoRequest>>;
+type _SharedType1161 = Assert<Matches<N.StreamingLoudnessGainStereoRequest, W0.StreamingLoudnessGainStereoRequest>>;
 // StreamingMasteringChainConfig@index.ts
-type _SharedType1160 = Assert<Matches<N.StreamingMasteringChainConfig, W0.StreamingMasteringChainConfig>>;
+type _SharedType1162 = Assert<Matches<N.StreamingMasteringChainConfig, W0.StreamingMasteringChainConfig>>;
 // StreamingMasteringChainConfig@analysis.ts
-type _SharedType1161 = Assert<Matches<N.StreamingMasteringChainConfig, W1.StreamingMasteringChainConfig>>;
+type _SharedType1163 = Assert<Matches<N.StreamingMasteringChainConfig, W1.StreamingMasteringChainConfig>>;
 // StreamingMasteringChainConfig@worklet.ts
-type _SharedType1162 = Assert<Matches<N.StreamingMasteringChainConfig, W2.StreamingMasteringChainConfig>>;
+type _SharedType1164 = Assert<Matches<N.StreamingMasteringChainConfig, W2.StreamingMasteringChainConfig>>;
 // StreamingPlatform@index.ts
-type _SharedType1163 = Assert<Matches<N.StreamingPlatform, W0.StreamingPlatform>>;
+type _SharedType1165 = Assert<Matches<N.StreamingPlatform, W0.StreamingPlatform>>;
 // StreamingPlatform@analysis.ts
-type _SharedType1164 = Assert<Matches<N.StreamingPlatform, W1.StreamingPlatform>>;
+type _SharedType1166 = Assert<Matches<N.StreamingPlatform, W1.StreamingPlatform>>;
 // StreamingRetuneAppliedConfig@index.ts
-type _SharedType1165 = Assert<Matches<N.StreamingRetuneAppliedConfig, W0.StreamingRetuneAppliedConfig>>;
+type _SharedType1167 = Assert<Matches<N.StreamingRetuneAppliedConfig, W0.StreamingRetuneAppliedConfig>>;
 // StreamingRetuneAppliedConfig@analysis.ts
-type _SharedType1166 = Assert<Matches<N.StreamingRetuneAppliedConfig, W1.StreamingRetuneAppliedConfig>>;
+type _SharedType1168 = Assert<Matches<N.StreamingRetuneAppliedConfig, W1.StreamingRetuneAppliedConfig>>;
 // StreamingRetuneAppliedConfig@worklet.ts
-type _SharedType1167 = Assert<Matches<N.StreamingRetuneAppliedConfig, W2.StreamingRetuneAppliedConfig>>;
+type _SharedType1169 = Assert<Matches<N.StreamingRetuneAppliedConfig, W2.StreamingRetuneAppliedConfig>>;
 // StreamingRetuneConfig@index.ts
-type _SharedType1168 = Assert<Matches<N.StreamingRetuneConfig, W0.StreamingRetuneConfig>>;
+type _SharedType1170 = Assert<Matches<N.StreamingRetuneConfig, W0.StreamingRetuneConfig>>;
 // StreamingRetuneConfig@analysis.ts
-type _SharedType1169 = Assert<Matches<N.StreamingRetuneConfig, W1.StreamingRetuneConfig>>;
+type _SharedType1171 = Assert<Matches<N.StreamingRetuneConfig, W1.StreamingRetuneConfig>>;
 // StreamingRetuneConfig@worklet.ts
-type _SharedType1170 = Assert<Matches<N.StreamingRetuneConfig, W2.StreamingRetuneConfig>>;
+type _SharedType1172 = Assert<Matches<N.StreamingRetuneConfig, W2.StreamingRetuneConfig>>;
 // StreamPatternScore@index.ts
-type _SharedType1171 = Assert<Matches<N.StreamPatternScore, W0.StreamPatternScore>>;
+type _SharedType1173 = Assert<Matches<N.StreamPatternScore, W0.StreamPatternScore>>;
 // StreamPatternScore@worklet.ts
-type _SharedType1172 = Assert<Matches<N.StreamPatternScore, W2.StreamPatternScore>>;
+type _SharedType1174 = Assert<Matches<N.StreamPatternScore, W2.StreamPatternScore>>;
 // StreamProgressiveEstimate@index.ts
-type _SharedType1173 = Assert<Matches<N.StreamProgressiveEstimate, W0.StreamProgressiveEstimate>>;
+type _SharedType1175 = Assert<Matches<N.StreamProgressiveEstimate, W0.StreamProgressiveEstimate>>;
 // StreamProgressiveEstimate@worklet.ts
-type _SharedType1174 = Assert<Matches<N.StreamProgressiveEstimate, W2.StreamProgressiveEstimate>>;
+type _SharedType1176 = Assert<Matches<N.StreamProgressiveEstimate, W2.StreamProgressiveEstimate>>;
 // StreamQuantizeConfig@index.ts
-type _SharedType1175 = Assert<Matches<N.StreamQuantizeConfig, W0.StreamQuantizeConfig>>;
+type _SharedType1177 = Assert<Matches<N.StreamQuantizeConfig, W0.StreamQuantizeConfig>>;
 // StreamQuantizeConfig@worklet.ts
-type _SharedType1176 = Assert<Matches<N.StreamQuantizeConfig, W2.StreamQuantizeConfig>>;
+type _SharedType1178 = Assert<Matches<N.StreamQuantizeConfig, W2.StreamQuantizeConfig>>;
 // StreamStats@index.ts
-type _SharedType1177 = Assert<Matches<N.StreamStats, W0.StreamStats>>;
+type _SharedType1179 = Assert<Matches<N.StreamStats, W0.StreamStats>>;
 // StreamStats@worklet.ts
-type _SharedType1178 = Assert<Matches<N.StreamStats, W2.StreamStats>>;
+type _SharedType1180 = Assert<Matches<N.StreamStats, W2.StreamStats>>;
 // StripMeteringOptions@index.ts
-type _SharedType1179 = Assert<Matches<N.StripMeteringOptions, W0.StripMeteringOptions>>;
+type _SharedType1181 = Assert<Matches<N.StripMeteringOptions, W0.StripMeteringOptions>>;
 // StripMeteringOptions@analysis.ts
-type _SharedType1180 = Assert<Matches<N.StripMeteringOptions, W1.StripMeteringOptions>>;
+type _SharedType1182 = Assert<Matches<N.StripMeteringOptions, W1.StripMeteringOptions>>;
 // StripMeteringOptions@worklet.ts
-type _SharedType1181 = Assert<Matches<N.StripMeteringOptions, W2.StripMeteringOptions>>;
+type _SharedType1183 = Assert<Matches<N.StripMeteringOptions, W2.StripMeteringOptions>>;
 // StripRef@index.ts
-type _SharedType1182 = Assert<Matches<N.StripRef, W0.StripRef>>;
+type _SharedType1184 = Assert<Matches<N.StripRef, W0.StripRef>>;
 // SurroundPan@index.ts
-type _SharedType1183 = Assert<Matches<N.SurroundPan, W0.SurroundPan>>;
+type _SharedType1185 = Assert<Matches<N.SurroundPan, W0.SurroundPan>>;
 // SurroundPan@analysis.ts
-type _SharedType1184 = Assert<Matches<N.SurroundPan, W1.SurroundPan>>;
+type _SharedType1186 = Assert<Matches<N.SurroundPan, W1.SurroundPan>>;
 // SynthBodyType@index.ts
-type _SharedType1185 = Assert<Matches<N.SynthBodyType, W0.SynthBodyType>>;
+type _SharedType1187 = Assert<Matches<N.SynthBodyType, W0.SynthBodyType>>;
 // SynthEngineMode@index.ts
-type _SharedType1186 = Assert<Matches<N.SynthEngineMode, W0.SynthEngineMode>>;
+type _SharedType1188 = Assert<Matches<N.SynthEngineMode, W0.SynthEngineMode>>;
 // SynthEnumTables@index.ts
-type _SharedType1187 = Assert<Matches<N.SynthEnumTables, W0.SynthEnumTables>>;
+type _SharedType1189 = Assert<Matches<N.SynthEnumTables, W0.SynthEnumTables>>;
 // SynthesizeRirRequest@index.ts
-type _SharedType1188 = Assert<Matches<N.SynthesizeRirRequest, W0.SynthesizeRirRequest>>;
+type _SharedType1190 = Assert<Matches<N.SynthesizeRirRequest, W0.SynthesizeRirRequest>>;
 // SynthesizeRirRequest@analysis.ts
-type _SharedType1189 = Assert<Matches<N.SynthesizeRirRequest, W1.SynthesizeRirRequest>>;
+type _SharedType1191 = Assert<Matches<N.SynthesizeRirRequest, W1.SynthesizeRirRequest>>;
 // SynthFilterModel@index.ts
-type _SharedType1190 = Assert<Matches<N.SynthFilterModel, W0.SynthFilterModel>>;
+type _SharedType1192 = Assert<Matches<N.SynthFilterModel, W0.SynthFilterModel>>;
 // SynthFilterOutput@index.ts
-type _SharedType1191 = Assert<Matches<N.SynthFilterOutput, W0.SynthFilterOutput>>;
+type _SharedType1193 = Assert<Matches<N.SynthFilterOutput, W0.SynthFilterOutput>>;
 // SynthLfoShape@index.ts
-type _SharedType1192 = Assert<Matches<N.SynthLfoShape, W0.SynthLfoShape>>;
+type _SharedType1194 = Assert<Matches<N.SynthLfoShape, W0.SynthLfoShape>>;
 // SynthModDestination@index.ts
-type _SharedType1193 = Assert<Matches<N.SynthModDestination, W0.SynthModDestination>>;
+type _SharedType1195 = Assert<Matches<N.SynthModDestination, W0.SynthModDestination>>;
 // SynthModRouting@index.ts
-type _SharedType1194 = Assert<Matches<N.SynthModRouting, W0.SynthModRouting>>;
+type _SharedType1196 = Assert<Matches<N.SynthModRouting, W0.SynthModRouting>>;
 // SynthModSource@index.ts
-type _SharedType1195 = Assert<Matches<N.SynthModSource, W0.SynthModSource>>;
+type _SharedType1197 = Assert<Matches<N.SynthModSource, W0.SynthModSource>>;
 // SynthOscWaveform@index.ts
-type _SharedType1196 = Assert<Matches<N.SynthOscWaveform, W0.SynthOscWaveform>>;
+type _SharedType1198 = Assert<Matches<N.SynthOscWaveform, W0.SynthOscWaveform>>;
 // SynthParamCondition@index.ts
-type _SharedType1197 = Assert<Matches<N.SynthParamCondition, W0.SynthParamCondition>>;
+type _SharedType1199 = Assert<Matches<N.SynthParamCondition, W0.SynthParamCondition>>;
 // SynthParamInfo@index.ts
-type _SharedType1198 = Assert<Matches<N.SynthParamInfo, W0.SynthParamInfo>>;
+type _SharedType1200 = Assert<Matches<N.SynthParamInfo, W0.SynthParamInfo>>;
 // EXCEPTION SynthPatch@index.ts: The optional SampleBank is a backend-owned handle.
-type _SharedType1199 = Assert<Matches<N.SynthPatch, W0.SynthPatch> extends false ? true : false>;
+type _SharedType1201 = Assert<Matches<N.SynthPatch, W0.SynthPatch> extends false ? true : false>;
 // SynthPatchEnumParamInfo@index.ts
-type _SharedType1200 = Assert<Matches<N.SynthPatchEnumParamInfo, W0.SynthPatchEnumParamInfo>>;
+type _SharedType1202 = Assert<Matches<N.SynthPatchEnumParamInfo, W0.SynthPatchEnumParamInfo>>;
 // SynthPatchParamInfo@index.ts
-type _SharedType1201 = Assert<Matches<N.SynthPatchParamInfo, W0.SynthPatchParamInfo>>;
+type _SharedType1203 = Assert<Matches<N.SynthPatchParamInfo, W0.SynthPatchParamInfo>>;
 // SynthRetrigger@index.ts
-type _SharedType1202 = Assert<Matches<N.SynthRetrigger, W0.SynthRetrigger>>;
+type _SharedType1204 = Assert<Matches<N.SynthRetrigger, W0.SynthRetrigger>>;
 // SystemInfo@index.ts
-type _SharedType1203 = Assert<Matches<N.SystemInfo, W0.SystemInfo>>;
+type _SharedType1205 = Assert<Matches<N.SystemInfo, W0.SystemInfo>>;
 // SystemInfo@analysis.ts
-type _SharedType1204 = Assert<Matches<N.SystemInfo, W1.SystemInfo>>;
+type _SharedType1206 = Assert<Matches<N.SystemInfo, W1.SystemInfo>>;
 // TakeAlignment@index.ts
-type _SharedType1205 = Assert<Matches<N.TakeAlignment, W0.TakeAlignment>>;
+type _SharedType1207 = Assert<Matches<N.TakeAlignment, W0.TakeAlignment>>;
 // TempogramMode@index.ts
-type _SharedType1206 = Assert<Matches<N.TempogramMode, W0.TempogramMode>>;
+type _SharedType1208 = Assert<Matches<N.TempogramMode, W0.TempogramMode>>;
 // TempogramMode@analysis.ts
-type _SharedType1207 = Assert<Matches<N.TempogramMode, W1.TempogramMode>>;
+type _SharedType1209 = Assert<Matches<N.TempogramMode, W1.TempogramMode>>;
 // TempogramRatioRequest@index.ts
-type _SharedType1208 = Assert<Matches<N.TempogramRatioRequest, W0.TempogramRatioRequest>>;
+type _SharedType1210 = Assert<Matches<N.TempogramRatioRequest, W0.TempogramRatioRequest>>;
 // TempogramRatioRequest@analysis.ts
-type _SharedType1209 = Assert<Matches<N.TempogramRatioRequest, W1.TempogramRatioRequest>>;
+type _SharedType1211 = Assert<Matches<N.TempogramRatioRequest, W1.TempogramRatioRequest>>;
 // TempogramRequest@index.ts
-type _SharedType1210 = Assert<Matches<N.TempogramRequest, W0.TempogramRequest>>;
+type _SharedType1212 = Assert<Matches<N.TempogramRequest, W0.TempogramRequest>>;
 // TempogramRequest@analysis.ts
-type _SharedType1211 = Assert<Matches<N.TempogramRequest, W1.TempogramRequest>>;
+type _SharedType1213 = Assert<Matches<N.TempogramRequest, W1.TempogramRequest>>;
 // TempoRangeOptions@index.ts
-type _SharedType1212 = Assert<Matches<N.TempoRangeOptions, W0.TempoRangeOptions>>;
+type _SharedType1214 = Assert<Matches<N.TempoRangeOptions, W0.TempoRangeOptions>>;
 // TimbreFrame@index.ts
-type _SharedType1213 = Assert<Matches<N.TimbreFrame, W0.TimbreFrame>>;
+type _SharedType1215 = Assert<Matches<N.TimbreFrame, W0.TimbreFrame>>;
 // TimbreFrame@analysis.ts
-type _SharedType1214 = Assert<Matches<N.TimbreFrame, W1.TimbreFrame>>;
+type _SharedType1216 = Assert<Matches<N.TimbreFrame, W1.TimbreFrame>>;
 // TimbreResult@index.ts
-type _SharedType1215 = Assert<Matches<N.TimbreResult, W0.TimbreResult>>;
+type _SharedType1217 = Assert<Matches<N.TimbreResult, W0.TimbreResult>>;
 // TimbreResult@analysis.ts
-type _SharedType1216 = Assert<Matches<N.TimbreResult, W1.TimbreResult>>;
+type _SharedType1218 = Assert<Matches<N.TimbreResult, W1.TimbreResult>>;
 // TimeSignature@index.ts
-type _SharedType1217 = Assert<Matches<N.TimeSignature, W0.TimeSignature>>;
+type _SharedType1219 = Assert<Matches<N.TimeSignature, W0.TimeSignature>>;
 // TimeSignature@analysis.ts
-type _SharedType1218 = Assert<Matches<N.TimeSignature, W1.TimeSignature>>;
+type _SharedType1220 = Assert<Matches<N.TimeSignature, W1.TimeSignature>>;
 // TimeStretchRequest@index.ts
-type _SharedType1219 = Assert<Matches<N.TimeStretchRequest, W0.TimeStretchRequest>>;
+type _SharedType1221 = Assert<Matches<N.TimeStretchRequest, W0.TimeStretchRequest>>;
 // ToneRequest@index.ts
-type _SharedType1220 = Assert<Matches<N.ToneRequest, W0.ToneRequest>>;
+type _SharedType1222 = Assert<Matches<N.ToneRequest, W0.ToneRequest>>;
 // ToneRequest@analysis.ts
-type _SharedType1221 = Assert<Matches<N.ToneRequest, W1.ToneRequest>>;
+type _SharedType1223 = Assert<Matches<N.ToneRequest, W1.ToneRequest>>;
 // TonnetzRequest@index.ts
-type _SharedType1222 = Assert<Matches<N.TonnetzRequest, W0.TonnetzRequest>>;
+type _SharedType1224 = Assert<Matches<N.TonnetzRequest, W0.TonnetzRequest>>;
 // TonnetzRequest@analysis.ts
-type _SharedType1223 = Assert<Matches<N.TonnetzRequest, W1.TonnetzRequest>>;
+type _SharedType1225 = Assert<Matches<N.TonnetzRequest, W1.TonnetzRequest>>;
 // TrackSoloMuteState@index.ts
-type _SharedType1224 = Assert<Matches<N.TrackSoloMuteState, W0.TrackSoloMuteState>>;
+type _SharedType1226 = Assert<Matches<N.TrackSoloMuteState, W0.TrackSoloMuteState>>;
 // TrackSoloMuteState@worklet.ts
-type _SharedType1225 = Assert<Matches<N.TrackSoloMuteState, W2.TrackSoloMuteState>>;
+type _SharedType1227 = Assert<Matches<N.TrackSoloMuteState, W2.TrackSoloMuteState>>;
 // TranscribeOptions@index.ts
-type _SharedType1226 = Assert<Matches<N.TranscribeOptions, W0.TranscribeOptions>>;
+type _SharedType1228 = Assert<Matches<N.TranscribeOptions, W0.TranscribeOptions>>;
 // TranscribeRequest@index.ts
-type _SharedType1227 = Assert<Matches<N.TranscribeRequest, W0.TranscribeRequest>>;
+type _SharedType1229 = Assert<Matches<N.TranscribeRequest, W0.TranscribeRequest>>;
 // TranscribeResult@index.ts
-type _SharedType1228 = Assert<Matches<N.TranscribeResult, W0.TranscribeResult>>;
+type _SharedType1230 = Assert<Matches<N.TranscribeResult, W0.TranscribeResult>>;
 // TransientShaperOptions@index.ts
-type _SharedType1229 = Assert<Matches<N.TransientShaperOptions, W0.TransientShaperOptions>>;
+type _SharedType1231 = Assert<Matches<N.TransientShaperOptions, W0.TransientShaperOptions>>;
 // TrimRange@index.ts
-type _SharedType1230 = Assert<Matches<N.TrimRange, W0.TrimRange>>;
+type _SharedType1232 = Assert<Matches<N.TrimRange, W0.TrimRange>>;
 // TrimRange@analysis.ts
-type _SharedType1231 = Assert<Matches<N.TrimRange, W1.TrimRange>>;
+type _SharedType1233 = Assert<Matches<N.TrimRange, W1.TrimRange>>;
 // TrimReport@index.ts
-type _SharedType1232 = Assert<Matches<N.TrimReport, W0.TrimReport>>;
+type _SharedType1234 = Assert<Matches<N.TrimReport, W0.TrimReport>>;
 // TrimReport@analysis.ts
-type _SharedType1233 = Assert<Matches<N.TrimReport, W1.TrimReport>>;
+type _SharedType1235 = Assert<Matches<N.TrimReport, W1.TrimReport>>;
 // TrimRequest@index.ts
-type _SharedType1234 = Assert<Matches<N.TrimRequest, W0.TrimRequest>>;
+type _SharedType1236 = Assert<Matches<N.TrimRequest, W0.TrimRequest>>;
 // TrimRequest@analysis.ts
-type _SharedType1235 = Assert<Matches<N.TrimRequest, W1.TrimRequest>>;
+type _SharedType1237 = Assert<Matches<N.TrimRequest, W1.TrimRequest>>;
 // TrimResult@index.ts
-type _SharedType1236 = Assert<Matches<N.TrimResult, W0.TrimResult>>;
+type _SharedType1238 = Assert<Matches<N.TrimResult, W0.TrimResult>>;
 // TrimResult@analysis.ts
-type _SharedType1237 = Assert<Matches<N.TrimResult, W1.TrimResult>>;
+type _SharedType1239 = Assert<Matches<N.TrimResult, W1.TrimResult>>;
 // TrimSilenceMode@index.ts
-type _SharedType1238 = Assert<Matches<N.TrimSilenceMode, W0.TrimSilenceMode>>;
+type _SharedType1240 = Assert<Matches<N.TrimSilenceMode, W0.TrimSilenceMode>>;
 // TrimSilenceOptions@index.ts
-type _SharedType1239 = Assert<Matches<N.TrimSilenceOptions, W0.TrimSilenceOptions>>;
+type _SharedType1241 = Assert<Matches<N.TrimSilenceOptions, W0.TrimSilenceOptions>>;
 // TrimSilenceRequest@index.ts
-type _SharedType1240 = Assert<Matches<N.TrimSilenceRequest, W0.TrimSilenceRequest>>;
+type _SharedType1242 = Assert<Matches<N.TrimSilenceRequest, W0.TrimSilenceRequest>>;
 // TrimSilenceRequest@analysis.ts
-type _SharedType1241 = Assert<Matches<N.TrimSilenceRequest, W1.TrimSilenceRequest>>;
+type _SharedType1243 = Assert<Matches<N.TrimSilenceRequest, W1.TrimSilenceRequest>>;
 // TrimSilenceResult@index.ts
-type _SharedType1242 = Assert<Matches<N.TrimSilenceResult, W0.TrimSilenceResult>>;
+type _SharedType1244 = Assert<Matches<N.TrimSilenceResult, W0.TrimSilenceResult>>;
 // TrimSilenceResult@analysis.ts
-type _SharedType1243 = Assert<Matches<N.TrimSilenceResult, W1.TrimSilenceResult>>;
+type _SharedType1245 = Assert<Matches<N.TrimSilenceResult, W1.TrimSilenceResult>>;
 // UmpWords@index.ts
-type _SharedType1244 = Assert<Matches<N.UmpWords, W0.UmpWords>>;
+type _SharedType1246 = Assert<Matches<N.UmpWords, W0.UmpWords>>;
 // UmpWords@analysis.ts
-type _SharedType1245 = Assert<Matches<N.UmpWords, W1.UmpWords>>;
+type _SharedType1247 = Assert<Matches<N.UmpWords, W1.UmpWords>>;
 // VectorNormalizeRequest@index.ts
-type _SharedType1246 = Assert<Matches<N.VectorNormalizeRequest, W0.VectorNormalizeRequest>>;
+type _SharedType1248 = Assert<Matches<N.VectorNormalizeRequest, W0.VectorNormalizeRequest>>;
 // VectorNormalizeRequest@analysis.ts
-type _SharedType1247 = Assert<Matches<N.VectorNormalizeRequest, W1.VectorNormalizeRequest>>;
+type _SharedType1249 = Assert<Matches<N.VectorNormalizeRequest, W1.VectorNormalizeRequest>>;
 // VectorscopeReport@index.ts
-type _SharedType1248 = Assert<Matches<N.VectorscopeReport, W0.VectorscopeReport>>;
+type _SharedType1250 = Assert<Matches<N.VectorscopeReport, W0.VectorscopeReport>>;
 // VectorscopeReport@analysis.ts
-type _SharedType1249 = Assert<Matches<N.VectorscopeReport, W1.VectorscopeReport>>;
+type _SharedType1251 = Assert<Matches<N.VectorscopeReport, W1.VectorscopeReport>>;
 // VocalAnalysis@index.ts
-type _SharedType1250 = Assert<Matches<N.VocalAnalysis, W0.VocalAnalysis>>;
+type _SharedType1252 = Assert<Matches<N.VocalAnalysis, W0.VocalAnalysis>>;
 // VocalAnalysisInput@index.ts
-type _SharedType1251 = Assert<Matches<N.VocalAnalysisInput, W0.VocalAnalysisInput>>;
+type _SharedType1253 = Assert<Matches<N.VocalAnalysisInput, W0.VocalAnalysisInput>>;
 // VocalApplyRequest@index.ts
-type _SharedType1252 = Assert<Matches<N.VocalApplyRequest, W0.VocalApplyRequest>>;
+type _SharedType1254 = Assert<Matches<N.VocalApplyRequest, W0.VocalApplyRequest>>;
 // VocalCapabilities@index.ts
-type _SharedType1253 = Assert<Matches<N.VocalCapabilities, W0.VocalCapabilities>>;
+type _SharedType1255 = Assert<Matches<N.VocalCapabilities, W0.VocalCapabilities>>;
 // VocalCreateOptions@index.ts
-type _SharedType1254 = Assert<Matches<N.VocalCreateOptions, W0.VocalCreateOptions>>;
+type _SharedType1256 = Assert<Matches<N.VocalCreateOptions, W0.VocalCreateOptions>>;
 // VocalCreateRequest@index.ts
-type _SharedType1255 = Assert<Matches<N.VocalCreateRequest, W0.VocalCreateRequest>>;
+type _SharedType1257 = Assert<Matches<N.VocalCreateRequest, W0.VocalCreateRequest>>;
 // VocalEditOperation@index.ts
-type _SharedType1256 = Assert<Matches<N.VocalEditOperation, W0.VocalEditOperation>>;
+type _SharedType1258 = Assert<Matches<N.VocalEditOperation, W0.VocalEditOperation>>;
 // VocalEditResult@index.ts
-type _SharedType1257 = Assert<Matches<N.VocalEditResult, W0.VocalEditResult>>;
+type _SharedType1259 = Assert<Matches<N.VocalEditResult, W0.VocalEditResult>>;
 // VocalErrorDetail@index.ts
-type _SharedType1258 = Assert<Matches<N.VocalErrorDetail, W0.VocalErrorDetail>>;
+type _SharedType1260 = Assert<Matches<N.VocalErrorDetail, W0.VocalErrorDetail>>;
 // VocalFormantEdit@index.ts
-type _SharedType1259 = Assert<Matches<N.VocalFormantEdit, W0.VocalFormantEdit>>;
+type _SharedType1261 = Assert<Matches<N.VocalFormantEdit, W0.VocalFormantEdit>>;
 // VocalFormantMode@index.ts
-type _SharedType1260 = Assert<Matches<N.VocalFormantMode, W0.VocalFormantMode>>;
+type _SharedType1262 = Assert<Matches<N.VocalFormantMode, W0.VocalFormantMode>>;
 // VocalHistory@index.ts
-type _SharedType1261 = Assert<Matches<N.VocalHistory, W0.VocalHistory>>;
+type _SharedType1263 = Assert<Matches<N.VocalHistory, W0.VocalHistory>>;
 // VocalIdChange@index.ts
-type _SharedType1262 = Assert<Matches<N.VocalIdChange, W0.VocalIdChange>>;
+type _SharedType1264 = Assert<Matches<N.VocalIdChange, W0.VocalIdChange>>;
 // VocalJobProgress@index.ts
-type _SharedType1263 = Assert<Matches<N.VocalJobProgress, W0.VocalJobProgress>>;
+type _SharedType1265 = Assert<Matches<N.VocalJobProgress, W0.VocalJobProgress>>;
 // VocalMergeOperation@index.ts
-type _SharedType1264 = Assert<Matches<N.VocalMergeOperation, W0.VocalMergeOperation>>;
+type _SharedType1266 = Assert<Matches<N.VocalMergeOperation, W0.VocalMergeOperation>>;
 // VocalNote@index.ts
-type _SharedType1265 = Assert<Matches<N.VocalNote, W0.VocalNote>>;
+type _SharedType1267 = Assert<Matches<N.VocalNote, W0.VocalNote>>;
 // VocalNoteEdit@index.ts
-type _SharedType1266 = Assert<Matches<N.VocalNoteEdit, W0.VocalNoteEdit>>;
+type _SharedType1268 = Assert<Matches<N.VocalNoteEdit, W0.VocalNoteEdit>>;
 // VocalNotesResult@index.ts
-type _SharedType1267 = Assert<Matches<N.VocalNotesResult, W0.VocalNotesResult>>;
+type _SharedType1269 = Assert<Matches<N.VocalNotesResult, W0.VocalNotesResult>>;
 // VocalPitchEdit@index.ts
-type _SharedType1268 = Assert<Matches<N.VocalPitchEdit, W0.VocalPitchEdit>>;
+type _SharedType1270 = Assert<Matches<N.VocalPitchEdit, W0.VocalPitchEdit>>;
 // VocalPitchEvaluation@index.ts
-type _SharedType1269 = Assert<Matches<N.VocalPitchEvaluation, W0.VocalPitchEvaluation>>;
+type _SharedType1271 = Assert<Matches<N.VocalPitchEvaluation, W0.VocalPitchEvaluation>>;
 // VocalPitchPoint@index.ts
-type _SharedType1270 = Assert<Matches<N.VocalPitchPoint, W0.VocalPitchPoint>>;
+type _SharedType1272 = Assert<Matches<N.VocalPitchPoint, W0.VocalPitchPoint>>;
 // VocalPitchTarget@index.ts
-type _SharedType1271 = Assert<Matches<N.VocalPitchTarget, W0.VocalPitchTarget>>;
+type _SharedType1273 = Assert<Matches<N.VocalPitchTarget, W0.VocalPitchTarget>>;
 // VocalRange@index.ts
-type _SharedType1272 = Assert<Matches<N.VocalRange, W0.VocalRange>>;
+type _SharedType1274 = Assert<Matches<N.VocalRange, W0.VocalRange>>;
 // VocalRangeInput@index.ts
-type _SharedType1273 = Assert<Matches<N.VocalRangeInput, W0.VocalRangeInput>>;
+type _SharedType1275 = Assert<Matches<N.VocalRangeInput, W0.VocalRangeInput>>;
 // VocalReason@index.ts
-type _SharedType1274 = Assert<Matches<N.VocalReason, W0.VocalReason>>;
+type _SharedType1276 = Assert<Matches<N.VocalReason, W0.VocalReason>>;
 // VocalRemoveTransitionOperation@index.ts
-type _SharedType1275 = Assert<Matches<N.VocalRemoveTransitionOperation, W0.VocalRemoveTransitionOperation>>;
+type _SharedType1277 = Assert<Matches<N.VocalRemoveTransitionOperation, W0.VocalRemoveTransitionOperation>>;
 // VocalRenderAsyncRequest@index.ts
-type _SharedType1276 = Assert<Matches<N.VocalRenderAsyncRequest, W0.VocalRenderAsyncRequest>>;
+type _SharedType1278 = Assert<Matches<N.VocalRenderAsyncRequest, W0.VocalRenderAsyncRequest>>;
 // VocalRenderJobRequest@index.ts
-type _SharedType1277 = Assert<Matches<N.VocalRenderJobRequest, W0.VocalRenderJobRequest>>;
+type _SharedType1279 = Assert<Matches<N.VocalRenderJobRequest, W0.VocalRenderJobRequest>>;
 // VocalRenderRequest@index.ts
-type _SharedType1278 = Assert<Matches<N.VocalRenderRequest, W0.VocalRenderRequest>>;
+type _SharedType1280 = Assert<Matches<N.VocalRenderRequest, W0.VocalRenderRequest>>;
 // VocalRenderResult@index.ts
-type _SharedType1279 = Assert<Matches<N.VocalRenderResult, W0.VocalRenderResult>>;
+type _SharedType1281 = Assert<Matches<N.VocalRenderResult, W0.VocalRenderResult>>;
 // VocalResetOperation@index.ts
-type _SharedType1280 = Assert<Matches<N.VocalResetOperation, W0.VocalResetOperation>>;
+type _SharedType1282 = Assert<Matches<N.VocalResetOperation, W0.VocalResetOperation>>;
 // VocalRestoreRequest@index.ts
-type _SharedType1281 = Assert<Matches<N.VocalRestoreRequest, W0.VocalRestoreRequest>>;
+type _SharedType1283 = Assert<Matches<N.VocalRestoreRequest, W0.VocalRestoreRequest>>;
 // VocalRevisionOptions@index.ts
-type _SharedType1282 = Assert<Matches<N.VocalRevisionOptions, W0.VocalRevisionOptions>>;
+type _SharedType1284 = Assert<Matches<N.VocalRevisionOptions, W0.VocalRevisionOptions>>;
 // VocalSessionLimits@index.ts
-type _SharedType1283 = Assert<Matches<N.VocalSessionLimits, W0.VocalSessionLimits>>;
+type _SharedType1285 = Assert<Matches<N.VocalSessionLimits, W0.VocalSessionLimits>>;
 // VocalSetEditOperation@index.ts
-type _SharedType1284 = Assert<Matches<N.VocalSetEditOperation, W0.VocalSetEditOperation>>;
+type _SharedType1286 = Assert<Matches<N.VocalSetEditOperation, W0.VocalSetEditOperation>>;
 // VocalSetSourceSpanOperation@index.ts
-type _SharedType1285 = Assert<Matches<N.VocalSetSourceSpanOperation, W0.VocalSetSourceSpanOperation>>;
+type _SharedType1287 = Assert<Matches<N.VocalSetSourceSpanOperation, W0.VocalSetSourceSpanOperation>>;
 // VocalSetTransitionOperation@index.ts
-type _SharedType1286 = Assert<Matches<N.VocalSetTransitionOperation, W0.VocalSetTransitionOperation>>;
+type _SharedType1288 = Assert<Matches<N.VocalSetTransitionOperation, W0.VocalSetTransitionOperation>>;
 // VocalSplitOperation@index.ts
-type _SharedType1287 = Assert<Matches<N.VocalSplitOperation, W0.VocalSplitOperation>>;
+type _SharedType1289 = Assert<Matches<N.VocalSplitOperation, W0.VocalSplitOperation>>;
 // VocalStateToken@index.ts
-type _SharedType1288 = Assert<Matches<N.VocalStateToken, W0.VocalStateToken>>;
+type _SharedType1290 = Assert<Matches<N.VocalStateToken, W0.VocalStateToken>>;
 // VocalTransition@index.ts
-type _SharedType1289 = Assert<Matches<N.VocalTransition, W0.VocalTransition>>;
+type _SharedType1291 = Assert<Matches<N.VocalTransition, W0.VocalTransition>>;
 // VocoderCarrierSource@index.ts
-type _SharedType1290 = Assert<Matches<N.VocoderCarrierSource, W0.VocoderCarrierSource>>;
+type _SharedType1292 = Assert<Matches<N.VocoderCarrierSource, W0.VocoderCarrierSource>>;
 // VocoderCarrierSource@analysis.ts
-type _SharedType1291 = Assert<Matches<N.VocoderCarrierSource, W1.VocoderCarrierSource>>;
+type _SharedType1293 = Assert<Matches<N.VocoderCarrierSource, W1.VocoderCarrierSource>>;
 // VocoderCarrierWave@index.ts
-type _SharedType1292 = Assert<Matches<N.VocoderCarrierWave, W0.VocoderCarrierWave>>;
+type _SharedType1294 = Assert<Matches<N.VocoderCarrierWave, W0.VocoderCarrierWave>>;
 // VocoderCarrierWave@analysis.ts
-type _SharedType1293 = Assert<Matches<N.VocoderCarrierWave, W1.VocoderCarrierWave>>;
+type _SharedType1295 = Assert<Matches<N.VocoderCarrierWave, W1.VocoderCarrierWave>>;
 // VoiceChangeOptions@index.ts
-type _SharedType1294 = Assert<Matches<N.VoiceChangeOptions, W0.VoiceChangeOptions>>;
+type _SharedType1296 = Assert<Matches<N.VoiceChangeOptions, W0.VoiceChangeOptions>>;
 // VoiceChangeRequest@index.ts
-type _SharedType1295 = Assert<Matches<N.VoiceChangeRequest, W0.VoiceChangeRequest>>;
+type _SharedType1297 = Assert<Matches<N.VoiceChangeRequest, W0.VoiceChangeRequest>>;
 // VoicedFlags@index.ts
-type _SharedType1296 = Assert<Matches<N.VoicedFlags, W0.VoicedFlags>>;
+type _SharedType1298 = Assert<Matches<N.VoicedFlags, W0.VoicedFlags>>;
 // VoicedFlags@analysis.ts
-type _SharedType1297 = Assert<Matches<N.VoicedFlags, W1.VoicedFlags>>;
+type _SharedType1299 = Assert<Matches<N.VoicedFlags, W1.VoicedFlags>>;
 // VoiceEngine@index.ts
-type _SharedType1298 = Assert<Matches<N.VoiceEngine, W0.VoiceEngine>>;
+type _SharedType1300 = Assert<Matches<N.VoiceEngine, W0.VoiceEngine>>;
 // VoiceEngine@analysis.ts
-type _SharedType1299 = Assert<Matches<N.VoiceEngine, W1.VoiceEngine>>;
+type _SharedType1301 = Assert<Matches<N.VoiceEngine, W1.VoiceEngine>>;
 // VoicePresetCategory@analysis.ts
-type _SharedType1300 = Assert<Matches<N.VoicePresetCategory, W1.VoicePresetCategory>>;
+type _SharedType1302 = Assert<Matches<N.VoicePresetCategory, W1.VoicePresetCategory>>;
 // VoicePresetId@index.ts
-type _SharedType1301 = Assert<Matches<N.VoicePresetId, W0.VoicePresetId>>;
+type _SharedType1303 = Assert<Matches<N.VoicePresetId, W0.VoicePresetId>>;
 // VoicePresetId@analysis.ts
-type _SharedType1302 = Assert<Matches<N.VoicePresetId, W1.VoicePresetId>>;
+type _SharedType1304 = Assert<Matches<N.VoicePresetId, W1.VoicePresetId>>;
 // VqtRequest@index.ts
-type _SharedType1303 = Assert<Matches<N.VqtRequest, W0.VqtRequest>>;
+type _SharedType1305 = Assert<Matches<N.VqtRequest, W0.VqtRequest>>;
 // VqtRequest@analysis.ts
-type _SharedType1304 = Assert<Matches<N.VqtRequest, W1.VqtRequest>>;
+type _SharedType1306 = Assert<Matches<N.VqtRequest, W1.VqtRequest>>;
 // VqtToAudioRequest@index.ts
-type _SharedType1305 = Assert<Matches<N.VqtToAudioRequest, W0.VqtToAudioRequest>>;
+type _SharedType1307 = Assert<Matches<N.VqtToAudioRequest, W0.VqtToAudioRequest>>;
 // VqtToAudioRequest@analysis.ts
-type _SharedType1306 = Assert<Matches<N.VqtToAudioRequest, W1.VqtToAudioRequest>>;
+type _SharedType1308 = Assert<Matches<N.VqtToAudioRequest, W1.VqtToAudioRequest>>;
 // WaveformPeakPyramidRequest@index.ts
-type _SharedType1307 = Assert<Matches<N.WaveformPeakPyramidRequest, W0.WaveformPeakPyramidRequest>>;
+type _SharedType1309 = Assert<Matches<N.WaveformPeakPyramidRequest, W0.WaveformPeakPyramidRequest>>;
 // WaveformPeakPyramidRequest@analysis.ts
-type _SharedType1308 = Assert<Matches<N.WaveformPeakPyramidRequest, W1.WaveformPeakPyramidRequest>>;
+type _SharedType1310 = Assert<Matches<N.WaveformPeakPyramidRequest, W1.WaveformPeakPyramidRequest>>;
 // WaveformPeaksReport@index.ts
-type _SharedType1309 = Assert<Matches<N.WaveformPeaksReport, W0.WaveformPeaksReport>>;
+type _SharedType1311 = Assert<Matches<N.WaveformPeaksReport, W0.WaveformPeaksReport>>;
 // WaveformPeaksReport@analysis.ts
-type _SharedType1310 = Assert<Matches<N.WaveformPeaksReport, W1.WaveformPeaksReport>>;
+type _SharedType1312 = Assert<Matches<N.WaveformPeaksReport, W1.WaveformPeaksReport>>;
 // WaveformPeaksRequest@index.ts
-type _SharedType1311 = Assert<Matches<N.WaveformPeaksRequest, W0.WaveformPeaksRequest>>;
+type _SharedType1313 = Assert<Matches<N.WaveformPeaksRequest, W0.WaveformPeaksRequest>>;
 // WaveformPeaksRequest@analysis.ts
-type _SharedType1312 = Assert<Matches<N.WaveformPeaksRequest, W1.WaveformPeaksRequest>>;
+type _SharedType1314 = Assert<Matches<N.WaveformPeaksRequest, W1.WaveformPeaksRequest>>;
 // WidthAutomationPoint@index.ts
-type _SharedType1313 = Assert<Matches<N.WidthAutomationPoint, W0.WidthAutomationPoint>>;
+type _SharedType1315 = Assert<Matches<N.WidthAutomationPoint, W0.WidthAutomationPoint>>;
 // WindowType@index.ts
-type _SharedType1314 = Assert<Matches<N.WindowType, W0.WindowType>>;
+type _SharedType1316 = Assert<Matches<N.WindowType, W0.WindowType>>;
 // WindowType@analysis.ts
-type _SharedType1315 = Assert<Matches<N.WindowType, W1.WindowType>>;
+type _SharedType1317 = Assert<Matches<N.WindowType, W1.WindowType>>;
 // ZeroCrossingRateRequest@index.ts
-type _SharedType1316 = Assert<Matches<N.ZeroCrossingRateRequest, W0.ZeroCrossingRateRequest>>;
+type _SharedType1318 = Assert<Matches<N.ZeroCrossingRateRequest, W0.ZeroCrossingRateRequest>>;
 // ZeroCrossingRateRequest@analysis.ts
-type _SharedType1317 = Assert<Matches<N.ZeroCrossingRateRequest, W1.ZeroCrossingRateRequest>>;
+type _SharedType1319 = Assert<Matches<N.ZeroCrossingRateRequest, W1.ZeroCrossingRateRequest>>;
 // ZeroCrossingsRequest@index.ts
-type _SharedType1318 = Assert<Matches<N.ZeroCrossingsRequest, W0.ZeroCrossingsRequest>>;
+type _SharedType1320 = Assert<Matches<N.ZeroCrossingsRequest, W0.ZeroCrossingsRequest>>;
 // ZeroCrossingsRequest@analysis.ts
-type _SharedType1319 = Assert<Matches<N.ZeroCrossingsRequest, W1.ZeroCrossingsRequest>>;
+type _SharedType1321 = Assert<Matches<N.ZeroCrossingsRequest, W1.ZeroCrossingsRequest>>;
 
-// 846 shared names; 1320 entry-level checks; 22 shared class(es) excluded.
+// 847 shared names; 1322 entry-level checks; 22 shared class(es) excluded.

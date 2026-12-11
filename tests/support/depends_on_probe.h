@@ -9,6 +9,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,29 +21,41 @@ namespace sonare::test {
 
 /// Sibling (key, value) pairs that satisfy every `dependsOn` relation joining @p key at @p value
 /// to another parameter of @p name, read from both ends of the relation. A `le` / `ge` sibling
-/// moves only when its default would violate the relation; `lt` / `gt` are not adjusted.
+/// moves only when its default would violate the relation, onto the nearest value its `step`
+/// admits on the allowed side; `lt` / `gt` are not adjusted.
 inline std::vector<std::pair<std::string, double>> depends_on_siblings(const std::string& name,
                                                                        const std::string& key,
                                                                        double value) {
   namespace json = sonare::util::json;
   const json::Value info = json::parse_strict(mastering::api::insert_param_info_json(name));
-  const auto default_of = [&](const std::string& sibling, double* out) {
+  const auto find_entry = [&](const std::string& sibling) -> const json::Value* {
     for (const json::Value& entry : info.as_array()) {
-      if (entry["name"].as_string() == sibling && entry["default"].is_number()) {
-        *out = entry["default"].as_number();
-        return true;
-      }
+      if (entry["name"].as_string() == sibling) return &entry;
     }
-    return false;
+    return nullptr;
+  };
+  // The nearest value on @p entry's step lattice at or below (@p down) or above @p bound.
+  const auto on_lattice = [](const json::Value& entry, double bound, bool down) {
+    if (!entry.contains("step") || !entry["step"].is_number()) return bound;
+    const double step = entry["step"].as_number();
+    double base = 0.0;
+    if (entry["min"].is_number()) {
+      base = entry["min"].as_number();
+    } else if (entry.contains("domainMin") && entry["domainMin"].is_number()) {
+      base = entry["domainMin"].as_number();
+    }
+    const double k = (bound - base) / step;
+    return base + step * (down ? std::floor(k) : std::ceil(k));
   };
   std::vector<std::pair<std::string, double>> moved;
   const auto constrain = [&](const std::string& sibling, const std::string& relation,
                              double bound) {
-    double current = 0.0;
-    if (!default_of(sibling, &current)) return;
+    const json::Value* entry = find_entry(sibling);
+    if (entry == nullptr || !(*entry)["default"].is_number()) return;
+    double current = (*entry)["default"].as_number();
     // `relation` is the sibling's relation to @p bound.
-    if (relation == "le") current = std::min(current, bound);
-    if (relation == "ge") current = std::max(current, bound);
+    if (relation == "le" && current > bound) current = on_lattice(*entry, bound, true);
+    if (relation == "ge" && current < bound) current = on_lattice(*entry, bound, false);
     moved.emplace_back(sibling, current);
   };
   for (const json::Value& entry : info.as_array()) {

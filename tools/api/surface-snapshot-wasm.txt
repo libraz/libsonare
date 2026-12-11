@@ -2300,12 +2300,16 @@
 . MasteringDynamicsTransientShaperRequest.sustainGainDb property optional : number | undefined
 . MasteringInsertName type : export type MasteringInsertName = (typeof MASTERING_INSERT_NAMES)[number];
 . MasteringInsertParamChoice interface
+. MasteringInsertParamChoice.excludes property required readonly : readonly MasteringInsertParamExclusion[]
 . MasteringInsertParamChoice.name property required readonly : string
 . MasteringInsertParamChoice.value property required readonly : number
 . MasteringInsertParamDependency interface
 . MasteringInsertParamDependency.factor property required readonly : number
 . MasteringInsertParamDependency.key property required readonly : string
 . MasteringInsertParamDependency.relation property required readonly : MasteringInsertParamRelation
+. MasteringInsertParamExclusion interface
+. MasteringInsertParamExclusion.key property required readonly : string
+. MasteringInsertParamExclusion.value property required readonly : number | boolean
 . MasteringInsertParamInfo interface
 . MasteringInsertParamInfo.choices property optional readonly : readonly MasteringInsertParamChoice[] | undefined
 . MasteringInsertParamInfo.coupledWith property required readonly : readonly string[]
@@ -2315,16 +2319,20 @@
 . MasteringInsertParamInfo.domainMaxExclusive property optional readonly : boolean | undefined
 . MasteringInsertParamInfo.domainMin property optional readonly : number | undefined
 . MasteringInsertParamInfo.domainMinExclusive property optional readonly : boolean | undefined
+. MasteringInsertParamInfo.exclusiveWith property required readonly : readonly string[]
 . MasteringInsertParamInfo.id property optional readonly : number | undefined
+. MasteringInsertParamInfo.integer property required readonly : boolean
 . MasteringInsertParamInfo.max property optional readonly : number | undefined
 . MasteringInsertParamInfo.maxExclusive property required readonly : boolean
 . MasteringInsertParamInfo.maxRelativeTo property optional readonly : "nyquist" | undefined
 . MasteringInsertParamInfo.min property optional readonly : number | undefined
 . MasteringInsertParamInfo.minExclusive property required readonly : boolean
 . MasteringInsertParamInfo.name property required readonly : string
+. MasteringInsertParamInfo.requires property required readonly : readonly string[]
 . MasteringInsertParamInfo.rtSafe property required readonly : boolean
 . MasteringInsertParamInfo.scale property required readonly : MasteringInsertParamScale
 . MasteringInsertParamInfo.slot property optional readonly : string | undefined
+. MasteringInsertParamInfo.step property optional readonly : number | undefined
 . MasteringInsertParamInfo.type property required readonly : "string" | "number" | "boolean" | "enum" | "array"
 . MasteringInsertParamInfo.uiMax property optional readonly : number | undefined
 . MasteringInsertParamInfo.uiMin property optional readonly : number | undefined
@@ -18047,12 +18055,16 @@
 ./analysis MasteringChannelPolicy type : export type MasteringChannelPolicy = 'multichannel' | 'stereoPairOnly' | 'perChannel' | 'passthrough';
 ./analysis MasteringInsertName type : export type MasteringInsertName = (typeof MASTERING_INSERT_NAMES)[number];
 ./analysis MasteringInsertParamChoice interface
+./analysis MasteringInsertParamChoice.excludes property required readonly : readonly MasteringInsertParamExclusion[]
 ./analysis MasteringInsertParamChoice.name property required readonly : string
 ./analysis MasteringInsertParamChoice.value property required readonly : number
 ./analysis MasteringInsertParamDependency interface
 ./analysis MasteringInsertParamDependency.factor property required readonly : number
 ./analysis MasteringInsertParamDependency.key property required readonly : string
 ./analysis MasteringInsertParamDependency.relation property required readonly : MasteringInsertParamRelation
+./analysis MasteringInsertParamExclusion interface
+./analysis MasteringInsertParamExclusion.key property required readonly : string
+./analysis MasteringInsertParamExclusion.value property required readonly : number | boolean
 ./analysis MasteringInsertParamInfo interface
 ./analysis MasteringInsertParamInfo.choices property optional readonly : readonly MasteringInsertParamChoice[] | undefined
 ./analysis MasteringInsertParamInfo.coupledWith property required readonly : readonly string[]
@@ -18062,16 +18074,20 @@
 ./analysis MasteringInsertParamInfo.domainMaxExclusive property optional readonly : boolean | undefined
 ./analysis MasteringInsertParamInfo.domainMin property optional readonly : number | undefined
 ./analysis MasteringInsertParamInfo.domainMinExclusive property optional readonly : boolean | undefined
+./analysis MasteringInsertParamInfo.exclusiveWith property required readonly : readonly string[]
 ./analysis MasteringInsertParamInfo.id property optional readonly : number | undefined
+./analysis MasteringInsertParamInfo.integer property required readonly : boolean
 ./analysis MasteringInsertParamInfo.max property optional readonly : number | undefined
 ./analysis MasteringInsertParamInfo.maxExclusive property required readonly : boolean
 ./analysis MasteringInsertParamInfo.maxRelativeTo property optional readonly : "nyquist" | undefined
 ./analysis MasteringInsertParamInfo.min property optional readonly : number | undefined
 ./analysis MasteringInsertParamInfo.minExclusive property required readonly : boolean
 ./analysis MasteringInsertParamInfo.name property required readonly : string
+./analysis MasteringInsertParamInfo.requires property required readonly : readonly string[]
 ./analysis MasteringInsertParamInfo.rtSafe property required readonly : boolean
 ./analysis MasteringInsertParamInfo.scale property required readonly : MasteringInsertParamScale
 ./analysis MasteringInsertParamInfo.slot property optional readonly : string | undefined
+./analysis MasteringInsertParamInfo.step property optional readonly : number | undefined
 ./analysis MasteringInsertParamInfo.type property required readonly : "string" | "number" | "boolean" | "enum" | "array"
 ./analysis MasteringInsertParamInfo.uiMax property optional readonly : number | undefined
 ./analysis MasteringInsertParamInfo.uiMin property optional readonly : number | undefined

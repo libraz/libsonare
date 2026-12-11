@@ -209,6 +209,23 @@ class MasteringInsertParamChoice:
     """Display label in lowerCamelCase; not accepted as input."""
     value: int
     """Number construction accepts for this choice."""
+    excludes: tuple[MasteringInsertParamExclusion, ...]
+    """Sibling values this choice is refused with. A pair is refused when either side's choice
+    lists the other, so two enums list it on both sides and an enum with a boolean on the enum side
+    only. Empty when the choice combines with every sibling value."""
+
+
+@dataclass(frozen=True)
+class MasteringInsertParamExclusion:
+    """A sibling key and the value of it that a :class:`MasteringInsertParamChoice` is refused with.
+
+    ``bool`` is tested before ``int`` when reading ``value`` because ``True == 1``.
+    """
+
+    key: str
+    """Key of the sibling parameter."""
+    value: bool | int
+    """The refused sibling value: a boolean, or the number of an enum or closed-integer choice."""
 
 
 @dataclass(frozen=True)
@@ -359,7 +376,9 @@ class MasteringInsertParamInfo:
     number also carries ``domain_min`` / ``domain_max``, the bounds of its own
     domain with that relation set aside; ``None`` there, with its flag false,
     means the relation is the only limit on that side. All four ``domain_*``
-    fields are ``None`` on every other key.
+    fields are ``None`` on every other key. ``exclusive_with`` and
+    ``requires`` name the keys that may not, and must, be given together with
+    this one; a construction breaking either raises ``TypeError``.
     """
 
     name: str
@@ -394,7 +413,20 @@ class MasteringInsertParamInfo:
     depends_on: tuple[MasteringInsertParamDependency, ...]
     """Siblings whose live values bound this key; empty for an independent key."""
     coupled_with: tuple[str, ...]
-    """Other siblings that move this key's accepted range in a way ``depends_on`` cannot state."""
+    """Other siblings that move this key's accepted range in a way ``depends_on`` cannot state.
+    ``min`` / ``max`` are measured with them at their defaults; ``domain_*`` is the key's own range.
+    Check a change to a coupled key with :func:`mastering_insert_timing`."""
+    integer: bool
+    """Whether only integral values are accepted (``2`` and ``2.0`` pass, ``2.5`` is refused); true
+    for enums too."""
+    step: int | None
+    """Spacing of the accepted integers: a value is accepted when it is ``base + k * step`` for a
+    whole ``k >= 0``, with ``base`` the ``min``, else ``domain_min``, else 0. Set only for an
+    ``integer`` key without ``choices``; None otherwise."""
+    exclusive_with: tuple[str, ...]
+    """Keys naming the same quantity as this one, of which at most one may be given; symmetric."""
+    requires: tuple[str, ...]
+    """Keys that must be given together with this one."""
     choices: tuple[MasteringInsertParamChoice, ...] | None
     """Closed set of accepted values in value order; None when the accepted values are not a closed
     set."""

@@ -23,6 +23,7 @@
 #include "util/exception.h"
 #include "util/insertion_sort.h"
 #include "util/json_schema.h"
+#include "util/refusal_predicates.h"
 
 namespace sonare::mastering::api::detail {
 
@@ -201,6 +202,43 @@ class ParamMap {
     return coupled_;
   }
 
+  /// @brief Records that @p first and @p second name one quantity, so a caller gives at most one.
+  /// @details Kept even while declarations are off: @ref refuse_exclusive_pairs needs the pair.
+  void note_exclusive(const std::string& first, const std::string& second) const {
+    for (const auto& pair : exclusive_pairs_) {
+      if (pair.first == first && pair.second == second) return;
+    }
+    exclusive_pairs_.emplace_back(first, second);
+    if (!records_declarations_) return;
+    append_unique(exclusive_[first], second);
+    append_unique(exclusive_[second], first);
+  }
+
+  /// @brief Keys declared exclusive with each key, in declaration order (symmetric).
+  const std::unordered_map<std::string, std::vector<std::string>>& probed_exclusive() const {
+    return exclusive_;
+  }
+
+  /// @brief Records that a caller giving @p key must give @p sibling with it.
+  void note_requires(const std::string& key, const std::string& sibling) const {
+    if (records_declarations_) append_unique(requires_[key], sibling);
+  }
+
+  /// @brief Siblings each key requires, in declaration order.
+  const std::unordered_map<std::string, std::vector<std::string>>& probed_requires() const {
+    return requires_;
+  }
+
+  /// @brief Refuses the first declared exclusive pair whose keys were both given.
+  void refuse_exclusive_pairs() const {
+    for (const auto& [first, second] : exclusive_pairs_) {
+      if (!has(first) || !has(second)) continue;
+      throw SonareParameterRefusal::relation(ErrorCode::InvalidParameter, {first, second},
+                                             sonare::util::refusal::kAbsentWhenPresentRelation)
+          .as_caller_spelled();
+    }
+  }
+
   /// @brief Records the declared values of the enum a builder read @p key as.
   /// @details The first record wins: a later one comes from the same enum type.
   void note_choices(const std::string& key, std::vector<EnumChoice> choices) const {
@@ -255,6 +293,10 @@ class ParamMap {
   }
 
  private:
+  static void append_unique(std::vector<std::string>& list, const std::string& key) {
+    if (std::find(list.begin(), list.end(), key) == list.end()) list.push_back(key);
+  }
+
   static std::string camel_key(const std::string& member) {
     std::string key;
     bool upper = false;
@@ -298,6 +340,10 @@ class ParamMap {
     for (const auto& [key, list] : other.coupled_) {
       for (const auto& sibling : list) note_coupled(key, sibling);
     }
+    for (const auto& [first, second] : other.exclusive_pairs_) note_exclusive(first, second);
+    for (const auto& [key, list] : other.requires_) {
+      for (const auto& sibling : list) note_requires(key, sibling);
+    }
     for (const auto& [key, value] : other.effective_) effective_.try_emplace(key, value);
     for (const auto& [key, choices] : other.choices_) note_choices(key, choices);
     for (const auto& [key, fallback] : other.defaults_) {
@@ -329,6 +375,9 @@ class ParamMap {
   mutable std::unordered_map<std::string, ParamMeta> meta_;
   mutable std::unordered_map<std::string, std::vector<ParamDependency>> depends_;
   mutable std::unordered_map<std::string, std::vector<std::string>> coupled_;
+  mutable std::vector<std::pair<std::string, std::string>> exclusive_pairs_;
+  mutable std::unordered_map<std::string, std::vector<std::string>> exclusive_;
+  mutable std::unordered_map<std::string, std::vector<std::string>> requires_;
   mutable std::unordered_map<std::string, ParamDefault> defaults_;
   mutable std::unordered_map<std::string, double> effective_;
   mutable std::unordered_map<std::string, std::vector<EnumChoice>> choices_;
@@ -362,7 +411,15 @@ inline void refuse_unread_params(const std::vector<std::string>& keys,
 
 /// @brief refuse_unread_params() for the keys a configuration read from @p map, which lists the
 ///        keys it read as the expected ones.
+/// @details A declared exclusive pair given in full is refused first, as a relation.
 inline void refuse_unread_params(const ParamMap& map, std::string_view root = {}) {
+  try {
+    map.refuse_exclusive_pairs();
+  } catch (const SonareParameterRefusal& e) {
+    if (root.empty()) throw;
+    throw e.respelled(
+        e.code(), [root](const std::string& key) { return std::string(root) + '.' + key; }, true);
+  }
   const std::vector<std::string> unread = map.unprobed_keys();
   if (unread.empty()) return;
   const auto& probed = map.probed_keys();

@@ -334,3 +334,106 @@ describe('enum names in per-processor params', () => {
     );
   });
 });
+
+describe('constraint descriptors', () => {
+  const lists = (entry: ReturnType<typeof capabilityCatalog>['processors'][number]) => [
+    entry.params,
+    ...(entry.offlineParams ? [entry.offlineParams] : []),
+  ];
+  const find = (id: string, key: string) => {
+    const entry = capabilityCatalog().processors.find((candidate) => candidate.id === id);
+    const param = entry?.params.find((candidate) => candidate.name === key);
+    if (param === undefined) {
+      throw new Error(`no descriptor ${id}.${key}`);
+    }
+    return param;
+  };
+
+  it('every descriptor carries the integer, step, exclusiveWith and requires fields', () => {
+    const defects: string[] = [];
+    for (const entry of capabilityCatalog().processors) {
+      for (const list of lists(entry)) {
+        const names = new Set(list.map((param) => param.name));
+        for (const param of list) {
+          const label = `${entry.id}.${param.name}`;
+          if (typeof param.integer !== 'boolean') {
+            defects.push(`${label} integer is not a boolean`);
+          }
+          if (
+            param.step !== undefined &&
+            !(Number.isInteger(param.step) && param.step > 0 && param.integer)
+          ) {
+            defects.push(`${label} step is not a positive integer on an integer key`);
+          }
+          for (const field of ['exclusiveWith', 'requires'] as const) {
+            if (!Array.isArray(param[field])) {
+              defects.push(`${label} ${field} is not an array`);
+              continue;
+            }
+            for (const other of param[field]) {
+              if (!names.has(other)) {
+                defects.push(`${label} ${field} names ${other}, which is not a sibling key`);
+              }
+            }
+          }
+          for (const other of param.exclusiveWith ?? []) {
+            const peer = list.find((candidate) => candidate.name === other);
+            if (peer && !peer.exclusiveWith.includes(param.name)) {
+              defects.push(`${label} exclusiveWith ${other} is not symmetric`);
+            }
+          }
+          for (const choice of param.choices ?? []) {
+            if (!Array.isArray(choice.excludes)) {
+              defects.push(`${label} choice ${choice.name} has no excludes array`);
+              continue;
+            }
+            for (const exclusion of choice.excludes) {
+              if (!names.has(exclusion.key)) {
+                defects.push(
+                  `${label} choice ${choice.name} excludes unknown key ${exclusion.key}`,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(defects).toEqual([]);
+  });
+
+  it('a gsEfx bank MSB and LSB require each other', () => {
+    expect(find('effects.gsEfx', 'typeMsb').requires).toContain('typeLsb');
+    expect(find('effects.gsEfx', 'typeLsb').requires).toContain('typeMsb');
+  });
+
+  it('the plate reverb decay aliases exclude each other', () => {
+    expect(find('effects.reverb.plate', 'decaySec').exclusiveWith).toContain('decay');
+  });
+
+  it('refuses both spellings of an aliased key together, naming the caller keys', () => {
+    expect(() =>
+      masteringInsertTiming({
+        insert: 'effects.reverb.plate',
+        params: { decaySec: 1, decay: 0.5 },
+        sampleRate: 48000,
+      }),
+    ).toThrow(
+      new TypeError(
+        'masteringInsertTiming: params.decay must be omitted when params.decaySec is given',
+      ),
+    );
+  });
+
+  it('the grain voice engine is refused with pitch correction mode 1', () => {
+    const grain = find('voice.changer', 'voiceEngine').choices?.find(
+      (choice) => choice.name === 'grain',
+    );
+    expect(grain?.excludes).toContainEqual({ key: 'pitchCorrectionMode', value: 1 });
+  });
+
+  it('the phaser stage count is an integer key stepping by one', () => {
+    const stages = find('effects.modulation.phaser', 'stages');
+    expect(stages.integer).toBe(true);
+    expect(stages.step).toBe(1);
+  });
+});

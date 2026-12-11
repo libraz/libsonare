@@ -663,13 +663,16 @@ std::vector<float> acoustic_material_bands(const Value* value, const char* key) 
   return bands;
 }
 
+// A room's box dimensions: open above, so the display range stops at 100 m.
+constexpr detail::ParamMeta kRoomDimension = display_range(kMeters, detail::kAcceptedBound, 100);
+
 sonare::acoustic::ShoeboxRoom acoustic_room_from_json(const detail::ParamMap& params,
                                                       const Value* json_root) {
   using namespace sonare::acoustic;
 
-  const RoomDimensions dims{f(params, "lengthM", kDefaultRoomDims.length, kMeters),
-                            f(params, "widthM", kDefaultRoomDims.width, kMeters),
-                            f(params, "heightM", kDefaultRoomDims.height, kMeters)};
+  const RoomDimensions dims{f(params, "lengthM", kDefaultRoomDims.length, kRoomDimension),
+                            f(params, "widthM", kDefaultRoomDims.width, kRoomDimension),
+                            f(params, "heightM", kDefaultRoomDims.height, kRoomDimension)};
   // The precedence, the [0, 1] coefficient rejection and the band-wise
   // scattering come from the core builder the offline acoustic facade calls, so
   // an insert and a synthesizeRir call resolve the same option bag identically
@@ -752,13 +755,16 @@ void note_room_members(const ParamMap& params, const std::string& dims, const st
 }
 
 // Source and listener sit inside the shoebox, so each coordinate is bounded by its dimension.
+// A plan-view listener is strict: its receiver pair at the default spacing cannot sit on a wall.
 void note_room_containment(const ParamMap& params) {
   static constexpr const char* kAxes[3][3] = {{"sourceX", "listenerX", "lengthM"},
                                               {"sourceY", "listenerY", "widthM"},
                                               {"sourceZ", "listenerZ", "heightM"}};
-  for (const auto& axis : kAxes) {
-    params.note_depends(axis[0], axis[2], detail::Relation::Le);
-    params.note_depends(axis[1], axis[2], detail::Relation::Le);
+  for (int axis = 0; axis < 3; ++axis) {
+    const bool plan_view = axis < 2;
+    params.note_depends(kAxes[axis][0], kAxes[axis][2], detail::Relation::Le);
+    params.note_depends(kAxes[axis][1], kAxes[axis][2],
+                        plan_view ? detail::Relation::Lt : detail::Relation::Le);
   }
 }
 
@@ -795,6 +801,7 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
     // Read only when present, so the key has a type and no fallback.
     detail::declare_number(params, "decaySec", kSecondsLog);
     detail::declare_number(params, "preDelayMs", kMs);
+    params.note_exclusive("decaySec", "decay");
     if (params.find("decaySec") != params.end()) {
       constexpr float kNegLn1000 = -6.907755f;
       constexpr float kTankLoopSeconds = 21589.0f / 29761.0f;  // both halves at ref rate
@@ -813,7 +820,7 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
     config.dry_wet = f(params, "dryWet", config.dry_wet, kNone);
     // Figure-8 tank modulation (the plate's chorused tail); wire both fields so
     // they are reachable at construction, matching Velvet's full-field mapping.
-    config.mod_rate_hz = f(params, "modRateHz", config.mod_rate_hz, kHz);
+    config.mod_rate_hz = f(params, "modRateHz", config.mod_rate_hz, display_range(kHz, 0, 10));
     // Samples at the tank's 29761 Hz reference rate; prepare() rescales them.
     config.mod_depth_samples = f(params, "modDepthSamples", config.mod_depth_samples, kSamples);
     // pre_delay_samples is defined at the reverb's reference rate (header
@@ -852,6 +859,8 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
     // tail at audio rate must target those, not decaySec/hfDamping.
     FdnReverbConfig config;
     detail::declare_number(params, "decaySec", kSecondsLog);
+    params.note_exclusive("decaySec", "decay");
+    params.note_exclusive("damping", "hfDamping");
     if (params.find("decaySec") != params.end()) {
       // decaySec is the approximate RT60 tail length in seconds. The FDN's
       // T60_lf = max(0.01, decay * 10), so decaySec maps to T60 directly via
@@ -876,6 +885,7 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
     config.decay = f(params, "decay", config.decay, kNone);
     config.dry_wet = f(params, "dryWet", config.dry_wet, kNone);
     detail::declare_number(params, "decaySec", kSecondsLog);
+    params.note_exclusive("decaySec", "reverbTimeSec");
     if (params.find("decaySec") != params.end()) {
       // Velvet's effective T60 = reverb_time_s * (0.5 + decay). To make decaySec
       // mean approximately the same RT60 as FDN (decaySec == ~T60), set
@@ -933,9 +943,9 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
     // Geometry-driven 5th engine: the RIR is synthesized from the shoebox
     // dimensions + uniform absorption at prepare() time, then convolved.
     RoomReverbConfig config;
-    config.dims = {f(params, "lengthM", config.dims.length, kMeters),
-                   f(params, "widthM", config.dims.width, kMeters),
-                   f(params, "heightM", config.dims.height, kMeters)};
+    config.dims = {f(params, "lengthM", config.dims.length, kRoomDimension),
+                   f(params, "widthM", config.dims.width, kRoomDimension),
+                   f(params, "heightM", config.dims.height, kRoomDimension)};
     const sonare::acoustic::RoomPlacementRequest points = read_room_points(params, config.dims);
     note_room_members(params, "dims", "source", "listener");
     note_room_containment(params);
@@ -1023,14 +1033,14 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
   }
   if (name == "effects.modulation.ensemble") {
     effects::modulation::EnsembleConfig config;
-    config.rate_slow_hz = f(params, "rateSlowHz", config.rate_slow_hz, kHz);
-    config.rate_fast_hz = f(params, "rateFastHz", config.rate_fast_hz, kHz);
+    config.rate_slow_hz = f(params, "rateSlowHz", config.rate_slow_hz, display_range(kHz, 0, 10));
+    config.rate_fast_hz = f(params, "rateFastHz", config.rate_fast_hz, display_range(kHz, 0, 10));
     config.depth_slow_ms = f(params, "depthSlowMs", config.depth_slow_ms, kMs);
     config.depth_fast_ms = f(params, "depthFastMs", config.depth_fast_ms, kMs);
     config.center_delay_ms = f(params, "centerDelayMs", config.center_delay_ms, kMs);
     config.tone_hz = f(params, "toneHz", config.tone_hz, kHzLog);
     config.dry_wet = f(params, "dryWet", config.dry_wet, kNone);
-    config.rate_hz = f(params, "rateHz", config.rate_hz, kHz);
+    config.rate_hz = f(params, "rateHz", config.rate_hz, display_range(kHz, 0, 10));
     config.pre_delay_dev_ms = f(params, "preDelayDevMs", config.pre_delay_dev_ms, kMs);
     config.depth_dev = f(params, "depthDev", config.depth_dev, kNone);
     config.pan_dev = f(params, "panDev", config.pan_dev, kNone);
@@ -1048,14 +1058,14 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
     config.pre_filter_hz = f(params, "preFilterHz", config.pre_filter_hz, kHz);
     detail::read_field(params, "preFilterMode", config.pre_filter_mode);
     config.phase_deg = f(params, "phaseDeg", config.phase_deg, kDegrees);
-    config.step_rate_hz = f(params, "stepRateHz", config.step_rate_hz, kHz);
+    config.step_rate_hz = f(params, "stepRateHz", config.step_rate_hz, display_range(kHz, 0, 10));
     detail::read_field(params, "interpolation", config.interpolation);
     detail::read_field(params, "mixLaw", config.mix_law);
     return make<effects::modulation::Flanger>(config);
   }
   if (name == "effects.modulation.phaser") {
     effects::modulation::PhaserConfig config;
-    config.rate_hz = f(params, "rateHz", config.rate_hz, kHz);
+    config.rate_hz = f(params, "rateHz", config.rate_hz, display_range(kHz, 0, 10));
     config.min_hz = f(params, "minHz", config.min_hz, kHzLog);
     config.max_hz = f(params, "maxHz", config.max_hz, kHzLog);
     config.stages = detail::i(params, "stages", config.stages, kCount);
@@ -1067,7 +1077,7 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
   }
   if (name == "effects.modulation.wah") {
     effects::modulation::WahConfig config;
-    config.rate_hz = f(params, "rateHz", config.rate_hz, kHz);
+    config.rate_hz = f(params, "rateHz", config.rate_hz, display_range(kHz, 0, 10));
     config.min_hz = f(params, "minHz", config.min_hz, kHzLog);
     config.max_hz = f(params, "maxHz", config.max_hz, kHzLog);
     config.resonance = f(params, "resonance", config.resonance, kNone);
@@ -1085,7 +1095,7 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
     config.attack_ms = f(params, "attackMs", config.attack_ms, kMsLog);
     config.release_ms = f(params, "releaseMs", config.release_ms, kMsLog);
     config.dry_wet = f(params, "dryWet", config.dry_wet, kNone);
-    config.lfo_rate_hz = f(params, "lfoRateHz", config.lfo_rate_hz, kHz);
+    config.lfo_rate_hz = f(params, "lfoRateHz", config.lfo_rate_hz, display_range(kHz, 0, 10));
     config.lfo_depth = f(params, "lfoDepth", config.lfo_depth, kNone);
     detail::read_field(params, "filterType", config.filter_type);
     detail::read_field(params, "direction", config.direction);
@@ -1103,8 +1113,8 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
   }
   if (name == "effects.modulation.rotary") {
     effects::modulation::RotaryConfig config;
-    config.rate_hz = f(params, "rateHz", config.rate_hz, kHz);
-    config.drum_rate_hz = f(params, "drumRateHz", config.drum_rate_hz, kHz);
+    config.rate_hz = f(params, "rateHz", config.rate_hz, display_range(kHz, 0, 10));
+    config.drum_rate_hz = f(params, "drumRateHz", config.drum_rate_hz, display_range(kHz, 0, 10));
     config.depth_ms = f(params, "depthMs", config.depth_ms, kMs);
     config.tremolo = f(params, "tremolo", config.tremolo, kNone);
     config.stereo_spread = f(params, "stereoSpread", config.stereo_spread, kNone);
@@ -1114,11 +1124,12 @@ std::unique_ptr<Processor> build_effects(const std::string& name, const ParamMap
     config.accel_tau_s = f(params, "accelTauSec", config.accel_tau_s, kSeconds);
     config.decel_tau_s = f(params, "decelTauSec", config.decel_tau_s, kSeconds);
     config.undershoot_hz = f(params, "undershootHz", config.undershoot_hz, kHz);
-    config.drum_undershoot_hz = f(params, "drumUndershootHz", config.drum_undershoot_hz, kHz);
-    config.horn_slow_hz = f(params, "hornSlowHz", config.horn_slow_hz, kHz);
-    config.horn_fast_hz = f(params, "hornFastHz", config.horn_fast_hz, kHz);
-    config.drum_slow_hz = f(params, "drumSlowHz", config.drum_slow_hz, kHz);
-    config.drum_fast_hz = f(params, "drumFastHz", config.drum_fast_hz, kHz);
+    config.drum_undershoot_hz =
+        f(params, "drumUndershootHz", config.drum_undershoot_hz, display_range(kHz, 0, 10));
+    config.horn_slow_hz = f(params, "hornSlowHz", config.horn_slow_hz, display_range(kHz, 0, 10));
+    config.horn_fast_hz = f(params, "hornFastHz", config.horn_fast_hz, display_range(kHz, 0, 10));
+    config.drum_slow_hz = f(params, "drumSlowHz", config.drum_slow_hz, display_range(kHz, 0, 10));
+    config.drum_fast_hz = f(params, "drumFastHz", config.drum_fast_hz, display_range(kHz, 0, 10));
     config.speed = f(params, "speed", config.speed, kNone);
     config.horn_level_db = f(params, "hornLevelDb", config.horn_level_db, kDb);
     config.drum_level_db = f(params, "drumLevelDb", config.drum_level_db, kDb);
@@ -1192,6 +1203,8 @@ std::unique_ptr<Processor> build_gs_efx(const ParamMap& params) {
   using sonare::midi::synth::GsEfxRealization;
 
   // Require both TYPE bytes: defaulting a missing half would select a different effect.
+  params.note_requires("typeMsb", "typeLsb");
+  params.note_requires("typeLsb", "typeMsb");
   const auto type_msb = params.find("typeMsb");
   const auto type_lsb = params.find("typeLsb");
   if ((type_msb == params.end()) != (type_lsb == params.end())) {
@@ -1384,10 +1397,12 @@ void attach_constructed_parameter_values(Processor* processor, const ParamMap& p
   processor->set_constructed_parameter_values(std::move(values));
 }
 
-// Attaches the constructed values and, for a built processor, reports the keys it never read.
+// Refuses a declared exclusive pair given in full, attaches the constructed values and, for a
+// built processor, reports the keys it never read.
 std::unique_ptr<Processor> finish_insert(std::unique_ptr<Processor> processor,
                                          const ParamMap& params,
                                          std::vector<std::string>* out_unknown_keys) {
+  params.refuse_exclusive_pairs();
   attach_constructed_parameter_values(processor.get(), params);
   if (out_unknown_keys != nullptr && processor != nullptr) {
     *out_unknown_keys = params.unprobed_keys();

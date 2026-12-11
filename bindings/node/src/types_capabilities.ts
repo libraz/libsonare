@@ -158,6 +158,21 @@ export interface MasteringInsertParamChoice {
   readonly name: string;
   /** The numeric wire value construction reads for this choice. */
   readonly value: number;
+  /**
+   * Sibling values this choice is refused with. A pair is refused when either side's choice lists
+   * the other, so a pair of enums lists it on both and an enum with a boolean lists it on the enum
+   * side only. Empty when the choice combines with every sibling value; also empty on every
+   * descriptor outside the realtime `params`.
+   */
+  readonly excludes: readonly MasteringInsertParamExclusion[];
+}
+
+/** A sibling key and the value of it that a {@link MasteringInsertParamChoice} is refused with. */
+export interface MasteringInsertParamExclusion {
+  /** Key of the sibling parameter. */
+  readonly key: string;
+  /** The refused sibling value: the number of an enum or closed-integer choice, or a boolean. */
+  readonly value: number | boolean;
 }
 
 /**
@@ -266,8 +281,28 @@ export interface MasteringInsertParamInfo {
   /**
    * Siblings, other than `dependsOn` entries, whose value moves this key's accepted range in a way
    * `dependsOn` cannot state (a receiver spacing against the room geometry); `min` / `max` are measured with them at their defaults. Empty for an independent key.
+   * {@link domainMin} / {@link domainMax} are the key's own range with the relation set aside, so a
+   * host checks a change to a coupled key through `masteringInsertTiming` rather than against `min` / `max`.
    */
   readonly coupledWith: readonly string[];
+  /**
+   * Whether only integral values are accepted (`2` and `2.0` pass, `2.5` is refused). True for
+   * enums and closed-integer keys too; false for booleans, strings, arrays and real-valued numbers.
+   */
+  readonly integer: boolean;
+  /**
+   * Spacing of the accepted integers: a value is accepted when it is `base + k * step` for a whole
+   * `k >= 0`, where `base` is `min`, else `domainMin`, else 0. Present only for an `integer` key
+   * without `choices`; absent otherwise.
+   */
+  readonly step?: number;
+  /**
+   * Keys that name the same quantity as this one, of which at most one may be given (a second
+   * spelling of the decay time). The relation is symmetric. Empty when there is none.
+   */
+  readonly exclusiveWith: readonly string[];
+  /** Keys that must be given together with this one (a bank MSB needs its LSB). Empty when there is none. */
+  readonly requires: readonly string[];
   /**
    * The key's own lower limit with the `coupledWith` relation set aside. Only a `"number"` key with
    * a non-empty `coupledWith` and no `choices` carries the two flags below, and its limits beside

@@ -126,6 +126,11 @@ std::vector<std::string> insert_param_names(const std::string& name);
 ///         insert_param_info_schema_paths() for the exact field set; every
 ///         entry carries every field, with `null` where a value could not be
 ///         measured, except the four `domain*` fields only a coupled number carries.
+///         For a key with `coupledWith`, `min`/`max` are measured with every sibling at its
+///         default and `domain*` is the key's own domain with the coupling set aside; a host
+///         checks a change to a coupled key with insert_timing() before applying it.
+///         `exclusiveWith` lists keys naming the same quantity (give at most one; symmetric)
+///         and `requires` the keys a caller giving this one must give with it.
 ///         A repair stage with no insert form is served by repair_param_info_json(), so
 ///         the answer is the catalog's `params` for every catalog id.
 /// @throws SonareException(InvalidParameter) if @p name is absent from the processor catalog.

@@ -1055,7 +1055,7 @@ inline double field_as_double(Enum value) {
 
 #define SONARE_FIELDS_COMPRESSOR_AFTER_HIGH_PASS(X) \
   X("pdrTimeMs", pdr_time_ms, kMs)                  \
-  X("pdrReleaseScale", pdr_release_scale, kNone)
+  X("pdrReleaseScale", pdr_release_scale, display_range(kNone, kAcceptedBound, 10))
 
 #define SONARE_FIELDS_COMPRESSOR(X)                     \
   SONARE_FIELDS_COMPRESSOR_BEFORE_HIGH_PASS(X)          \
@@ -1182,31 +1182,31 @@ inline double field_as_double(Enum value) {
   X("evenOddMix", even_odd_mix, kNone)   \
   X("aliasing", aliasing, kNone)
 
-#define SONARE_FIELDS_BITCRUSHER(X)                \
-  X("bitDepth", bit_depth, kBits)                  \
-  X("downsampleFactor", downsample_factor, kRatio) \
-  X("mix", mix, kNone)                             \
-  X("ditherType", dither_type, kNone)              \
-  X("ditherSeed", dither_seed, kNone)              \
-  X("holdHz", hold_hz, kHz)                        \
-  X("quantizerMode", quantizer_mode, kNone)        \
-  X("radioNoiseLevel", radio_noise_level, kNone)   \
-  X("wpNoiseLevel", wp_noise_level, kNone)         \
-  X("discNoiseLevel", disc_noise_level, kNone)     \
-  X("humLevel", hum_level, kNone)                  \
-  X("noiseDetune", noise_detune, kNone)            \
-  X("wpNoisePink", wp_noise_pink, kNone)           \
-  X("discType", disc_type, kNone)                  \
-  X("humHz", hum_hz, kHz)                          \
-  X("noiseLpfHz", noise_lpf_hz, kHz)               \
-  X("wpNoiseLpfHz", wp_noise_lpf_hz, kHz)          \
-  X("discNoiseLpfHz", disc_noise_lpf_hz, kHz)      \
-  X("humLpfHz", hum_lpf_hz, kHz)                   \
-  X("preFilterHz", pre_filter_hz, kHz)             \
-  X("postFilterHz", post_filter_hz, kHz)           \
-  X("filterType", filter_type, kNone)              \
-  X("mono", mono, kNone)                           \
-  X("typeLadder", type_ladder, kNone)              \
+#define SONARE_FIELDS_BITCRUSHER(X)                                                   \
+  X("bitDepth", bit_depth, kBits)                                                     \
+  X("downsampleFactor", downsample_factor, display_range(kRatio, kAcceptedBound, 64)) \
+  X("mix", mix, kNone)                                                                \
+  X("ditherType", dither_type, kNone)                                                 \
+  X("ditherSeed", dither_seed, kNone)                                                 \
+  X("holdHz", hold_hz, kHz)                                                           \
+  X("quantizerMode", quantizer_mode, kNone)                                           \
+  X("radioNoiseLevel", radio_noise_level, kNone)                                      \
+  X("wpNoiseLevel", wp_noise_level, kNone)                                            \
+  X("discNoiseLevel", disc_noise_level, kNone)                                        \
+  X("humLevel", hum_level, kNone)                                                     \
+  X("noiseDetune", noise_detune, kNone)                                               \
+  X("wpNoisePink", wp_noise_pink, kNone)                                              \
+  X("discType", disc_type, kNone)                                                     \
+  X("humHz", hum_hz, kHz)                                                             \
+  X("noiseLpfHz", noise_lpf_hz, kHz)                                                  \
+  X("wpNoiseLpfHz", wp_noise_lpf_hz, kHz)                                             \
+  X("discNoiseLpfHz", disc_noise_lpf_hz, kHz)                                         \
+  X("humLpfHz", hum_lpf_hz, kHz)                                                      \
+  X("preFilterHz", pre_filter_hz, kHz)                                                \
+  X("postFilterHz", post_filter_hz, kHz)                                              \
+  X("filterType", filter_type, kNone)                                                 \
+  X("mono", mono, kNone)                                                              \
+  X("typeLadder", type_ladder, kNone)                                                 \
   X("mixLaw", mix_law, kNone)
 
 #define SONARE_FIELDS_HARD_CLIPPER(X) \
@@ -1278,10 +1278,10 @@ inline double field_as_double(Enum value) {
 
 // --- Stereo ---
 
-#define SONARE_FIELDS_AUTO_PAN(X) \
-  X("rateHz", rate_hz, kHz)       \
-  X("depth", depth, kNone)        \
-  X("phase", phase, kNone)        \
+#define SONARE_FIELDS_AUTO_PAN(X)                 \
+  X("rateHz", rate_hz, display_range(kHz, 0, 10)) \
+  X("depth", depth, kNone)                        \
+  X("phase", phase, kNone)                        \
   X("shape", shape, kNone)
 
 #define SONARE_FIELDS_BINAURAL_PANNER(X) \
@@ -1332,11 +1332,11 @@ inline double field_as_double(Enum value) {
   X("lookaheadMs", lookahead_ms, kMs)                        \
   X("releaseMs", release_ms, display_range(kMsLog, 0.1, 1000))
 
-#define SONARE_FIELDS_TRUE_PEAK_LIMITER(X)         \
-  X("ceilingDbtp", ceiling_dbtp, kDbtp)            \
-  X("lookaheadMs", lookahead_ms, kMs)              \
-  X("releaseMs", release_ms, kMsLog)               \
-  X("oversampleFactor", oversample_factor, kRatio) \
+#define SONARE_FIELDS_TRUE_PEAK_LIMITER(X)                                  \
+  X("ceilingDbtp", ceiling_dbtp, display_range(kDbtp, -20, kAcceptedBound)) \
+  X("lookaheadMs", lookahead_ms, kMs)                                       \
+  X("releaseMs", release_ms, kMsLog)                                        \
+  X("oversampleFactor", oversample_factor, kRatio)                          \
   X("applyGainAtInputRate", apply_gain_at_input_rate, kNone)
 
 #define SONARE_FIELDS_SOFT_KNEE_MAX(X) \
@@ -1345,14 +1345,14 @@ inline double field_as_double(Enum value) {
   X("kneeDb", knee_db, kDb)            \
   X("releaseMs", release_ms, kMsLog)
 
-#define SONARE_FIELDS_ADAPTIVE_RELEASE(X)   \
-  X("ceilingDbtp", ceiling_dbtp, kDbtp)     \
-  X("lookaheadMs", lookahead_ms, kMs)       \
-  X("minReleaseMs", min_release_ms, kMsLog) \
-  X("maxReleaseMs", max_release_ms, kMsLog) \
-  X("crestWindowMs", crest_window_ms, kMs)  \
-  X("crestLow", crest_low, kNone)           \
-  X("crestHigh", crest_high, kNone)         \
+#define SONARE_FIELDS_ADAPTIVE_RELEASE(X)                                   \
+  X("ceilingDbtp", ceiling_dbtp, display_range(kDbtp, -20, kAcceptedBound)) \
+  X("lookaheadMs", lookahead_ms, kMs)                                       \
+  X("minReleaseMs", min_release_ms, kMsLog)                                 \
+  X("maxReleaseMs", max_release_ms, kMsLog)                                 \
+  X("crestWindowMs", crest_window_ms, kMs)                                  \
+  X("crestLow", crest_low, kNone)                                           \
+  X("crestHigh", crest_high, kNone)                                         \
   X("releaseSmoothingMs", release_smoothing_ms, kMs)
 
 // --- Repair ---

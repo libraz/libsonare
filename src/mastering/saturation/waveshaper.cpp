@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <utility>
 
+#include "mastering/api/param_field_tables.h"
 #include "mastering/common/prepare_args.h"
 #include "mastering/dynamics/channel_limits.h"
 #include "mastering/saturation/saturation_process.h"
@@ -215,18 +217,18 @@ void Waveshaper::validate_config(const WaveshaperConfig& config) {
   // aliasing they cannot detect.
   if (config.curve == WaveshaperCurve::Asymmetric &&
       config.aliasing == sonare::rt::AliasingControl::Adaa1) {
-    throw SonareException(
-        ErrorCode::InvalidParameter,
-        "waveshaper ADAA1 anti-aliasing is not supported for the Asymmetric curve; "
-        "use AliasingControl::None, Oversample4x, or a Tanh/Arctan curve");
+    throw SonareParameterRefusal::relation(
+        ErrorCode::InvalidParameter, {"aliasing", "curve"},
+        std::string("{0} ") + api::detail::enum_choice_name(config.aliasing) +
+            " is not supported when {1} is " + api::detail::enum_choice_name(config.curve));
   }
   // ADAA2 has no implementation here for any curve (Tanh has no closed-form
   // second antiderivative, and Arctan/Asymmetric are not wired to Adaa2
   // either). Reject rather than silently behaving like None.
   if (config.aliasing == sonare::rt::AliasingControl::Adaa2) {
-    throw SonareException(
-        ErrorCode::InvalidParameter,
-        "waveshaper ADAA2 anti-aliasing is not supported; use None, Adaa1, or Oversample4x");
+    throw SonareParameterRefusal::predicate(
+        ErrorCode::InvalidParameter, "aliasing",
+        std::string(api::detail::enum_choice_name(config.aliasing)) + " is not supported");
   }
 }
 

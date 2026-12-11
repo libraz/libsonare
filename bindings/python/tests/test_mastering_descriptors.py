@@ -248,3 +248,87 @@ def test_per_processor_unknown_enum_name_is_refused_with_the_valid_names() -> No
         libsonare.mastering_apply_processor(
             "saturation.softClipper", x, SR, params={"ceiling": "loud"}
         )
+
+
+def _descriptor_lists() -> list[tuple[str, tuple[object, ...]]]:
+    import libsonare
+
+    lists: list[tuple[str, tuple[object, ...]]] = []
+    for entry in libsonare.capability_catalog().processors:
+        lists.append((entry.id, entry.params))
+        if entry.offline_params is not None:
+            lists.append((entry.id, entry.offline_params))
+    return lists
+
+
+def _param(processor: str, key: str) -> object:
+    import libsonare
+
+    entry = next(e for e in libsonare.capability_catalog().processors if e.id == processor)
+    return next(p for p in entry.params if p.name == key)
+
+
+def test_every_descriptor_carries_the_constraint_fields() -> None:
+    import libsonare
+
+    defects: list[str] = []
+    for processor, params in _descriptor_lists():
+        by_name = {p.name: p for p in params}  # type: ignore[attr-defined]
+        for param in params:
+            label = f"{processor}.{param.name}"  # type: ignore[attr-defined]
+            if not isinstance(param.integer, bool):  # type: ignore[attr-defined]
+                defects.append(f"{label} integer is not a bool")
+            step = param.step  # type: ignore[attr-defined]
+            if step is not None and not (
+                isinstance(step, int) and step > 0 and param.integer  # type: ignore[attr-defined]
+            ):
+                defects.append(f"{label} step is not a positive integer on an integer key")
+            for field in ("exclusive_with", "requires"):
+                names = getattr(param, field)
+                if not isinstance(names, tuple):
+                    defects.append(f"{label} {field} is not a tuple")
+                    continue
+                for other in names:
+                    if other not in by_name:
+                        defects.append(f"{label} {field} names {other}, not a sibling key")
+            for other in param.exclusive_with:  # type: ignore[attr-defined]
+                peer = by_name.get(other)
+                if peer is not None and param.name not in peer.exclusive_with:  # type: ignore[attr-defined]
+                    defects.append(f"{label} exclusive_with {other} is not symmetric")
+            for choice in param.choices or ():  # type: ignore[attr-defined]
+                if not isinstance(choice.excludes, tuple):
+                    defects.append(f"{label} choice {choice.name} has no excludes tuple")
+                    continue
+                for exclusion in choice.excludes:
+                    if not isinstance(exclusion, libsonare.MasteringInsertParamExclusion):
+                        defects.append(f"{label} choice {choice.name} excludes a non-exclusion")
+                    elif exclusion.key not in by_name:
+                        defects.append(
+                            f"{label} choice {choice.name} excludes unknown key {exclusion.key}"
+                        )
+    assert defects == []
+
+
+def test_a_gs_efx_bank_msb_and_lsb_require_each_other() -> None:
+    assert "typeLsb" in _param("effects.gsEfx", "typeMsb").requires  # type: ignore[attr-defined]
+    assert "typeMsb" in _param("effects.gsEfx", "typeLsb").requires  # type: ignore[attr-defined]
+
+
+def test_the_plate_reverb_decay_aliases_exclude_each_other() -> None:
+    assert "decay" in _param("effects.reverb.plate", "decaySec").exclusive_with  # type: ignore[attr-defined]
+
+
+def test_the_grain_voice_engine_is_refused_with_pitch_correction_mode_one() -> None:
+    import libsonare
+
+    engine = _param("voice.changer", "voiceEngine")
+    grain = next(c for c in engine.choices if c.name == "grain")  # type: ignore[attr-defined]
+    assert libsonare.MasteringInsertParamExclusion(key="pitchCorrectionMode", value=1) in (
+        grain.excludes
+    )
+
+
+def test_the_phaser_stage_count_is_an_integer_key_stepping_by_one() -> None:
+    stages = _param("effects.modulation.phaser", "stages")
+    assert stages.integer is True  # type: ignore[attr-defined]
+    assert stages.step == 1  # type: ignore[attr-defined]

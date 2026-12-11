@@ -6,6 +6,7 @@ import argparse
 import ctypes
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,10 @@ PARAMETER_KEYS = {
     "slot",
     "dependsOn",
     "coupledWith",
+    "integer",
+    "step",
+    "exclusiveWith",
+    "requires",
 }
 MASTERING_PRESET_KEYS = {
     "name",
@@ -119,11 +124,21 @@ def validate_choices(parameter: dict[str, Any], path: str) -> None:
     for choice_index, choice_value in enumerate(choices):
         choice_path = f"{path}.choices[{choice_index}]"
         choice = require_object(choice_value, choice_path)
-        require_keys(choice, choice_path, {"name", "value"})
+        require_keys(choice, choice_path, {"name", "value", "excludes"})
         if not isinstance(choice["name"], str) or not choice["name"]:
             raise ValueError(f"{choice_path}.name must be a non-empty string")
         if choice["value"] is None or not optional_number(choice["value"]):
             raise ValueError(f"{choice_path}.value must be a number")
+        if not isinstance(choice["excludes"], list):
+            raise TypeError(f"{choice_path}.excludes must be an array")
+        for exclusion_index, exclusion_value in enumerate(choice["excludes"]):
+            exclusion_path = f"{choice_path}.excludes[{exclusion_index}]"
+            exclusion = require_object(exclusion_value, exclusion_path)
+            require_keys(exclusion, exclusion_path, {"key", "value"})
+            if not isinstance(exclusion["key"], str) or not exclusion["key"]:
+                raise ValueError(f"{exclusion_path}.key must be a non-empty string")
+            if exclusion["value"] is None or not isinstance(exclusion["value"], (bool, int, float)):
+                raise ValueError(f"{exclusion_path}.value must be a number or a boolean")
         values.append(choice["value"])
     if values != sorted(set(values)):
         raise ValueError(f"{path}.choices must be in strictly ascending value order")
@@ -224,9 +239,46 @@ def validate_parameter(parameter: dict[str, Any], path: str) -> None:
         factor = dependency["factor"]
         if isinstance(factor, bool) or not isinstance(factor, (int, float)) or not factor > 0:
             raise ValueError(f"{dependency_path}.factor must be a positive number")
-    coupled = parameter["coupledWith"]
-    if not isinstance(coupled, list) or not all(isinstance(key, str) and key for key in coupled):
-        raise TypeError(f"{path}.coupledWith must be an array of non-empty strings")
+    for field in ("coupledWith", "exclusiveWith", "requires"):
+        keys = parameter[field]
+        if not isinstance(keys, list) or not all(isinstance(key, str) and key for key in keys):
+            raise TypeError(f"{path}.{field} must be an array of non-empty strings")
+    if not isinstance(parameter["integer"], bool):
+        raise TypeError(f"{path}.integer must be a boolean")
+    if parameter["type"] == "enum" and not parameter["integer"]:
+        raise ValueError(f"{path} is an enum and so must be integer")
+    step = parameter["step"]
+    if step is not None:
+        if not isinstance(step, int) or isinstance(step, bool) or step < 1:
+            raise ValueError(f"{path}.step must be an integer of at least 1 or null")
+        if not parameter["integer"] or parameter["choices"] is not None:
+            raise ValueError(f"{path}.step is published only for an integer without choices")
+
+
+def validate_sibling_references(
+    parameters: list[dict[str, Any]], path_of: Callable[[int], str]
+) -> None:
+    """Guard the keys a parameter list names: each is another key of the same list.
+
+    `exclusiveWith` is symmetric, and every `excludes` entry names a sibling.
+    """
+    names = {parameter["name"] for parameter in parameters}
+    exclusive = {parameter["name"]: set(parameter["exclusiveWith"]) for parameter in parameters}
+    for index, parameter in enumerate(parameters):
+        path = path_of(index)
+        name = parameter["name"]
+        for field in ("dependsOn", "coupledWith", "exclusiveWith", "requires"):
+            for entry in parameter[field]:
+                sibling = entry["key"] if field == "dependsOn" else entry
+                if sibling == name or sibling not in names:
+                    raise ValueError(f"{path}.{field} must name another parameter of the list")
+        for sibling in parameter["exclusiveWith"]:
+            if name not in exclusive[sibling]:
+                raise ValueError(f"{path}.exclusiveWith must be symmetric: {sibling} omits {name}")
+        for choice in parameter["choices"] or []:
+            for exclusion in choice["excludes"]:
+                if exclusion["key"] == name or exclusion["key"] not in names:
+                    raise ValueError(f"{path}.choices excludes must name another parameter")
 
 
 def validate_slots(processor: dict[str, Any], path: str) -> set[str]:
@@ -313,13 +365,7 @@ def validate_chain(root: dict[str, Any]) -> None:
         if not isinstance(parameter["name"], str) or parameter["name"] in params:
             raise ValueError(f"{path}.name must be a unique string")
         params[parameter["name"]] = parameter
-    for name, parameter in params.items():
-        for dependency in parameter["dependsOn"]:
-            if dependency["key"] == name or dependency["key"] not in params:
-                raise ValueError(f"catalog.chain.params {name} dependsOn must name another param")
-        for sibling in parameter["coupledWith"]:
-            if sibling == name or sibling not in params:
-                raise ValueError(f"catalog.chain.params {name} coupledWith must name another param")
+    validate_sibling_references(chain["params"], lambda index: f"catalog.chain.params[{index}]")
 
     def linked_processor(entry: dict[str, Any], path: str) -> None:
         processor = entry["processor"]
@@ -417,19 +463,14 @@ def validate_catalog(catalog: Any) -> dict[str, Any]:
             parameter = require_object(parameter_value, path)
             require_keys(parameter, path, PARAMETER_KEYS)
             validate_parameter(parameter, path)
-            sibling_names = {sibling["name"] for sibling in processor["params"]}
-            for dependency in parameter["dependsOn"]:
-                if dependency["key"] == parameter["name"] or dependency["key"] not in sibling_names:
-                    raise ValueError(
-                        f"{path}.dependsOn must name another parameter of the processor"
-                    )
-            for sibling in parameter["coupledWith"]:
-                if sibling == parameter["name"] or sibling not in sibling_names:
-                    raise ValueError(
-                        f"{path}.coupledWith must name another parameter of the processor"
-                    )
             if parameter["slot"] is not None and parameter["slot"] not in slot_names:
                 raise ValueError(f"{path}.slot must name one of the processor's slots or be null")
+        validate_sibling_references(
+            processor["params"],
+            lambda parameter_index, index=index: (
+                f"catalog.processors[{index}].params[{parameter_index}]"
+            ),
+        )
     presets = require_object(root["presets"], "catalog.presets")
     require_keys(
         presets,

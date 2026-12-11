@@ -184,7 +184,11 @@
         "choices",
         "slot",
         "dependsOn",
-        "coupledWith"
+        "coupledWith",
+        "integer",
+        "step",
+        "exclusiveWith",
+        "requires"
       ],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
@@ -240,10 +244,22 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["name", "value"],
+            "required": ["name", "value", "excludes"],
             "properties": {
               "name": { "type": "string", "minLength": 1 },
-              "value": { "type": "number" }
+              "value": { "type": "number" },
+              "excludes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["key", "value"],
+                  "properties": {
+                    "key": { "type": "string", "minLength": 1 },
+                    "value": { "type": ["number", "boolean"] }
+                  }
+                }
+              }
             }
           }
         },
@@ -262,6 +278,18 @@
           }
         },
         "coupledWith": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "integer": { "type": "boolean" },
+        "step": { "type": ["integer", "null"], "minimum": 1 },
+        "exclusiveWith": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "requires": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
           "uniqueItems": true

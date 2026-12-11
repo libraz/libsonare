@@ -524,8 +524,8 @@ bool catalog_causal(const std::string& id, bool realtime_insertable) {
   return realtime_insertable;
 }
 
-// A parameter list as the set of declarations it makes, without the automation id and realtime
-// safety only an insert form carries.
+// A parameter list as the set of declarations it makes, without the automation id, realtime
+// safety and choice exclusions only an insert form carries.
 std::set<std::string> declared_surface(const std::string& info_json) {
   namespace json = sonare::util::json;
   std::set<std::string> surface;
@@ -533,6 +533,10 @@ std::set<std::string> declared_surface(const std::string& info_json) {
   for (json::Value entry : parsed.as_array()) {
     entry.as_object().erase("id");
     entry.as_object().erase("rtSafe");
+    json::Value& choices = entry.as_object().at("choices");
+    if (choices.is_array()) {
+      for (json::Value& choice : choices.as_array()) choice.as_object().erase("excludes");
+    }
     surface.insert(json::dump(entry));
   }
   return surface;
@@ -677,12 +681,19 @@ const std::vector<std::string>& processor_catalog_schema_paths() {
       "[].params[].choices",
       "[].params[].choices[].name",
       "[].params[].choices[].value",
+      "[].params[].choices[].excludes",
+      "[].params[].choices[].excludes[].key",
+      "[].params[].choices[].excludes[].value",
       "[].params[].slot",
       "[].params[].dependsOn",
       "[].params[].dependsOn[].key",
       "[].params[].dependsOn[].relation",
       "[].params[].dependsOn[].factor",
       "[].params[].coupledWith",
+      "[].params[].integer",
+      "[].params[].step",
+      "[].params[].exclusiveWith",
+      "[].params[].requires",
       "[].offlineParams",
       "[].offlineParams[].name",
       "[].offlineParams[].id",
@@ -701,12 +712,17 @@ const std::vector<std::string>& processor_catalog_schema_paths() {
       "[].offlineParams[].choices",
       "[].offlineParams[].choices[].name",
       "[].offlineParams[].choices[].value",
+      "[].offlineParams[].choices[].excludes",
       "[].offlineParams[].slot",
       "[].offlineParams[].dependsOn",
       "[].offlineParams[].dependsOn[].key",
       "[].offlineParams[].dependsOn[].relation",
       "[].offlineParams[].dependsOn[].factor",
       "[].offlineParams[].coupledWith",
+      "[].offlineParams[].integer",
+      "[].offlineParams[].step",
+      "[].offlineParams[].exclusiveWith",
+      "[].offlineParams[].requires",
       "[].slots",
       "[].slots[].name",
       "[].slots[].parent",

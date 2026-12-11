@@ -24,7 +24,7 @@ def test_soft_clipper_param_info_publishes_the_aliasing_enum() -> None:
     assert aliasing.id is None
     assert aliasing.rt_safe is False
     assert aliasing.choices is not None
-    assert libsonare.MasteringInsertParamChoice(name="oversample4x", value=3) in aliasing.choices
+    assert any(c.name == "oversample4x" and c.value == 3 for c in aliasing.choices)
     assert "ceiling" in params
 
 
@@ -146,6 +146,19 @@ def test_insert_timing_rejects_an_unknown_key() -> None:
     assert str(caught.value) == (
         "mastering_insert_timing: unknown key params.bogus "
         "(expected aliasing, ceiling, driveDb, mix)"
+    )
+
+
+def test_insert_timing_refuses_both_spellings_of_an_aliased_key() -> None:
+    """Two spellings of one setting are refused together rather than one silently winning."""
+    import libsonare
+
+    with pytest.raises(TypeError) as caught:
+        libsonare.mastering_insert_timing(
+            "effects.reverb.fdn", params={"damping": 0.3, "hfDamping": 0.3}, sample_rate=48000
+        )
+    assert str(caught.value) == (
+        "mastering_insert_timing: params.hfDamping must be None when params.damping is not None"
     )
 
 

@@ -74,10 +74,18 @@ def resolve(catalog: CapabilityCatalog, key: str) -> MasteringInsertParamInfo | 
     section = catalog.chain
     processors = {entry.id: entry for entry in catalog.processors}
 
-    def processor_param(processor: str | None, name: str) -> MasteringInsertParamInfo | None:
+    def processor_param(
+        processor: str | None, form: str, name: str
+    ) -> MasteringInsertParamInfo | None:
         if processor is None or processor not in processors:
             return None
-        return next((p for p in processors[processor].params if p.name == name), None)
+        entry = processors[processor]
+        # A stage or list reads the descriptor run of the form it builds the processor in; a
+        # processor whose offline form reads the same keys publishes no separate run.
+        params = entry.params
+        if form == "offline" and entry.offline_params is not None:
+            params = entry.offline_params
+        return next((p for p in params if p.name == name), None)
 
     own = {entry.name: entry for entry in section.params}
     if key in own:
@@ -89,12 +97,12 @@ def resolve(catalog: CapabilityCatalog, key: str) -> MasteringInsertParamInfo | 
         field = match.group(2)
         if entry.processor is None:
             return own.get(entry.key) if field is None else None
-        return processor_param(entry.processor, field) if field is not None else None
+        return processor_param(entry.processor, entry.form, field) if field is not None else None
     stages = sorted(section.stages, key=lambda stage: len(stage.prefix), reverse=True)
     for stage in stages:
         prefix = stage.prefix + "."
         if key.startswith(prefix):
-            return processor_param(stage.processor, key[len(prefix) :])
+            return processor_param(stage.processor, stage.form, key[len(prefix) :])
     return None
 
 

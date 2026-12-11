@@ -31,6 +31,7 @@
 
 #include "acoustic/rir_synthesizer.h"
 #include "mastering/api/chain.h"
+#include "mastering/api/insert_construction.h"
 #include "mastering/api/insert_factory.h"
 #include "mastering/api/named_processor.h"
 #include "mastering/api/param_field_tables.h"
@@ -170,6 +171,21 @@ bool prepares_at(const std::string& name, const std::string& key, double value,
   }
 }
 
+// Whether the realtime build, prepared at the probe rate, refuses @p key = true as unsupported.
+bool realtime_refuses_as_unsupported(const std::string& name, const std::string& key) {
+  try {
+    const std::unique_ptr<sonare::rt::ProcessorBase> processor =
+        sonare::mastering::api::make_insert_from_params(name, {{key, 1.0}});
+    if (processor != nullptr) {
+      processor->prepare(sonare::mastering::api::kInsertProbeSampleRate,
+                         sonare::mastering::api::kInsertProbeBlockSize);
+    }
+    return false;
+  } catch (const sonare::SonareException& error) {
+    return error.code() == sonare::ErrorCode::NotSupported;
+  }
+}
+
 // Whether one-shot processing at @p sample_rate accepts @p key = @p value: the build knows the
 // rate, so an equalizer band is bounded by that rate's Nyquist frequency.
 bool processes_at(const std::string& name, const std::string& key, double value, int sample_rate) {
@@ -233,7 +249,10 @@ TEST_CASE("the parameter info lists every key construction reads", "[mastering][
       listed.insert(field(parameter, "name").as_string());
     }
     for (const std::string& key : insert_param_names(name)) {
-      if (listed.count(key) == 0) missing.push_back(name + " " + key);
+      // A key the realtime build refuses as unsupported belongs to the offline form alone.
+      if (listed.count(key) == 0 && !realtime_refuses_as_unsupported(name, key)) {
+        missing.push_back(name + " " + key);
+      }
     }
   }
   INFO(missing.size() << " construction keys missing; first: "
@@ -1310,11 +1329,11 @@ TEST_CASE("sibling dependencies are declared for every coupled pair", "[masterin
   CHECK(has_dependency(all, "saturation.multibandExciter", "cutoff1Hz", "cutoff0Hz", "gt"));
 #ifdef SONARE_WITH_FX
   CHECK(has_dependency(all, "effects.reverb.room", "sourceX", "lengthM", "le"));
-  CHECK(has_dependency(all, "effects.reverb.room", "listenerY", "widthM", "le"));
+  CHECK(has_dependency(all, "effects.reverb.room", "listenerY", "widthM", "lt"));
   CHECK(has_dependency(all, "effects.reverb.room", "sourceZ", "heightM", "le"));
 #endif
 #ifdef SONARE_HAVE_ACOUSTIC
-  CHECK(has_dependency(all, "effects.acoustic.roomMorph", "listenerX", "lengthM", "le"));
+  CHECK(has_dependency(all, "effects.acoustic.roomMorph", "listenerX", "lengthM", "lt"));
 #endif
 }
 
@@ -2028,8 +2047,12 @@ TEST_CASE("only a coupled number publishes its own domain, and its range sits in
       ++domains;
       if (!field(parameter, "domainMin").is_null()) {
         const double low = field(parameter, "domainMin").as_number();
-        REQUIRE_FALSE(field(parameter, "min").is_null());
-        CHECK(low <= field(parameter, "min").as_number());
+        // A domain measured under a sibling's choice belongs to a key unbounded at the defaults.
+        if (field(parameter, "min").is_null()) {
+          CHECK(field(parameter, "max").is_null());
+        } else {
+          CHECK(low <= field(parameter, "min").as_number());
+        }
       }
       if (!field(parameter, "domainMax").is_null()) {
         const double high = field(parameter, "domainMax").as_number();
@@ -2315,6 +2338,10 @@ std::set<std::string> declaration_surface(const json::Array& params) {
   for (json::Value parameter : params) {
     parameter.as_object().erase("id");
     parameter.as_object().erase("rtSafe");
+    json::Value& choices = parameter.as_object().at("choices");
+    if (choices.is_array()) {
+      for (json::Value& choice : choices.as_array()) choice.as_object().erase("excludes");
+    }
     surface.insert(json::dump(parameter));
   }
   return surface;
@@ -2356,8 +2383,8 @@ TEST_CASE("offlineParams appear exactly where the offline form declares another 
     carrying.insert(id);
     CHECK(json::dump(*listed) == json::dump(json::Value(offline)));
   }
-  CHECK(carrying ==
-        std::set<std::string>{"repair.decrackle", "repair.denoiseClassical", "saturation.ampSim"});
+  CHECK(carrying == std::set<std::string>{"repair.decrackle", "repair.denoiseClassical",
+                                          "repair.dereverbClassical", "saturation.ampSim"});
 }
 
 TEST_CASE("each form of a dual-form processor takes the set the catalog declares for it",
@@ -2447,4 +2474,473 @@ TEST_CASE("a chain stage takes the choices of the form it names", "[mastering][c
     }
   }
   CHECK(checked >= 4);
+}
+
+namespace {
+
+// Keys whose accepted set no descriptor field can state: the reason, and when the entry leaves.
+struct DescriptorExemption {
+  const char* insert;
+  const char* key;
+  const char* reason;
+};
+
+constexpr DescriptorExemption kDescriptorExemptions[] = {
+    {"dynamics.limiter", "ratio",
+     "0 marks the brick-wall mode, so the accepted set is {0} and [1, inf); leaves when the "
+     "brick-wall mode stops being spelled as a ratio"},
+    {"effects.gsEfx", "typeMsb",
+     "only the byte pairs naming a supported type build, which no per-key field states; leaves "
+     "when the type is one selector key"},
+    {"effects.gsEfx", "typeLsb",
+     "only the byte pairs naming a supported type build, which no per-key field states; leaves "
+     "when the type is one selector key"},
+};
+
+bool exempt_from_descriptor_sweep(const std::string& name, const std::string& key) {
+  for (const DescriptorExemption& entry : kDescriptorExemptions) {
+    if (name == entry.insert && key == entry.key) return true;
+  }
+  return false;
+}
+
+// Why the insert refuses to be built from exactly @p body, or nothing when it builds.
+std::optional<std::string> build_refusal(const std::string& name, const json::Object& body) {
+  try {
+    if (make_insert(name, json::dump(json::Value(body))) == nullptr) {
+      return std::string("no insert built");
+    }
+    return std::nullopt;
+  } catch (const std::exception& error) {
+    return std::string(error.what());
+  }
+}
+
+// The value a sweep sends for a key it did not pick: the default, else a value inside the
+// published bounds, else 0.
+json::Value resting_value(const json::Value& parameter) {
+  const json::Value& fallback = field(parameter, "default");
+  if (!fallback.is_null()) return fallback;
+  const json::Value& minimum = field(parameter, "min");
+  const json::Value& maximum = field(parameter, "max");
+  if (minimum.is_number() && maximum.is_number()) {
+    return json::Value(0.5 * (minimum.as_number() + maximum.as_number()));
+  }
+  if (minimum.is_number()) {
+    return json::Value(minimum.as_number() + (field(parameter, "minExclusive").as_bool() ? 1 : 0));
+  }
+  if (maximum.is_number()) {
+    return json::Value(maximum.as_number() - (field(parameter, "maxExclusive").as_bool() ? 1 : 0));
+  }
+  return json::Value(0.0);
+}
+
+// @p key = @p value, with each key it requires at that key's resting value.
+json::Object with_required(const json::Array& params, const std::string& key,
+                           const json::Value& value, json::Object body = {}) {
+  const json::Value* parameter = find_param(params, key);
+  REQUIRE(parameter != nullptr);
+  for (const json::Value& sibling : field(*parameter, "requires").as_array()) {
+    const json::Value* partner = find_param(params, sibling.as_string());
+    REQUIRE(partner != nullptr);
+    body.emplace(sibling.as_string(), resting_value(*partner));
+  }
+  body[key] = value;
+  return body;
+}
+
+// Whether @p value keeps every dependsOn of @p parameter with each sibling at its default.
+bool honours_dependencies(const json::Array& params, const json::Value& parameter, double value) {
+  for (const json::Value& dependency : field(parameter, "dependsOn").as_array()) {
+    const json::Value* sibling = find_param(params, field(dependency, "key").as_string());
+    if (sibling == nullptr || !field(*sibling, "default").is_number()) continue;
+    const double limit =
+        field(dependency, "factor").as_number() * field(*sibling, "default").as_number();
+    const std::string relation = field(dependency, "relation").as_string();
+    if ((relation == "lt" && !(value < limit)) || (relation == "le" && !(value <= limit)) ||
+        (relation == "gt" && !(value > limit)) || (relation == "ge" && !(value >= limit))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Whether @p value lies inside the published bounds and the published own domain.
+bool inside_published_range(const json::Value& parameter, double value) {
+  for (const auto& [low, low_flag, high, high_flag] :
+       {std::tuple<const char*, const char*, const char*, const char*>{"min", "minExclusive", "max",
+                                                                       "maxExclusive"},
+        {"domainMin", "domainMinExclusive", "domainMax", "domainMaxExclusive"}}) {
+    if (!parameter.contains(low)) continue;
+    const json::Value& minimum = field(parameter, low);
+    const json::Value& maximum = field(parameter, high);
+    if (minimum.is_number() &&
+        (value < minimum.as_number() ||
+         (field(parameter, low_flag).as_bool() && value == minimum.as_number()))) {
+      return false;
+    }
+    if (maximum.is_number() &&
+        (value > maximum.as_number() ||
+         (field(parameter, high_flag).as_bool() && value == maximum.as_number()))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The value accepted values of a stepped key count from: min, else domainMin, else 0.
+double step_base(const json::Value& parameter) {
+  if (field(parameter, "min").is_number()) return field(parameter, "min").as_number();
+  if (parameter.contains("domainMin") && field(parameter, "domainMin").is_number()) {
+    return field(parameter, "domainMin").as_number();
+  }
+  return 0.0;
+}
+
+// Whether @p parameter's choice @p value lists @p sibling = @p sibling_value under `excludes`.
+bool choice_excludes(const json::Value& parameter, const json::Value& value,
+                     const std::string& sibling, const json::Value& sibling_value) {
+  const json::Value& choices = field(parameter, "choices");
+  if (!choices.is_array()) return false;
+  for (const json::Value& choice : choices.as_array()) {
+    if (field(choice, "value").as_number() != value.as_number()) continue;
+    for (const json::Value& excluded : field(choice, "excludes").as_array()) {
+      if (field(excluded, "key").as_string() != sibling) continue;
+      const json::Value& listed = field(excluded, "value");
+      if (listed.is_bool() != sibling_value.is_bool()) continue;
+      if (listed.is_bool() ? listed.as_bool() == sibling_value.as_bool()
+                           : listed.as_number() == sibling_value.as_number()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool names_key(const json::Value& parameter, const char* list, const std::string& key) {
+  for (const json::Value& entry : field(parameter, list).as_array()) {
+    const std::string named =
+        entry.is_string() ? entry.as_string() : field(entry, "key").as_string();
+    if (named == key) return true;
+  }
+  return false;
+}
+
+// Whether @p parameter requires a key other than @p present, so giving it beside @p present
+// alone is refused as declared.
+bool requires_other_than(const json::Value& parameter, const std::string& present) {
+  for (const json::Value& entry : field(parameter, "requires").as_array()) {
+    if (entry.as_string() != present) return true;
+  }
+  return false;
+}
+
+}  // namespace
+
+TEST_CASE("every value a descriptor admits for one key builds", "[mastering][catalog][.][slow]") {
+  std::size_t sent = 0;
+  std::vector<std::string> refused;
+  for (const std::string& name : insert_factory_names()) {
+    const json::Array params = param_info(name);
+    for (const json::Value& parameter : params) {
+      if (!field(parameter, "slot").is_null()) continue;
+      const std::string key = field(parameter, "name").as_string();
+      const std::string type = field(parameter, "type").as_string();
+      if (type == "string" || type == "array" || exempt_from_descriptor_sweep(name, key)) continue;
+      std::vector<json::Value> values;
+      const json::Value& fallback = field(parameter, "default");
+      if (!fallback.is_null()) values.push_back(fallback);
+      for (const char* side : {"min", "max"}) {
+        const std::string flag = std::string(side) + "Exclusive";
+        if (field(parameter, side).is_number() && !field(parameter, flag.c_str()).as_bool()) {
+          values.push_back(field(parameter, side));
+        }
+      }
+      if (field(parameter, "choices").is_array()) {
+        for (const double value : choice_values(parameter)) values.emplace_back(value);
+      }
+      const json::Value& step = field(parameter, "step");
+      if (step.is_number() && fallback.is_number()) {
+        for (const double offset : {step.as_number(), -step.as_number()}) {
+          const double value = fallback.as_number() + offset;
+          if (inside_published_range(parameter, value)) values.emplace_back(value);
+        }
+      }
+      for (const json::Value& value : values) {
+        // A host following dependsOn sends no value that breaks it at the sibling's default.
+        if (value.is_number() && !honours_dependencies(params, parameter, value.as_number())) {
+          continue;
+        }
+        ++sent;
+        if (const auto why = build_refusal(name, with_required(params, key, value))) {
+          refused.push_back(name + " " + key + " = " + json::dump(value) + ": " + *why);
+        }
+      }
+    }
+  }
+  CHECK(sent > 1000);
+  INFO(refused.size() << " refused, first: " << (refused.empty() ? "" : refused.front()));
+  CHECK(refused.empty());
+}
+
+TEST_CASE("an integer key refuses a fraction, a real key takes one, and a step spaces the values",
+          "[mastering][catalog][.][slow]") {
+  std::size_t integers = 0;
+  std::size_t reals = 0;
+  std::size_t steps = 0;
+  std::vector<std::string> defects;
+  for (const std::string& name : insert_factory_names()) {
+    const json::Array params = param_info(name);
+    for (const json::Value& parameter : params) {
+      if (!field(parameter, "slot").is_null()) continue;
+      if (field(parameter, "type").as_string() != "number") continue;
+      const std::string key = field(parameter, "name").as_string();
+      if (exempt_from_descriptor_sweep(name, key)) continue;
+      const std::string label = name + " " + key;
+      const bool integer = field(parameter, "integer").as_bool();
+      const json::Value& fallback = field(parameter, "default");
+      const auto admissible = [&](double value) {
+        return inside_published_range(parameter, value) &&
+               honours_dependencies(params, parameter, value);
+      };
+      if (fallback.is_number() && field(parameter, "choices").is_null()) {
+        const double base = fallback.as_number();
+        if (integer) {
+          if (admissible(base + 0.5)) {
+            ++integers;
+            if (!build_refusal(name, with_required(params, key, json::Value(base + 0.5)))) {
+              defects.push_back(label + " takes " + std::to_string(base + 0.5));
+            }
+          }
+        } else {
+          for (const double value : {base + 0.5, base - 0.5}) {
+            if (!admissible(value) || value == std::floor(value)) continue;
+            ++reals;
+            if (const auto why =
+                    build_refusal(name, with_required(params, key, json::Value(value)))) {
+              defects.push_back(label + " refuses " + std::to_string(value) + ": " + *why);
+            }
+            break;
+          }
+        }
+      }
+      const json::Value& step = field(parameter, "step");
+      if (!step.is_number() || step.as_number() <= 1.0) continue;
+      ++steps;
+      // A key the defaults leave unbounded was measured under the first choice of a coupled enum
+      // sibling that bounds it; that choice is found here by construction and sent with it.
+      json::Object context;
+      if (field(parameter, "min").is_null() && field(parameter, "max").is_null() &&
+          parameter.contains("domainMax") && field(parameter, "domainMax").is_number()) {
+        const double beyond = field(parameter, "domainMax").as_number() + step.as_number();
+        bool found = false;
+        for (const json::Value& sibling_name : field(parameter, "coupledWith").as_array()) {
+          const json::Value* sibling = find_param(params, sibling_name.as_string());
+          if (sibling == nullptr || field(*sibling, "type").as_string() != "enum") continue;
+          for (const double choice : choice_values(*sibling)) {
+            json::Object pinned{{sibling_name.as_string(), json::Value(choice)}};
+            if (build_refusal(name, with_required(params, key, json::Value(beyond), pinned))) {
+              context = std::move(pinned);
+              found = true;
+              break;
+            }
+          }
+          if (found) break;
+        }
+        if (!found) defects.push_back(label + " has a step and no choice that bounds it");
+      }
+      const double above = step_base(parameter) + step.as_number();
+      const double between = above - 1.0;
+      if (build_refusal(name, with_required(params, key, json::Value(above), context))) {
+        defects.push_back(label + " refuses base + step " + std::to_string(above));
+      }
+      if (inside_published_range(parameter, between) &&
+          !build_refusal(name, with_required(params, key, json::Value(between), context))) {
+        defects.push_back(label + " takes " + std::to_string(between) + " between two steps");
+      }
+    }
+  }
+  CHECK(integers > 20);
+  CHECK(reals > 200);
+  CHECK(steps >= 3);
+  INFO(defects.size() << " defects, first: " << (defects.empty() ? "" : defects.front()));
+  CHECK(defects.empty());
+}
+
+TEST_CASE("choice exclusions are exactly the discrete pairs construction refuses",
+          "[mastering][catalog][.][slow]") {
+  std::size_t pairs = 0;
+  std::size_t refused_pairs = 0;
+  std::vector<std::string> defects;
+  for (const std::string& name : insert_factory_names()) {
+    const json::Array params = param_info(name);
+    // Discrete keys outside a slot, each with the values construction takes alone.
+    std::vector<std::pair<const json::Value*, std::vector<json::Value>>> discrete;
+    for (const json::Value& parameter : params) {
+      if (!field(parameter, "slot").is_null()) continue;
+      const std::string key = field(parameter, "name").as_string();
+      std::vector<json::Value> candidates;
+      if (field(parameter, "type").as_string() == "boolean") {
+        candidates = {json::Value(false), json::Value(true)};
+      } else if (field(parameter, "choices").is_array()) {
+        for (const double value : choice_values(parameter)) candidates.emplace_back(value);
+      }
+      std::vector<json::Value> alone;
+      for (const json::Value& value : candidates) {
+        if (!build_refusal(name, json::Object{{key, value}})) alone.push_back(value);
+      }
+      if (!alone.empty()) discrete.emplace_back(&parameter, std::move(alone));
+    }
+    for (std::size_t first = 0; first < discrete.size(); ++first) {
+      for (std::size_t second = first + 1; second < discrete.size(); ++second) {
+        const json::Value& a = *discrete[first].first;
+        const json::Value& b = *discrete[second].first;
+        const std::string a_key = field(a, "name").as_string();
+        const std::string b_key = field(b, "name").as_string();
+        for (const json::Value& va : discrete[first].second) {
+          for (const json::Value& vb : discrete[second].second) {
+            ++pairs;
+            const bool refused =
+                build_refusal(name, json::Object{{a_key, va}, {b_key, vb}}).has_value();
+            const bool listed = (va.is_number() && choice_excludes(a, va, b_key, vb)) ||
+                                (vb.is_number() && choice_excludes(b, vb, a_key, va));
+            if (refused) ++refused_pairs;
+            if (refused == listed) continue;
+            const std::string pair =
+                name + " " + a_key + "=" + json::dump(va) + " " + b_key + "=" + json::dump(vb);
+            defects.push_back(pair + (refused ? " is refused and listed on neither side"
+                                              : " builds and is listed"));
+          }
+        }
+      }
+    }
+  }
+  CHECK(pairs > 1000);
+  CHECK(refused_pairs >= 1);
+  INFO(defects.size() << " defects, first: " << (defects.empty() ? "" : defects.front()));
+  CHECK(defects.empty());
+}
+
+TEST_CASE("every pair of keys refused together at rest is declared",
+          "[mastering][catalog][.][slow]") {
+  std::size_t pairs = 0;
+  std::vector<std::string> undeclared;
+  for (const std::string& name : insert_factory_names()) {
+    const json::Array params = param_info(name);
+    std::vector<std::pair<const json::Value*, json::Value>> keys;
+    for (const json::Value& parameter : params) {
+      if (!field(parameter, "slot").is_null()) continue;
+      const std::string type = field(parameter, "type").as_string();
+      if (type == "string" || type == "array") continue;
+      const std::string key = field(parameter, "name").as_string();
+      const json::Value value = resting_value(parameter);
+      // A key refused alone has nothing to pair unless what it requires explains the refusal.
+      if (field(parameter, "requires").as_array().empty() &&
+          build_refusal(name, json::Object{{key, value}})) {
+        continue;
+      }
+      keys.emplace_back(&parameter, value);
+    }
+    for (std::size_t first = 0; first < keys.size(); ++first) {
+      for (std::size_t second = first + 1; second < keys.size(); ++second) {
+        const json::Value& a = *keys[first].first;
+        const json::Value& b = *keys[second].first;
+        const std::string a_key = field(a, "name").as_string();
+        const std::string b_key = field(b, "name").as_string();
+        const json::Value& va = keys[first].second;
+        const json::Value& vb = keys[second].second;
+        ++pairs;
+        if (!build_refusal(name, json::Object{{a_key, va}, {b_key, vb}})) continue;
+        const bool declared = names_key(a, "exclusiveWith", b_key) ||
+                              names_key(b, "exclusiveWith", a_key) ||
+                              requires_other_than(a, b_key) || requires_other_than(b, a_key) ||
+                              (va.is_number() && choice_excludes(a, va, b_key, vb)) ||
+                              (vb.is_number() && choice_excludes(b, vb, a_key, va)) ||
+                              names_key(a, "dependsOn", b_key) || names_key(b, "dependsOn", a_key);
+        if (!declared) {
+          undeclared.push_back(name + " " + a_key + "=" + json::dump(va) + " " + b_key + "=" +
+                               json::dump(vb));
+        }
+      }
+    }
+  }
+  CHECK(pairs > 4000);
+  INFO(undeclared.size() << " undeclared, first: "
+                         << (undeclared.empty() ? "" : undeclared.front()));
+  CHECK(undeclared.empty());
+}
+
+TEST_CASE("a dependency relation decides the bound value itself as its name says",
+          "[mastering][catalog][.][slow]") {
+  std::size_t checked = 0;
+  std::vector<std::string> defects;
+  for (const std::string& name : insert_factory_names()) {
+    const json::Array params = param_info(name);
+    for (const json::Value& parameter : params) {
+      if (!field(parameter, "slot").is_null()) continue;
+      const std::string key = field(parameter, "name").as_string();
+      for (const json::Value& dependency : field(parameter, "dependsOn").as_array()) {
+        const std::string sibling_key = field(dependency, "key").as_string();
+        const json::Value* sibling = find_param(params, sibling_key);
+        REQUIRE(sibling != nullptr);
+        if (!field(*sibling, "default").is_number()) continue;
+        const double limit =
+            field(dependency, "factor").as_number() * field(*sibling, "default").as_number();
+        // The limit must be a value of the key's own: a whole number, a listed choice, a step.
+        if (field(parameter, "integer").as_bool() && limit != std::floor(limit)) continue;
+        if (field(parameter, "choices").is_array()) {
+          const std::vector<double> values = choice_values(parameter);
+          if (std::find(values.begin(), values.end(), limit) == values.end()) continue;
+        }
+        const json::Value& step = field(parameter, "step");
+        if (step.is_number() && std::fmod(limit - step_base(parameter), step.as_number()) != 0.0) {
+          continue;
+        }
+        const std::string relation = field(dependency, "relation").as_string();
+        const bool inclusive = relation == "le" || relation == "ge";
+        ++checked;
+        // The sibling is given too: a relation binds given keys, and an absent cutoff is not one.
+        json::Object body;
+        body.emplace(sibling_key, field(*sibling, "default"));
+        const auto why =
+            build_refusal(name, with_required(params, key, json::Value(limit), std::move(body)));
+        if (why.has_value() == inclusive) {
+          defects.push_back(name + " " + key + " " + relation + " " + sibling_key + " at " +
+                            std::to_string(limit) + (why ? ": " + *why : std::string(" builds")));
+        }
+      }
+    }
+  }
+  CHECK(checked >= 10);
+  INFO(defects.size() << " defects, first: " << (defects.empty() ? "" : defects.front()));
+  CHECK(defects.empty());
+}
+
+TEST_CASE("a realtime insert lists no key its realtime build refuses as unsupported",
+          "[mastering][catalog]") {
+  namespace detail = sonare::mastering::api::detail;
+  const json::Value catalog = json::parse_strict(sonare::mastering::api::processor_catalog_json());
+  std::vector<std::string> unsupported;
+  for (const std::string& name : insert_factory_names()) {
+    detail::ParamMap declared;
+    if (detail::build_insert(name, declared) == nullptr) continue;
+    for (const auto& [key, kind] : declared.probed_kinds()) {
+      if (kind != detail::ParamKind::Boolean || !realtime_refuses_as_unsupported(name, key)) {
+        continue;
+      }
+      INFO(name << " " << key);
+      unsupported.push_back(name + "." + key);
+      CHECK(find_param(param_info(name), key) == nullptr);
+      const std::vector<std::string> names = insert_param_names(name);
+      CHECK(std::find(names.begin(), names.end(), key) != names.end());
+      const json::Value* offline = nullptr;
+      for (const json::Value& entry : catalog.as_array()) {
+        if (field(entry, "id").as_string() == name) offline = entry.find("offlineParams");
+      }
+      REQUIRE(offline != nullptr);
+      CHECK(find_param(offline->as_array(), key) != nullptr);
+    }
+  }
+  CHECK(std::find(unsupported.begin(), unsupported.end(), "repair.dereverbClassical.wpeEnabled") !=
+        unsupported.end());
 }

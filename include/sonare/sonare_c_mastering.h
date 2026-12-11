@@ -483,7 +483,7 @@ const char* sonare_mastering_insert_param_names(const char* insert);
 /// @brief Parameter descriptors for an insert processor: every key its
 ///        construction reads, plus every realtime automation target.
 /// @details A JSON array
-///   `[{"name","id","rtSafe","type","min","max","minExclusive","maxExclusive","maxRelativeTo","domainMin","domainMinExclusive","domainMax","domainMaxExclusive","default","unit","uiMin","uiMax","scale","choices","slot","dependsOn","coupledWith"},
+///   `[{"name","id","rtSafe","type","min","max","minExclusive","maxExclusive","maxRelativeTo","domainMin","domainMinExclusive","domainMax","domainMaxExclusive","default","unit","uiMin","uiMax","scale","choices","slot","dependsOn","coupledWith","integer","step","exclusiveWith","requires"},
 ///   ...]` (UTF-8).
 ///
 ///   Entries come in two runs. The first lists the processor's realtime
@@ -512,7 +512,7 @@ const char* sonare_mastering_insert_param_names(const char* insert);
 ///   reads only when it is supplied).
 ///
 ///   `choices` is null unless the accepted values are a closed set, and then
-///   lists them as `[{"name","value"}]` in value order: every declared value of
+///   lists them as `[{"name","value","excludes"}]` in value order: every declared value of
 ///   an enum that construction accepts, or the accepted integers of a whole-
 ///   number parameter whose accepted set has holes (named by their decimal
 ///   text). Only the listed values build, and `min` and `max` are then null.
@@ -577,9 +577,25 @@ const char* sonare_mastering_insert_param_names(const char* insert);
 ///   `domainMax` is 4 while `max` is the default room's 2.5). A value inside them can still be
 ///   refused by that relation. A side the key does not bound on its own is `null` with its flag
 ///   false, as for `min` / `max`, meaning the relation is its only limit; every other key carries
-///   none of the four. A `domainMax` follows `maxRelativeTo` as `max` does. All of these describe
+///   none of the four. A `domainMax` follows `maxRelativeTo` as `max` does. A coupled number
+///   that no bound constrains at its siblings' defaults takes its `domain*` and `step` from the
+///   first choice (in value order) of a coupled enum sibling under which it is bounded (a
+///   crossover `firKernelSize` under the FIR mode). A host checks a change to a coupled key with
+///   @ref sonare_mastering_insert_timing before applying it. All of these describe
 ///   what construction accepts; the realtime parameter path clamps instead of
 ///   refusing.
+///
+///   `integer` is true when only whole numbers are accepted (every enum included). `step` is
+///   set only on an `integer` key without `choices`: the accepted values are `base + k * step`
+///   for whole `k >= 0`, `base` being `min`, else `domainMin`, else 0; it is null elsewhere.
+///   `exclusiveWith` lists keys naming the same quantity (give at most one; symmetric), and
+///   giving both is refused as a relation. `requires` lists keys a caller giving this one must
+///   give with it. Each choice's `excludes` lists `[{"key","value"}]`, the sibling values
+///   (a number, or a JSON boolean for a boolean sibling) that construction refuses beside that
+///   choice when the two are given alone; a refused pair is listed on each side that has
+///   choices. It is measured for the realtime `params` only and is empty elsewhere. A boolean
+///   whose `true` a realtime build refuses as unsupported is left out of the realtime list and
+///   kept under the catalog entry's `offlineParams`.
 ///   Every key whose `maxRelativeTo` is `"nyquist"` reports, as `max` and `maxExclusive`,
 ///   the bound accepted when the insert is built and prepared at @p sample_rate: an EQ
 ///   band frequency reaches 48000 for a 96000 Hz host. With @p sample_rate 0 those keys
