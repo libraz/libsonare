@@ -147,8 +147,7 @@ std::vector<Segment> looped_segments(int64_t fade_in, int64_t fade_out) {
 
 }  // namespace
 
-TEST_CASE("clips sharing a fade window play one clip-wide fade",
-          "[engine][clip_fade_reference]") {
+TEST_CASE("clips sharing a fade window play one clip-wide fade", "[engine][clip_fade_reference]") {
   const float unity = unity_level();
   const int64_t fade_in = 4 * kBeat;
   const int64_t fade_out = 2 * kBeat;
