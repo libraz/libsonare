@@ -331,7 +331,7 @@ export interface MasteringProcessorParamMap {
     ceilingDb?: number;
     /** Unit: ms. Range: [0, inf). Default: 50. */
     releaseMs?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     lookaheadMs?: number;
   };
   /** Parameters of the `dynamics.compressor` processor. */
@@ -388,7 +388,7 @@ export interface MasteringProcessorParamMap {
     releaseMs?: number;
     /** Unit: dB. Range: [0, inf). Default: 18. */
     rangeDb?: number;
-    /** Unit: ms. Range: [0, inf). Default: 0. */
+    /** Unit: ms. Range: [0, 5000]. Default: 0. */
     lookaheadMs?: number;
   };
   /** Parameters of the `dynamics.expander` processor. */
@@ -431,7 +431,7 @@ export interface MasteringProcessorParamMap {
     ratio?: number;
     /** Unit: dB. Range: (-inf, 770]. Default: 0. */
     postGainDb?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     lookaheadMs?: number;
   };
   /** Parameters of the `dynamics.parallelComp` processor. */
@@ -469,7 +469,7 @@ export interface MasteringProcessorParamMap {
     rangeDb?: number;
     /** Default: false. */
     keyListen?: boolean;
-    /** Unit: ms. Range: [0, inf). Default: 0. */
+    /** Unit: ms. Range: [0, 5000]. Default: 0. */
     lookaheadMs?: number;
     /** Default: false. */
     monoSumming?: boolean;
@@ -496,7 +496,7 @@ export interface MasteringProcessorParamMap {
     maxGainDb?: number;
     /** Unit: ms. Range: [0, inf). Default: 0. */
     gainSmoothingMs?: number;
-    /** Unit: ms. Range: [0, inf). Default: 0. */
+    /** Unit: ms. Range: [0, 5000]. Default: 0. */
     lookaheadMs?: number;
   };
   /** Parameters of the `dynamics.upwardCompressor` processor. */
@@ -2749,7 +2749,7 @@ export interface MasteringProcessorParamMap {
     outputGainDb?: number;
     /** Range: [-1, 1]. Default: 0. */
     outputPan?: number;
-    /** Unit: samples. Range: [0, inf). Default: 0. */
+    /** Unit: samples. Range: [0, 262144]. Default: 0. */
     partitionSize?: number;
     /** Default: 'zeroLatency'. */
     phaseMode?: 'zeroLatency' | 'naturalPhase' | 'linearPhase';
@@ -4103,7 +4103,7 @@ export interface MasteringProcessorParamMap {
     fftSize?: number;
     /** Unit: samples. Range: [1, inf). Default: 513. */
     kernelSize?: number;
-    /** Unit: samples. Range: [0, inf). Default: 0. */
+    /** Unit: samples. Range: [0, 262144]. Default: 0. */
     partitionSize?: number;
     /** Default: 'custom'. */
     resolution?: 'custom' | 'low' | 'medium' | 'high' | 'veryHigh' | 'maximum';
@@ -9401,7 +9401,7 @@ export interface MasteringProcessorParamMap {
     crestHigh?: number;
     /** Unit: ms. Range: [0, inf). Default: 20. */
     releaseSmoothingMs?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     lookaheadMs?: number;
   };
   /** Parameters of the `maximizer.loudnessOptimize` processor. */
@@ -9414,7 +9414,7 @@ export interface MasteringProcessorParamMap {
     ceilingDb?: number;
     /** Unit: ms. Range: [0, inf). Default: 50. */
     releaseMs?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     lookaheadMs?: number;
   };
   /** Parameters of the `maximizer.softKneeMax` processor. */
@@ -9436,7 +9436,7 @@ export interface MasteringProcessorParamMap {
     releaseMs?: number;
     /** Default: false. */
     applyGainAtInputRate?: boolean;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     lookaheadMs?: number;
     /** Unit: ratio. Default: 4. */
     oversampleFactor?: number;
@@ -12273,43 +12273,43 @@ export interface MasteringProcessorParamMap {
     'band2.thresholdDb'?: number;
     /** Unit: ms. Range: [0, inf). Default: 50. */
     'band2.releaseMs'?: number;
-    /** Unit: ms. Range: [0, inf). Default: 0. */
+    /** Unit: ms. Range: [0, 5000]. Default: 0. */
     'band0.lookaheadMs'?: number;
-    /** Unit: ms. Range: [0, inf). Default: 0. */
+    /** Unit: ms. Range: [0, 5000]. Default: 0. */
     'band1.lookaheadMs'?: number;
-    /** Unit: ms. Range: [0, inf). Default: 0. */
+    /** Unit: ms. Range: [0, 5000]. Default: 0. */
     'band2.lookaheadMs'?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     'band3.lookaheadMs'?: number;
     /** Unit: ms. Range: [0, inf). Default: 50. */
     'band3.releaseMs'?: number;
     /** Unit: dB. Default: -1. */
     'band3.thresholdDb'?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     'band4.lookaheadMs'?: number;
     /** Unit: ms. Range: [0, inf). Default: 50. */
     'band4.releaseMs'?: number;
     /** Unit: dB. Default: -1. */
     'band4.thresholdDb'?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     'band5.lookaheadMs'?: number;
     /** Unit: ms. Range: [0, inf). Default: 50. */
     'band5.releaseMs'?: number;
     /** Unit: dB. Default: -1. */
     'band5.thresholdDb'?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     'band6.lookaheadMs'?: number;
     /** Unit: ms. Range: [0, inf). Default: 50. */
     'band6.releaseMs'?: number;
     /** Unit: dB. Default: -1. */
     'band6.thresholdDb'?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     'band7.lookaheadMs'?: number;
     /** Unit: ms. Range: [0, inf). Default: 50. */
     'band7.releaseMs'?: number;
     /** Unit: dB. Default: -1. */
     'band7.thresholdDb'?: number;
-    /** Unit: ms. Range: [0, inf). Default: 1. */
+    /** Unit: ms. Range: [0, 5000]. Default: 1. */
     'band8.lookaheadMs'?: number;
     /** Unit: ms. Range: [0, inf). Default: 50. */
     'band8.releaseMs'?: number;
@@ -13041,7 +13041,7 @@ export interface MasteringProcessorParamMap {
     fractionalDelaySamples?: number;
     /** Default: true. */
     delayRight?: boolean;
-    /** Unit: samples. Range: [0, inf). Default: 0. */
+    /** Unit: samples. Range: [0, 192000]. Default: 0. */
     delaySamples?: number;
   };
   /** Parameters of the `stereo.stereoBalance` processor. */
