@@ -7,6 +7,7 @@ import dataclasses
 import json
 import math
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -1555,6 +1556,10 @@ def test_public_one_shot_refusals_follow_the_shared_corpus(
         assert int(refused.value.code) == case["code"]
 
 
+@pytest.mark.skipif(
+    shutil.which("node") is None,
+    reason="the corpus coverage check reads the Node declarations through node",
+)
 def test_public_result_corpus_covers_python_exports() -> None:
     root = Path(__file__).resolve().parents[3]
     subprocess.run(
