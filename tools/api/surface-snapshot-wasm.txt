@@ -1148,6 +1148,8 @@
 . EngineClip.clipOffsetSamples property optional : number | undefined
 . EngineClip.fadeInSamples property optional : number | undefined
 . EngineClip.fadeOutSamples property optional : number | undefined
+. EngineClip.fadeReferenceLengthSamples property optional : number | undefined
+. EngineClip.fadeReferenceOffsetSamples property optional : number | undefined
 . EngineClip.gain property optional : number | undefined
 . EngineClip.id property optional : number | undefined
 . EngineClip.lengthSamples property optional : number | undefined

@@ -196,6 +196,7 @@ add_executable(sonare_tests
   engine/capture_test.cpp
   engine/clip_player_test.cpp
   engine/clip_fade_bounds_test.cpp
+  engine/clip_fade_reference_test.cpp
   engine/metronome_test.cpp
   engine/channel_delay_test.cpp
   engine/sample_rate_contract_test.cpp

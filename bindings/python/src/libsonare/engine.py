@@ -111,7 +111,7 @@ from .types import (
 # Must match sonare::rt::kEngineAbiVersion (src/rt/command.h) and the WASM
 # binding's _EXPECTED_ENGINE_ABI_VERSION. A mismatch means the loaded native
 # binary lays out engine structs differently than this wrapper expects.
-_EXPECTED_ENGINE_ABI_VERSION = 4
+_EXPECTED_ENGINE_ABI_VERSION = 5
 # The C record's destination_id for a byte meant for every external port.
 _ALL_EXTERNAL_PORTS = 0xFFFFFFFF
 

@@ -288,6 +288,16 @@ typedef struct {
   /// Page-fed source created with sonare_clip_page_provider_create, which then supplies the
   /// channels and length; NULL for an in-memory clip.
   SonareClipPageProvider* page_provider;
+  /// Offset of this clip's start inside its fade window, in frames at the engine rate; >= 0.
+  /// Default 0. Must stay 0 unless fade_reference_length_samples is positive. Several clips
+  /// sharing one window play as one clip-wide fade: each carries the same fades and window
+  /// length and its own start inside the window.
+  int64_t fade_reference_offset_samples;
+  /// Length of the window fade_in_samples and fade_out_samples are measured over, in frames at
+  /// the engine rate; positive, and at least fade_reference_offset_samples plus the clip's
+  /// playback length. 0, the init default, is the sentinel that measures the fades over the
+  /// clip's own playback length. The window does not follow a tempo change; republish the clips.
+  int64_t fade_reference_length_samples;
 } SonareEngineClip;
 
 /// One send from a track lane or bus to another bus.

@@ -509,7 +509,7 @@ describe('embedded NUL refusal, scan', () => {
     {
       file: 'realtime/clips.cpp',
       text: 'subject.c_str()',
-      count: 3,
+      count: 5,
       reason: 'error-subject label built from a clip index and a literal member name',
     },
     {

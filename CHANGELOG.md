@@ -9,6 +9,8 @@
 - The room listener position is declared as strictly inside the room (`lt`), matching what construction accepts.
 - The linear-phase and match EQ FFT size starts at 2. A size of 1 used to build and then fail when prepared.
 - Waveshaper refusals for an aliasing mode the curve does not support name both keys and their tokens.
+- An audio clip can play one part of a longer clip-wide fade. `fadeReferenceLengthSamples` (`fade_reference_length_samples`) sets the window the clip's fades are measured over, and `fadeReferenceOffsetSamples` sets where the clip starts inside it. Several clips cut from one looped or comped clip then play a single fade across all of them, live and in `renderOffline`. Where a fade-in and a fade-out overlap, their gains multiply. Leaving the window out keeps the fades on the clip's own length.
+- `SonareEngineClip` ends with these two fields (`fade_reference_offset_samples`, `fade_reference_length_samples`), and the engine ABI counter (`sonare_engine_abi_version`) is 5. Rebuild any C consumer. A binding or AudioWorklet bundle built against counter 4 is refused with an ABI mismatch.
 
 ## v2.0.0 (2026-11-26)
 

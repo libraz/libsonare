@@ -14,9 +14,10 @@
 ///        layout or function-contract mismatch before calling into the library.
 #define SONARE_FEATURE_ABI_VERSION 9u
 
-/// @brief ABI version of the realtime command-queue record layout, as returned
-///        by sonare_engine_abi_version(). Not folded into SONARE_ABI_VERSION.
-#define SONARE_ENGINE_ABI_VERSION 4u
+/// @brief ABI version of the realtime engine, as returned by sonare_engine_abi_version(): its
+///        command-queue record layout and the structs and signatures of the engine headers.
+///        Not folded into SONARE_ABI_VERSION.
+#define SONARE_ENGINE_ABI_VERSION 5u
 
 /// @brief Single aggregate C-ABI version. Encodes the per-subsystem versions so a
 ///        prebuilt binding linked against a different libsonare can detect a
@@ -25,9 +26,9 @@
 ///          bits  8..15 : SONARE_PROJECT_ABI_VERSION
 ///          bits 16..23 : SONARE_VOICE_CHANGER_ABI_VERSION
 ///          bits 24..31 : SONARE_ACOUSTIC_ABI_VERSION
-///        The RT command-queue / engine ABI keeps its own dedicated accessor
-///        (sonare_engine_abi_version) because it versions a SharedArrayBuffer
-///        record layout independent of these PODs.
+///        The engine ABI keeps its own dedicated accessor
+///        (sonare_engine_abi_version) because it versions the realtime engine's
+///        record layouts and its own headers independently of these PODs.
 /// @note  Defined in the top-level sonare_c.h once every subsystem macro is in
 ///        scope; do not redefine it here.
 

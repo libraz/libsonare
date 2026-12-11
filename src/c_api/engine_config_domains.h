@@ -89,6 +89,13 @@ inline constexpr sonare::util::check::NumericDomain kEngineClipLengthDomain =
 /// @brief What an audio or MIDI clip's fade_in_samples and fade_out_samples accept.
 inline constexpr sonare::util::check::NumericDomain kEngineClipFadeDomain =
     sonare::util::check::integer_domain_of<int64_t>(0);
+/// @brief What an audio clip's fade_reference_offset_samples accepts.
+inline constexpr sonare::util::check::NumericDomain kEngineClipFadeReferenceOffsetDomain =
+    sonare::util::check::integer_domain_of<int64_t>(0);
+/// @brief What an audio clip's fade_reference_length_samples accepts; 0 measures the fades over
+///        the clip's own playback length.
+inline constexpr sonare::util::check::NumericDomain kEngineClipFadeReferenceLengthDomain =
+    sonare::util::check::with_sentinel(sonare::util::check::integer_domain_of<int64_t>(1), 0);
 /// @brief What a clip page provider's num_channels accepts.
 inline constexpr sonare::util::check::NumericDomain kEngineClipPageChannelsDomain =
     sonare::util::check::integer_domain(1, sonare::engine::kMaxClipPageChannels);

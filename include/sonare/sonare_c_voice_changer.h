@@ -258,7 +258,7 @@ static_assert(sizeof(SonareRealtimeVoiceChangerConfig) == 72u * sizeof(float),
 ///          layout drift and do not need to gate on this.
 ///
 ///          Distinct from @ref sonare_engine_abi_version (which tracks the
-///          realtime command queue layout) so that voice-changer-only
+///          realtime engine's queue layout and headers) so that voice-changer-only
 ///          consumers can pin a narrower compatibility envelope.
 ///
 ///          Returns @ref SONARE_VOICE_CHANGER_ABI_VERSION when the voice changer

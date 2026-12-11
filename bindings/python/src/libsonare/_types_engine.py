@@ -516,6 +516,14 @@ class EngineClip:
     """Warp anchors as (source, target) pairs; None for no anchors."""
     page_provider: object | None = None
     """Provider that supplies source pages on demand; None for in-memory channels."""
+    fade_reference_offset_samples: int = 0
+    """Where this clip starts inside the fade reference window, in samples; 0 is the window's
+    start. Must be 0 unless :attr:`fade_reference_length_samples` is given, and the offset plus
+    the clip's playback length must fit the window; otherwise SonareValueError."""
+    fade_reference_length_samples: int | None = None
+    """Length, in samples, of the window the fades are measured over; None measures them over
+    the clip's own playback length. Clips sharing one window and consecutive offsets play one
+    clip-wide fade. A given value must be at least 1; otherwise SonareValueError."""
 
 
 @dataclass(frozen=True, slots=True)

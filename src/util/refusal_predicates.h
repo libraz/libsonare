@@ -239,6 +239,14 @@ inline constexpr const char* kCcSelectorUnlessRpnOrNrpnRelation =
 /// @brief "{0} must be 0 unless {1} is enabled", for a MIDI clip's loop length when looping is off.
 inline constexpr const char* kMidiClipLoopLengthUnlessLoopEnabledRelation =
     "{0} must be 0 unless {1} is enabled";
+/// @brief "{0} must be 0 unless {1} is positive", for an audio clip's fade window offset when no
+///        window is given.
+inline constexpr const char* kClipFadeReferenceOffsetUnlessWindowRelation =
+    "{0} must be 0 unless {1} is positive";
+/// @brief "{0} plus the clip's playback length must be at most {1}", for an audio clip that would
+///        run past the end of its fade window.
+inline constexpr const char* kClipFadeReferenceWindowRelation =
+    "{0} plus the clip's playback length must be at most {1}";
 
 /// @brief "{0} must be 0 unless {1} is key signature", for a marker's key fields.
 inline constexpr const char* kMarkerKeyFieldUnlessKeySignatureRelation =

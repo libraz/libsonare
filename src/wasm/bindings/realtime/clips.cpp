@@ -8,6 +8,7 @@
 #include <atomic>
 #include <thread>
 
+#include "c_api/engine_clip_fade_reference.h"
 #include "c_api/engine_config_domains.h"
 #include "engine/clip_page_limits.h"
 #include "engine/tempo_sync.h"
@@ -243,6 +244,25 @@ RealtimeEngineWasm::BuiltClip RealtimeEngineWasm::buildClipSchedule(val clip_val
       schedule.fade_in_samples, sonare_c_detail::kEngineClipFadeDomain, fade_in_subject.c_str());
   sonare::util::check::integer_within(
       schedule.fade_out_samples, sonare_c_detail::kEngineClipFadeDomain, fade_out_subject.c_str());
+  // The window is absent (0, measured over the clip itself) or a positive length; a typed 0 is
+  // refused.
+  const std::string fade_reference_offset_subject = path + ".fadeReferenceOffsetSamples";
+  const std::string fade_reference_length_subject = path + ".fadeReferenceLengthSamples";
+  schedule.fade_reference_offset_samples =
+      int64Property(clip_val, "fadeReferenceOffsetSamples", schedule.fade_reference_offset_samples);
+  const val fade_reference_length_value = objectProperty(clip_val, "fadeReferenceLengthSamples");
+  if (!fade_reference_length_value.isUndefined() && !fade_reference_length_value.isNull()) {
+    schedule.fade_reference_length_samples =
+        checkedInt64FromVal(fade_reference_length_value, fade_reference_length_subject.c_str());
+    if (schedule.fade_reference_length_samples == 0) {
+      sonare::util::check::integer_within(schedule.fade_reference_length_samples,
+                                          sonare_c_detail::kEngineClipFadeReferenceLengthDomain,
+                                          fade_reference_length_subject.c_str());
+    }
+  }
+  sonare_c_detail::check_clip_fade_reference(
+      schedule.fade_reference_offset_samples, schedule.fade_reference_length_samples,
+      schedule.length_samples, fade_reference_offset_subject, fade_reference_length_subject);
   if (hasProperty(clip_val, "warpMode")) {
     val mode_val = objectProperty(clip_val, "warpMode");
     const int mode = checkedIntFromVal(mode_val, "warpMode");

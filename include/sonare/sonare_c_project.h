@@ -28,7 +28,7 @@
 /// on its exact size / member offsets (C++ only). Bump
 /// @ref SONARE_PROJECT_ABI_VERSION on ANY layout change so POD-memcpy consumers
 /// (Rust FFI, raw C) detect drift before exchanging a single byte. This version
-/// is INDEPENDENT of @ref sonare_engine_abi_version (the RT command-queue ABI)
+/// is INDEPENDENT of @ref sonare_engine_abi_version (the realtime engine ABI)
 /// and of @c SONARE_PROJECT_SCHEMA_VERSION (the JSON schema version).
 
 #include <stddef.h>

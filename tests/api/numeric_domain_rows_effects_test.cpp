@@ -380,6 +380,18 @@ SonareEngineClip make_clip(const std::string& param, double value) {
   clip.num_channels = 1;
   clip.num_samples = 4;
   set_clip_field(&clip, field_of(param), value);
+  const std::string field = field_of(param);
+  if (field == "fade_reference_offset_samples") {
+    clip.fade_reference_offset_samples = as_i64(value);
+    // A window wide enough for any offset in the domain, so only the domain decides.
+    clip.length_samples = 1;
+    clip.fade_reference_length_samples = std::numeric_limits<std::int64_t>::max();
+  }
+  if (field == "fade_reference_length_samples") {
+    clip.fade_reference_length_samples = as_i64(value);
+    // A one-frame clip fits the narrowest window.
+    clip.length_samples = 1;
+  }
   return clip;
 }
 

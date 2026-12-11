@@ -26,7 +26,7 @@ SONARE_DENOISE_NOISE_ESTIMATOR_IMCRA export : 2
 SONARE_DENOISE_NOISE_ESTIMATOR_MCRA export : 1
 SONARE_DENOISE_NOISE_ESTIMATOR_QUANTILE export : 0
 SONARE_DENOISE_NOISE_ESTIMATOR_SPP export : 3
-SONARE_ENGINE_ABI_VERSION export : 4u
+SONARE_ENGINE_ABI_VERSION export : 5u
 SONARE_ENGINE_BLOCK_SIZE_AUTO export : (-1)
 SONARE_ENGINE_CLIP_LENGTH_TO_END export : (-1)
 SONARE_ENGINE_DEFAULT_DITHER_SEED export : 0x51A7E5u
@@ -695,6 +695,8 @@ SonareEngineClip.channels field required : const float* const* (member 4)
 SonareEngineClip.clip_offset_samples field required : int64_t (member 8)
 SonareEngineClip.fade_in_samples field required : int64_t (member 12)
 SonareEngineClip.fade_out_samples field required : int64_t (member 13)
+SonareEngineClip.fade_reference_length_samples field required : int64_t (member 19)
+SonareEngineClip.fade_reference_offset_samples field required : int64_t (member 18)
 SonareEngineClip.gain field required : float (member 11)
 SonareEngineClip.id field required : uint32_t (member 2)
 SonareEngineClip.length_samples field required : int64_t (member 9)

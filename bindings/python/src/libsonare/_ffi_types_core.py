@@ -401,6 +401,8 @@ class SonareEngineClip(CStruct):
         ("warp_anchors", ctypes.c_void_p),
         ("warp_anchor_count", ctypes.c_size_t),
         ("page_provider", ctypes.c_void_p),
+        ("fade_reference_offset_samples", ctypes.c_int64),
+        ("fade_reference_length_samples", ctypes.c_int64),
     ]
 
 

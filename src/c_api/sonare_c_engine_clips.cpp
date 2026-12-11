@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "c_api/engine_clip_fade_reference.h"
 #include "c_api/ppq_domains.h"
 #include "engine/realtime_engine.h"
 #include "engine/tempo_sync.h"
@@ -82,6 +83,14 @@ bool tempo_sync_segments_for_clip(const SonareEngineClip& clip, int64_t target_l
 
 namespace {
 
+// The clip's playback length in frames, with the to-end sentinel resolved. Valid once the offset
+// is inside the source, so the subtraction cannot overflow.
+int64_t clip_playback_length(const SonareEngineClip& clip, int64_t source_samples) {
+  return clip.length_samples == SONARE_ENGINE_CLIP_LENGTH_TO_END
+             ? source_samples - clip.clip_offset_samples
+             : clip.length_samples;
+}
+
 // Refuses a clip the schedule cannot be built from; throws a refusal naming the field.
 void check_clip(const SonareEngineClip& clip, const std::string& prefix) {
   const auto subject = [&](const char* member) { return prefix + member; };
@@ -113,6 +122,10 @@ void check_clip(const SonareEngineClip& clip, const std::string& prefix) {
                               subject("fade_in_samples").c_str());
   util::check::integer_within(clip.fade_out_samples, kEngineClipFadeDomain,
                               subject("fade_out_samples").c_str());
+  check_clip_fade_reference(clip.fade_reference_offset_samples, clip.fade_reference_length_samples,
+                            clip_playback_length(clip, source_samples),
+                            subject("fade_reference_offset_samples"),
+                            subject("fade_reference_length_samples"));
   util::check::one_of(clip.warp_mode, std::array<int, 4>{0, 1, 2, 3}, subject("warp_mode").c_str());
   if (paged && clip.warp_mode == SONARE_ENGINE_WARP_MODE_TEMPO_SYNC) {
     util::check::refuse_relation({subject("warp_mode"), subject("page_provider")},
@@ -162,10 +175,7 @@ SonareError build_clip_schedule(const SonareEngine& handle, const SonareEngineCl
       paged ? clip.page_provider->provider->num_channels() : clip.num_channels;
   const int64_t source_samples =
       paged ? clip.page_provider->provider->num_samples() : clip.num_samples;
-  // Computed after check_clip validated the offset, so the subtraction cannot overflow.
-  const int64_t effective_length = clip.length_samples == SONARE_ENGINE_CLIP_LENGTH_TO_END
-                                       ? source_samples - clip.clip_offset_samples
-                                       : clip.length_samples;
+  const int64_t effective_length = clip_playback_length(clip, source_samples);
   auto owned = std::make_shared<engine::ClipAudioStorage>();
   owned->channels.reserve(static_cast<size_t>(source_channels));
   owned->channel_ptrs.reserve(static_cast<size_t>(source_channels));
@@ -224,6 +234,8 @@ SonareError build_clip_schedule(const SonareEngine& handle, const SonareEngineCl
   schedule.gain = clip.gain;
   schedule.fade_in_samples = clip.fade_in_samples;
   schedule.fade_out_samples = clip.fade_out_samples;
+  schedule.fade_reference_offset_samples = clip.fade_reference_offset_samples;
+  schedule.fade_reference_length_samples = clip.fade_reference_length_samples;
   schedule.warp_mode =
       clip.warp_mode == SONARE_ENGINE_WARP_MODE_REPITCH        ? engine::WarpMode::kRepitch
       : clip.warp_mode == SONARE_ENGINE_WARP_MODE_TIME_STRETCH ? engine::WarpMode::kTimeStretch

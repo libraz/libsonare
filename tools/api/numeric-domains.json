@@ -1949,6 +1949,28 @@
     },
     {
       "entry": "engine_set_clips",
+      "param": "clips[].fade_reference_length_samples",
+      "kind": "integer",
+      "lo": 1,
+      "hi": null,
+      "lo_included": true,
+      "hi_included": true,
+      "stricter": null,
+      "sentinel": 0
+    },
+    {
+      "entry": "engine_set_clips",
+      "param": "clips[].fade_reference_offset_samples",
+      "kind": "integer",
+      "lo": 0,
+      "hi": null,
+      "lo_included": true,
+      "hi_included": true,
+      "stricter": null,
+      "sentinel": null
+    },
+    {
+      "entry": "engine_set_clips",
       "param": "clips[].length_samples",
       "kind": "integer",
       "lo": 1,
@@ -2566,6 +2588,28 @@
     {
       "entry": "engine_upsert_clip",
       "param": "clip.fade_out_samples",
+      "kind": "integer",
+      "lo": 0,
+      "hi": null,
+      "lo_included": true,
+      "hi_included": true,
+      "stricter": null,
+      "sentinel": null
+    },
+    {
+      "entry": "engine_upsert_clip",
+      "param": "clip.fade_reference_length_samples",
+      "kind": "integer",
+      "lo": 1,
+      "hi": null,
+      "lo_included": true,
+      "hi_included": true,
+      "stricter": null,
+      "sentinel": 0
+    },
+    {
+      "entry": "engine_upsert_clip",
+      "param": "clip.fade_reference_offset_samples",
       "kind": "integer",
       "lo": 0,
       "hi": null,

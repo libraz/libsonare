@@ -2899,9 +2899,21 @@
         "name": "page_provider",
         "offset": 112,
         "size": 8
+      },
+      {
+        "kind": "signed",
+        "name": "fade_reference_offset_samples",
+        "offset": 120,
+        "size": 8
+      },
+      {
+        "kind": "signed",
+        "name": "fade_reference_length_samples",
+        "offset": 128,
+        "size": 8
       }
     ],
-    "size": 120
+    "size": 136
   },
   "SonareEngineFreezeOptions": {
     "align": 8,

@@ -110,8 +110,8 @@ struct ClipStorage {
 
 // Reads one JS clip object into @p out_clip, whose pointers land in @p out_storage.
 // Returns false with a pending JS exception on a malformed clip.
-bool ReadClip(Napi::Env env, const Napi::Value& entry, ClipStorage* out_storage,
-              SonareEngineClip* out_clip) {
+bool ReadClip(Napi::Env env, const Napi::Value& entry, const std::string& label,
+              ClipStorage* out_storage, SonareEngineClip* out_clip) {
   if (!entry.IsObject()) {
     Napi::TypeError::New(env, "clip must be an object").ThrowAsJavaScriptException();
     return false;
@@ -182,6 +182,21 @@ bool ReadClip(Napi::Env env, const Napi::Value& entry, ClipStorage* out_storage,
   clip.gain = FloatProperty(obj, "gain", clip.gain);
   clip.fade_in_samples = Int64Property(obj, "fadeInSamples", clip.fade_in_samples);
   clip.fade_out_samples = Int64Property(obj, "fadeOutSamples", clip.fade_out_samples);
+  clip.fade_reference_offset_samples =
+      Int64Property(obj, "fadeReferenceOffsetSamples", clip.fade_reference_offset_samples);
+  if (env.IsExceptionPending()) return false;
+  const Napi::Value fade_window_value = obj.Get("fadeReferenceLengthSamples");
+  if (!fade_window_value.IsUndefined() && !fade_window_value.IsNull()) {
+    const std::string window_subject = label + ".fadeReferenceLengthSamples";
+    if (!sonare_node::RequiredInt64Value(env, fade_window_value, window_subject.c_str(),
+                                         &clip.fade_reference_length_samples)) {
+      return false;
+    }
+    if (clip.fade_reference_length_samples == 0) {
+      sonare::util::check::refuse_outside(sonare_c_detail::kEngineClipFadeReferenceLengthDomain,
+                                          window_subject.c_str());
+    }
+  }
   // A wrong-typed optional field left one pending JS exception; stop before
   // ParseWarpMode can throw a second one on top of it (a fatal abort).
   if (env.IsExceptionPending()) return false;
@@ -233,7 +248,7 @@ Napi::Value RealtimeEngineWrap::SetClips(const Napi::CallbackInfo& info) {
   std::vector<ClipStorage> storage(input_count);
   std::vector<SonareEngineClip> clips(input_count);
   for (uint32_t i = 0; i < input_count; ++i) {
-    if (!ReadClip(env, input.Get(i), &storage[i], &clips[i])) {
+    if (!ReadClip(env, input.Get(i), "clips[" + std::to_string(i) + "]", &storage[i], &clips[i])) {
       return env.Undefined();
     }
   }
@@ -253,7 +268,7 @@ Napi::Value RealtimeEngineWrap::UpsertClip(const Napi::CallbackInfo& info) {
   }
   ClipStorage storage;
   SonareEngineClip clip{};
-  if (!ReadClip(env, info[0], &storage, &clip)) return env.Undefined();
+  if (!ReadClip(env, info[0], "clip", &storage, &clip)) return env.Undefined();
   ThrowIfError(env, sonare_engine_upsert_clip(engine_, &clip));
   return env.Undefined();
   SONARE_NODE_CATCH(env)

@@ -88,6 +88,17 @@ def _given_positive(value: object, name: str, domain: str) -> int | None:
     return number
 
 
+def _fade_reference_length(clip: EngineClip, where: str) -> int:
+    """The fade window length for the C record; zero is its absent sentinel, so None maps there."""
+    name = f"{where}.fade_reference_length_samples"
+    value = _given_positive(clip.fade_reference_length_samples, name, _POSITIVE_COUNT)
+    if value is None:
+        return 0
+    if value == 0:
+        raise _refuse(f"{name} must be {_POSITIVE_COUNT}")
+    return value
+
+
 def _track_monitor_mode_value(mode: EngineTrackMonitorMode, key: str) -> int:
     """Resolve a track monitor mode token to its C enum ordinal."""
     return _token_ordinal(mode, _TRACK_MONITOR_MODES, key)
@@ -316,6 +327,8 @@ def _clips_to_c(
             raw.gain = _narrow_double(clip.gain, f"{where}.gain")
             raw.fade_in_samples = clip.fade_in_samples
             raw.fade_out_samples = clip.fade_out_samples
+            raw.fade_reference_offset_samples = clip.fade_reference_offset_samples
+            raw.fade_reference_length_samples = _fade_reference_length(clip, where)
             raw.warp_mode = _warp_mode_value(clip.warp_mode, f"{where}.warp_mode")
             raw.page_provider = page_provider._require_handle()
             if clip.warp_anchors:
@@ -351,6 +364,8 @@ def _clips_to_c(
         raw.gain = _narrow_double(clip.gain, f"{where}.gain")
         raw.fade_in_samples = clip.fade_in_samples
         raw.fade_out_samples = clip.fade_out_samples
+        raw.fade_reference_offset_samples = clip.fade_reference_offset_samples
+        raw.fade_reference_length_samples = _fade_reference_length(clip, where)
         raw.warp_mode = _warp_mode_value(clip.warp_mode, f"{where}.warp_mode")
         if clip.warp_anchors:
             anchor_array = (SonareEngineWarpAnchor * len(clip.warp_anchors))()

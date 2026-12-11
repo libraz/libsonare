@@ -666,6 +666,46 @@ TEST_CASE("engine clip refusals name the clip field", "[c_api][engine_refusal]")
   CHECK(sonare_engine_upsert_clip(engine, &clip) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(last_message() == refused("clip.fade_out_samples", int64_at_least_0));
   clip = valid_clip(channels);
+  clip.fade_reference_offset_samples = -1;
+  CHECK(sonare_engine_upsert_clip(engine, &clip) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() == refused("clip.fade_reference_offset_samples", int64_at_least_0));
+  clip = valid_clip(channels);
+  clip.fade_reference_length_samples = -1;
+  CHECK(sonare_engine_upsert_clip(engine, &clip) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() == "clip.fade_reference_length_samples must be an integer of at least 1");
+  clip = valid_clip(channels);
+  clip.fade_reference_offset_samples = 5;
+  CHECK(sonare_engine_upsert_clip(engine, &clip) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() ==
+        "clip.fade_reference_offset_samples must be 0 unless "
+        "clip.fade_reference_length_samples is positive");
+  const std::string past_window =
+      "clip.fade_reference_offset_samples plus the clip's playback length must be at most "
+      "clip.fade_reference_length_samples";
+  // The 64-frame clip plays to the end of its source, so it fills a 100-frame window from 36.
+  clip = valid_clip(channels);
+  clip.fade_reference_offset_samples = 36;
+  clip.fade_reference_length_samples = 100;
+  CHECK(sonare_engine_upsert_clip(engine, &clip) == SONARE_OK);
+  clip.fade_reference_offset_samples = 37;
+  CHECK(sonare_engine_upsert_clip(engine, &clip) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() == past_window);
+  clip = valid_clip(channels);
+  clip.fade_reference_length_samples = 32;
+  CHECK(sonare_engine_upsert_clip(engine, &clip) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() == past_window);
+  clip = valid_clip(channels);
+  clip.fade_reference_offset_samples = std::numeric_limits<int64_t>::max();
+  clip.fade_reference_length_samples = std::numeric_limits<int64_t>::max();
+  CHECK(sonare_engine_upsert_clip(engine, &clip) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() == past_window);
+  clip = valid_clip(channels);
+  clip.fade_reference_offset_samples = 1;
+  CHECK(sonare_engine_set_clips(engine, &clip, 1) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() ==
+        "clips[0].fade_reference_offset_samples must be 0 unless "
+        "clips[0].fade_reference_length_samples is positive");
+  clip = valid_clip(channels);
   clip.warp_mode = 9;
   CHECK(sonare_engine_upsert_clip(engine, &clip) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(last_message() ==

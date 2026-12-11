@@ -425,6 +425,21 @@ export interface EngineClip {
   fadeInSamples?: number;
   /** Fade-out length in frames. Default `0`. */
   fadeOutSamples?: number;
+  /**
+   * Where this clip starts inside its fade window, in frames at the engine rate: an
+   * integer of at least `0`. Omitted: `0`. It must stay `0` unless
+   * `fadeReferenceLengthSamples` is given, and together with the clip's playback
+   * length it must not run past the window; otherwise a `RangeError`. Several clips
+   * sharing one window, each with its own offset, play as one clip-wide fade.
+   */
+  fadeReferenceOffsetSamples?: number;
+  /**
+   * Length of the window `fadeInSamples` and `fadeOutSamples` are measured over, in
+   * frames at the engine rate: an integer of at least `1`. Omitted: the clip's own
+   * playback length. An explicit `0`, a negative or a fractional value is a
+   * `RangeError`. The window does not follow a tempo change; republish the clips.
+   */
+  fadeReferenceLengthSamples?: number;
   /** Warp mode; absent is `'off'`. A number is refused. */
   warpMode?: ProjectWarpMode;
   /** Anchor map between warped and source positions (both in source frames). Used when `warpMode` is not `'off'`. */
