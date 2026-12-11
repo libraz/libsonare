@@ -24,11 +24,15 @@ interface CatalogParam {
 }
 interface Catalog {
   readonly chain: {
-    readonly lists: readonly { key: string; processor?: string | null }[];
+    readonly lists: readonly { key: string; processor?: string | null; form: string }[];
     readonly params: readonly CatalogParam[];
-    readonly stages: readonly { prefix: string; processor?: string }[];
+    readonly stages: readonly { prefix: string; processor?: string; form: string }[];
   };
-  readonly processors: readonly { id: string; params: readonly CatalogParam[] }[];
+  readonly processors: readonly {
+    id: string;
+    params: readonly CatalogParam[];
+    offlineParams?: readonly CatalogParam[];
+  }[];
 }
 
 const catalog = JSON.parse(readFileSync(CATALOG, 'utf8')) as Catalog;
@@ -142,12 +146,16 @@ function catalogMismatches(path: readonly string[]): string[] {
     .map((p) => p.name);
 }
 
-const processorParams = (id: string): string[] => {
+// A stage or list reads the descriptor run of the form it builds the processor in; a processor
+// whose offline form reads the same keys publishes no separate run.
+const processorParams = (id: string, form: string): string[] => {
   const processor = catalog.processors.find((p) => p.id === id);
   if (!processor) {
     throw new Error(`no catalog processor ${id}`);
   }
-  return processor.params.map((p) => p.name);
+  const params =
+    form === 'offline' && processor.offlineParams ? processor.offlineParams : processor.params;
+  return params.map((p) => p.name);
 };
 const chainParamsUnder = (prefix: string): string[] =>
   catalog.chain.params
@@ -166,9 +174,9 @@ describe('the chain config type', () => {
 
   it.each(catalog.chain.stages.filter((s) => s.processor && !nested(s.prefix)))(
     'stage $prefix takes its processor parameters, typed alike, and enabled',
-    ({ prefix, processor }) => {
+    ({ prefix, processor, form }) => {
       const path = prefix.split('.');
-      const expected = [...processorParams(processor as string), 'enabled'].sort();
+      const expected = [...processorParams(processor as string, form), 'enabled'].sort();
       expect(keysAt(path)).toEqual(expected);
       const mismatched = typeMismatches(typeAt(path), generatedParams(processor as string))
         .map((entry) => `${prefix}.${entry}`)
@@ -190,14 +198,14 @@ describe('the chain config type', () => {
     expect(nested(path.join('.'))).toBe(true);
     const bands = catalog.chain.lists.find((l) => l.key === `${path.join('.')}.bands`);
     const bandProcessor = bands?.processor;
-    if (!bandProcessor) {
+    if (!bands || !bandProcessor) {
       throw new Error('the band list names no processor');
     }
     expect(keysAt(path)).toEqual(['bands', 'crossover', 'enabled']);
     expect(keysAt([...path, 'crossover'])).toEqual(
       chainParamsUnder(`${path.join('.')}.crossover`).sort(),
     );
-    expect(keysAt([...path, 'bands'])).toEqual(processorParams(bandProcessor).sort());
+    expect(keysAt([...path, 'bands'])).toEqual(processorParams(bandProcessor, bands.form).sort());
     expect(typeMismatches(typeAt([...path, 'bands']), generatedParams(bandProcessor))).toEqual([]);
     expect(catalogMismatches(path)).toEqual([]);
     expect(catalogMismatches([...path, 'crossover'])).toEqual([]);
