@@ -233,7 +233,7 @@ describe('the causal repair stages reach the generic insert path', () => {
     expect(() =>
       masteringInsertTiming({
         insert: 'repair.dereverbClassical',
-        params: { wpeEnabled: true },
+        params: { wpeEnabled: true } as never,
         sampleRate: 48000,
       }),
     ).toThrow(

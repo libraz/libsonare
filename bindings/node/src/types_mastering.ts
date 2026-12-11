@@ -12550,8 +12550,6 @@ export interface MasteringProcessorParamMap {
     t60Sec?: number;
     /** Range: [0, 1]. Default: 0. */
     threshold?: number;
-    /** Default: false. */
-    wpeEnabled?: boolean;
     /** Unit: count. Range: [1, 16]. Default: 2. */
     wpeIterations?: number;
     /** Range: [0, 1]. Default: 0.7. */

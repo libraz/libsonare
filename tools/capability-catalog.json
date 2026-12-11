@@ -903,12 +903,7 @@
     "builtin": [
       "wav"
     ],
-    "ffmpeg": [
-      "flac",
-      "mp3",
-      "opus",
-      "m4a"
-    ]
+    "ffmpeg": []
   },
   "masteringPresets": [
     {
