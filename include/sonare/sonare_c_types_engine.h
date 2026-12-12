@@ -407,8 +407,7 @@ typedef struct {
 typedef struct {
   float* const* channels;   ///< num_channels writable planes of capacity_frames floats each.
   int num_channels;         ///< Plane count, in [1, 64].
-  int64_t capacity_frames;  ///< Frames per plane, in [1, 500000000]; all planes hold at most
-                            ///< 500000000 samples together.
+  int64_t capacity_frames;  ///< Capacity of each plane in frames; must be positive.
 } SonareEngineCaptureBuffer;
 
 /// Signal the capture records.

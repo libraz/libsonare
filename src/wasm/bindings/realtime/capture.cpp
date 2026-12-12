@@ -55,8 +55,6 @@ void RealtimeEngineWasm::checkCaptureBuffer(const val& num_channels_val,
                                       "numChannels");
   sonare::util::check::integer_within(
       capacity_frames, sonare_c_detail::kEngineCaptureCapacityFramesDomain, "capacityFrames");
-  sonare_c_detail::check_capture_samples_fit(num_channels, capacity_frames, "numChannels",
-                                             "capacityFrames");
 }
 
 void RealtimeEngineWasm::setCaptureBuffer(const val& num_channels_val,

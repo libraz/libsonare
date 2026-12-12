@@ -264,6 +264,7 @@ set(SONARE_C_PROJECT_SOURCES
   c_api/sonare_c_assist.cpp
   c_api/project_sound_font.cpp
   c_api/sonare_c_sample_bank.cpp
+  c_api/sample_bank_binding.cpp
   c_api/synth_catalog.cpp
 )
 

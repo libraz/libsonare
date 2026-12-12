@@ -31,6 +31,7 @@
 #include "c_api/midi_fx_json.h"
 #include "c_api/part_rig_json.h"
 #include "c_api/ppq_domains.h"
+#include "c_api/sample_bank_binding.h"
 #include "c_api/sample_bank_internal.h"
 #include "c_api/synth_patch_common.h"
 #include "mastering/api/insert_factory.h"
@@ -171,7 +172,8 @@ void midi_event_from_c(const SonareEngineMidiEvent& src, const std::string& pref
   ump.words[1] = src.word1;
   ump.words[2] = src.word2;
   ump.words[3] = src.word3;
-  ump.word_count = resolve_ump_word_count(src.word_count, src.word0, prefix + "word_count");
+  ump.word_count =
+      resolve_ump_word_count(src.word_count, src.word0, src.word1, src.word2, src.word3);
   ump.group = midi::ump_group_from_word0(src.word0);
   ump.sysex_handle = src.sysex_handle;
   out->render_frame = src.render_frame;
@@ -333,7 +335,8 @@ SonareError sonare_engine_set_builtin_instrument(SonareEngine* engine, uint32_t 
 #if defined(SONARE_WITH_ARRANGEMENT)
 namespace {
 
-// The engine takes a share of @p bank, so the caller may destroy its handle.
+// The synth keeps the bank's contents alive, so the caller may destroy its
+// handle; while the handle lives, additions to it reach the synth.
 SonareError bind_native_synth(SonareEngine* engine, uint32_t destination_id,
                               const SonareSynthPatch& patch, SonareSampleBank* bank,
                               bool use_gm_programs) {
@@ -352,7 +355,7 @@ SonareError bind_native_synth(SonareEngine* engine, uint32_t destination_id,
 #endif
   auto synth = std::make_unique<sonare::midi::synth::NativeSynth>(cfg);
   if (bank != nullptr) {
-    synth->set_sample_bank(std::shared_ptr<const sonare::midi::synth::SampleBank>(bank->bank));
+    sonare_c_detail::bind_sample_bank(*synth, *bank);
   }
   return bind_engine_instrument(engine, destination_id, std::move(synth));
 }

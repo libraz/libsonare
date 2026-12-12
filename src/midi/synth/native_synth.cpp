@@ -122,6 +122,31 @@ int64_t NativeSynth::recompute_tail() const noexcept {
   return with_dc_tail(tail);
 }
 
+void NativeSynth::set_sample_bank_publisher(
+    std::shared_ptr<rt::RtPublisher<SampleBank>> publisher) noexcept {
+  owned_sample_bank_.reset();
+  sample_bank_publisher_ = std::move(publisher);
+  sample_bank_ = nullptr;
+  if (sample_bank_publisher_) {
+    sample_bank_publisher_->acquire_control_quiescent();
+    sample_bank_ = sample_bank_publisher_->current();
+  }
+  raise_tail();
+}
+
+void NativeSynth::adopt_sample_bank() noexcept {
+  if (!sample_bank_publisher_) return;
+  bool adopted = false;
+  sample_bank_publisher_->acquire([&](const SampleBank*, const SampleBank* next) noexcept {
+    // Banks only grow at the end and share their PCM, so a voice's sample and
+    // zone indices name the same data in the new bank.
+    sample_bank_ = next;
+    for (NativeSynthVoice& voice : pool_) voice.sampler.attach(next);
+    adopted = true;
+  });
+  if (adopted) raise_tail();
+}
+
 void NativeSynth::raise_tail() noexcept {
   if (!prepared_) return;
   const int64_t tail = recompute_tail();

@@ -977,7 +977,7 @@ SonareError sonare_engine_set_clip_page_prefetch_frames(SonareEngine* engine, in
 SonareError sonare_engine_clip_page_prefetch_frames(SonareEngine* engine, int64_t* out_frames);
 /// @brief Sets the caller-owned buffer capture records into.
 /// @return SONARE_ERROR_INVALID_PARAMETER for a NULL buffer or channel, a channel count outside
-///         [1, 64], a capacity outside [1, 500000000], or more than 500000000 samples in total.
+///         [1, 64], or a non-positive capacity.
 SonareError sonare_engine_set_capture_buffer(SonareEngine* engine,
                                              const SonareEngineCaptureBuffer* buffer);
 /// @brief Arms (non-zero) or disarms (0) capture into the buffer set by
@@ -1332,9 +1332,9 @@ SonareError sonare_engine_set_track_monitor_mode(SonareEngine* engine, uint32_t 
 /// @brief One render-frame MIDI event for @ref sonare_engine_set_midi_clips.
 /// @details Mirrors midi::MidiEvent with a fixed UMP payload. `render_frame` is
 ///          an absolute sample position on the engine timeline. `word_count` is
-///          the number of active UMP words (1..4). Set it to 0 to infer the count
-///          from the message type of `word0`; a nonzero count must equal that
-///          count, or the call is refused with SONARE_ERROR_INVALID_PARAMETER.
+///          the number of active UMP words (1..4). Set it to 0 to infer the count:
+///          the larger of the count the message type of `word0` implies and the
+///          count up to the last nonzero word. Counts greater than 4 are invalid.
 ///
 ///          `group` is REDUNDANT: a UMP already carries its group in `word0`
 ///          bits 24..27, and that is the copy the engine uses, because it is the
@@ -1361,6 +1361,7 @@ typedef struct {
   uint32_t word2;         ///< Third UMP word, used when @c word_count is at least 3
   uint32_t word3;         ///< Fourth UMP word, used when @c word_count is 4
   uint8_t word_count;     ///< Number of UMP words in use, 1..4; 0 infers it from word0's type
+                          ///< and the non-zero words
   uint8_t group;          ///< Redundant with @c word0 bits 24..27 and not read; at most 15
   uint16_t reserved;      ///< Must be 0
   uint32_t sysex_handle;  ///< Handle identifying the event's SysEx payload, carried into the UMP

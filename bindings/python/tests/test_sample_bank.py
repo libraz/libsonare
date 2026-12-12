@@ -218,13 +218,14 @@ def test_add_zone_core_midi_bounds_are_named_and_accept_their_upper_edge() -> No
         assert bank.sample_count == 1
 
 
-def test_source_rate_refuses_zero_and_negative_and_zero_gain_takes_the_default() -> None:
+def test_source_rate_refuses_zero_accepts_negative_and_zero_gain_takes_the_default() -> None:
     with SampleBank() as bank:
-        for bad in (0.0, -44100.0):
-            with pytest.raises(ValueError, match="source_rate"):
-                bank.add_sample(_tone(), source_rate=bad)
+        with pytest.raises(ValueError, match="source_rate"):
+            bank.add_sample(_tone(), source_rate=0.0)
         assert bank.sample_count == 0
-        assert bank.add_sample(_tone(), source_rate=44100.0) == 0
+        # A negative rate reads as the render's own rate, as in 2.0.0.
+        assert bank.add_sample(_tone(), source_rate=-44100.0) == 0
+        assert bank.add_sample(_tone(), source_rate=44100.0) == 1
         bank.add_zone(0, sample_index=0, gain=0.0)
         assert bank.set_count == 1
         bank.add_zone(0, sample_index=0, gain=0.5)

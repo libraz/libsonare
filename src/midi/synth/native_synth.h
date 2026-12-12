@@ -73,6 +73,7 @@
 #include "midi/synth/sf2_voice.h"
 #include "midi/synth/vocal_voice.h"
 #include "midi/synth/voice_pool.h"
+#include "rt/rt_publisher.h"
 #include "util/constants.h"
 #include "util/numeric_validation.h"
 
@@ -349,15 +350,23 @@ class NativeSynth final : public MidiInstrument, private PartFxHost {
   /// wants — a caller that drops its own handle mid-render then frees nothing a
   /// voice is reading.
   void set_sample_bank(const SampleBank* bank) noexcept {
+    sample_bank_publisher_.reset();
     owned_sample_bank_.reset();
     sample_bank_ = bank;
     raise_tail();
   }
   void set_sample_bank(std::shared_ptr<const SampleBank> bank) noexcept {
+    sample_bank_publisher_.reset();
     owned_sample_bank_ = std::move(bank);
     sample_bank_ = owned_sample_bank_.get();
     raise_tail();
   }
+  /// CONTROL thread, while the synth is not rendering: takes the bank from
+  /// @p publisher, whose one producer is the bank's owner. Each block adopts
+  /// the newest snapshot before its events and moves every sounding voice onto
+  /// it; the snapshot it displaces goes back to the publisher, which frees it on
+  /// the next publish, so the audio thread neither allocates nor frees.
+  void set_sample_bank_publisher(std::shared_ptr<rt::RtPublisher<SampleBank>> publisher) noexcept;
   const SampleBank* sample_bank() const noexcept { return sample_bank_; }
 
   const NativeSynthPatch& patch() const noexcept { return config_.patch; }
@@ -535,6 +544,8 @@ class NativeSynth final : public MidiInstrument, private PartFxHost {
   /// Raises the published tail to recompute_tail() and never lowers it: a voice
   /// struck under an edit since withdrawn may still be ringing.
   void raise_tail() noexcept;
+  /// AUDIO thread, at block start: adopts a newly published sample bank.
+  void adopt_sample_bank() noexcept;
   /// GM mode and kit presets: adds a note-on's resolved patch (with its drum @p kit, or
   /// kNoTailKit) to the set bounding the tail, and republishes it; the first note lowers the
   /// every-program bound.
@@ -828,9 +839,11 @@ class NativeSynth final : public MidiInstrument, private PartFxHost {
   std::array<PianoPartState, 16> part_piano_state_{};
   VoicePool<NativeSynthVoice> pool_;
   /// Host sample bank for the kSample engine. The raw pointer is what the audio
-  /// thread reads; the share below is held only when the caller handed one over.
+  /// thread reads; the share below is held only when the caller handed one over,
+  /// and the publisher only when the bank can grow while the synth renders.
   const SampleBank* sample_bank_ = nullptr;
   std::shared_ptr<const SampleBank> owned_sample_bank_;
+  std::shared_ptr<rt::RtPublisher<SampleBank>> sample_bank_publisher_;
   /// KS delay slab: one ks_slab_capacity() (three ks_buffer_capacity() spans —
   /// the primary string, the second-polarization line, and the octave-up 4'
   /// companion line) per voice slot, allocated in prepare() only when the patch

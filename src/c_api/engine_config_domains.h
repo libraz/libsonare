@@ -6,6 +6,7 @@
 
 #include <sonare/sonare_c_engine.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -20,7 +21,6 @@
 #include "mixing/alignment_delay.h"
 #include "streaming/realtime_limits.h"
 #include "util/parameter_checks.h"
-#include "util/resource_limits.h"
 
 namespace sonare_c_detail {
 
@@ -57,22 +57,9 @@ inline constexpr sonare::util::check::NumericDomain kEngineParameterIdDomain =
 inline constexpr sonare::util::check::NumericDomain kEngineCaptureChannelsDomain =
     sonare::util::check::integer_domain(
         1, static_cast<long long>(sonare::engine::RealtimeEngine::kMaxAudioChannels));
-/// @brief What a capture buffer's capacity_frames accepts: the offline audio ceiling.
+/// @brief What a capture buffer's capacity_frames accepts.
 inline constexpr sonare::util::check::NumericDomain kEngineCaptureCapacityFramesDomain =
-    sonare::util::check::integer_domain(
-        1, static_cast<long long>(sonare::resource::kMaxOfflineAudioSamples));
-
-/// @brief Refuses a capture buffer holding more than kMaxOfflineAudioSamples samples in total.
-///        Both counts must already lie in their domains.
-inline void check_capture_samples_fit(int num_channels, int64_t capacity_frames,
-                                      const char* channels_subject, const char* frames_subject) {
-  const auto ceiling = static_cast<long long>(sonare::resource::kMaxOfflineAudioSamples);
-  if (static_cast<long long>(capacity_frames) > ceiling / num_channels) {
-    sonare::util::check::refuse_relation(
-        {channels_subject, frames_subject},
-        "{0} times {1} must be at most " + std::to_string(ceiling) + " samples");
-  }
-}
+    sonare::util::check::integer_domain_of<int64_t>(1);
 /// @brief What the capture punch window's start_sample accepts.
 inline constexpr sonare::util::check::NumericDomain kEngineCapturePunchStartDomain =
     sonare::util::check::integer_domain_of<int64_t>(0);
@@ -122,16 +109,14 @@ inline constexpr sonare::util::check::NumericDomain kEngineUmpGroupDomain =
 /// @brief What a MIDI clip event's word_count accepts; zero asks the reader to infer.
 inline constexpr sonare::util::check::NumericDomain kEngineUmpWordCountDomain =
     sonare::util::check::integer_domain(0, 4);
-/// @brief The word count a clip event carries: @p explicit_count 0 takes the count its first word's
-///        message type implies; a written count must equal it.
-inline uint8_t resolve_ump_word_count(uint8_t explicit_count, uint32_t word0,
-                                      const std::string& subject) {
-  const uint8_t implied = sonare::midi::ump_word_count_for_word0(word0);
-  if (explicit_count != 0 && explicit_count != implied) {
-    sonare::util::check::refuse(subject.c_str(), "must be " + std::to_string(implied) +
-                                                     " for this message type, or 0 to infer it");
-  }
-  return implied;
+/// @brief The word count a clip event carries: a written count (1..4) is kept as given; 0 takes
+///        the larger of the count word0's message type implies and the count up to the last
+///        non-zero word.
+inline uint8_t resolve_ump_word_count(uint8_t explicit_count, uint32_t word0, uint32_t word1,
+                                      uint32_t word2, uint32_t word3) noexcept {
+  if (explicit_count != 0) return explicit_count;
+  const auto by_words = static_cast<uint8_t>(word3 != 0 ? 4 : word2 != 0 ? 3 : word1 != 0 ? 2 : 1);
+  return std::max(sonare::midi::ump_word_count_for_word0(word0), by_words);
 }
 /// @brief A scheduled render frame, with -1 selecting the next block head.
 inline constexpr sonare::util::check::NumericDomain kEngineScheduledRenderFrameDomain =

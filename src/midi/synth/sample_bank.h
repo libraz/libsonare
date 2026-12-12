@@ -1,20 +1,23 @@
 #pragma once
 
 /// @file sample_bank.h
-/// @brief Host-supplied PCM for the NativeSynth sample engine: one float pool,
-///        a tuning/loop header per sample, and key/velocity zones grouped into
-///        sets (one set is one playable keymap).
+/// @brief Host-supplied PCM for the NativeSynth sample engine: one immutable
+///        float buffer per sample, a tuning/loop header per sample, and
+///        key/velocity zones grouped into sets (one set is one playable keymap).
 ///
 /// The SF2 player has its own container and its own generator model; this is
 /// the path for PCM a caller prepared elsewhere, with nothing in the way but a
 /// keymap. A bank is built on the control thread and then read as immutable
-/// data — the audio thread only resolves zones and reads samples.
+/// data — the audio thread only resolves zones and reads samples. A copy shares
+/// every PCM buffer, so a bank grown on a copy keeps each frame at the address
+/// a voice of the original is reading.
 ///
 /// A zone's region is validated as it is added (loop points clamped inside the
 /// sample, a loop mode dropped when the loop is empty), which is the invariant
 /// SampleReader relies on to skip per-sample range checks.
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "midi/control_value.h"
@@ -27,8 +30,8 @@ struct SampleDesc {
   /// Key at which the sample sounds at its recorded pitch.
   uint8_t root_key = 60;
   float fine_tune_cents = 0.0f;
-  /// Rate the sample was recorded at, never negative; 0 means "the output
-  /// rate", so a bank built without rate information plays back unresampled.
+  /// Rate the sample was recorded at; 0 or below means "the output rate", so a
+  /// bank built without rate information plays back unresampled.
   double source_rate = 0.0;
   uint32_t loop_start = 0;
   uint32_t loop_end = 0;
@@ -49,8 +52,11 @@ struct SampleZoneDesc {
   float pan_units = 0.0f;
 };
 
-/// A zone with its pool region and tuning resolved, ready for the audio thread.
+/// A zone with its sample's PCM and tuning resolved, ready for the audio thread.
 struct SampleZone {
+  /// The sample's PCM, owned by every bank sharing the sample.
+  const float* pcm = nullptr;
+  /// Frame span inside @c pcm.
   SampleRegion region;
   uint8_t key_lo = 0;
   uint8_t key_hi = 127;
@@ -67,11 +73,11 @@ struct SampleZone {
 
 /// Two zones covering one note, with the share the upper one takes.
 ///
-/// Staggered velocity ranges (overlapping, neither containing the other) are a
-/// crossfade rather than a conflict: a sampled instrument's velocity layers are
-/// separate recordings, and switching between them at a single velocity is
-/// audible as a step in timbre. Zones that do not overlap, and zones whose
-/// ranges are equal or nested, resolve to the first-listed zone in @c low alone.
+/// Overlapping velocity ranges are a crossfade rather than a conflict: a
+/// sampled instrument's velocity layers are separate recordings, and switching
+/// between them at a single velocity is audible as a step in timbre wherever a
+/// held phrase crosses it. Zones that do not overlap resolve to @c low alone
+/// and behave exactly as a hard switch.
 struct SampleZoneMix {
   /// Fades out as velocity rises; null when nothing covers the note.
   const SampleZone* low = nullptr;
@@ -84,10 +90,10 @@ struct SampleZoneMix {
 /// Samples plus keymaps, owned by the host and handed to NativeSynth.
 class SampleBank {
  public:
-  /// CONTROL thread. Copies @p n_frames mono samples into the pool and returns
-  /// the sample's index. Returns false on empty or null data, a non-finite
-  /// field, or a negative source_rate. The pool moves as it grows, so every
-  /// sounding voice's reader dangles: add to a bank no instrument shares.
+  /// CONTROL thread. Copies @p n_frames mono samples into a buffer of their own
+  /// and returns the sample's index. Returns false on empty or null data or a
+  /// non-finite field. The zone and sample tables move as they grow, so add to
+  /// a bank no instrument is reading, or to a copy of it.
   bool add_sample(const float* data, size_t n_frames, const SampleDesc& desc, uint32_t* out_index);
 
   /// CONTROL thread. Appends a zone to @p set, creating intervening sets. False
@@ -98,17 +104,16 @@ class SampleBank {
   size_t sample_count() const noexcept { return samples_.size(); }
   size_t set_count() const noexcept { return sets_.size(); }
   /// Frames held across every sample, for a caller enforcing a budget.
-  size_t pool_size() const noexcept { return pool_.size(); }
-  const float* pool() const noexcept { return pool_.data(); }
+  size_t pool_size() const noexcept { return frame_count_; }
 
   /// AUDIO thread: the first zone of @p set covering (@p key, @p velocity), or
   /// nullptr when the set does not exist or nothing covers the note.
   const SampleZone* find(int32_t set, uint8_t key, Velocity16 velocity) const noexcept;
 
   /// AUDIO thread: the first two zones of @p set covering (@p key,
-  /// @p velocity), ordered and weighted for a velocity crossfade when they are
-  /// staggered layers; otherwise the first match alone. Only the first two are
-  /// considered, so a third overlapping zone is ignored rather than blended.
+  /// @p velocity), ordered and weighted for a velocity crossfade. Only the
+  /// first two are considered, so a third overlapping zone is ignored rather
+  /// than blended.
   SampleZoneMix find_mix(int32_t set, uint8_t key, Velocity16 velocity) const noexcept;
 
   /// Zones of @p set in lookup order; 0 for a set the bank does not have.
@@ -123,16 +128,17 @@ class SampleBank {
   }
 
  private:
-  /// Pool region and header of one added sample.
+  /// PCM, region and header of one added sample.
   struct Sample {
+    std::shared_ptr<const std::vector<float>> pcm;
     SampleRegion region;
     uint8_t root_key = 60;
     float fine_tune_cents = 0.0f;
     double source_rate = 0.0;
   };
 
-  std::vector<float> pool_;
   std::vector<Sample> samples_;
+  size_t frame_count_ = 0;
   std::vector<std::vector<SampleZone>> sets_;
 };
 

@@ -1966,7 +1966,7 @@ TEST_CASE("MIDI clip UMP count zero infers and positive overflow refuses without
   sonare_engine_destroy(engine);
 }
 
-TEST_CASE("MIDI clip UMP count follows the message type, not the non-zero words",
+TEST_CASE("MIDI clip UMP count zero covers both the message type and the non-zero words",
           "[c_api][engine][midi]") {
   SonareEngine* engine = nullptr;
   REQUIRE(sonare_engine_create(&engine) == SONARE_OK);
@@ -1995,10 +1995,9 @@ TEST_CASE("MIDI clip UMP count follows the message type, not the non-zero words"
   event.word_count = 2;
   CHECK(sonare_engine_set_midi_clips(engine, &clip, 1) == SONARE_OK);
 
+  // A written count is kept as given.
   event.word_count = 1;
-  CHECK(sonare_engine_set_midi_clips(engine, &clip, 1) == SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(std::string(sonare_last_error_message()).find("clips[0].events[0].word_count") !=
-        std::string::npos);
+  CHECK(sonare_engine_set_midi_clips(engine, &clip, 1) == SONARE_OK);
   sonare_engine_destroy(engine);
 }
 

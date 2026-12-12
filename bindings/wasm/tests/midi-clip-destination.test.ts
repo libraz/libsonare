@@ -252,7 +252,7 @@ describe('RealtimeEngine MIDI clip destination routing', () => {
     }
   });
 
-  it('refuses a wordCount that disagrees with the message type and infers two words for MIDI 2.0', () => {
+  it('takes an explicit wordCount as given and infers two words for MIDI 2.0 from 0', () => {
     const engine = new RealtimeEngine({ sampleRate: 48000, maxBlockSize: 128 });
     try {
       engine.setBuiltinInstrument(6, { gain: 0.5 });
@@ -269,7 +269,7 @@ describe('RealtimeEngine MIDI clip destination routing', () => {
       ];
       expect(() => engine.setMidiClips(clip(0))).not.toThrow();
       expect(() => engine.setMidiClips(clip(2))).not.toThrow();
-      expect(() => engine.setMidiClips(clip(1))).toThrow(/clips\[0\]\.events\[0\]\.wordCount/);
+      expect(() => engine.setMidiClips(clip(1))).not.toThrow();
     } finally {
       engine.destroy();
     }

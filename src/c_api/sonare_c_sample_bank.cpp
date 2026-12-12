@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 
 #include "c_api/daw_config_domains.h"
 #include "c_api/midi_input_domains.h"
+#include "c_api/sample_bank_binding.h"
 #include "midi/synth/sample_bank.h"
 #include "sample_bank_internal.h"
 #include "sonare_c_internal.h"
@@ -19,6 +21,14 @@ namespace {
 /// Total sample points one bank may hold, matching the SoundFont loader's cap
 /// so neither door is the cheaper way to exhaust memory.
 constexpr size_t kMaxBankSamplePoints = 67108864u;
+
+/// The bank an addition may change in place: the handle's own when nobody
+/// shares it, otherwise a copy, since a shared bank is read as immutable. A
+/// copy shares the PCM, so it costs the sample and zone tables only.
+std::shared_ptr<sonare::midi::synth::SampleBank> writable_bank(const SonareSampleBank& bank) {
+  return bank.bank.use_count() > 1 ? std::make_shared<sonare::midi::synth::SampleBank>(*bank.bank)
+                                   : bank.bank;
+}
 
 }  // namespace
 #endif  // defined(SONARE_WITH_ARRANGEMENT)
@@ -69,6 +79,7 @@ SonareError sonare_sample_bank_add_sample(SonareSampleBank* bank, const float* d
     return err;
   }
   SONARE_C_TRY
+  const std::lock_guard<std::mutex> lock(bank->mutex);
   if (n_frames > kMaxBankSamplePoints ||
       bank->bank->pool_size() + n_frames > kMaxBankSamplePoints) {
     sonare_c_detail::set_last_error_static(SONARE_ERROR_OUT_OF_MEMORY,
@@ -83,7 +94,7 @@ SonareError sonare_sample_bank_add_sample(SonareSampleBank* bank, const float* d
           }
         }
         sonare::util::check::finite_float(desc->fine_tune_cents, "desc.fine_tune_cents");
-        sonare::util::check::at_least(desc->source_rate, 0.0, "desc.source_rate");
+        sonare::util::check::finite(desc->source_rate, "desc.source_rate");
       });
       err != SONARE_OK) {
     return err;
@@ -99,15 +110,11 @@ SonareError sonare_sample_bank_add_sample(SonareSampleBank* bank, const float* d
   cpp.loop_end = desc->loop_end;
   cpp.loop_mode = desc->loop_mode;
 
-  // A bank an engine or synth already shares is never grown in place: the pool
-  // reallocates and a sounding voice's reader would dangle. The handle moves to
-  // a copy and the bound instruments keep the snapshot they were given.
-  auto target = bank->bank.use_count() > 1
-                    ? std::make_shared<sonare::midi::synth::SampleBank>(*bank->bank)
-                    : bank->bank;
+  auto target = writable_bank(*bank);
   // Every refusal the bank can state was made above.
   (void)target->add_sample(data, n_frames, cpp, out_index);
   bank->bank = std::move(target);
+  sonare_c_detail::publish_sample_bank_locked(*bank);
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -143,6 +150,7 @@ SonareError sonare_sample_bank_add_zone(SonareSampleBank* bank, uint32_t set_ind
     return err;
   }
   SONARE_C_TRY
+  const std::lock_guard<std::mutex> lock(bank->mutex);
   sonare::midi::synth::SampleZoneDesc cpp;
   // Every bound defaults on its own, so narrowing one edge never collapses
   // another into an empty range. An upper bound of zero is the unset one --
@@ -178,9 +186,7 @@ SonareError sonare_sample_bank_add_zone(SonareSampleBank* bank, uint32_t set_ind
       err != SONARE_OK) {
     return err;
   }
-  auto target = bank->bank.use_count() > 1
-                    ? std::make_shared<sonare::midi::synth::SampleBank>(*bank->bank)
-                    : bank->bank;
+  auto target = writable_bank(*bank);
   if (!target->add_zone(set_index, cpp)) {
     return sonare_c_detail::run_validation([&] {
       sonare::util::check::refuse_relation(
@@ -189,6 +195,7 @@ SonareError sonare_sample_bank_add_zone(SonareSampleBank* bank, uint32_t set_ind
     });
   }
   bank->bank = std::move(target);
+  sonare_c_detail::publish_sample_bank_locked(*bank);
   return SONARE_OK;
   SONARE_C_CATCH
 #else

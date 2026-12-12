@@ -739,7 +739,7 @@ TEST_CASE("Overlapping velocity zones resolve to a weighted pair", "[midi][sampl
   CHECK(over.high == nullptr);
 }
 
-TEST_CASE("A first-listed zone with an equal or containing velocity range sounds alone",
+TEST_CASE("Zones with equal or nested velocity ranges crossfade like staggered layers",
           "[midi][sample]") {
   SampleBank bank;
   const std::vector<float> over(8, 1.0f);
@@ -761,9 +761,9 @@ TEST_CASE("A first-listed zone with an equal or containing velocity range sounds
   for (const int velocity : {1, 40, 100, 127}) {
     const auto mix = bank.find_mix(0, 60, sonare::midi::Velocity16::from7(velocity));
     REQUIRE(mix.low != nullptr);
+    REQUIRE(mix.high != nullptr);
     CHECK(mix.low == bank.find(0, 60, sonare::midi::Velocity16::from7(velocity)));
-    CHECK(mix.high == nullptr);
-    CHECK(mix.high_weight == 0.0f);
+    CHECK(mix.high_weight == Catch::Approx(static_cast<float>(velocity - 1) / 126.0f));
   }
   // Off the override's key only the fallback covers the note.
   CHECK(bank.find_mix(0, 61, sonare::midi::Velocity16::from7(100)).high == nullptr);

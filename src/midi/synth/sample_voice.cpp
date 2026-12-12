@@ -56,7 +56,7 @@ bool SampleVoiceCore::start_layer(Layer& layer, const SampleZone& zone, const Sa
 
   const double span = static_cast<double>(region.end) - static_cast<double>(region.start);
   const double offset = std::clamp(static_cast<double>(p.start_offset01), 0.0, 0.999) * span;
-  layer.reader.start(bank_->pool(), region, offset);
+  layer.reader.start(zone.pcm, region, offset);
   if (!layer.reader.valid()) return false;
 
   const float key_cents =

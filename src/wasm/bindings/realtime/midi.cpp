@@ -25,6 +25,7 @@
 #include "wasm/bindings/common/synth_patch_val.h"
 
 #if defined(SONARE_WITH_ARRANGEMENT)
+#include "c_api/sample_bank_binding.h"
 #include "c_api/sample_bank_internal.h"
 #include "wasm/bindings/common/sample_bank_wasm.h"
 #endif
@@ -175,8 +176,8 @@ void RealtimeEngineWasm::setMidiClips(val clips_val) {
               ? 0
               : domainNumberFromVal<uint8_t>(word_count_value, field_subject("wordCount"),
                                              sonare_c_detail::kEngineUmpWordCountDomain);
-      ump.word_count = sonare_c_detail::resolve_ump_word_count(word_count, ump.words[0],
-                                                               field_subject("wordCount"));
+      ump.word_count = sonare_c_detail::resolve_ump_word_count(
+          word_count, ump.words[0], ump.words[1], ump.words[2], ump.words[3]);
       // `group` is redundant with word0 bits 24..27 and defaults to 0 here, so
       // an event authored only through word0 would otherwise arrive with the two
       // disagreeing. word0 wins, matching the C ABI; the supplied value is still
@@ -240,7 +241,7 @@ void RealtimeEngineWasm::setSynthInstrument(const val& destination_id_val, val p
   SonareSampleBank* bank = SampleBankWasm::fromDescriptor(patch);
   auto synth = std::make_unique<sonare::midi::synth::NativeSynth>(cfg);
   if (bank != nullptr) {
-    synth->set_sample_bank(std::shared_ptr<const sonare::midi::synth::SampleBank>(bank->bank));
+    sonare_c_detail::bind_sample_bank(*synth, *bank);
   }
   bindInstrument(destination_id, std::move(synth));
 #else

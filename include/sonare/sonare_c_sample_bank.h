@@ -10,10 +10,11 @@
 /// already has its own waveforms does not have to author an SF2 to play them.
 /// Decoding is the caller's job — the bank takes float frames.
 ///
-/// A bank is built on the CONTROL thread and then read as immutable data. Add
-/// every sample and zone before a render starts: the pool is contiguous and
-/// moves as it grows, so a sample added while something sounds invalidates the
-/// voices reading it.
+/// A bank is built on the CONTROL thread. Samples and zones may be added after
+/// the bank is bound to an engine instrument, even while it renders: the
+/// addition reaches that instrument from its next audio block, and a sounding
+/// voice keeps playing the frames it started on. A bounce reads the bank as it
+/// was when the bounce started.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -33,10 +34,9 @@ typedef struct SonareSampleBank SonareSampleBank;
 typedef struct {
   uint8_t root_key;       ///< MIDI key [0, 127] at recorded pitch; 0 => 60
   float fine_tune_cents;  ///< Fine tuning of the whole sample in cents; must be finite
-  double source_rate;  ///< Rate in Hz the sample was recorded at, finite and not negative; 0 => the
-                       ///< render's own rate
-  uint32_t loop_start;  ///< Loop start as a frame offset inside this sample
-  uint32_t loop_end;    ///< Loop end as a frame offset inside this sample
+  double source_rate;     ///< Recording rate in Hz; 0 or below => the render's own rate
+  uint32_t loop_start;    ///< Loop start as a frame offset inside this sample
+  uint32_t loop_end;      ///< Loop end as a frame offset inside this sample
   /// SoundFont sampleModes, the same values an SF2 zone carries: 0 = no loop,
   /// 1 = continuous, 3 = loop while the key is held, and 2, which the SoundFont
   /// spec defines as unused and read as no loop. Any other value is refused
@@ -81,9 +81,8 @@ void sonare_sample_bank_destroy(SonareSampleBank* bank);
 ///          survives the clamp empty is dropped, so a malformed loop plays as an
 ///          unlooped sample rather than as a wrap over nothing.
 ///          SONARE_ERROR_INVALID_PARAMETER for a NULL bank/@p data, a zero
-///          @p n_frames, a NULL @p desc, a non-finite frame or @c
-///          fine_tune_cents, or a @c source_rate that is negative or not
-///          finite; SONARE_ERROR_OUT_OF_MEMORY when
+///          @p n_frames, a NULL @p desc, or a non-finite frame, @c
+///          fine_tune_cents or @c source_rate; SONARE_ERROR_OUT_OF_MEMORY when
 ///          the bank would exceed 67,108,864 sample points, the same ceiling the
 ///          SoundFont loader applies so neither door is the cheaper way to
 ///          exhaust memory.
@@ -91,20 +90,15 @@ void sonare_sample_bank_destroy(SonareSampleBank* bank);
 ///          unattributable by the time it is audible: the reader's interpolation
 ///          spreads one such frame across the whole sustain, and a non-finite
 ///          tuning offset renders the voice silent with no error raised. The
-///          bank is left unchanged by a refusal. An engine or synth that was
-///          bound to this bank keeps the contents it was bound with: adding to
-///          a shared bank moves the handle onto a copy, so a sounding voice never
-///          reads memory that grew under it. Bind again to pick up the addition.
+///          bank is left unchanged by a refusal.
 SonareError sonare_sample_bank_add_sample(SonareSampleBank* bank, const float* data,
                                           size_t n_frames, const SonareSampleDesc* desc,
                                           uint32_t* out_index);
 
 /// @brief CONTROL thread: appends a zone to keymap set @p set_index, creating any
 ///        sets below it. A patch names a set; the first zone in it covering a
-///        note is the one that sounds, except that two zones with staggered
-///        velocity ranges (overlapping, neither containing the other) crossfade
-///        across the overlap. Like @ref sonare_sample_bank_add_sample, it leaves
-///        instruments already bound to the bank on their own snapshot.
+///        note is the one that sounds, except that the first two zones covering
+///        a note whose velocity ranges overlap crossfade across the overlap.
 /// @details SONARE_ERROR_INVALID_PARAMETER for a NULL bank/@p zone, a
 ///          sample_index the bank does not have, an inverted key or velocity
 ///          range, a non-finite @p tune_cents, @p gain, or @p pan_units, a

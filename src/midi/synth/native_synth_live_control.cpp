@@ -641,6 +641,8 @@ std::vector<std::string> NativeSynth::part_rig_stage_names(uint8_t part) const {
 }
 
 void NativeSynth::set_transport(const transport::TransportState& state) noexcept {
+  // The host pushes the transport ahead of each span's events.
+  adopt_sample_bank();
   if (path_recorder_ != nullptr) path_recorder_->set_block_frame(state.render_frame);
 }
 
