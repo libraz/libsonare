@@ -1,0 +1,6976 @@
+{
+  "generated_by": "tools/abi/gen_struct_sizes.py",
+  "max_sizeof": 2048,
+  "releases": [
+    "v2.0.0"
+  ],
+  "structs": {
+    "SonareAnalyzeImpulseResponseOptions": {
+      "init": "sonare_analyze_impulse_response_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "min_decay_db",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareAnalyzeMelodyOptions": {
+      "init": "sonare_analyze_melody_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        12
+      ],
+      "releases": {
+        "v2.0.0": 12
+      },
+      "fields": {
+        "12": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "use_pyin",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "center",
+            "offset": 8,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareAudioFileOptions": {
+      "init": "sonare_audio_file_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "channel_index",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareAutomationLaneDesc": {
+      "init": "sonare_automation_lane_desc_init",
+      "roles": [
+        "in",
+        "nested-by-value"
+      ],
+      "growable": false,
+      "released_sizes": [
+        64
+      ],
+      "releases": {
+        "v2.0.0": 64
+      },
+      "fields": {
+        "64": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "target_param_id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "target_kind",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "points",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "point_count",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "send_id",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "processor",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "param_name",
+            "offset": 48,
+            "size": 8
+          },
+          {
+            "name": "insert_index",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "reserved",
+            "offset": 60,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareBiquadFilterConfig": {
+      "init": "sonare_biquad_filter_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        28
+      ],
+      "releases": {
+        "v2.0.0": 28
+      },
+      "fields": {
+        "28": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "type",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "order",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "zero_phase",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "cutoff_hz",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "center_hz",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "bandwidth_hz",
+            "offset": 24,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareBoundaryOptions": {
+      "init": "sonare_boundary_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        56
+      ],
+      "releases": {
+        "v2.0.0": 56
+      },
+      "fields": {
+        "56": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "kernel_size",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "threshold",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "absolute_threshold",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "n_mfcc",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "n_chroma",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "peak_distance_sec",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "use_mfcc",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "use_chroma",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "reference_window_sec",
+            "offset": 48,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareBuiltinSynthConfig": {
+      "init": "sonare_builtin_synth_config_init",
+      "roles": [
+        "nested-by-value",
+        "pointer-member"
+      ],
+      "growable": false,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "waveform",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "gain",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "attack_ms",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "decay_ms",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "sustain",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "release_ms",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "polyphony",
+            "offset": 28,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareChordDetectionOptions": {
+      "init": "sonare_chord_detection_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        72
+      ],
+      "releases": {
+        "v2.0.0": 72
+      },
+      "fields": {
+        "72": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "min_duration_sec",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "smoothing_window_sec",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "threshold",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "use_triads_only",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "use_beat_sync",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "use_hmm",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "hmm_beam_width",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "use_key_context",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "key_root",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "key_mode",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "detect_inversions",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "chroma_method",
+            "offset": 60,
+            "size": 4
+          },
+          {
+            "name": "tuning_cents",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "tuning_auto",
+            "offset": 68,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareChromaCensOptions": {
+      "init": "sonare_chroma_cens_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "bins_per_octave",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareChromaCqtOptions": {
+      "init": "sonare_chroma_cqt_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "bins_per_octave",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareCompressorConfig": {
+      "init": "sonare_compressor_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        48
+      ],
+      "releases": {
+        "v2.0.0": 48
+      },
+      "fields": {
+        "48": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "threshold_db",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "ratio",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "attack_ms",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "release_ms",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "knee_db",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "makeup_gain_db",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "auto_makeup",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "detector",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "sidechain_high_pass_hz",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "pdr_time_ms",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "pdr_release_scale",
+            "offset": 44,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDeclickConfig": {
+      "init": "sonare_declick_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "threshold",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "neighbor_ratio",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "max_click_samples",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "lpc_order",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "residual_ratio",
+            "offset": 28,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDeclipConfig": {
+      "init": "sonare_declip_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        20
+      ],
+      "releases": {
+        "v2.0.0": 20
+      },
+      "fields": {
+        "20": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "clip_threshold_db",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "lpc_order",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "iterations",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "link_channels",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDecomposeOptions": {
+      "init": "sonare_decompose_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        16
+      ],
+      "releases": {
+        "v2.0.0": 16
+      },
+      "fields": {
+        "16": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "init",
+            "offset": 8,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareDecomposeStemsConfig": {
+      "init": "sonare_decompose_stems_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        48
+      ],
+      "releases": {
+        "v2.0.0": 48
+      },
+      "fields": {
+        "48": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_components",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "n_iter",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "beta",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "init",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "mask_power",
+            "offset": 40,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDecrackleConfig": {
+      "init": "sonare_decrackle_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        16
+      ],
+      "releases": {
+        "v2.0.0": 16
+      },
+      "fields": {
+        "16": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "threshold",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "mode",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "levels",
+            "offset": 12,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDehumConfig": {
+      "init": "sonare_dehum_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        40
+      ],
+      "releases": {
+        "v2.0.0": 40
+      },
+      "fields": {
+        "40": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "fundamental_hz",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "harmonics",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "q",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "adaptive",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "search_range_hz",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "adaptation",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "frame_size",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "pll_bandwidth",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "mode",
+            "offset": 36,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDenoiseClassicalConfig": {
+      "init": "sonare_denoise_classical_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        56
+      ],
+      "releases": {
+        "v2.0.0": 56
+      },
+      "fields": {
+        "56": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "mode",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "noise_estimator",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "dd_alpha",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "reduction_db",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "over_subtraction",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "spectral_floor",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "noise_estimation_quantile",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "speech_presence_gain",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "gain_smoothing",
+            "offset": 48,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDereverbClassicalConfig": {
+      "init": "sonare_dereverb_classical_config_init",
+      "roles": [
+        "in",
+        "out"
+      ],
+      "growable": false,
+      "released_sizes": [
+        56
+      ],
+      "releases": {
+        "v2.0.0": 56
+      },
+      "fields": {
+        "56": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "threshold",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "attenuation",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "t60_sec",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "late_delay_ms",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "over_subtraction",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "spectral_floor",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "wpe_enabled",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "wpe_iterations",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "wpe_taps",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "wpe_strength",
+            "offset": 52,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDetectKeyOptions": {
+      "init": "sonare_detect_key_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        72
+      ],
+      "releases": {
+        "v2.0.0": 72
+      },
+      "fields": {
+        "72": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "use_hpss",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "loudness_weighted",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "chroma_high_pass_hz",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "modes",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "mode_count",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "profile_type",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "genre_hint",
+            "offset": 56,
+            "size": 8
+          },
+          {
+            "name": "tuning_cents",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "tuning_auto",
+            "offset": 68,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDiagnostic": {
+      "init": "sonare_diagnostic_init",
+      "roles": [
+        "out"
+      ],
+      "growable": false,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "code",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "message",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "severity",
+            "offset": 24,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareDownmixOptions": {
+      "init": "sonare_downmix_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        12
+      ],
+      "releases": {
+        "v2.0.0": 12
+      },
+      "fields": {
+        "12": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "include_lfe",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "normalize",
+            "offset": 8,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareEncodeOptions": {
+      "init": "sonare_encode_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "format",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "bit_depth",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "quality",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "tags",
+            "offset": 24,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareEngineBounceOptions": {
+      "init": "sonare_engine_bounce_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        56
+      ],
+      "releases": {
+        "v2.0.0": 56
+      },
+      "fields": {
+        "56": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "total_frames",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "block_size",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "num_channels",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "target_sample_rate",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "source_sample_rate",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "normalize_lufs",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "target_lufs",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "dither",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "dither_bits",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "dither_seed",
+            "offset": 48,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareEngineBuiltinSynthConfig": {
+      "init": "sonare_engine_builtin_synth_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "waveform",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "gain",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "attack_ms",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "decay_ms",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "sustain",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "release_ms",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "polyphony",
+            "offset": 28,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareEngineClip": {
+      "init": "sonare_engine_clip_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        120,
+        136
+      ],
+      "releases": {
+        "v2.0.0": 120
+      },
+      "fields": {
+        "120": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "track_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "channels",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "num_channels",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "num_samples",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "start_ppq",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "clip_offset_samples",
+            "offset": 48,
+            "size": 8
+          },
+          {
+            "name": "length_samples",
+            "offset": 56,
+            "size": 8
+          },
+          {
+            "name": "loop",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "gain",
+            "offset": 68,
+            "size": 4
+          },
+          {
+            "name": "fade_in_samples",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "fade_out_samples",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "warp_mode",
+            "offset": 88,
+            "size": 4
+          },
+          {
+            "name": "warp_anchors",
+            "offset": 96,
+            "size": 8
+          },
+          {
+            "name": "warp_anchor_count",
+            "offset": 104,
+            "size": 8
+          },
+          {
+            "name": "page_provider",
+            "offset": 112,
+            "size": 8
+          }
+        ],
+        "136": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "track_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "channels",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "num_channels",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "num_samples",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "start_ppq",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "clip_offset_samples",
+            "offset": 48,
+            "size": 8
+          },
+          {
+            "name": "length_samples",
+            "offset": 56,
+            "size": 8
+          },
+          {
+            "name": "loop",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "gain",
+            "offset": 68,
+            "size": 4
+          },
+          {
+            "name": "fade_in_samples",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "fade_out_samples",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "warp_mode",
+            "offset": 88,
+            "size": 4
+          },
+          {
+            "name": "warp_anchors",
+            "offset": 96,
+            "size": 8
+          },
+          {
+            "name": "warp_anchor_count",
+            "offset": 104,
+            "size": 8
+          },
+          {
+            "name": "page_provider",
+            "offset": 112,
+            "size": 8
+          },
+          {
+            "name": "fade_reference_offset_samples",
+            "offset": 120,
+            "size": 8
+          },
+          {
+            "name": "fade_reference_length_samples",
+            "offset": 128,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareEngineFreezeOptions": {
+      "init": "sonare_engine_freeze_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        48
+      ],
+      "releases": {
+        "v2.0.0": 48
+      },
+      "fields": {
+        "48": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "total_frames",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "block_size",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "num_channels",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "clip_id",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "start_ppq",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "gain",
+            "offset": 40,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareEngineGraphNode": {
+      "init": "sonare_engine_graph_node_init",
+      "roles": [
+        "const-pointer-member-array"
+      ],
+      "growable": true,
+      "released_sizes": [
+        80
+      ],
+      "releases": {
+        "v2.0.0": 80
+      },
+      "fields": {
+        "80": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "id",
+            "offset": 4,
+            "size": 64
+          },
+          {
+            "name": "type",
+            "offset": 68,
+            "size": 4
+          },
+          {
+            "name": "gain_db",
+            "offset": 72,
+            "size": 4
+          },
+          {
+            "name": "num_ports",
+            "offset": 76,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareEngineMetronomeConfig": {
+      "init": "sonare_engine_metronome_config_init",
+      "roles": [
+        "const-pointer-member",
+        "in",
+        "out"
+      ],
+      "growable": false,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "enabled",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "beat_gain",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "accent_gain",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "click_samples",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "click_sec",
+            "offset": 24,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareEngineMidiClipSchedule": {
+      "init": "sonare_engine_midi_clip_schedule_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        104
+      ],
+      "releases": {
+        "v2.0.0": 104
+      },
+      "fields": {
+        "104": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "track_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "start_sample",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "start_ppq",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "length_samples",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "loop",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "loop_length_samples",
+            "offset": 48,
+            "size": 8
+          },
+          {
+            "name": "destination_id",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "events",
+            "offset": 64,
+            "size": 8
+          },
+          {
+            "name": "event_count",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "gain",
+            "offset": 80,
+            "size": 4
+          },
+          {
+            "name": "fade_in_samples",
+            "offset": 88,
+            "size": 8
+          },
+          {
+            "name": "fade_out_samples",
+            "offset": 96,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareEngineRenderOfflineOptions": {
+      "init": "sonare_engine_render_offline_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "finalize",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareEngineSf2InstrumentConfig": {
+      "init": "sonare_engine_sf2_instrument_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "gain",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "polyphony",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "prefer_model_for_modeled_families",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "clear_bank_rig",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "gs_efx_realization",
+            "offset": 20,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareExternalStemImportRequest": {
+      "init": "sonare_external_stem_import_request_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "sample_rate",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "stems",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "stem_count",
+            "offset": 16,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareGateConfig": {
+      "init": "sonare_gate_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "threshold_db",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "attack_ms",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "release_ms",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "range_db",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "hold_ms",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "close_threshold_db",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "key_high_pass_hz",
+            "offset": 28,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareHpssOptions": {
+      "init": "sonare_hpss_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "use_soft_mask",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareIstftOptions": {
+      "init": "sonare_istft_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        16
+      ],
+      "releases": {
+        "v2.0.0": 16
+      },
+      "fields": {
+        "16": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "reserved",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "length_samples",
+            "offset": 8,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareLiveSessionConfig": {
+      "init": "sonare_live_session_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        64
+      ],
+      "releases": {
+        "v2.0.0": 64
+      },
+      "fields": {
+        "64": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "audio_output",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "audio_output_uid",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "audio_input",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "audio_input_uid",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "midi_input",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "midi_input_uid",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "sample_rate",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "block_size",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "destination_id",
+            "offset": 56,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMasterAudioOptions": {
+      "init": "sonare_master_audio_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        40
+      ],
+      "releases": {
+        "v2.0.0": 40
+      },
+      "fields": {
+        "40": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "progress_callback",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "progress_user_data",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "cancel_callback",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "cancel_user_data",
+            "offset": 32,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareMasteringConfig": {
+      "init": "sonare_mastering_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "target_lufs",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "ceiling_dbtp",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "true_peak_oversample",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "release_ms",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "apply_gain_at_input_rate",
+            "offset": 20,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMelFilterbankOptions": {
+      "init": "sonare_mel_filterbank_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        20
+      ],
+      "releases": {
+        "v2.0.0": 20
+      },
+      "fields": {
+        "20": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "fmin_hz",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "fmax_hz",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "htk",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "norm",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMelSpectrogramOptions": {
+      "init": "sonare_mel_spectrogram_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        16
+      ],
+      "releases": {
+        "v2.0.0": 16
+      },
+      "fields": {
+        "16": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "fmin_hz",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "fmax_hz",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "htk",
+            "offset": 12,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMelToAudioOptions": {
+      "init": "sonare_mel_to_audio_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "htk",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMelToStftOptions": {
+      "init": "sonare_mel_to_stft_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "htk",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMeterBeats": {
+      "init": "sonare_meter_beats_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        48
+      ],
+      "releases": {
+        "v2.0.0": 48
+      },
+      "fields": {
+        "48": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "accent",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "has_attack",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "low_frequency_energy",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "subdivision_accent",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "beat_count",
+            "offset": 40,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareMeterOptions": {
+      "init": "sonare_meter_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        104
+      ],
+      "releases": {
+        "v2.0.0": 104
+      },
+      "fields": {
+        "104": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "candidate_numerators",
+            "offset": 4,
+            "size": 64
+          },
+          {
+            "name": "candidate_numerator_count",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "denominator",
+            "offset": 80,
+            "size": 4
+          },
+          {
+            "name": "downbeat_weight",
+            "offset": 84,
+            "size": 4
+          },
+          {
+            "name": "measure_weight",
+            "offset": 88,
+            "size": 4
+          },
+          {
+            "name": "subdivision_weight",
+            "offset": 92,
+            "size": 4
+          },
+          {
+            "name": "compound_subdivision_threshold",
+            "offset": 96,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMfccOptions": {
+      "init": "sonare_mfcc_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        20
+      ],
+      "releases": {
+        "v2.0.0": 20
+      },
+      "fields": {
+        "20": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "fmin_hz",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "fmax_hz",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "htk",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "lifter",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMfccToAudioOptions": {
+      "init": "sonare_mfcc_to_audio_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        12
+      ],
+      "releases": {
+        "v2.0.0": 12
+      },
+      "fields": {
+        "12": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "htk",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "lifter",
+            "offset": 8,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMfccToMelOptions": {
+      "init": "sonare_mfcc_to_mel_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "lifter",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMidiRouteConfig": {
+      "init": "sonare_midi_route_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        20
+      ],
+      "releases": {
+        "v2.0.0": 20
+      },
+      "fields": {
+        "20": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "filter_group",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "filter_channel",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "remap_channel",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "thru",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMixerAddStripOptions": {
+      "init": "sonare_mixer_add_strip_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        20
+      ],
+      "releases": {
+        "v2.0.0": 20
+      },
+      "fields": {
+        "20": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "enable_metering",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "measure_lufs",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "measure_true_peak",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "true_peak_oversample",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMixerMasterMeterConfig": {
+      "init": "sonare_mixer_master_meter_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        20
+      ],
+      "releases": {
+        "v2.0.0": 20
+      },
+      "fields": {
+        "20": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "enabled",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "measure_lufs",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "measure_true_peak",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "true_peak_oversample",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareMusicAnalyzeOptions": {
+      "init": "sonare_music_analyze_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        200
+      ],
+      "releases": {
+        "v2.0.0": 200
+      },
+      "fields": {
+        "200": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "bpm_min",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "bpm_max",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "start_bpm",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "use_triads_only",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "use_hpss",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "chroma_high_pass_hz",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "use_bass_weighted",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "chroma_hop_multiplier",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "use_chord_hmm",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "use_chord_key_context",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "chord_hmm_beam_width",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "detect_chord_inversions",
+            "offset": 60,
+            "size": 4
+          },
+          {
+            "name": "adaptive_tempo",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "tempo_update_interval_beats",
+            "offset": 68,
+            "size": 4
+          },
+          {
+            "name": "compute_tempo_curve",
+            "offset": 72,
+            "size": 4
+          },
+          {
+            "name": "meter_candidate_numerators",
+            "offset": 76,
+            "size": 64
+          },
+          {
+            "name": "meter_candidate_numerator_count",
+            "offset": 144,
+            "size": 8
+          },
+          {
+            "name": "meter_denominator",
+            "offset": 152,
+            "size": 4
+          },
+          {
+            "name": "tuning_cents",
+            "offset": 156,
+            "size": 4
+          },
+          {
+            "name": "tuning_auto",
+            "offset": 160,
+            "size": 4
+          },
+          {
+            "name": "progress_callback",
+            "offset": 168,
+            "size": 8
+          },
+          {
+            "name": "progress_user_data",
+            "offset": 176,
+            "size": 8
+          },
+          {
+            "name": "cancel_callback",
+            "offset": 184,
+            "size": 8
+          },
+          {
+            "name": "cancel_user_data",
+            "offset": 192,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareNnlsChromaOptions": {
+      "init": "sonare_nnls_chroma_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "enable_stft_blend",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "stft_blend_weight",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "stft_blend_n_fft",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 16,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareNoteEdit": {
+      "init": "sonare_note_edit_init",
+      "roles": [
+        "in",
+        "nested-by-value"
+      ],
+      "growable": false,
+      "released_sizes": [
+        64
+      ],
+      "releases": {
+        "v2.0.0": 64
+      },
+      "fields": {
+        "64": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "time_offset_samples",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "amplitude_envelope_offset",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "amplitude_envelope_count",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "pitch_semitones",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "gain_db",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "time_stretch_ratio",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "formant_semitones",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "vibrato_depth_change",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "drift_change",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "muted",
+            "offset": 56,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareNoteExtractorConfig": {
+      "init": "sonare_note_extractor_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        20
+      ],
+      "releases": {
+        "v2.0.0": 20
+      },
+      "fields": {
+        "20": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "segmentation_threshold_cents",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "min_note_ms",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "reference_hz",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "voiced_threshold",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareNoteRenderConfig": {
+      "init": "sonare_note_render_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        12
+      ],
+      "releases": {
+        "v2.0.0": 12
+      },
+      "fields": {
+        "12": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "fade_ms",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "vibrato_cutoff_hz",
+            "offset": 8,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareNoteSegmenterConfig": {
+      "init": "sonare_note_segmenter_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        20
+      ],
+      "releases": {
+        "v2.0.0": 20
+      },
+      "fields": {
+        "20": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "segmentation_threshold_cents",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "min_note_ms",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "reference_hz",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "voiced_threshold",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareNoteTargetAssignConfig": {
+      "init": "sonare_note_target_assign_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        16
+      ],
+      "releases": {
+        "v2.0.0": 16
+      },
+      "fields": {
+        "16": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "unmatched_policy",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "min_overlap_ratio",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "max_correction_semitones",
+            "offset": 12,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareOnsetDetectConfig": {
+      "init": "sonare_onset_detect_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        56
+      ],
+      "releases": {
+        "v2.0.0": 56
+      },
+      "fields": {
+        "56": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "threshold",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "pre_max",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "post_max",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "pre_avg",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "post_avg",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "delta",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "wait",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "backtrack",
+            "offset": 44,
+            "size": 1
+          },
+          {
+            "name": "reserved",
+            "offset": 45,
+            "size": 3
+          },
+          {
+            "name": "backtrack_range",
+            "offset": 48,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonarePercussiveEventConfig": {
+      "init": "sonare_percussive_event_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        40
+      ],
+      "releases": {
+        "v2.0.0": 40
+      },
+      "fields": {
+        "40": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "hpss_kernel_harmonic",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "hpss_kernel_percussive",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "onset_wait",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "onset_delta",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "max_event_ms",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "min_percussive_ratio",
+            "offset": 36,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonarePercussiveRenderConfig": {
+      "init": "sonare_percussive_render_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "hpss_kernel_harmonic",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "hpss_kernel_percussive",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "fade_ms",
+            "offset": 24,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonarePitchCorrectionConfig": {
+      "init": "sonare_pitch_correction_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        40
+      ],
+      "releases": {
+        "v2.0.0": 40
+      },
+      "fields": {
+        "40": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "target_mode",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "target_midi",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "scale_root",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "scale_mode_mask",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "scale_reference_midi",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "retune_amount",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "max_correction_semitones",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "retune_speed_ms",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "vibrato_threshold_cents",
+            "offset": 36,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonarePitchShiftOptions": {
+      "init": "sonare_pitch_shift_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        16
+      ],
+      "releases": {
+        "v2.0.0": 16
+      },
+      "fields": {
+        "16": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonarePolyphonicConfig": {
+      "init": "sonare_polyphonic_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        160
+      ],
+      "releases": {
+        "v2.0.0": 160
+      },
+      "fields": {
+        "160": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "win_length",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "cent_ref_hz",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "cents_per_bin",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "cent_max_hz",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "tonality",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "salience_harmonics",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "f0_min_hz",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "f0_max_hz",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "salience_alpha_hz",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "salience_beta_hz",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "salience_inharmonicity",
+            "offset": 60,
+            "size": 4
+          },
+          {
+            "name": "max_polyphony",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "min_frame_peak_ratio",
+            "offset": 68,
+            "size": 4
+          },
+          {
+            "name": "min_separation_cents",
+            "offset": 72,
+            "size": 4
+          },
+          {
+            "name": "subtraction_factor",
+            "offset": 76,
+            "size": 4
+          },
+          {
+            "name": "max_jump_cents",
+            "offset": 80,
+            "size": 4
+          },
+          {
+            "name": "min_ridge_peak_ratio",
+            "offset": 84,
+            "size": 4
+          },
+          {
+            "name": "min_ridge_duration_ms",
+            "offset": 88,
+            "size": 4
+          },
+          {
+            "name": "reattack_ratio",
+            "offset": 92,
+            "size": 4
+          },
+          {
+            "name": "mask_harmonics",
+            "offset": 96,
+            "size": 4
+          },
+          {
+            "name": "claim_lobes",
+            "offset": 100,
+            "size": 4
+          },
+          {
+            "name": "inharmonicity",
+            "offset": 104,
+            "size": 4
+          },
+          {
+            "name": "estimate_inharmonicity",
+            "offset": 108,
+            "size": 4
+          },
+          {
+            "name": "inharmonicity_min_partials",
+            "offset": 112,
+            "size": 4
+          },
+          {
+            "name": "inharmonicity_max_residual_bins",
+            "offset": 116,
+            "size": 4
+          },
+          {
+            "name": "inharmonicity_max_stretch",
+            "offset": 120,
+            "size": 4
+          },
+          {
+            "name": "window_frames",
+            "offset": 124,
+            "size": 4
+          },
+          {
+            "name": "min_partial_separation",
+            "offset": 128,
+            "size": 4
+          },
+          {
+            "name": "max_fit_residual",
+            "offset": 132,
+            "size": 4
+          },
+          {
+            "name": "max_weight_modulus",
+            "offset": 136,
+            "size": 4
+          },
+          {
+            "name": "max_refine_hz",
+            "offset": 140,
+            "size": 4
+          },
+          {
+            "name": "f0_tolerance_cents",
+            "offset": 144,
+            "size": 4
+          },
+          {
+            "name": "segmentation_threshold_cents",
+            "offset": 148,
+            "size": 4
+          },
+          {
+            "name": "min_note_ms",
+            "offset": 152,
+            "size": 4
+          },
+          {
+            "name": "reference_hz",
+            "offset": 156,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareProjectBounceOptions": {
+      "init": "sonare_project_bounce_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        144
+      ],
+      "releases": {
+        "v2.0.0": 144
+      },
+      "fields": {
+        "144": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "total_frames",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "block_size",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "num_channels",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "instrument_latency_samples",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "instruments",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "instrument_count",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "builtin_instruments",
+            "offset": 48,
+            "size": 8
+          },
+          {
+            "name": "builtin_instrument_count",
+            "offset": 56,
+            "size": 8
+          },
+          {
+            "name": "synth_instruments",
+            "offset": 64,
+            "size": 8
+          },
+          {
+            "name": "synth_instrument_count",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "sf2_instruments",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "sf2_instrument_count",
+            "offset": 88,
+            "size": 8
+          },
+          {
+            "name": "metronome",
+            "offset": 96,
+            "size": 8
+          },
+          {
+            "name": "controller_profiles",
+            "offset": 104,
+            "size": 8
+          },
+          {
+            "name": "controller_profile_count",
+            "offset": 112,
+            "size": 8
+          },
+          {
+            "name": "articulations",
+            "offset": 120,
+            "size": 8
+          },
+          {
+            "name": "articulation_count",
+            "offset": 128,
+            "size": 8
+          },
+          {
+            "name": "count_in_bars",
+            "offset": 136,
+            "size": 4
+          },
+          {
+            "name": "reserved",
+            "offset": 140,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareProjectInstrument": {
+      "init": "sonare_project_instrument_init",
+      "roles": [
+        "in",
+        "nested-by-value"
+      ],
+      "growable": false,
+      "released_sizes": [
+        56
+      ],
+      "releases": {
+        "v2.0.0": 56
+      },
+      "fields": {
+        "56": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "kind",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "synth",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "builtin",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "sf2",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "sound_font_uri",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "use_gm_programs",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "bank_msb",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "bank_lsb",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "program",
+            "offset": 52,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareProjectSnapToGridOptions": {
+      "init": "sonare_project_snap_to_grid_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "division",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareProjectTempoOptions": {
+      "init": "sonare_project_tempo_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        20
+      ],
+      "releases": {
+        "v2.0.0": 20
+      },
+      "fields": {
+        "20": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "adaptive_tempo",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "tempo_update_interval_beats",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "ramp_threshold",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "include_octave_candidates",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareProjectVocalEditApplyDesc": {
+      "init": "sonare_project_vocal_edit_apply_desc_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        176
+      ],
+      "releases": {
+        "v2.0.0": 176
+      },
+      "fields": {
+        "176": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "clip_id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "take_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "expected_source_id",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "expected_source_sample_rate",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "expected_source_sample_count",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "expected_source_sha256",
+            "offset": 32,
+            "size": 32
+          },
+          {
+            "name": "expected_clip_length_ppq",
+            "offset": 64,
+            "size": 8
+          },
+          {
+            "name": "expected_source_offset_ppq",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "rendered_mono",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "rendered_sample_count",
+            "offset": 88,
+            "size": 8
+          },
+          {
+            "name": "rendered_sample_rate",
+            "offset": 96,
+            "size": 4
+          },
+          {
+            "name": "rendered_start_sample",
+            "offset": 104,
+            "size": 8
+          },
+          {
+            "name": "render_token",
+            "offset": 112,
+            "size": 48
+          },
+          {
+            "name": "sve1",
+            "offset": 160,
+            "size": 8
+          },
+          {
+            "name": "sve1_size",
+            "offset": 168,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareProjectVocalEditApplyResult": {
+      "init": "sonare_project_vocal_edit_apply_result_init",
+      "roles": [
+        "out"
+      ],
+      "growable": false,
+      "released_sizes": [
+        168
+      ],
+      "releases": {
+        "v2.0.0": 168
+      },
+      "fields": {
+        "168": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "clip_id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "take_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "original_source_id",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "derived_source_id",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "committed_revision",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "profile_id",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "derived_source_sha256",
+            "offset": 36,
+            "size": 32
+          },
+          {
+            "name": "sidecar_key",
+            "offset": 68,
+            "size": 96
+          }
+        ]
+      }
+    },
+    "SonareProjectVocalEditDependenciesResult": {
+      "init": "sonare_project_vocal_edit_dependencies_result_init",
+      "roles": [
+        "out",
+        "result"
+      ],
+      "growable": false,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "dependencies",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "dependency_count",
+            "offset": 16,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareProjectVocalEditDependency": {
+      "init": null,
+      "roles": [
+        "pointer-member-array"
+      ],
+      "growable": false,
+      "released_sizes": [
+        224
+      ],
+      "releases": {
+        "v2.0.0": 224
+      },
+      "fields": {
+        "224": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "clip_id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "take_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "original_source_id",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "derived_source_id",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "source_sample_rate",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "profile_id",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "source_sample_count",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "committed_revision",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "original_source_sha256",
+            "offset": 48,
+            "size": 32
+          },
+          {
+            "name": "derived_source_sha256",
+            "offset": 80,
+            "size": 32
+          },
+          {
+            "name": "original_pcm_available",
+            "offset": 112,
+            "size": 4
+          },
+          {
+            "name": "derived_pcm_available",
+            "offset": 116,
+            "size": 4
+          },
+          {
+            "name": "reason",
+            "offset": 120,
+            "size": 4
+          },
+          {
+            "name": "sidecar_key",
+            "offset": 124,
+            "size": 96
+          }
+        ]
+      }
+    },
+    "SonareProjectVocalOriginalSource": {
+      "init": "sonare_project_vocal_original_source_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "source_id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "mono",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "sample_count",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "sample_rate",
+            "offset": 24,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareProjectVocalRehydrateItem": {
+      "init": null,
+      "roles": [
+        "pointer-member-array"
+      ],
+      "growable": false,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "clip_id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "take_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "derived_source_id",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "status",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "reason",
+            "offset": 20,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareProjectVocalRehydrateResult": {
+      "init": "sonare_project_vocal_rehydrate_result_init",
+      "roles": [
+        "out",
+        "result"
+      ],
+      "growable": false,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "items",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "item_count",
+            "offset": 16,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareRealtimeVoiceChangerConfig": {
+      "init": "sonare_realtime_voice_changer_config_init",
+      "roles": [
+        "in",
+        "out"
+      ],
+      "growable": false,
+      "released_sizes": [
+        288
+      ],
+      "releases": {
+        "v2.0.0": 288
+      },
+      "fields": {
+        "288": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "input_gain_db",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "output_gain_db",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "wet_mix",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "retune_pitch_semitones",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "retune_mix",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "retune_grain_size_samples",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "formant_factor",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "formant_amount",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "formant_body",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "formant_brightness",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "formant_nasal",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "formant_mode",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "eq_high_pass_hz",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "eq_body_db",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "eq_presence_db",
+            "offset": 60,
+            "size": 4
+          },
+          {
+            "name": "eq_air_db",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "gate_threshold_db",
+            "offset": 68,
+            "size": 4
+          },
+          {
+            "name": "gate_attack_ms",
+            "offset": 72,
+            "size": 4
+          },
+          {
+            "name": "gate_release_ms",
+            "offset": 76,
+            "size": 4
+          },
+          {
+            "name": "gate_range_db",
+            "offset": 80,
+            "size": 4
+          },
+          {
+            "name": "compressor_threshold_db",
+            "offset": 84,
+            "size": 4
+          },
+          {
+            "name": "compressor_ratio",
+            "offset": 88,
+            "size": 4
+          },
+          {
+            "name": "compressor_attack_ms",
+            "offset": 92,
+            "size": 4
+          },
+          {
+            "name": "compressor_release_ms",
+            "offset": 96,
+            "size": 4
+          },
+          {
+            "name": "compressor_makeup_gain_db",
+            "offset": 100,
+            "size": 4
+          },
+          {
+            "name": "deesser_frequency_hz",
+            "offset": 104,
+            "size": 4
+          },
+          {
+            "name": "deesser_threshold_db",
+            "offset": 108,
+            "size": 4
+          },
+          {
+            "name": "deesser_ratio",
+            "offset": 112,
+            "size": 4
+          },
+          {
+            "name": "deesser_range_db",
+            "offset": 116,
+            "size": 4
+          },
+          {
+            "name": "reverb_mix",
+            "offset": 120,
+            "size": 4
+          },
+          {
+            "name": "reverb_time_ms",
+            "offset": 124,
+            "size": 4
+          },
+          {
+            "name": "reverb_damping",
+            "offset": 128,
+            "size": 4
+          },
+          {
+            "name": "reverb_seed",
+            "offset": 132,
+            "size": 4
+          },
+          {
+            "name": "limiter_ceiling_db",
+            "offset": 136,
+            "size": 4
+          },
+          {
+            "name": "limiter_release_ms",
+            "offset": 140,
+            "size": 4
+          },
+          {
+            "name": "limiter_enable_isp_limiter",
+            "offset": 144,
+            "size": 4
+          },
+          {
+            "name": "limiter_isp_ceiling_dbtp",
+            "offset": 148,
+            "size": 4
+          },
+          {
+            "name": "voice_engine",
+            "offset": 152,
+            "size": 4
+          },
+          {
+            "name": "voice_engine_f0_min_hz",
+            "offset": 156,
+            "size": 4
+          },
+          {
+            "name": "pitch_correction_mode",
+            "offset": 160,
+            "size": 4
+          },
+          {
+            "name": "pitch_correction_amount",
+            "offset": 164,
+            "size": 4
+          },
+          {
+            "name": "pitch_correction_speed_ms",
+            "offset": 168,
+            "size": 4
+          },
+          {
+            "name": "pitch_correction_key_root",
+            "offset": 172,
+            "size": 4
+          },
+          {
+            "name": "pitch_correction_scale",
+            "offset": 176,
+            "size": 4
+          },
+          {
+            "name": "pitch_correction_robot_octave",
+            "offset": 180,
+            "size": 4
+          },
+          {
+            "name": "harmony_voices",
+            "offset": 184,
+            "size": 4
+          },
+          {
+            "name": "harmony_steps",
+            "offset": 188,
+            "size": 12
+          },
+          {
+            "name": "harmony_level",
+            "offset": 200,
+            "size": 4
+          },
+          {
+            "name": "harmony_lead_level",
+            "offset": 204,
+            "size": 4
+          },
+          {
+            "name": "harmony_detune_cents",
+            "offset": 208,
+            "size": 4
+          },
+          {
+            "name": "harmony_delay_ms",
+            "offset": 212,
+            "size": 4
+          },
+          {
+            "name": "vocoder_enabled",
+            "offset": 216,
+            "size": 4
+          },
+          {
+            "name": "vocoder_bands",
+            "offset": 220,
+            "size": 4
+          },
+          {
+            "name": "vocoder_attack_ms",
+            "offset": 224,
+            "size": 4
+          },
+          {
+            "name": "vocoder_release_ms",
+            "offset": 228,
+            "size": 4
+          },
+          {
+            "name": "vocoder_sibilance",
+            "offset": 232,
+            "size": 4
+          },
+          {
+            "name": "vocoder_carrier_source",
+            "offset": 236,
+            "size": 4
+          },
+          {
+            "name": "vocoder_carrier_wave",
+            "offset": 240,
+            "size": 4
+          },
+          {
+            "name": "vocoder_ensemble_detune_cents",
+            "offset": 244,
+            "size": 4
+          },
+          {
+            "name": "vocoder_level",
+            "offset": 248,
+            "size": 4
+          },
+          {
+            "name": "character_type",
+            "offset": 252,
+            "size": 4
+          },
+          {
+            "name": "character_amount",
+            "offset": 256,
+            "size": 4
+          },
+          {
+            "name": "character_tone",
+            "offset": 260,
+            "size": 4
+          },
+          {
+            "name": "reverb_variation",
+            "offset": 264,
+            "size": 4
+          },
+          {
+            "name": "reverb_variation_delay_ms",
+            "offset": 268,
+            "size": 4
+          },
+          {
+            "name": "reverb_variation_feedback",
+            "offset": 272,
+            "size": 4
+          },
+          {
+            "name": "reverb_variation_tempo_bpm",
+            "offset": 276,
+            "size": 4
+          },
+          {
+            "name": "reverb_variation_division",
+            "offset": 280,
+            "size": 4
+          },
+          {
+            "name": "midi_release",
+            "offset": 284,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareRirSynthConfig": {
+      "init": "sonare_rir_synth_config_init",
+      "roles": [
+        "in",
+        "out"
+      ],
+      "growable": false,
+      "released_sizes": [
+        120
+      ],
+      "releases": {
+        "v2.0.0": 120
+      },
+      "fields": {
+        "120": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "length_m",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "width_m",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "height_m",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "source",
+            "offset": 16,
+            "size": 12
+          },
+          {
+            "name": "listener",
+            "offset": 28,
+            "size": 12
+          },
+          {
+            "name": "absorption",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "max_sec",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "mixing_time_ms",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "crossfade_ms",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "ism_order",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "prefer_eyring",
+            "offset": 60,
+            "size": 4
+          },
+          {
+            "name": "seed",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "band_absorption",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "band_absorption_count",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "band_scattering",
+            "offset": 88,
+            "size": 8
+          },
+          {
+            "name": "band_scattering_count",
+            "offset": 96,
+            "size": 8
+          },
+          {
+            "name": "material_preset",
+            "offset": 104,
+            "size": 4
+          },
+          {
+            "name": "air_absorption_enabled",
+            "offset": 108,
+            "size": 4
+          },
+          {
+            "name": "air_temperature_c",
+            "offset": 112,
+            "size": 4
+          },
+          {
+            "name": "air_humidity_percent",
+            "offset": 116,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareRoomEstimateConfig": {
+      "init": "sonare_room_estimate_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        36
+      ],
+      "releases": {
+        "v2.0.0": 36
+      },
+      "fields": {
+        "36": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "aspect_hint_lw",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "aspect_hint_lh",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "reference_absorption",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "min_decay_db",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "noise_floor_margin_db",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "prefer_eyring",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "n_octave_bands",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "mode",
+            "offset": 32,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareRoomMorphConfig": {
+      "init": "sonare_room_morph_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        136
+      ],
+      "releases": {
+        "v2.0.0": 136
+      },
+      "fields": {
+        "136": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "length_m",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "width_m",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "height_m",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "source",
+            "offset": 16,
+            "size": 12
+          },
+          {
+            "name": "listener",
+            "offset": 28,
+            "size": 12
+          },
+          {
+            "name": "absorption",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "source_tail_suppression",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "wet",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "max_sec",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "mixing_time_ms",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "crossfade_ms",
+            "offset": 60,
+            "size": 4
+          },
+          {
+            "name": "ism_order",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "prefer_eyring",
+            "offset": 68,
+            "size": 4
+          },
+          {
+            "name": "seed",
+            "offset": 72,
+            "size": 4
+          },
+          {
+            "name": "band_absorption",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "band_absorption_count",
+            "offset": 88,
+            "size": 8
+          },
+          {
+            "name": "band_scattering",
+            "offset": 96,
+            "size": 8
+          },
+          {
+            "name": "band_scattering_count",
+            "offset": 104,
+            "size": 8
+          },
+          {
+            "name": "material_preset",
+            "offset": 112,
+            "size": 4
+          },
+          {
+            "name": "air_absorption_enabled",
+            "offset": 116,
+            "size": 4
+          },
+          {
+            "name": "air_temperature_c",
+            "offset": 120,
+            "size": 4
+          },
+          {
+            "name": "air_humidity_percent",
+            "offset": 124,
+            "size": 4
+          },
+          {
+            "name": "receiver_spacing_m",
+            "offset": 128,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareSectionOptions": {
+      "init": "sonare_section_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "min_section_sec",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "threshold",
+            "offset": 20,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareSf2InstrumentConfig": {
+      "init": "sonare_sf2_instrument_config_init",
+      "roles": [
+        "nested-by-value",
+        "pointer-member"
+      ],
+      "growable": false,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "gain",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "polyphony",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "prefer_model_for_modeled_families",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "clear_bank_rig",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "gs_efx_realization",
+            "offset": 20,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareSpectralBandwidthOptions": {
+      "init": "sonare_spectral_bandwidth_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        8
+      ],
+      "releases": {
+        "v2.0.0": 8
+      },
+      "fields": {
+        "8": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "p",
+            "offset": 4,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareSpectralEditConfig": {
+      "init": "sonare_spectral_edit_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "window",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "heal_radius_frames",
+            "offset": 20,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareSpectralRegionOp": {
+      "init": "sonare_spectral_region_op_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        40
+      ],
+      "releases": {
+        "v2.0.0": 40
+      },
+      "fields": {
+        "40": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "start_sample",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "end_sample",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "low_hz",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "high_hz",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "gain_db",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "mode",
+            "offset": 36,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareStftOptions": {
+      "init": "sonare_stft_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        12
+      ],
+      "releases": {
+        "v2.0.0": 12
+      },
+      "fields": {
+        "12": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "db",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "phase",
+            "offset": 8,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareStreamConfig": {
+      "init": "sonare_stream_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        104
+      ],
+      "releases": {
+        "v2.0.0": 104
+      },
+      "fields": {
+        "104": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "sample_rate",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "n_mels",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "fmin_hz",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "fmax_hz",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "reference_hz",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "compute_magnitude",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "compute_mel",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "compute_chroma",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "compute_onset",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "compute_spectral",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "emit_every_n_frames",
+            "offset": 60,
+            "size": 4
+          },
+          {
+            "name": "magnitude_downsample",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "max_pending_frames",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "key_update_interval_sec",
+            "offset": 80,
+            "size": 4
+          },
+          {
+            "name": "bpm_update_interval_sec",
+            "offset": 84,
+            "size": 4
+          },
+          {
+            "name": "window",
+            "offset": 88,
+            "size": 4
+          },
+          {
+            "name": "output_format",
+            "offset": 92,
+            "size": 4
+          },
+          {
+            "name": "max_progression_entries",
+            "offset": 96,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareStreamQuantizeConfig": {
+      "init": "sonare_stream_quantize_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "mel_db_min",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "mel_db_max",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "onset_max",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "rms_max",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "centroid_max",
+            "offset": 20,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareStreamingMasteringChainOptions": {
+      "init": "sonare_streaming_mastering_chain_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        12
+      ],
+      "releases": {
+        "v2.0.0": 12
+      },
+      "fields": {
+        "12": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "loudness_static_gain_db",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "loudness_static_gain_peak_dbtp",
+            "offset": 8,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareSynthPatch": {
+      "init": "sonare_synth_patch_init",
+      "roles": [
+        "nested-by-value",
+        "out",
+        "pointer-member"
+      ],
+      "growable": false,
+      "released_sizes": [
+        352
+      ],
+      "releases": {
+        "v2.0.0": 352
+      },
+      "fields": {
+        "352": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "preset",
+            "offset": 4,
+            "size": 32
+          },
+          {
+            "name": "engine_mode",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "waveform",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "unison",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "detune_cents",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "drift_cents",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "drive",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "filter_model",
+            "offset": 60,
+            "size": 4
+          },
+          {
+            "name": "filter_output",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "cutoff_hz",
+            "offset": 68,
+            "size": 4
+          },
+          {
+            "name": "resonance_q",
+            "offset": 72,
+            "size": 4
+          },
+          {
+            "name": "key_track",
+            "offset": 76,
+            "size": 4
+          },
+          {
+            "name": "env_to_cutoff_cents",
+            "offset": 80,
+            "size": 4
+          },
+          {
+            "name": "vel_to_cutoff_cents",
+            "offset": 84,
+            "size": 4
+          },
+          {
+            "name": "amp_attack_ms",
+            "offset": 88,
+            "size": 4
+          },
+          {
+            "name": "amp_decay_ms",
+            "offset": 92,
+            "size": 4
+          },
+          {
+            "name": "amp_sustain",
+            "offset": 96,
+            "size": 4
+          },
+          {
+            "name": "amp_release_ms",
+            "offset": 100,
+            "size": 4
+          },
+          {
+            "name": "filter_attack_ms",
+            "offset": 104,
+            "size": 4
+          },
+          {
+            "name": "filter_decay_ms",
+            "offset": 108,
+            "size": 4
+          },
+          {
+            "name": "filter_sustain",
+            "offset": 112,
+            "size": 4
+          },
+          {
+            "name": "filter_release_ms",
+            "offset": 116,
+            "size": 4
+          },
+          {
+            "name": "lfo_rate_hz",
+            "offset": 120,
+            "size": 4
+          },
+          {
+            "name": "lfo_to_pitch_cents",
+            "offset": 124,
+            "size": 4
+          },
+          {
+            "name": "lfo2_rate_hz",
+            "offset": 128,
+            "size": 4
+          },
+          {
+            "name": "glide_ms",
+            "offset": 132,
+            "size": 4
+          },
+          {
+            "name": "body",
+            "offset": 136,
+            "size": 4
+          },
+          {
+            "name": "body_mix",
+            "offset": 140,
+            "size": 4
+          },
+          {
+            "name": "stereo_spread",
+            "offset": 144,
+            "size": 4
+          },
+          {
+            "name": "num_mod_routings",
+            "offset": 148,
+            "size": 4
+          },
+          {
+            "name": "mod_routings",
+            "offset": 152,
+            "size": 96
+          },
+          {
+            "name": "gain",
+            "offset": 248,
+            "size": 4
+          },
+          {
+            "name": "polyphony",
+            "offset": 252,
+            "size": 4
+          },
+          {
+            "name": "bus_drive",
+            "offset": 256,
+            "size": 4
+          },
+          {
+            "name": "present_fields",
+            "offset": 260,
+            "size": 4
+          },
+          {
+            "name": "sample_set",
+            "offset": 264,
+            "size": 4
+          },
+          {
+            "name": "sample_level",
+            "offset": 268,
+            "size": 4
+          },
+          {
+            "name": "sample_loop",
+            "offset": 272,
+            "size": 4
+          },
+          {
+            "name": "sample_start_offset",
+            "offset": 276,
+            "size": 4
+          },
+          {
+            "name": "sample_key_track",
+            "offset": 280,
+            "size": 4
+          },
+          {
+            "name": "hp_cutoff_hz",
+            "offset": 284,
+            "size": 4
+          },
+          {
+            "name": "sample_hold_hz",
+            "offset": 288,
+            "size": 4
+          },
+          {
+            "name": "bit_depth",
+            "offset": 292,
+            "size": 4
+          },
+          {
+            "name": "pitch_offset_cents",
+            "offset": 296,
+            "size": 4
+          },
+          {
+            "name": "retrigger",
+            "offset": 300,
+            "size": 4
+          },
+          {
+            "name": "engine_params",
+            "offset": 304,
+            "size": 8
+          },
+          {
+            "name": "engine_param_count",
+            "offset": 312,
+            "size": 8
+          },
+          {
+            "name": "present_fields2",
+            "offset": 320,
+            "size": 4
+          },
+          {
+            "name": "drift_rate_hz",
+            "offset": 324,
+            "size": 4
+          },
+          {
+            "name": "amp_delay_ms",
+            "offset": 328,
+            "size": 4
+          },
+          {
+            "name": "amp_hold_ms",
+            "offset": 332,
+            "size": 4
+          },
+          {
+            "name": "filter_delay_ms",
+            "offset": 336,
+            "size": 4
+          },
+          {
+            "name": "filter_hold_ms",
+            "offset": 340,
+            "size": 4
+          },
+          {
+            "name": "one_shot",
+            "offset": 344,
+            "size": 4
+          },
+          {
+            "name": "lfo_shape",
+            "offset": 348,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareTakeAlignConfig": {
+      "init": "sonare_take_align_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "bins_per_octave",
+            "offset": 16,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareTimeStretchOptions": {
+      "init": "sonare_time_stretch_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        16
+      ],
+      "releases": {
+        "v2.0.0": 16
+      },
+      "fields": {
+        "16": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "n_fft",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "hop_length",
+            "offset": 8,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareTranscribeConfig": {
+      "init": "sonare_transcribe_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        72
+      ],
+      "releases": {
+        "v2.0.0": 72
+      },
+      "fields": {
+        "72": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "polyphonic",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "reference_hz",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "f0_min_hz",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "f0_max_hz",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "min_note_ms",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "segmentation_threshold_cents",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "velocity_floor_db",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "fixed_velocity",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "group",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "channel",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "reference_auto",
+            "offset": 44,
+            "size": 4
+          },
+          {
+            "name": "max_polyphony",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "min_frame_peak_ratio",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "min_ridge_peak_ratio",
+            "offset": 56,
+            "size": 4
+          },
+          {
+            "name": "reattack_ratio",
+            "offset": 60,
+            "size": 4
+          },
+          {
+            "name": "min_note_division",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "monophonic_model",
+            "offset": 68,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareTransientShaperConfig": {
+      "init": "sonare_transient_shaper_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        44
+      ],
+      "releases": {
+        "v2.0.0": 44
+      },
+      "fields": {
+        "44": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "attack_gain_db",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "sustain_gain_db",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "fast_attack_ms",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "fast_release_ms",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "slow_attack_ms",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "slow_release_ms",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "sensitivity",
+            "offset": 28,
+            "size": 4
+          },
+          {
+            "name": "max_gain_db",
+            "offset": 32,
+            "size": 4
+          },
+          {
+            "name": "gain_smoothing_ms",
+            "offset": 36,
+            "size": 4
+          },
+          {
+            "name": "lookahead_ms",
+            "offset": 40,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareTrimOptions": {
+      "init": "sonare_trim_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "frame_length",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "hop_length",
+            "offset": 16,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareTrimSilenceConfig": {
+      "init": "sonare_trim_silence_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "threshold_db",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "padding_samples",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "mode",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "gate_lufs",
+            "offset": 20,
+            "size": 4
+          },
+          {
+            "name": "window_ms",
+            "offset": 24,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareVocalAnalysis": {
+      "init": "sonare_vocal_analysis_init",
+      "roles": [
+        "const-pointer-member",
+        "nested-by-value"
+      ],
+      "growable": false,
+      "released_sizes": [
+        136
+      ],
+      "releases": {
+        "v2.0.0": 136
+      },
+      "fields": {
+        "136": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "frame_origin_sample",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "samples_per_frame",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "frame_length_samples",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "f0_hz",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "voiced",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "frame_count",
+            "offset": 48,
+            "size": 8
+          },
+          {
+            "name": "algorithm_id",
+            "offset": 56,
+            "size": 8
+          },
+          {
+            "name": "algorithm_version",
+            "offset": 64,
+            "size": 4
+          },
+          {
+            "name": "fmin_hz",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "fmax_hz",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "yin_threshold",
+            "offset": 88,
+            "size": 8
+          },
+          {
+            "name": "voiced_threshold",
+            "offset": 96,
+            "size": 8
+          },
+          {
+            "name": "centered",
+            "offset": 104,
+            "size": 4
+          },
+          {
+            "name": "segmentation_threshold_cents",
+            "offset": 112,
+            "size": 8
+          },
+          {
+            "name": "min_note_ms",
+            "offset": 120,
+            "size": 8
+          },
+          {
+            "name": "reference_hz",
+            "offset": 128,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVocalAnalysisResult": {
+      "init": "sonare_vocal_analysis_result_init",
+      "roles": [
+        "out",
+        "result"
+      ],
+      "growable": false,
+      "released_sizes": [
+        296
+      ],
+      "releases": {
+        "v2.0.0": 296
+      },
+      "fields": {
+        "296": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "analysis",
+            "offset": 8,
+            "size": 136
+          },
+          {
+            "name": "source_sha256",
+            "offset": 144,
+            "size": 65
+          },
+          {
+            "name": "analysis_sha256",
+            "offset": 209,
+            "size": 65
+          },
+          {
+            "name": "source_length_samples",
+            "offset": 280,
+            "size": 8
+          },
+          {
+            "name": "sample_rate",
+            "offset": 288,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareVocalCapabilities": {
+      "init": "sonare_vocal_capabilities_init",
+      "roles": [
+        "out"
+      ],
+      "growable": false,
+      "released_sizes": [
+        40
+      ],
+      "releases": {
+        "v2.0.0": 40
+      },
+      "fields": {
+        "40": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "abi_version",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "profile_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "monophonic_only",
+            "offset": 12,
+            "size": 4
+          },
+          {
+            "name": "analysis_cancellable",
+            "offset": 16,
+            "size": 4
+          },
+          {
+            "name": "minimum_formant_shift_semitones",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "maximum_formant_shift_semitones",
+            "offset": 32,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVocalCreateOptions": {
+      "init": "sonare_vocal_create_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        136
+      ],
+      "releases": {
+        "v2.0.0": 136
+      },
+      "fields": {
+        "136": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "output_length_samples",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "edge_fade_ms",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "vibrato_cutoff_hz",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "segmentation_threshold_cents",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "min_note_ms",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "frame_length_samples",
+            "offset": 48,
+            "size": 4
+          },
+          {
+            "name": "hop_length_samples",
+            "offset": 52,
+            "size": 4
+          },
+          {
+            "name": "fmin_hz",
+            "offset": 56,
+            "size": 8
+          },
+          {
+            "name": "fmax_hz",
+            "offset": 64,
+            "size": 8
+          },
+          {
+            "name": "max_history_bytes",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "max_cache_bytes",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "max_undo_depth",
+            "offset": 88,
+            "size": 4
+          },
+          {
+            "name": "max_render_jobs",
+            "offset": 92,
+            "size": 4
+          },
+          {
+            "name": "analysis",
+            "offset": 96,
+            "size": 8
+          },
+          {
+            "name": "yin_threshold",
+            "offset": 104,
+            "size": 8
+          },
+          {
+            "name": "voiced_threshold",
+            "offset": 112,
+            "size": 8
+          },
+          {
+            "name": "centered",
+            "offset": 120,
+            "size": 4
+          },
+          {
+            "name": "reference_hz",
+            "offset": 128,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVocalEditResult": {
+      "init": "sonare_vocal_edit_result_init",
+      "roles": [
+        "out",
+        "result"
+      ],
+      "growable": false,
+      "released_sizes": [
+        88
+      ],
+      "releases": {
+        "v2.0.0": 88
+      },
+      "fields": {
+        "88": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "token",
+            "offset": 8,
+            "size": 48
+          },
+          {
+            "name": "dirty_ranges",
+            "offset": 56,
+            "size": 8
+          },
+          {
+            "name": "dirty_range_count",
+            "offset": 64,
+            "size": 8
+          },
+          {
+            "name": "id_changes",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "id_change_count",
+            "offset": 80,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVocalErrorDetail": {
+      "init": "sonare_vocal_error_detail_init",
+      "roles": [
+        "out"
+      ],
+      "growable": false,
+      "released_sizes": [
+        312
+      ],
+      "releases": {
+        "v2.0.0": 312
+      },
+      "fields": {
+        "312": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "reason",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "field",
+            "offset": 8,
+            "size": 96
+          },
+          {
+            "name": "expected",
+            "offset": 104,
+            "size": 8
+          },
+          {
+            "name": "actual",
+            "offset": 112,
+            "size": 8
+          },
+          {
+            "name": "expected_text",
+            "offset": 120,
+            "size": 96
+          },
+          {
+            "name": "actual_text",
+            "offset": 216,
+            "size": 96
+          }
+        ]
+      }
+    },
+    "SonareVocalNote": {
+      "init": null,
+      "roles": [
+        "pointer-member-array"
+      ],
+      "growable": false,
+      "released_sizes": [
+        224
+      ],
+      "releases": {
+        "v2.0.0": 224
+      },
+      "fields": {
+        "224": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "source_start_sample",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "source_end_sample",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "analysis_frame_start",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "analysis_frame_end",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "has_pitch",
+            "offset": 40,
+            "size": 4
+          },
+          {
+            "name": "median_hz",
+            "offset": 48,
+            "size": 8
+          },
+          {
+            "name": "center_midi",
+            "offset": 56,
+            "size": 8
+          },
+          {
+            "name": "f0_stability",
+            "offset": 64,
+            "size": 8
+          },
+          {
+            "name": "amplitude",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "amplitude_count",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "edit",
+            "offset": 88,
+            "size": 136
+          }
+        ]
+      }
+    },
+    "SonareVocalNoteEdit": {
+      "init": "sonare_vocal_note_edit_init",
+      "roles": [
+        "nested-by-value"
+      ],
+      "growable": false,
+      "released_sizes": [
+        136
+      ],
+      "releases": {
+        "v2.0.0": 136
+      },
+      "fields": {
+        "136": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "target_mode",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "target_midi",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "target_points",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "target_point_count",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "amount",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "speed_ms",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "max_correction_semitones",
+            "offset": 48,
+            "size": 8
+          },
+          {
+            "name": "transpose_semitones",
+            "offset": 56,
+            "size": 8
+          },
+          {
+            "name": "drift_scale",
+            "offset": 64,
+            "size": 8
+          },
+          {
+            "name": "vibrato_scale",
+            "offset": 72,
+            "size": 8
+          },
+          {
+            "name": "destination_start_sample",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "destination_length_samples",
+            "offset": 88,
+            "size": 8
+          },
+          {
+            "name": "gain_db",
+            "offset": 96,
+            "size": 8
+          },
+          {
+            "name": "muted",
+            "offset": 104,
+            "size": 4
+          },
+          {
+            "name": "formant_mode",
+            "offset": 108,
+            "size": 4
+          },
+          {
+            "name": "formant_shift_semitones",
+            "offset": 112,
+            "size": 8
+          },
+          {
+            "name": "amplitude_envelope",
+            "offset": 120,
+            "size": 8
+          },
+          {
+            "name": "amplitude_envelope_count",
+            "offset": 128,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVocalNotesResult": {
+      "init": "sonare_vocal_notes_result_init",
+      "roles": [
+        "out",
+        "result"
+      ],
+      "growable": false,
+      "released_sizes": [
+        40
+      ],
+      "releases": {
+        "v2.0.0": 40
+      },
+      "fields": {
+        "40": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "notes",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "note_count",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "transitions",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "transition_count",
+            "offset": 32,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVocalOperation": {
+      "init": "sonare_vocal_operation_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        256
+      ],
+      "releases": {
+        "v2.0.0": 256
+      },
+      "fields": {
+        "256": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "kind",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "note_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "edit",
+            "offset": 16,
+            "size": 136
+          },
+          {
+            "name": "source_start_sample",
+            "offset": 152,
+            "size": 8
+          },
+          {
+            "name": "source_end_sample",
+            "offset": 160,
+            "size": 8
+          },
+          {
+            "name": "destination_start_sample",
+            "offset": 168,
+            "size": 8
+          },
+          {
+            "name": "destination_length_samples",
+            "offset": 176,
+            "size": 8
+          },
+          {
+            "name": "source_sample",
+            "offset": 184,
+            "size": 8
+          },
+          {
+            "name": "note_ids",
+            "offset": 192,
+            "size": 8
+          },
+          {
+            "name": "note_id_count",
+            "offset": 200,
+            "size": 8
+          },
+          {
+            "name": "policy",
+            "offset": 208,
+            "size": 4
+          },
+          {
+            "name": "transition",
+            "offset": 216,
+            "size": 40
+          }
+        ]
+      }
+    },
+    "SonareVocalPitchResult": {
+      "init": "sonare_vocal_pitch_result_init",
+      "roles": [
+        "out",
+        "result"
+      ],
+      "growable": false,
+      "released_sizes": [
+        64
+      ],
+      "releases": {
+        "v2.0.0": 64
+      },
+      "fields": {
+        "64": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "source_samples",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "measured_midi",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "target_midi",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "effective_midi",
+            "offset": 32,
+            "size": 8
+          },
+          {
+            "name": "voiced",
+            "offset": 40,
+            "size": 8
+          },
+          {
+            "name": "has_target",
+            "offset": 48,
+            "size": 8
+          },
+          {
+            "name": "frame_count",
+            "offset": 56,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVocalRenderResult": {
+      "init": "sonare_vocal_render_result_init",
+      "roles": [
+        "out",
+        "result"
+      ],
+      "growable": false,
+      "released_sizes": [
+        120
+      ],
+      "releases": {
+        "v2.0.0": 120
+      },
+      "fields": {
+        "120": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "samples",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "sample_count",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "start_sample",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "token",
+            "offset": 32,
+            "size": 48
+          },
+          {
+            "name": "processed_ranges",
+            "offset": 80,
+            "size": 8
+          },
+          {
+            "name": "processed_range_count",
+            "offset": 88,
+            "size": 8
+          },
+          {
+            "name": "cache_hit_units",
+            "offset": 96,
+            "size": 8
+          },
+          {
+            "name": "dry_passed_frames",
+            "offset": 104,
+            "size": 8
+          },
+          {
+            "name": "limited_correction_frames",
+            "offset": 112,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVocalRestoreOptions": {
+      "init": "sonare_vocal_restore_options_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        32
+      ],
+      "releases": {
+        "v2.0.0": 32
+      },
+      "fields": {
+        "32": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "max_history_bytes",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "max_cache_bytes",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "max_undo_depth",
+            "offset": 24,
+            "size": 4
+          },
+          {
+            "name": "max_render_jobs",
+            "offset": 28,
+            "size": 4
+          }
+        ]
+      }
+    },
+    "SonareVocalStateBytes": {
+      "init": "sonare_vocal_state_bytes_init",
+      "roles": [
+        "out",
+        "result"
+      ],
+      "growable": false,
+      "released_sizes": [
+        24
+      ],
+      "releases": {
+        "v2.0.0": 24
+      },
+      "fields": {
+        "24": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "data",
+            "offset": 8,
+            "size": 8
+          },
+          {
+            "name": "size",
+            "offset": 16,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVocalTransition": {
+      "init": null,
+      "roles": [
+        "nested-by-value",
+        "pointer-member-array"
+      ],
+      "growable": false,
+      "released_sizes": [
+        40
+      ],
+      "releases": {
+        "v2.0.0": 40
+      },
+      "fields": {
+        "40": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "left_note_id",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "right_note_id",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "left_window_samples",
+            "offset": 16,
+            "size": 8
+          },
+          {
+            "name": "right_window_samples",
+            "offset": 24,
+            "size": 8
+          },
+          {
+            "name": "strength",
+            "offset": 32,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "SonareVoiceChangeConfig": {
+      "init": "sonare_voice_change_config_init",
+      "roles": [
+        "in"
+      ],
+      "growable": true,
+      "released_sizes": [
+        16
+      ],
+      "releases": {
+        "v2.0.0": 16
+      },
+      "fields": {
+        "16": [
+          {
+            "name": "struct_size",
+            "offset": 0,
+            "size": 4
+          },
+          {
+            "name": "pitch_semitones",
+            "offset": 4,
+            "size": 4
+          },
+          {
+            "name": "formant_factor",
+            "offset": 8,
+            "size": 4
+          },
+          {
+            "name": "formant_mode",
+            "offset": 12,
+            "size": 4
+          }
+        ]
+      }
+    }
+  }
+}

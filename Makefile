@@ -1,6 +1,6 @@
 .PHONY: all build fixtures release install test-install analysis-link-check analysis-link-check-wasm-options test wasm-browser-smoke refusal-spelling refusal-spelling-check surface-allowlist-audit test-cxx test-voicematch test-audition-e2e test-slow test-golden test-optional-fixtures test-librosa-live clean rebuild format format-check lint lint-static check-js-types wasm coverage \
        coverage-build coverage-clean build-shared build-node build-wasm-binding \
-       test-python test-python-suite test-python-slow test-node test-wasm parity conformance conformance-checks doc-examples test-gm-cross-surface test-mix-assistant-cross-surface abi-layout abi-layout-check numeric-domains numeric-domains-check check-abi-version check-abi-bumps check-c-exports \
+       test-python test-python-suite test-python-slow test-node test-wasm parity conformance conformance-checks doc-examples test-gm-cross-surface test-mix-assistant-cross-surface abi-layout abi-layout-check struct-sizes numeric-domains numeric-domains-check check-abi-version check-abi-bumps check-c-exports \
        capability-catalog capability-catalog-check scene-token-cases result-null-means processor-types processor-types-check ci-local \
        build-bank-shared build-head-shared baseline bank-versions bank-versions-check \
        surface-snapshot surface-coverage surface-coverage-check surface-check upgrade-notes upgrade-notes-check \
@@ -483,6 +483,10 @@ lint-static:
 # UPGRADING.md renders from the migration ledgers alone; a ledger edit owes it in the same commit.
 	$(CHECK) $(MAKE) upgrade-notes-check
 	$(CHECK) python3 tools/api/gen_surface_snapshot.py --check
+# Accepted struct sizes render from the headers, abi-layout.json and the persisted releases.
+	$(CHECK) python3 tools/abi/gen_struct_sizes.py --check
+# A growable struct is read only through the struct_extent helpers.
+	$(CHECK) python3 tools/abi/check_struct_extent.py
 	$(CHECK_REPORT)
 
 lint-gs-efx-sr-coefficient:
@@ -1068,7 +1072,8 @@ conformance-checks:
 	$(CHECK) python3 -m unittest tests/conformance/test_c_error_codes.py
 	$(CHECK) python3 -m unittest tests/conformance/test_playback_cli.py
 	$(CHECK) python3 -m unittest tests/conformance/test_wasm_link_objects.py
-	$(CHECK) python3 -m unittest tools/abi/test_check_c_exports.py tools/abi/test_check_abi_bumps.py
+	$(CHECK) python3 -m unittest tools/abi/test_check_c_exports.py tools/abi/test_check_abi_bumps.py \
+		tools/abi/test_check_struct_extent.py
 	$(CHECK) python3 -m unittest tests/conformance/test_wasm_feature_gate_scope.py
 	$(CHECK) python3 -m unittest tests/conformance/test_capability_feature_gates.py
 	$(CHECK) python3 -m unittest tests/conformance/test_binding_warning_flags.py
@@ -1278,6 +1283,11 @@ abi-layout:
 abi-layout-check:
 	$(PY_RUN) python tools/abi/gen_abi_layout.py --check
 
+# Regenerate tools/abi/struct-sizes.json and src/c_api/struct_sizes.inc after abi-layout.
+# At a release, append the tag's sizes: python3 tools/abi/gen_struct_sizes.py --release <tag>.
+struct-sizes:
+	python3 tools/abi/gen_struct_sizes.py
+
 # The named numeric domains the C entries check against, printed from
 # src/c_api/numeric_domain_rows.h by a header-only dump (no library link).
 NUMERIC_DOMAINS_JSON = tools/api/numeric-domains.json
@@ -1305,11 +1315,12 @@ numeric-domains-check:
 # Verify the ABI-version mirror literals in every binding match the C source of
 # truth (per-subsystem + packed aggregate). Stdlib-only, read-only.
 # Fail unless a built shared library exports exactly the sonare_* functions the
-# public headers declare. Defaults to the Python dylib; C_EXPORTS_LIB=<path> names another.
+# public headers declare, and every function v2.0.0 exported. Defaults to the
+# Python dylib; C_EXPORTS_LIB=<path> names another.
 C_EXPORTS_LIB ?= $(firstword $(wildcard build-python-shared/lib/libsonare.dylib build-python-shared/lib/libsonare.so))
 check-c-exports:
 	@test -n "$(C_EXPORTS_LIB)" || { echo "check-c-exports: no shared library; build build-python-shared/ or pass C_EXPORTS_LIB=<path>" >&2; exit 1; }
-	python3 tools/abi/check_c_exports.py $(C_EXPORTS_LIB)
+	python3 tools/abi/check_c_exports.py --baseline tools/abi/exports-v2.0.0.txt $(C_EXPORTS_LIB)
 
 check-abi-version:
 	python3 tools/abi/check_abi_versions.py

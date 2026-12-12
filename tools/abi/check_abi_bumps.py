@@ -7,7 +7,10 @@ function signature or ``#define`` constant that was modified or removed means a
 caller compiled against the tag now disagrees with the library, so the bump is owed.
 Additions never count, nor do comments, formatting, inline function bodies or the
 counters themselves. An enum may grow at its end; reordering, renumbering or
-removing an enumerator counts. A counter absent from the tag is new and passes.
+removing an enumerator counts. A growable struct (``tools/abi/struct-sizes.json``)
+may grow at its tail: the tag's members must lead the current body unchanged and
+every appended member must sit at or past the tag's ``sizeof``. A counter absent
+from the tag is new and passes.
 
 Usage: python3 tools/abi/check_abi_bumps.py [--tag <ref>]
 (default tag: ``git describe --tags --abbrev=0 main``)
@@ -16,6 +19,7 @@ Usage: python3 tools/abi/check_abi_bumps.py [--tag <ref>]
 from __future__ import annotations
 
 import fnmatch
+import json
 import re
 import subprocess
 import sys
@@ -202,16 +206,102 @@ def declarations(
     return exact, enums
 
 
-def changed(tag_texts: list[str], tag_all: list[str], tree_all: list[str]) -> list[str]:
+@dataclass(frozen=True)
+class Growable:
+    """A growable struct as the tag shipped it, with the current member offsets."""
+
+    tag_size: int
+    offsets: dict[str, int]
+
+
+def growable_layouts(data: dict, tag: str) -> dict[str, Growable]:
+    """The growable structs of a ``struct-sizes.json`` document that ``tag`` recorded."""
+    out: dict[str, Growable] = {}
+    for name, row in data.get("structs", {}).items():
+        tag_size = row.get("releases", {}).get(tag)
+        if not row.get("growable") or tag_size is None:
+            continue
+        current = row["fields"][str(max(row["released_sizes"]))]
+        out[name] = Growable(tag_size, {f["name"]: f["offset"] for f in current})
+    return out
+
+
+def _struct_parts(statement: list[str]) -> tuple[str, list[list[str]], list[str]] | None:
+    """(name, member token lists, statement with the body removed) of a struct definition."""
+    if "{" not in statement or "struct" not in statement[: statement.index("{")]:
+        return None
+    open_ = statement.index("{")
+    close = len(statement) - 1 - statement[::-1].index("}")
+    if statement[0] == "typedef":
+        name = statement[close + 1] if close + 1 < len(statement) else ""
+    else:
+        name = statement[statement.index("struct") + 1]
+    members: list[list[str]] = []
+    cur: list[str] = []
+    for t in statement[open_ + 1 : close]:
+        if t == ";":
+            members.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    return name, members, [*statement[: open_ + 1], *statement[close:]]
+
+
+def _member_name(member: list[str]) -> str:
+    head = member[: member.index("[")] if "[" in member else member
+    return next((t for t in reversed(head) if re.match(r"[A-Za-z_]\w*$", t)), "")
+
+
+def _tail_append(tag_st: list[str], tree_structs: dict, growable: dict[str, Growable]) -> bool:
+    """Whether a tag struct survives as a prefix of a growable struct's current body."""
+    tag_parts = _struct_parts(tag_st)
+    if tag_parts is None or tag_parts[0] not in growable:
+        return False
+    name, tag_members, tag_shell = tag_parts
+    now = tree_structs.get(name)
+    if now is None:
+        return False
+    members, shell = now
+    if shell != tag_shell or members[: len(tag_members)] != tag_members:
+        return False
+    layout = growable[name]
+    for member in members[len(tag_members) :]:
+        offset = layout.offsets.get(_member_name(member))
+        if offset is None or offset < layout.tag_size:
+            return False
+    return True
+
+
+def changed(
+    tag_texts: list[str],
+    tag_all: list[str],
+    tree_all: list[str],
+    growable: dict[str, Growable] | None = None,
+    appended: list[str] | None = None,
+) -> list[str]:
     """Declarations of ``tag_texts`` that no header of the tree still carries unchanged.
 
     Opaque handles are compared as one type, since a renamed handle is still a pointer,
     and a declaration that moved to another header is matched wherever it now lives.
+    A tail append to a struct in ``growable`` is an addition, named in ``appended``.
     """
     tag_statements, _ = _parsed(tag_texts)
     tag_exact, tag_enums = declarations(tag_statements, _parsed(tag_all)[1])
-    tree_exact, tree_enums = declarations(*_parsed(tree_all))
-    out = sorted(tag_exact - tree_exact)
+    tree_statements, tree_opaque = _parsed(tree_all)
+    tree_exact, tree_enums = declarations(tree_statements, tree_opaque)
+    missing = tag_exact - tree_exact
+    if growable and missing:
+        tree_structs = {}
+        for st in tree_statements:
+            parts = _struct_parts(["<handle>" if t in tree_opaque else t for t in st])
+            if parts is not None:
+                tree_structs[parts[0]] = (parts[1], parts[2])
+        for decl in sorted(missing):
+            if _tail_append(decl.split(" "), tree_structs, growable):
+                missing.discard(decl)
+                if appended is not None:
+                    appended.append(_struct_parts(decl.split(" "))[0])
+    out = sorted(missing)
     for name, (head, items) in sorted(tag_enums.items()):
         now = tree_enums.get(name)
         if now is None or now[0] != head or now[1][: len(items)] != items:
@@ -239,6 +329,8 @@ def _value(counter: Counter, text: str) -> int | None:
 def main(argv: list[str]) -> int:
     tag = argv[argv.index("--tag") + 1] if "--tag" in argv else None
     tag = tag or _git("describe", "--tags", "--abbrev=0", "main").strip()
+    sizes = json.loads((REPO_ROOT / "tools/abi/struct-sizes.json").read_text(encoding="utf-8"))
+    growable = growable_layouts(sizes, tag)
     tag_paths = _git("ls-tree", "-r", "--name-only", tag, "--", "include/sonare", "src/rt").split()
     tag_paths = [p for p in tag_paths if _owner(p) is not None]
     tree_paths = [str(p.relative_to(REPO_ROOT)) for p in (REPO_ROOT / "include/sonare").glob("*.h")]
@@ -253,11 +345,15 @@ def main(argv: list[str]) -> int:
         if then is None:
             print(f"abi bumps: {counter.name} absent from {tag}, new counter")
             continue
-        if now != then:
-            print(f"abi bumps: {counter.name} {then} -> {now}")
-            continue
         tag_texts = [text for p, text in tag_blobs.items() if _owner(p) == counter.name]
-        diff = changed(tag_texts, tag_all, tree_all)
+        appended: list[str] = []
+        diff = changed(tag_texts, tag_all, tree_all, growable, appended)
+        for name in sorted(set(appended)):
+            print(f"abi bumps: {counter.name}: {name} grew at its tail, an addition")
+        if now != then:
+            owed = "a bump was owed" if diff else "no bump was owed"
+            print(f"abi bumps: {counter.name} {then} -> {now} ({owed} since {tag})")
+            continue
         if not diff:
             print(f"abi bumps: {counter.name} {now} unchanged, layout unchanged since {tag}")
             continue

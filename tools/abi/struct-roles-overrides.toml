@@ -1,0 +1,6 @@
+# Roles the public headers cannot show, added by tools/abi/gen_struct_sizes.py.
+# One table per struct; `reason` is required, `roles` uses the generator's role names.
+#
+# [SonareExample]
+# roles = ["out"]
+# reason = "the library fills a caller-allocated array of these through a const pointer"

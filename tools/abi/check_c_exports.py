@@ -6,7 +6,11 @@ function the headers do not declare. The header set does not depend on the
 build configuration, so a feature-off build is held to the same list: a gated
 entry answers NOT_SUPPORTED from a stub rather than disappearing from the ABI.
 
-Usage: python3 tools/abi/check_c_exports.py <libsonare.so|.dylib|lib-dir> [...]
+With ``--baseline <file>`` (one name per line, ``#`` comments), every name a past
+release exported must also still be exported, which holds a removal to account
+even when the header declaration went with it.
+
+Usage: python3 tools/abi/check_c_exports.py [--baseline <file>] <lib-or-lib-dir> [...]
 Exit status 1 on any missing or undeclared export, or when either side is empty.
 """
 
@@ -25,10 +29,10 @@ def declared_entries(root: Path = ROOT) -> set[str]:
     """Every function name the public C headers declare."""
     sys.path.insert(0, str(root / "tools/parity"))
     from extractors import c_api
-    from extractors._tokens import strip_c_comments
+    from extractors._tokens import blank_defines, strip_c_comments
 
     texts = [
-        strip_c_comments(p.read_text(encoding="utf-8"))
+        blank_defines(strip_c_comments(p.read_text(encoding="utf-8")))
         for p in c_api._collect_api_headers(root)
         if p.exists()
     ]
@@ -82,11 +86,25 @@ def compare(declared: set[str], exported: set[str]) -> list[str]:
     return problems
 
 
+def read_baseline(text: str) -> set[str]:
+    """Names of a baseline file, skipping blank and ``#`` lines."""
+    return {line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")}
+
+
+def baseline_problems(baseline: set[str], exported: set[str]) -> list[str]:
+    """A released export the library no longer has, by name; an empty baseline is itself one."""
+    if not baseline:
+        return ["the baseline lists no function; it read nothing"]
+    return [f"released but not exported: {name}" for name in sorted(baseline - exported)]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--baseline", type=Path, help="names a past release exported")
     parser.add_argument("libraries", nargs="+", type=Path)
     args = parser.parse_args()
     declared = declared_entries()
+    baseline = read_baseline(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
     status = 0
     for given in args.libraries:
         library = resolve_library(given)
@@ -101,8 +119,11 @@ def main() -> int:
             continue
         exported = exported_entries(run.stdout, mach_o=platform.system() == "Darwin")
         problems = compare(declared, exported)
+        if baseline is not None:
+            problems += baseline_problems(baseline, exported)
+        released = f" released={len(baseline)}" if baseline is not None else ""
         print(
-            f"C exports: {library}: declared={len(declared)} exported={len(exported)} "
+            f"C exports: {library}: declared={len(declared)} exported={len(exported)}{released} "
             f"problems={len(problems)}"
         )
         for line in problems:

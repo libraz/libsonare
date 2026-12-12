@@ -75,5 +75,75 @@ class ChangedTest(unittest.TestCase):
         self.assertEqual(check._owner("include/sonare/sonare_c_mixing.h"), "feature")
 
 
+GROW_TAG = """
+typedef struct {
+  uint32_t struct_size;
+  int32_t a;
+  double b;
+} SonareGrow;
+"""
+# Tag layout: struct_size@0, a@4, b@8, sizeof 16.
+TAG_OFFSETS = {"struct_size": 0, "a": 4, "b": 8}
+
+
+def _grow(tree: str, offsets: dict[str, int], *, growable: bool = True) -> list[str]:
+    layouts = {"SonareGrow": check.Growable(16, offsets)} if growable else {}
+    return check.changed([GROW_TAG], [GROW_TAG], [tree], layouts)
+
+
+class GrowableTailTest(unittest.TestCase):
+    def test_a_tail_append_past_the_tag_sizeof_is_an_addition(self) -> None:
+        tree = GROW_TAG.replace("double b;", "double b;\n  int64_t c;")
+        appended: list[str] = []
+        layouts = {"SonareGrow": check.Growable(16, {**TAG_OFFSETS, "c": 16})}
+        self.assertEqual(check.changed([GROW_TAG], [GROW_TAG], [tree], layouts, appended), [])
+        self.assertEqual(appended, ["SonareGrow"])
+
+    def test_growth_of_a_struct_that_is_not_growable_counts(self) -> None:
+        tree = GROW_TAG.replace("double b;", "double b;\n  int64_t c;")
+        self.assertEqual(len(_grow(tree, {**TAG_OFFSETS, "c": 16}, growable=False)), 1)
+
+    def test_a_mid_struct_insertion_counts(self) -> None:
+        tree = GROW_TAG.replace("int32_t a;", "int32_t a;\n  int32_t c;")
+        self.assertEqual(len(_grow(tree, {"struct_size": 0, "a": 4, "c": 8, "b": 16})), 1)
+
+    def test_a_tail_member_inside_the_tag_padding_counts(self) -> None:
+        tag = GROW_TAG.replace("double b;", "int32_t b;")
+        tree = tag.replace("int32_t b;", "int32_t b;\n  int32_t c;")
+        # Tag sizeof 16 with b@8 and four bytes of tail padding; c lands at 12, inside it.
+        layouts = {"SonareGrow": check.Growable(16, {**TAG_OFFSETS, "c": 12})}
+        self.assertEqual(len(check.changed([tag], [tag], [tree], layouts)), 1)
+
+    def test_a_type_change_of_an_existing_member_counts(self) -> None:
+        tree = GROW_TAG.replace("int32_t a;", "uint32_t a;").replace(
+            "double b;", "double b;\n  int64_t c;"
+        )
+        self.assertEqual(len(_grow(tree, {**TAG_OFFSETS, "c": 16})), 1)
+
+    def test_a_reorder_counts(self) -> None:
+        tree = GROW_TAG.replace("int32_t a;\n  double b;", "double b;\n  int32_t a;")
+        self.assertEqual(len(_grow(tree, {"struct_size": 0, "b": 8, "a": 16})), 1)
+
+    def test_a_removed_tail_member_counts(self) -> None:
+        tree = GROW_TAG.replace("  double b;\n", "")
+        self.assertEqual(len(_grow(tree, {"struct_size": 0, "a": 4})), 1)
+
+    def test_growable_layouts_reads_the_tag_size_and_current_offsets(self) -> None:
+        data = {
+            "structs": {
+                "SonareGrow": {
+                    "growable": True,
+                    "released_sizes": [16, 24],
+                    "releases": {"v1": 16},
+                    "fields": {"24": [{"name": "c", "offset": 16, "size": 8}]},
+                },
+                "SonareFixed": {"growable": False, "released_sizes": [8], "releases": {"v1": 8}},
+            }
+        }
+        layouts = check.growable_layouts(data, "v1")
+        self.assertEqual(layouts, {"SonareGrow": check.Growable(16, {"c": 16})})
+        self.assertEqual(check.growable_layouts(data, "v0"), {})
+
+
 if __name__ == "__main__":
     unittest.main()
