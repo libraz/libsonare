@@ -1875,7 +1875,7 @@
       "param": "buffer.capacity_frames",
       "kind": "integer",
       "lo": 1,
-      "hi": 500000000,
+      "hi": null,
       "lo_included": true,
       "hi_included": true,
       "stricter": null,

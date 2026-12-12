@@ -26,7 +26,7 @@ SONARE_DENOISE_NOISE_ESTIMATOR_IMCRA export : 2
 SONARE_DENOISE_NOISE_ESTIMATOR_MCRA export : 1
 SONARE_DENOISE_NOISE_ESTIMATOR_QUANTILE export : 0
 SONARE_DENOISE_NOISE_ESTIMATOR_SPP export : 3
-SONARE_ENGINE_ABI_VERSION export : 5u
+SONARE_ENGINE_ABI_VERSION export : 4u
 SONARE_ENGINE_BLOCK_SIZE_AUTO export : (-1)
 SONARE_ENGINE_CLIP_LENGTH_TO_END export : (-1)
 SONARE_ENGINE_DEFAULT_DITHER_SEED export : 0x51A7E5u
@@ -42,7 +42,7 @@ SONARE_ENUM_BASE export : : int32_t
 SONARE_EQ_MAX_BANDS export : 24
 SONARE_EQ_SPECTRUM_PROFILE_BANDS export : 16
 SONARE_EQ_SPECTRUM_STREAM_CAPACITY export : 256
-SONARE_FEATURE_ABI_VERSION export : 9u
+SONARE_FEATURE_ABI_VERSION export : 8u
 SONARE_FIXED_VELOCITY_UNSET export : 0
 SONARE_MASTERING_REPORT_BAND_COUNT export : 32
 SONARE_MATERIAL_PRESET_CARPET export : 4
@@ -3106,6 +3106,7 @@ sonare_engine_clear_parameters function (SonareEngine* engine) -> SonareError
 sonare_engine_clear_track_insert_parameter_bases function (SonareEngine* engine, uint32_t track_id) -> SonareError
 sonare_engine_clip_count function (SonareEngine* engine, size_t* out_count) -> SonareError
 sonare_engine_clip_init function (SonareEngineClip* clip) -> void
+sonare_engine_clip_init_sized function (SonareEngineClip* clip, size_t size) -> void
 sonare_engine_clip_page_prefetch_frames function (SonareEngine* engine, int64_t* out_frames) -> SonareError
 sonare_engine_clip_page_request_overflow_count function (const SonareEngine* engine, uint64_t* out_count) -> SonareError
 sonare_engine_configure_scope_telemetry function (SonareEngine* engine, int interval_frames, size_t band_count, size_t* out_band_count) -> SonareError
@@ -3462,6 +3463,7 @@ sonare_mastering_platform_names function () -> const char*
 sonare_mastering_preset_from_name function (const char* name) -> int
 sonare_mastering_preset_names function () -> const char*
 sonare_mastering_preset_params_json function (const char* preset, char** json_out) -> SonareError
+sonare_mastering_process function (const float* samples, size_t length, int sample_rate, const SonareMasteringConfig* config, SonareMasteringResult* out) -> SonareError
 sonare_mastering_processor_catalog function (char** out_json) -> SonareError
 sonare_mastering_processor_names function () -> const char*
 sonare_mastering_repair_analyze function (const float* const* channels, size_t num_channels, size_t length, int sample_rate, const char* request_json, char** json_out) -> SonareError
