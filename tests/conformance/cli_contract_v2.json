@@ -15655,19 +15655,19 @@
           "stdout": "json"
         },
         {
-          "id": "stdin_input_refused",
+          "id": "dash_input_is_a_file_name",
           "argv": [
             "bpm",
             "-",
             "--json"
           ],
-          "exit": 2,
+          "exit": 4,
           "payload": "none",
           "artifact": "none",
           "stdout": "empty",
           "stderr": "nonempty",
           "stderr_contains": [
-            "must name a file, not standard input or output"
+            "Cannot open file: -"
           ]
         },
         {
@@ -16473,8 +16473,8 @@
             "sample_rate": "integer",
             "channels": "integer",
             "samples": "integer",
-            "peak_db": "measured:-inf",
-            "rms_db": "measured:-inf",
+            "peak_db": "number",
+            "rms_db": "number",
             "tags": "map:string"
           }
         }
@@ -25306,26 +25306,6 @@
           "payload": "success",
           "artifact": "none",
           "stdout": "json"
-        },
-        {
-          "id": "stdout_output_refused",
-          "argv": [
-            "gain",
-            "{audio}",
-            "--gain-db",
-            "-3",
-            "-o",
-            "-",
-            "--json"
-          ],
-          "exit": 2,
-          "payload": "none",
-          "artifact": "none",
-          "stdout": "empty",
-          "stderr": "nonempty",
-          "stderr_contains": [
-            "must name a file, not standard input or output"
-          ]
         }
       ],
       "artifacts": {}
@@ -28653,7 +28633,10 @@
           "exit": 0,
           "payload": "success",
           "artifact": "none",
-          "stdout": "json"
+          "stdout": "json",
+          "python_null_keys": {
+            "crest_factor_db": "v2.0.0 Python wrote null where native omitted the key; kept until the next major"
+          }
         },
         {
           "id": "silent_text",

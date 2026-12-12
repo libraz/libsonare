@@ -940,13 +940,10 @@ int cmd_info(const CliArgs& args, const Audio& audio) {
     const double sample = static_cast<double>(audio.data()[i]);
     rms_sum += sample * sample;
   }
-  // A silent or empty input is the infinite low end of both levels, written as null.
   const double rms =
       audio.size() == 0 ? 0.0 : std::sqrt(rms_sum / static_cast<double>(audio.size()));
-  const float peak_db =
-      peak > 0.0f ? 20.0f * std::log10(peak) : -std::numeric_limits<float>::infinity();
-  const double rms_db =
-      rms > 0.0 ? 20.0 * std::log10(rms) : -std::numeric_limits<double>::infinity();
+  const float peak_db = 20.0f * std::log10(std::max(peak, 1e-10f));
+  const double rms_db = 20.0 * std::log10(std::max(rms, 1e-10));
 
   if (args.json_output) {
     std::vector<uint8_t> bytes;

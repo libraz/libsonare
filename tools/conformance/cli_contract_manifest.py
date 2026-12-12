@@ -18,6 +18,7 @@ from cli_contract_schema import (
     _STATUSES,
     _TOP_LEVEL_KEYS,
     _argv,
+    _declared_null_keys,
     _declared_text_keys,
     _exact,
     _is_bool,
@@ -34,6 +35,7 @@ from cli_contract_schema import (
     _validate_payload_property_exemptions,
     _validate_payload_property_names,
     _validate_payload_schema,
+    _validate_python_null_keys,
     _validate_rules,
     _validate_text_expectations,
 )
@@ -312,7 +314,8 @@ def _validate_active_paths(
                             "stdout",
                         }
                         | ({"stderr"} if isinstance(case, dict) and "stderr" in case else set())
-                        | _declared_text_keys(case),
+                        | _declared_text_keys(case)
+                        | _declared_null_keys(case),
                         case_label,
                         errors,
                     ):
@@ -335,6 +338,7 @@ def _validate_active_paths(
                     if case.get("stderr", "empty") not in {"empty", "nonempty"}:
                         errors.append(f"{case_label}.stderr: expected empty or nonempty")
                     _validate_text_expectations(case, case_label, errors)
+                    _validate_python_null_keys(case, case_label, errors)
             artifacts = contract["artifacts"]
             if not isinstance(artifacts, dict):
                 errors.append(f"{label}.artifacts: expected an object")

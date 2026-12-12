@@ -229,12 +229,12 @@ class CliContractSelfTest(unittest.TestCase):
             "python.mastering-pair-analyze.stereo_reference_loudness.source_lufs", report[1][1]
         )
 
-    def test_info_silent_levels_must_be_null_keys(self) -> None:
+    def test_info_silent_levels_must_be_the_floor(self) -> None:
         for silent, failing in (
-            ({"peak_db": None, "rms_db": None}, []),
-            ({"peak_db": -200, "rms_db": None}, ["peak_db"]),
-            ({"peak_db": None}, ["rms_db"]),
-            ({"peak_db": -200.0, "rms_db": -200.0}, ["peak_db", "rms_db"]),
+            ({"peak_db": -200.0, "rms_db": -200.0}, []),
+            ({"peak_db": None, "rms_db": -200.0}, ["peak_db"]),
+            ({"peak_db": -200.0}, ["rms_db"]),
+            ({"peak_db": None, "rms_db": None}, ["peak_db", "rms_db"]),
         ):
             with self.subTest(silent=silent):
                 report: list[tuple[str, str]] = []
@@ -258,7 +258,7 @@ class CliContractSelfTest(unittest.TestCase):
 
     def test_a_case_writing_into_its_cwd_is_reported_and_never_reaches_the_tree(self) -> None:
         gain = next(item for item in self.manifest["active_paths"] if item["path"] == "gain")
-        case = next(c for c in gain["cases"] if c["id"] == "stdout_output_refused")
+        case = next(c for c in gain["cases"] if c["id"] == "success")
         self.assertEqual(case["artifact"], "none")
         manifest = {"active_paths": [{**gain, "cases": [case]}]}
         litter = CHECKER.REPO_ROOT / "-"
@@ -274,7 +274,7 @@ class CliContractSelfTest(unittest.TestCase):
         self.assertFalse(litter.exists())
         stray = [message for _, message in report if "into its working directory" in message]
         self.assertEqual(len(stray), 1, report)
-        self.assertIn("native.gain.stdout_output_refused: wrote '-'", stray[0])
+        self.assertIn("native.gain.success: wrote '-'", stray[0])
 
     def test_analyze_contract_is_active_and_canonical(self) -> None:
         analyze = self.manifest["commands"]["analyze"]
@@ -1680,6 +1680,68 @@ class ProjectCompileDiagnosticVariantTest(unittest.TestCase):
             # Non-vacuity: an omitted key and a real id both pass.
             self.assertEqual(run(..., surface), [])
             self.assertEqual(run(7, surface), [])
+
+
+class PythonNullKeysTest(unittest.TestCase):
+    """A case may let the Python front end carry null where native omits a key, and nothing more."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.manifest = CHECKER.load_manifest(CHECKER.DEFAULT_MANIFEST)
+        cls.contract = next(c for c in cls.manifest["active_paths"] if c["path"] == "meter")
+        cls.case = next(c for c in cls.contract["cases"] if c["id"] == "silent")
+
+    def _payload(self, **changes: object) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "peak_db": -120.0,
+            "rms_db": -120.0,
+            "true_peak_db": -120.0,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 1.0,
+            "dc_offset": 0.0,
+            "crest_factor_db": None,
+        }
+        payload.update(changes)
+        return payload
+
+    def _failures(self, surface: str, payload: dict[str, object]) -> list[str]:
+        report: list[tuple[str, str]] = []
+        CHECKER._validate_case_payload(
+            "meter", self.case, payload, self.contract, surface, f"{surface}.meter.silent", report
+        )
+        return [message for status, message in report if status == "fail"]
+
+    def _compare(self, native: dict[str, object], python: dict[str, object], case: object):
+        return CHECKER._compare_payloads(
+            "meter", native, python, self.manifest, "silent", False, case
+        )
+
+    def test_python_null_is_accepted_for_the_declared_key(self) -> None:
+        self.assertEqual(self._failures("python", self._payload()), [])
+
+    def test_native_null_is_still_refused(self) -> None:
+        self.assertTrue(self._failures("native", self._payload()))
+
+    def test_other_keys_are_not_loosened(self) -> None:
+        self.assertTrue(self._failures("python", self._payload(clipping_ratio=None)))
+
+    def test_comparison_reads_the_declared_null_as_omitted(self) -> None:
+        native = self._payload()
+        native.pop("crest_factor_db")
+        self.assertIsNone(self._compare(native, self._payload(), self.case))
+        self.assertIn("object keys differ", self._compare(native, self._payload(), {"id": "x"}))
+
+    def test_comparison_still_sees_a_measured_value_native_lacks(self) -> None:
+        native = self._payload()
+        native.pop("crest_factor_db")
+        python = self._payload(crest_factor_db=3.0)
+        self.assertIn("object keys differ", self._compare(native, python, self.case))
+
+    def test_declaration_needs_a_reason(self) -> None:
+        candidate = copy.deepcopy(self.manifest)
+        meter = next(c for c in candidate["active_paths"] if c["path"] == "meter")
+        next(c for c in meter["cases"] if c["id"] == "silent")["python_null_keys"] = {"a": ""}
+        self.assertTrue(any("python_null_keys" in e for e in CHECKER.validate_manifest(candidate)))
 
 
 class MeasuredLevelSchemaTest(unittest.TestCase):

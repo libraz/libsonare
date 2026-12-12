@@ -973,6 +973,7 @@ def main(argv: list[str] | None = None) -> int:
                     manifest,
                     case["id"],
                     case["artifact"] != "none",
+                    case,
                 )
                 if mismatch:
                     report.append(("fail", f"surface comparison: {mismatch}"))

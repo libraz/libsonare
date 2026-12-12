@@ -399,6 +399,24 @@ def _declared_text_keys(case: Any) -> set[str]:
     return {key for key in _TEXT_EXPECTATION_KEYS if key in case}
 
 
+def _declared_null_keys(case: Any) -> set[str]:
+    """``python_null_keys`` when a case declares it: payload keys the Python front end may carry as null."""
+    return {"python_null_keys"} if isinstance(case, dict) and "python_null_keys" in case else set()
+
+
+def _validate_python_null_keys(case: Any, label: str, errors: list[str]) -> None:
+    """Each entry maps a payload key to the one-line reason its null is tolerated."""
+    if not isinstance(case, dict) or "python_null_keys" not in case:
+        return
+    value = case["python_null_keys"]
+    if not isinstance(value, dict) or not value:
+        errors.append(f"{label}.python_null_keys: expected a non-empty object")
+        return
+    for key, reason in value.items():
+        if not isinstance(reason, str) or not reason:
+            errors.append(f"{label}.python_null_keys.{key}: expected a non-empty reason")
+
+
 def _validate_text_expectations(case: Any, label: str, errors: list[str]) -> None:
     if not isinstance(case, dict):
         return

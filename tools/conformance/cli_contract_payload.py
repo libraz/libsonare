@@ -296,6 +296,14 @@ def parse_single_json(stdout: str) -> Any:
     return value
 
 
+def _without_python_nulls(payload: Any, case: dict[str, Any]) -> Any:
+    """The Python payload with the keys the case lets it carry as null read as omitted."""
+    allowed = case.get("python_null_keys")
+    if not allowed or not isinstance(payload, dict):
+        return payload
+    return {k: v for k, v in payload.items() if not (k in allowed and v is None)}
+
+
 def _compare_values(
     left: Any, right: Any, path: str, absolute: float, relative: float
 ) -> str | None:
@@ -339,7 +347,10 @@ def _compare_payloads(
     manifest: dict[str, Any],
     case_id: str,
     writes_surface_artifact: bool = False,
+    case: dict[str, Any] | None = None,
 ) -> str | None:
+    if case is not None:
+        right = _without_python_nulls(right, case)
     absolute = float(manifest["comparison"]["absolute"])
     relative = float(manifest["comparison"]["relative"])
     if writes_surface_artifact and isinstance(left, dict) and isinstance(right, dict):
@@ -442,6 +453,8 @@ def _validate_case_payload(
 ) -> None:
     """Validate one successful JSON response, including path-specific invariants."""
     payload_schema = contract["payloads"][case["payload"]]
+    if surface == "python":
+        payload = _without_python_nulls(payload, case)
     for error in validate_payload(payload, payload_schema, label):
         report.append(("fail", error))
     if not isinstance(payload, dict):
@@ -835,16 +848,16 @@ def _validate_audio_case_relationships(
             if info.get("tags") != expected:
                 report.append(("fail", f"{surface}.info.{case_id}.tags: expected {expected!r}"))
 
-    # Digital silence is the infinite low end of both levels: the keys are present and null.
+    # Digital silence reads as the -200 dB floor on both levels.
     silent = payloads.get(("info", "silent"))
     if isinstance(silent, dict):
         for field in ("peak_db", "rms_db"):
-            if field not in silent or silent[field] is not None:
+            if silent.get(field) != -200.0:
                 report.append(
                     (
                         "fail",
                         (
-                            f"{surface}.info.silent.{field}: expected null, got "
+                            f"{surface}.info.silent.{field}: expected -200.0, got "
                             f"{silent.get(field, '<absent>')!r}"
                         ),
                     )
