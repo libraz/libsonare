@@ -32,7 +32,7 @@
 - **Realtime engine** — allocation-free playback, streaming, live MIDI 1.0/2.0 input, lock-free automation, recording, and a voice changer (low-latency pitch shifting, auto pitch and robot, scale harmony, MIDI note input, a channel vocoder with an internal or external carrier, megaphone, radio, chorus and strobe character, echo and tempo delay) that also runs as an insert, in the browser through an AudioWorklet too. [Realtime engine](https://libsonare.libraz.net/docs/realtime-engine) · [MIDI input](https://libsonare.libraz.net/docs/midi-input)
 - **Playback renderer** — channel conversion, loudness matching, bass management, and HRTF binaural rendering for headphones and speakers. [Playback](https://libsonare.libraz.net/docs/playback)
 - **Parameter descriptors** — `capabilityCatalog()`, `synthEngineParamInfo` and `synthPatchParamInfo` provide defaults and applicable ranges, units, display scales and conditions. Patch enum descriptors list accepted tokens and their default. [Build controls from descriptors](https://libsonare.libraz.net/docs/use-cases/parameter-controls)
-- **C++ package** — the C++ library installs as a CMake package (`find_package(sonare)`). [C++ API](https://libsonare.libraz.net/docs/cpp-api)
+- **C++ package** — the C++ library installs as a CMake package (`find_package(sonare)`). The compatibility guarantee covers the C ABI, Node.js, WASM, Python and both command-line tools; the C++ API can change source compatibility with each release. [C++ API](https://libsonare.libraz.net/docs/cpp-api)
 
 ## Installation
 

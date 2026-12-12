@@ -32,7 +32,7 @@
 - **リアルタイムエンジン** — アロケーションフリーの再生、ストリーミング、ライブ MIDI 1.0/2.0 入力、ロックフリーのオートメーション、レコーディング、ボイスチェンジャー（低遅延ピッチシフト、オートピッチとロボット、スケールハーモニー、MIDI ノート入力、内部または外部キャリアのチャンネルボコーダー、メガホン・ラジオ・コーラス・ストロボのキャラクター、エコーとテンポディレイ）。インサートとしても使えます。AudioWorklet 経由でブラウザでも動きます。[リアルタイムエンジン](https://libsonare.libraz.net/ja/docs/realtime-engine) · [MIDI 入力](https://libsonare.libraz.net/ja/docs/midi-input)
 - **プレイバックレンダラー** — チャンネル変換、ラウドネス整合、低音管理、ヘッドホンとスピーカー向けの HRTF バイノーラル化。[プレイバック](https://libsonare.libraz.net/ja/docs/playback)
 - **パラメータ記述子** — `capabilityCatalog()`、`synthEngineParamInfo`、`synthPatchParamInfo` は、デフォルト値と、該当する場合は範囲、単位、表示スケール、適用条件を返します。パッチの列挙型パラメータには、使用できるトークンとデフォルト値が含まれます。[パラメータ記述子からコントロールを組み立てる](https://libsonare.libraz.net/ja/docs/use-cases/parameter-controls)
-- **C++ パッケージ** — C++ ライブラリは CMake パッケージとしてインストールできます（`find_package(sonare)`）。[C++ API](https://libsonare.libraz.net/ja/docs/cpp-api)
+- **C++ パッケージ** — C++ ライブラリは CMake パッケージとしてインストールできます（`find_package(sonare)`）。互換性の保証は C ABI、Node.js、WASM、Python、両コマンドラインツールが対象です。C++ API はリリースごとにソース互換性が変わることがあります。[C++ API](https://libsonare.libraz.net/ja/docs/cpp-api)
 
 ## インストール
 
