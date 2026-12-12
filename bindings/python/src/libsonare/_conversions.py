@@ -678,7 +678,6 @@ def fix_length(
 @_entry("fix_frames")
 def fix_frames(
     frames: Sequence[int] | list[int],
-    *,
     x_min: int = 0,
     x_max: int | None = None,
     pad: bool = True,
@@ -869,7 +868,6 @@ def tempogram(
 def cyclic_tempogram(
     onset_envelope: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     hop_length: int = 512,
     win_length: int = 384,
     bpm_min: float = 60.0,
@@ -955,7 +953,6 @@ def onset_strength(
 def onset_strength_multi(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     n_mels: int = 128,

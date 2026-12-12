@@ -529,10 +529,6 @@ def _warn_downmix(channels: int) -> None:
         )
 
 
-# The predicate both front-ends refuse ``-`` with: neither streams standard input or output.
-_STANDARD_STREAM_PREDICATE = "must name a file, not standard input or output"
-
-
 def _cli_input_file_refusal(path: str) -> str | None:
     """The refusal for an input path that cannot be read as a file, naming it, or ``None``.
 

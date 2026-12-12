@@ -20,7 +20,6 @@ import numpy as np
 
 from ._cli_common import (
     _CLI_HOST_CHUNK_FRAMES,
-    _STANDARD_STREAM_PREDICATE,
     _atomic_wav_writer,
     _atomic_write_bytes,
     _audio_array,
@@ -155,8 +154,6 @@ def mix_input_refusal(entries: list[str]) -> str | None:
             return f"--input strip id must not be empty: {entry}"
         if not (path if separator else entry):
             return f"--input requires a file path: {entry}"
-        if (path if separator else entry) == "-":
-            return f"argument --input: {_STANDARD_STREAM_PREDICATE}"
     return None
 
 
@@ -179,8 +176,6 @@ def suggest_mix_refusal(args: argparse.Namespace) -> str | None:
             return f"--input track id must not be empty: {entry}"
         if not path:
             return f"--input requires a file path: {entry}"
-        if path == "-":
-            return f"argument --input: {_STANDARD_STREAM_PREDICATE}"
     known = sorted(_PARAM_KEYS.values())
     # One entry per comma, as the native reader splits: a trailing comma adds none.
     items = args.params.split(",")

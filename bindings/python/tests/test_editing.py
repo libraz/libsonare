@@ -307,13 +307,18 @@ def test_note_editing_defaults_offset_to_input_length() -> None:
     assert len(moved) == len(samples)
 
 
-def test_note_stretch_requires_a_ratio() -> None:
+def test_note_stretch_ratio_defaults_to_one() -> None:
     samples = _tone(22050)
     audio = Audio.from_buffer(samples, 22050)
-    with pytest.raises(TypeError, match="stretch_ratio"):
-        libsonare.note_stretch(samples, 22050, onset_sample=100, offset_sample=5000)  # type: ignore[call-arg]
-    with pytest.raises(TypeError, match="stretch_ratio"):
-        audio.note_stretch(onset_sample=100, offset_sample=5000)  # type: ignore[call-arg]
+    omitted = libsonare.note_stretch(samples, 22050, onset_sample=100, offset_sample=5000)
+    explicit = libsonare.note_stretch(
+        samples, 22050, onset_sample=100, offset_sample=5000, stretch_ratio=1.0
+    )
+    np.testing.assert_array_equal(omitted, explicit)
+    np.testing.assert_array_equal(
+        audio.note_stretch(onset_sample=100, offset_sample=5000).data,
+        audio.note_stretch(onset_sample=100, offset_sample=5000, stretch_ratio=1.0).data,
+    )
 
 
 def test_note_move_requires_a_target() -> None:

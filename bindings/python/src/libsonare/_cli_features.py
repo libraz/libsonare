@@ -167,7 +167,7 @@ def cmd_meter(args: argparse.Namespace) -> int:
                 {
                     "peak_db": peak,
                     "rms_db": rms,
-                    "crest_factor_db": _absent_if_none(crest),
+                    "crest_factor_db": crest,
                     "true_peak_db": true_peak,
                     "clipping_ratio": clipping_ratio,
                     "silence_ratio": silence,

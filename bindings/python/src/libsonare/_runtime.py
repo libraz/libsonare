@@ -28,7 +28,14 @@ from typing import (
 
 import numpy as np
 
-from ._errors import _BARE_TEXT, _malformed_output, _refuse, _refuse_integer, _refuse_type
+from ._errors import (
+    _BARE_TEXT,
+    _malformed_output,
+    _refuse,
+    _refuse_integer,
+    _refuse_shape,
+    _refuse_type,
+)
 
 # _runtime is the shared re-export hub: feature submodules do
 # `from ._runtime import *`, so forward the full C-struct and public type
@@ -181,7 +188,8 @@ def _coded_error(
     :class:`SonareValueError` with the plain message, and so is a refusal ``argument``
     marks: a document path inside the mapping the entry wrapped into the document it
     handed the C ABI. Either one marked as a shape error (a wrong type, an unknown key or
-    a missing key) raises TypeError.
+    a missing key) raises TypeError; an InvalidParameter one is also a
+    :class:`SonareValueError`, the class it had before shape refusals were told apart.
     Every other code is a coded :class:`SonareError`. Either way the
     calling entry prefixes its name on the way out, in place of a C entry name the text
     opened with. Read the thread-local reason only when the caller identifies the error
@@ -189,6 +197,8 @@ def _coded_error(
     """
     message = _strip_c_entry(message)
     if shape:
+        if code == int(ErrorCode.INVALID_PARAMETER):
+            return _refuse_shape(message)
         return _refuse_type(message)
     exc = (
         SonareValueError(message)
@@ -1471,19 +1481,20 @@ def _mapping_keys(
     """Return a caller-built mapping once every key in it is one of ``keys``.
 
     ``where`` is the mapping's path from the root the caller spelled. A
-    non-mapping, any other key (including another spelling of an accepted one)
-    and a missing required key are shape refusals: ``TypeError`` naming the path.
+    non-mapping raises ``TypeError``. Any other key (including another spelling of an
+    accepted one) and a missing required key are shape refusals naming the path, both a
+    ``TypeError`` and a :class:`SonareValueError`.
     """
     if not isinstance(mapping, Mapping):
         raise _refuse_type(f"{where} must be a mapping")
     for key in mapping:
         if key not in keys:
             path = f"{where}.{key}" if where else str(key)
-            raise _refuse_type(f"unknown key {path} (expected {', '.join(sorted(keys))})")
+            raise _refuse_shape(f"unknown key {path} (expected {', '.join(sorted(keys))})")
     for key in required:
         if key not in mapping:
             path = f"{where}.{key}" if where else key
-            raise _refuse_type(f"{path} must be given")
+            raise _refuse_shape(f"{path} must be given")
     return cast("Mapping[str, object]", mapping)
 
 

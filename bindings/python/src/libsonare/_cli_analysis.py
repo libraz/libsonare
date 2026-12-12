@@ -65,8 +65,8 @@ def cmd_version(args: argparse.Namespace) -> int:
 
 
 def _level_db(level: float) -> float:
-    """A linear level in dB; silence, and an empty input, is the infinite low end (null)."""
-    return 20.0 * math.log10(level) if level > 0.0 else -math.inf
+    """A linear level in dB, floored at -200 dB so silence and an empty input stay finite."""
+    return 20.0 * math.log10(max(level, 1e-10))
 
 
 def cmd_info(args: argparse.Namespace) -> int:

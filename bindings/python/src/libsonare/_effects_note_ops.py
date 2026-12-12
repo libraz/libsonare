@@ -121,10 +121,10 @@ def _optional_note_voiced(
 def note_stretch(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
-    stretch_ratio: float,
     onset_sample: int | None = None,
     offset_sample: int | None = None,
+    stretch_ratio: float = 1.0,
+    *,
     onset_sec: float | None = None,
     offset_sec: float | None = None,
 ) -> np.ndarray:
@@ -171,10 +171,10 @@ def note_stretch(
 def note_move(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     onset_sample: int | None = None,
     offset_sample: int | None = None,
     target_onset_sample: int | None = None,
+    *,
     onset_sec: float | None = None,
     offset_sec: float | None = None,
     target_onset_sec: float | None = None,
@@ -481,8 +481,8 @@ def decompose_note_pitch(
         median_hz: The note's ``median_hz``: finite and greater than 0, or ``None`` for
             a note with no pitch. Zero or a negative value is a caller bug rather
             than a second way of saying that, and is refused.
-        vibrato_cutoff_hz: Boundary between the two curves; finite and greater
-            than 0. ``None`` keeps the default (3 Hz).
+        vibrato_cutoff_hz: Boundary between the two curves; ``None`` keeps the
+            default (3 Hz).
 
     Returns:
         :class:`PitchDecompositionResult`. A note with no usable pitch is reported as
@@ -507,12 +507,8 @@ def decompose_note_pitch(
 
     f0_array, n_frames = _to_c_float_array(f0_hz)
     voiced_array = _optional_note_voiced(voiced, f0_supplied=True, n_frames=n_frames)
-    # None selects the C default; a given 0 is refused, as render_notes refuses it.
-    cutoff = 0.0
-    if vibrato_cutoff_hz is not None:
-        cutoff = _domain_float(vibrato_cutoff_hz, "vibrato_cutoff_hz").value
-        if not (math.isfinite(cutoff) and cutoff > 0):
-            raise _refuse("vibrato_cutoff_hz must be finite and greater than 0")
+    # None selects the C default.
+    cutoff = 0.0 if vibrato_cutoff_hz is None else vibrato_cutoff_hz
     out = SonarePitchDecompositionResult()
     rc = lib.sonare_decompose_note_pitch(
         f0_array,

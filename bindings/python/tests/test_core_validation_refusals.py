@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ctypes
-import dataclasses
 import json
 import re
 from collections.abc import Callable
@@ -14,6 +13,7 @@ import pytest
 
 import libsonare
 from libsonare import SonareValueError, _conversions
+from libsonare._errors import _SonareShapeError
 from libsonare._runtime import (
     _check,
     _from_c_int_array,
@@ -264,12 +264,12 @@ _RETUNE_KEYWORD = {
 
 
 def _retune_controls(case: dict) -> dict[str, float | int | None]:
-    """The corpus row as keywords; grain 0 is the C spelling of an omitted grain."""
+    """The corpus row as keywords; grain 0 is the C spelling of the automatic grain (None)."""
     grain = case["grain_size"]
     return {
         "pitch_semitones": float(case["semitones"]),
         "mix": float(case["mix"]),
-        "grain_size_samples": "auto" if grain == 0 else grain,
+        "grain_size_samples": None if grain == 0 else grain,
     }
 
 
@@ -277,7 +277,7 @@ def _retune_controls(case: dict) -> dict[str, float | int | None]:
 def test_streaming_retune_config_accepts(case: dict) -> None:
     controls = _retune_controls(case)
     with libsonare.StreamingRetune(**controls) as retune:  # type: ignore[arg-type]
-        assert dataclasses.asdict(retune.config()) == pytest.approx(controls)
+        assert dict(retune.config()) == pytest.approx(controls)
         retune.set_config(**controls)  # type: ignore[arg-type]
 
 
@@ -556,8 +556,12 @@ _ARGUMENT_CLASSES: dict[str, type[Exception]] = {"argument": SonareValueError, "
 
 
 def _assert_argument_refusal(caught: pytest.ExceptionInfo[Exception], cause: str) -> None:
-    assert type(caught.value) is _ARGUMENT_CLASSES[cause]
-    if cause == "argument":
+    if cause == "shape":
+        # A core shape refusal is also the released SonareValueError.
+        assert type(caught.value) in (TypeError, _SonareShapeError)
+    else:
+        assert type(caught.value) is _ARGUMENT_CLASSES[cause]
+    if cause == "argument" or isinstance(caught.value, SonareValueError):
         assert caught.value.code == libsonare.ErrorCode.INVALID_PARAMETER  # type: ignore[attr-defined]
 
 

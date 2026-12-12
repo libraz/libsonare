@@ -183,6 +183,20 @@ def _refuse_type(message: str) -> TypeError:
     return exc
 
 
+class _SonareShapeError(SonareValueError, TypeError):
+    """A shape refusal (unknown or missing key, wrong type) that 2.0 raised as SonareValueError.
+
+    Both ``except TypeError`` and the released ``except SonareValueError`` match it.
+    """
+
+
+def _refuse_shape(message: str) -> _SonareShapeError:
+    """Build a shape refusal that 2.0 raised as :class:`SonareValueError`."""
+    exc = _SonareShapeError(message)
+    setattr(exc, _BARE_TEXT, message)
+    return exc
+
+
 @contextlib.contextmanager
 def _refusals_under(root: str) -> Iterator[None]:
     """Name a refusal a nested value's own reader raised at ``root``, the caller's path to it.

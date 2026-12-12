@@ -225,21 +225,21 @@ class VocalAnalysis:
     """Identifier of the pitch algorithm that produced the analysis."""
     algorithm_version: int
     """Version of the pitch algorithm."""
-    fmin_hz: float
+    fmin_hz: float = 65.0
     """Lowest frequency searched, in Hz."""
-    fmax_hz: float
+    fmax_hz: float = 2093.0
     """Highest frequency searched, in Hz."""
-    yin_threshold: float
+    yin_threshold: float = 0.1
     """Cutoff on the normalized YIN function, in (0, 1]."""
-    voiced_threshold: float
+    voiced_threshold: float = 0.5
     """Voicing decision threshold, a probability in [0, 1]."""
-    centered: bool
+    centered: bool = True
     """True when frames are centred on their position."""
-    segmentation_threshold_cents: float
+    segmentation_threshold_cents: float = 50.0
     """Pitch change in cents that starts a new note."""
-    min_note_ms: float
+    min_note_ms: float = 30.0
     """Shortest note kept, in milliseconds."""
-    reference_hz: float
+    reference_hz: float = 440.0
     """Reference tuning (A4) in Hz."""
 
 

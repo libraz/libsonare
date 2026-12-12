@@ -266,10 +266,10 @@ def test_tempogram_refuses_past_the_work_size_limit():
 
 
 def test_segment_cross_similarity_refuses_past_the_work_size_limit():
-    # 46341 * 46341 is past the offline element limit.
+    # 46341 * 46341 is past the int index range the similarity matrix is held to.
     with _refused(
         "segment_cross_similarity: x length must keep the similarity matrix within "
-        f"{_ELEMENT_LIMIT} elements"
+        "2147483647 elements"
     ):
         libsonare.segment_cross_similarity(_ones(1, 46341), _ones(1, 46341))
 

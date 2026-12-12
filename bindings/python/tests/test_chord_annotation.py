@@ -8,7 +8,6 @@ accepted by ``annotate_chords`` and survives serialization.
 
 from __future__ import annotations
 
-import dataclasses
 from types import MappingProxyType
 from typing import get_args
 
@@ -54,8 +53,9 @@ def test_named_qualities_map_to_their_family_and_degrees(
     quality: str, annotation_quality: str, extensions: list[int]
 ) -> None:
     result = chord_symbol_from_analysis(chord(quality, root=7))
+    # The released dict: no slash_bass_pc key unless the chord is a slash chord.
     assert result == ChordSymbolFields(
-        root_pc=7, quality=annotation_quality, extensions=tuple(extensions), slash_bass_pc=None
+        root_pc=7, quality=annotation_quality, extensions=list(extensions)
     )
 
 
@@ -65,10 +65,10 @@ def test_a_bass_below_the_root_is_a_slash_and_bass_equal_to_root_is_not() -> Non
     assert chord_symbol_from_analysis(chord("major", root=0, bass=None)).slash_bass_pc is None
 
 
-def test_the_conversion_is_a_frozen_record() -> None:
-    result = chord_symbol_from_analysis(chord("major", root=0))
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        result.root_pc = 1  # type: ignore[misc]
+def test_the_conversion_is_the_released_dict() -> None:
+    result = chord_symbol_from_analysis(chord("major", root=0, bass=4))
+    assert isinstance(result, dict)
+    assert result == {"root_pc": 0, "quality": "major", "extensions": [], "slash_bass_pc": 4}
 
 
 def test_every_quality_is_accepted_by_annotate_chords_and_survives_serialization() -> None:

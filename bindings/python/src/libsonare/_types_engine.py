@@ -206,15 +206,17 @@ apply in this order: ``transposeSemitones``; ``velocityScale`` / ``velocityOffse
 ``velocityGamma``; ``quantizePpq`` / ``quantizeStrength``; ``chordIntervals``;
 ``arpeggiatorIntervals`` / ``arpeggiatorStepPpq`` / ``arpeggiatorGatePpq``;
 ``humanizePpq`` / ``humanizeVelocity`` / ``seed``. An earlier snake_case key or an
-unknown key raises ``TypeError`` naming it; a non-finite value raises InvalidFormat.
-JSON text is parsed by the caller (``json.loads``) before it is passed.
+unknown key raises ``TypeError`` naming it, which is also a ``SonareValueError``; a
+non-finite value raises ``SonareValueError``. JSON text is parsed by the caller
+(``json.loads``) before it is passed.
 """
 
 MixSceneStripInput = dict[str, Any]
 """One mixer scene strip with camelCase keys, as :meth:`RealtimeEngine.set_strip` takes it.
 
 ``id`` is required; every other key is optional and takes the scene parser's default. An unknown
-key raises ``TypeError`` and an unknown token ``SonareValueError``, each naming it.
+key raises ``TypeError`` (also a ``SonareValueError``) and an unknown token ``SonareValueError``,
+each naming it.
 """
 
 MixSceneDocument = dict[str, Any]
@@ -228,7 +230,8 @@ MixSceneBusInput = dict[str, Any]
 """One mixer scene bus with camelCase keys, as :meth:`RealtimeEngine.set_bus_strip` takes it.
 
 ``id`` and ``role`` are required; every other key is optional and takes the scene parser's default.
-An unknown key raises ``TypeError`` and an unknown token ``SonareValueError``, each naming it.
+An unknown key raises ``TypeError`` (also a ``SonareValueError``) and an unknown token
+``SonareValueError``, each naming it.
 """
 
 
@@ -541,8 +544,8 @@ class EngineMidiEvent:
     respectively -- so they always read as group 0 and packing a group into
     them has no effect.
 
-    ``word_count=0`` asks the engine to infer the UMP word count from the message
-    type of ``word0``; an explicit count must equal it. Other values are refused.
+    ``word_count=0`` asks the engine to infer the UMP word form; explicit counts
+    are 1 through 4. Other values are refused.
     """
 
     render_frame: int

@@ -185,10 +185,10 @@ def _fill_room_config(
 
 @_entry("synthesize_rir")
 def synthesize_rir(
-    *,
     length_m: float = 7.0,
     width_m: float = 5.0,
     height_m: float = 3.0,
+    *,
     source: tuple[float, float, float] | None = None,
     listener: tuple[float, float, float] | None = None,
     absorption: float = 0.2,

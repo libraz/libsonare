@@ -219,20 +219,23 @@ def _pitch_class_arg(value: object, name: str) -> int:
 
 
 @_entry("chord_symbol_from_analysis")
-def chord_symbol_from_analysis(chord: Chord) -> ChordSymbolFields:
+def chord_symbol_from_analysis(chord: Chord) -> dict[str, object]:
     """Convert an analysis :class:`Chord` into the fields of a chord annotation.
 
     The 25 analysis qualities are coarser in the annotation (8 families plus
     extension scale degrees), so an ordinal offset mislabels most of them; this is
-    the library's own conversion. A :meth:`Project.annotate_chords` entry takes the
-    result whole once the caller adds the span:
-    ``{"start_ppq": a, "end_ppq": b, "symbol": chord_symbol_from_analysis(c)}``.
-    Times are not converted.
+    the library's own conversion. The result carries the keys
+    :meth:`Project.annotate_chords` reads, so it spreads into an entry once the
+    caller adds the span:
+    ``{"start_ppq": a, "end_ppq": b, **chord_symbol_from_analysis(c)}``; the entry
+    also takes it whole as ``"symbol"``. Times are not converted.
 
     Returns:
-        A frozen :class:`ChordSymbolFields`. ``slash_bass_pc`` is ``None`` when
+        A :class:`ChordSymbolFields` dict with ``{"root_pc", "quality", "extensions"}``,
+        plus ``"slash_bass_pc"`` only for a slash chord: the key is absent when
         ``chord.bass`` is ``None`` or equals the root. The root is kept as given,
-        including for an unknown chord.
+        including for an unknown chord. ``quality`` is a :data:`ProjectChordQuality`
+        token and ``extensions`` a list of scale degrees.
 
     Raises:
         TypeError: If ``chord`` is not a :class:`Chord`.
@@ -265,16 +268,18 @@ def chord_symbol_from_analysis(chord: Chord) -> ChordSymbolFields:
             ctypes.byref(out_slash),
         )
     )
-    slash = int(out_slash.value)
-    return ChordSymbolFields(
+    fields = ChordSymbolFields(
         root_pc=int(out_root.value),
         quality=cast(
             ProjectChordQuality,
             _ordinal_token(int(out_quality.value), _PROJECT_CHORD_QUALITIES, "chord quality"),
         ),
-        extensions=tuple(int(extensions[i]) for i in range(out_count.value)),
-        slash_bass_pc=None if slash == _NO_PITCH_CLASS else slash,
+        extensions=[int(extensions[i]) for i in range(out_count.value)],
     )
+    slash = int(out_slash.value)
+    if slash != _NO_PITCH_CLASS:
+        fields["slash_bass_pc"] = slash
+    return fields
 
 
 @_entry("key_mode_from_analysis")

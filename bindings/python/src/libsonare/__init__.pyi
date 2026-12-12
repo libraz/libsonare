@@ -66,6 +66,7 @@ from ._project import ProjectTempoCandidate as ProjectTempoCandidate
 from ._project import ProjectTempoLabel as ProjectTempoLabel
 from ._project import ProjectTempoSegment as ProjectTempoSegment
 from ._project import ProjectTimeline as ProjectTimeline
+from ._project import ProjectTimeSignatureFields as ProjectTimeSignatureFields
 from ._project import ProjectTimeSignatureSegment as ProjectTimeSignatureSegment
 from ._project import ProjectTrackKind as ProjectTrackKind
 from ._project import SampleBank as SampleBank
@@ -458,6 +459,9 @@ from .analyzer import (
 )
 from .analyzer import (
     master_audio_stereo as master_audio_stereo,
+)
+from .analyzer import (
+    mastering as mastering,
 )
 from .analyzer import (
     mastering_ab_match_loudness as mastering_ab_match_loudness,

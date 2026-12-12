@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 import libsonare
+from libsonare._errors import _SonareShapeError
 
 # ruff: noqa: F403,F405
 from ._analyzer_helpers import *
@@ -270,7 +271,9 @@ def test_streaming_equalizer_refuses_earlier_band_spellings(
         pytest.raises(error_class, match=current) as caught,
     ):
         eq.set_band(0, band)
-    assert type(caught.value) is error_class
+    # A core shape refusal is also the released SonareValueError.
+    accepted = (TypeError, _SonareShapeError) if error_class is TypeError else (error_class,)
+    assert type(caught.value) in accepted
 
 
 def test_streaming_equalizer_takes_a_band_mapping_and_refuses_json_text() -> None:
@@ -1094,7 +1097,9 @@ def test_chain_config_content_is_refused_by_the_core_naming_the_path(
     root = "config" if name.lower().startswith("streaming") else "overrides"
     with pytest.raises(error_class, match=message.replace("{root}", root)) as caught:
         _CHAIN_CONFIG_CALLS[name](config)
-    assert type(caught.value) is error_class
+    # A core shape refusal is also the released SonareValueError.
+    accepted = (TypeError, _SonareShapeError) if error_class is TypeError else (error_class,)
+    assert type(caught.value) in accepted
 
 
 def test_color_saturation_stages_engage_only_when_meaningful() -> None:

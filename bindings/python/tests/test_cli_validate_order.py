@@ -161,23 +161,14 @@ def test_every_declared_domain_is_refused_on_the_command_line(path, name, capsys
     assert f"argument --{name}: {predicate}" in capsys.readouterr().err
 
 
-_STREAM = "must name a file, not standard input or output"
-
-
 @pytest.mark.parametrize(
     ("argv", "message"),
     [
-        (["bpm", "-", "--json"], f"argument file: {_STREAM}"),
-        (["gain", _UNREADABLE, "--gain-db", "-3", "-o", "-"], f"argument --output: {_STREAM}"),
-        (["stereo", _UNREADABLE, "--reference", "-"], f"argument --reference: {_STREAM}"),
-        (["project", "validate", "-"], f"argument project.json: {_STREAM}"),
         (["stereo", _UNREADABLE, "--json"], "Missing required option '--reference'"),
         (["phase", _UNREADABLE, "--json"], "Missing required option '--reference'"),
     ],
 )
-def test_standard_streams_and_missing_reference_are_usage_refusals(
-    tmp_path, monkeypatch, argv, message
-) -> None:
+def test_a_missing_reference_is_a_usage_refusal(tmp_path, monkeypatch, argv, message) -> None:
     """Refused from argv alone with exit 2; nothing is read and no file named ``-`` appears."""
     monkeypatch.chdir(tmp_path)
     result = _run_cli(argv)
@@ -205,8 +196,6 @@ def test_standard_streams_and_missing_reference_are_usage_refusals(
             "--preset",
             "brightIdol",
         ],
-        ["mastering", "{tone}", "--chain-config", "{missing}", "--json"],
-        ["mastering", "{tone}", "--chain-config", "{dir}", "--json"],
         ["mastering-streaming", "{tone}", "--platforms-file", "{missing}", "--json"],
         ["voice-preset-validate", "{missing}", "--json"],
         ["playback", "{tone}", "-o", "{out}", "--config", "{missing}"],
@@ -237,3 +226,20 @@ def test_an_input_path_that_is_not_a_readable_file_exits_4_naming_it(tmp_path, a
     named = next(places[token] for token in argv if token in ("{dir}", "{missing}"))
     assert f"Cannot open file: {named}" in result.stderr
     assert not (tmp_path / "out.wav").exists()
+
+
+@pytest.mark.parametrize("target", ["missing", "dir"])
+def test_a_chain_config_that_is_not_inline_json_or_a_readable_file_is_refused(
+    tmp_path, target
+) -> None:
+    """A chain config not starting with ``{`` is a path, so one naming no readable file exits 4."""
+    from ._analyzer_helpers import _write_test_wav
+
+    tone = tmp_path / "tone.wav"
+    _write_test_wav(str(tone), [0.0] * 2205, 22050)
+    directory = tmp_path / "a-directory"
+    directory.mkdir()
+    named = str(tmp_path / "missing.json") if target == "missing" else str(directory)
+    result = _run_cli(["mastering", str(tone), "--chain-config", named, "--json"])
+    assert result.returncode == 4, result.stderr
+    assert f"Cannot open file: {named}" in result.stderr

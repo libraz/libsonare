@@ -33,7 +33,6 @@ from libsonare import (
     ProjectSection,
     ProjectTempoCandidate,
     ProjectTempoSegment,
-    ProjectTimeSignatureSegment,
     SonareError,
     SonareValueError,
     project_abi_version,
@@ -1209,9 +1208,8 @@ def test_project_getters_setters_and_counts() -> None:
             ProjectTempoSegment(start_ppq=0.25, bpm=120.0, end_bpm=0.0),
             ProjectTempoSegment(start_ppq=480.125, bpm=140.0, end_bpm=0.0),
         ]
-        with pytest.raises(TypeError):
-            project.set_tempo_segments(segments)
-        project.set_tempo_segments([dataclasses.asdict(segment) for segment in segments])
+        # The readback is the dict the setter takes, so it feeds straight back.
+        project.set_tempo_segments(segments)
         assert project.tempo_segments() == segments
 
         project.set_time_signatures(
@@ -1222,12 +1220,11 @@ def test_project_getters_setters_and_counts() -> None:
         )
         meters = project.time_signatures()
         assert meters == [
-            ProjectTimeSignatureSegment(start_ppq=0.25, numerator=4, denominator=4),
-            ProjectTimeSignatureSegment(start_ppq=1920.125, numerator=3, denominator=4),
+            {"start_ppq": 0.25, "numerator": 4, "denominator": 4},
+            {"start_ppq": 1920.125, "numerator": 3, "denominator": 4},
         ]
-        with pytest.raises(TypeError):
-            project.set_time_signatures(meters)
-        project.set_time_signatures([dataclasses.asdict(meter) for meter in meters])
+        assert (meters[1].numerator, meters[1].denominator) == (3, 4)
+        project.set_time_signatures(meters)
         assert project.time_signatures() == meters
         project.set_tempo_segments([])
         project.set_time_signatures([])

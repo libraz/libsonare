@@ -107,7 +107,6 @@ def _streaming_loudness_gain_result(out: SonareStreamingLoudnessGain) -> Streami
 def streaming_loudness_gain(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     config: MasteringChainConfigInput | None = None,
 ) -> StreamingLoudnessGain:
     """Measure the loudness numbers a :class:`StreamingMasteringChain` needs.
@@ -159,7 +158,6 @@ def streaming_loudness_gain_stereo(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     config: MasteringChainConfigInput | None = None,
 ) -> StreamingLoudnessGain:
     """Stereo counterpart of :func:`streaming_loudness_gain`.

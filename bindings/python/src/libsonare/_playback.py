@@ -14,7 +14,6 @@ import contextlib
 import ctypes
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 import numpy as np
@@ -22,6 +21,7 @@ import numpy as np
 from ._errors import _entry, _malformed_output, _refuse, _refuse_type, _require_open
 from ._field_spelling import surface_spelling
 from ._narrowing import _resolve_zero_default, _Respelling
+from ._result_records import _DictRecord
 from ._runtime import (
     _C_INT_MAX,
     _as_float32_buffer,
@@ -114,48 +114,87 @@ PlaybackInputLayout = Literal["mono", "stereo", "5.1", "7.1"]
 _PLAYBACK_INPUT_LAYOUTS: tuple[str, ...] = ("mono", "stereo", "5.1", "7.1")
 
 
-@dataclass(frozen=True, slots=True)
-class PlaybackStageLatency:
-    """Reported latency of one renderer stage."""
+class PlaybackStageLatency(_DictRecord):
+    """Reported latency of one renderer stage: ``{"samples": ...}``."""
 
-    samples: float
-    """Stage latency in samples; fractional where a stage's delay is not a whole sample."""
+    __slots__ = ()
 
-
-@dataclass(frozen=True, slots=True)
-class PlaybackLatency:
-    """Reported latency of the active signal path."""
-
-    samples: int
-    """Total latency in samples at the renderer's sample rate."""
-    stages: dict[PlaybackStageName, PlaybackStageLatency]
-    """Every stage name reports an entry, whether or not it is currently active."""
+    @property
+    def samples(self) -> float:
+        """Stage latency in samples; fractional where a stage's delay is not a whole sample."""
+        return cast(float, self["samples"])
 
 
-@dataclass(frozen=True, slots=True)
-class PlaybackDiagnostics:
-    """:meth:`PlaybackRenderer.diagnostics` result."""
+class PlaybackLatency(_DictRecord):
+    """Reported latency of the active signal path: ``{"samples": ..., "stages": {...}}``."""
 
-    active_input_layout: PlaybackInputLayout
-    """Input layout currently processed; follows the channel count under ``"auto"``."""
-    layout_switches: int
-    """Input layout changes handled since construction."""
-    truncated_drains: int
-    """Layout switches that cut a previous layout's tail short with a fade-out."""
-    inactive_stages: tuple[PlaybackStageName, ...]
-    """Stages this configuration does not exercise."""
-    latency: PlaybackLatency
-    """Reported latency of the active signal path."""
-    loudness_gain_db: float
-    """Alignment gain currently applied by the loudness stage, in dB."""
-    loudness_gain_clamped: bool
-    """True when the loudness alignment gain was limited to its allowed range."""
-    hrtf_ignored: bool
-    """True when a headphones-target ``hrtf`` was ignored (the target is speakers)."""
-    limiter_gain_reduction_db: float
-    """Deepest last-block gain reduction across the main and LFE limiters, in dB (<= 0)."""
-    non_finite_discards: int
-    """NaN/Inf output samples replaced by silence since construction."""
+    __slots__ = ()
+
+    @property
+    def samples(self) -> int:
+        """Total latency in samples at the renderer's sample rate."""
+        return cast(int, self["samples"])
+
+    @property
+    def stages(self) -> dict[PlaybackStageName, PlaybackStageLatency]:
+        """Every stage name reports an entry, whether or not it is currently active."""
+        return cast("dict[PlaybackStageName, PlaybackStageLatency]", self["stages"])
+
+
+class PlaybackDiagnostics(_DictRecord):
+    """:meth:`PlaybackRenderer.diagnostics` result, keyed in camelCase as the library writes it."""
+
+    __slots__ = ()
+
+    @property
+    def active_input_layout(self) -> PlaybackInputLayout:
+        """Input layout currently processed; follows the channel count under ``"auto"``."""
+        return cast(PlaybackInputLayout, self["activeInputLayout"])
+
+    @property
+    def layout_switches(self) -> int:
+        """Input layout changes handled since construction."""
+        return cast(int, self["layoutSwitches"])
+
+    @property
+    def truncated_drains(self) -> int:
+        """Layout switches that cut a previous layout's tail short with a fade-out."""
+        return cast(int, self["truncatedDrains"])
+
+    @property
+    def inactive_stages(self) -> list[PlaybackStageName]:
+        """Stages this configuration does not exercise."""
+        return cast("list[PlaybackStageName]", self["inactiveStages"])
+
+    @property
+    def latency(self) -> PlaybackLatency:
+        """Reported latency of the active signal path."""
+        return cast(PlaybackLatency, self["latency"])
+
+    @property
+    def loudness_gain_db(self) -> float:
+        """Alignment gain currently applied by the loudness stage, in dB."""
+        return cast(float, self["loudnessGainDb"])
+
+    @property
+    def loudness_gain_clamped(self) -> bool:
+        """True when the loudness alignment gain was limited to its allowed range."""
+        return cast(bool, self["loudnessGainClamped"])
+
+    @property
+    def hrtf_ignored(self) -> bool:
+        """True when a headphones-target ``hrtf`` was ignored (the target is speakers)."""
+        return cast(bool, self["hrtfIgnored"])
+
+    @property
+    def limiter_gain_reduction_db(self) -> float:
+        """Deepest last-block gain reduction across the main and LFE limiters, in dB (<= 0)."""
+        return cast(float, self["limiterGainReductionDb"])
+
+    @property
+    def non_finite_discards(self) -> int:
+        """NaN/Inf output samples replaced by silence since construction."""
+        return cast(int, self["nonFiniteDiscards"])
 
 
 def _playback_stage(token: object) -> PlaybackStageName:
@@ -165,28 +204,25 @@ def _playback_stage(token: object) -> PlaybackStageName:
 
 
 def _playback_diagnostics(document: dict[str, Any]) -> PlaybackDiagnostics:
-    layout = document["activeInputLayout"]
-    if layout not in _PLAYBACK_INPUT_LAYOUTS:
+    """Wrap the parsed diagnostics document, checking the tokens it carries."""
+    layout = document.get("activeInputLayout")
+    if layout is not None and layout not in _PLAYBACK_INPUT_LAYOUTS:
         raise _malformed_output(f"unknown playback input layout token: {layout}")
-    latency = document["latency"]
-    return PlaybackDiagnostics(
-        active_input_layout=cast(PlaybackInputLayout, layout),
-        layout_switches=int(document["layoutSwitches"]),
-        truncated_drains=int(document["truncatedDrains"]),
-        inactive_stages=tuple(_playback_stage(stage) for stage in document["inactiveStages"]),
-        latency=PlaybackLatency(
-            samples=int(latency["samples"]),
-            stages={
-                _playback_stage(name): PlaybackStageLatency(samples=float(entry["samples"]))
-                for name, entry in latency["stages"].items()
-            },
-        ),
-        loudness_gain_db=float(document["loudnessGainDb"]),
-        loudness_gain_clamped=bool(document["loudnessGainClamped"]),
-        hrtf_ignored=bool(document["hrtfIgnored"]),
-        limiter_gain_reduction_db=float(document["limiterGainReductionDb"]),
-        non_finite_discards=int(document["nonFiniteDiscards"]),
-    )
+    for stage in document.get("inactiveStages", ()):
+        _playback_stage(stage)
+    latency = document.get("latency")
+    if isinstance(latency, dict):
+        stages = latency.get("stages")
+        if isinstance(stages, dict):
+            latency = {
+                **latency,
+                "stages": {
+                    _playback_stage(name): PlaybackStageLatency(entry)
+                    for name, entry in stages.items()
+                },
+            }
+        document = {**document, "latency": PlaybackLatency(latency)}
+    return PlaybackDiagnostics(document)
 
 
 class HrtfSet:
@@ -432,8 +468,12 @@ class PlaybackRenderer:
         return int(out.value)
 
     @_entry("PlaybackRenderer.diagnostics")
-    def diagnostics(self) -> PlaybackDiagnostics:
-        """Inactive stages, per-stage latency, clamps, active input layout and counters."""
+    def diagnostics(self) -> dict[str, Any]:
+        """Inactive stages, per-stage latency, clamps, active input layout and counters.
+
+        A :class:`PlaybackDiagnostics`: the document keyed in camelCase, with snake_case
+        attributes reading the same values.
+        """
         handle = self._require_handle()
         out = ctypes.c_char_p()
         _check(self._lib.sonare_playback_renderer_diagnostics_json(handle, ctypes.byref(out)))

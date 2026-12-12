@@ -25,6 +25,8 @@ from typing import (
     get_type_hints,
 )
 
+from ._result_records import _DictRecord
+
 MasteringProcessorKind = Literal["realtime", "offline", "pair"]
 """How a mastering processor runs: as a realtime insert, whole-file only, or on a pair of inputs."""
 MasteringChannelPolicy = Literal["multichannel", "stereoPairOnly", "perChannel", "passthrough"]
@@ -152,48 +154,78 @@ class Capabilities:
     """Hardware threads the host reports."""
 
 
-@dataclass(frozen=True)
-class SystemInfoCpu:
-    """Processor core counts; a count the platform cannot report is None."""
+class SystemInfoCpu(_DictRecord):
+    """Processor core counts; a count the platform cannot report is absent and reads as None."""
 
-    logical_cores: int | None
-    """Logical cores."""
-    physical_cores: int | None
-    """Physical cores."""
+    __slots__ = ()
 
+    @property
+    def logical_cores(self) -> int | None:
+        """Logical cores."""
+        return cast("int | None", self.get("logical_cores"))
 
-@dataclass(frozen=True)
-class SystemInfoMemory:
-    """Memory sizes in GiB; a size the platform cannot report is None."""
-
-    total_gb: float | None
-    """Total installed memory."""
-    available_gb: float | None
-    """Memory available to new allocations."""
+    @property
+    def physical_cores(self) -> int | None:
+        """Physical cores."""
+        return cast("int | None", self.get("physical_cores"))
 
 
-@dataclass(frozen=True)
-class SystemInfoParallel:
+class SystemInfoMemory(_DictRecord):
+    """Memory sizes in GiB; a size the platform cannot report is absent and reads as None."""
+
+    __slots__ = ()
+
+    @property
+    def total_gb(self) -> float | None:
+        """Total installed memory."""
+        return cast("float | None", self.get("total_gb"))
+
+    @property
+    def available_gb(self) -> float | None:
+        """Memory available to new allocations."""
+        return cast("float | None", self.get("available_gb"))
+
+
+class SystemInfoParallel(_DictRecord):
     """How the library parallelizes its work on this host."""
 
-    enabled: bool
-    """True when work may run on more than one worker."""
-    workers: int
-    """Worker count, at least 1."""
-    strategy: str
-    """Name of the parallelization strategy."""
+    __slots__ = ()
+
+    @property
+    def enabled(self) -> bool:
+        """True when work may run on more than one worker."""
+        return cast(bool, self["enabled"])
+
+    @property
+    def workers(self) -> int:
+        """Worker count, at least 1."""
+        return cast(int, self["workers"])
+
+    @property
+    def strategy(self) -> str:
+        """Name of the parallelization strategy."""
+        return cast(str, self["strategy"])
 
 
-@dataclass(frozen=True)
-class SystemInfo:
-    """Host CPU, memory and parallelism facts returned by :func:`libsonare.system_info`."""
+class SystemInfo(_DictRecord):
+    """Host facts returned by :func:`libsonare.system_info`, keyed as the library writes them."""
 
-    cpu: SystemInfoCpu
-    """Processor core counts."""
-    memory: SystemInfoMemory
-    """Memory sizes in GiB."""
-    parallel: SystemInfoParallel
-    """Parallelization on this host."""
+    __slots__ = ()
+
+    @property
+    def cpu(self) -> SystemInfoCpu:
+        """Processor core counts."""
+        return cast(SystemInfoCpu, self["cpu"])
+
+    @property
+    def memory(self) -> SystemInfoMemory:
+        """Memory sizes in GiB."""
+        return cast(SystemInfoMemory, self["memory"])
+
+    @property
+    def parallel(self) -> SystemInfoParallel:
+        """Parallelization on this host."""
+        return cast(SystemInfoParallel, self["parallel"])
 
 
 @dataclass(frozen=True)
@@ -209,7 +241,7 @@ class MasteringInsertParamChoice:
     """Display label in lowerCamelCase; not accepted as input."""
     value: int
     """Number construction accepts for this choice."""
-    excludes: tuple[MasteringInsertParamExclusion, ...]
+    excludes: tuple[MasteringInsertParamExclusion, ...] = ()
     """Sibling values this choice is refused with. A pair is refused when either side's choice
     lists the other, so two enums list it on both sides and an enum with a boolean on the enum side
     only. Empty when the choice combines with every sibling value."""
@@ -376,9 +408,10 @@ class MasteringInsertParamInfo:
     number also carries ``domain_min`` / ``domain_max``, the bounds of its own
     domain with that relation set aside; ``None`` there, with its flag false,
     means the relation is the only limit on that side. All four ``domain_*``
-    fields are ``None`` on every other key. ``exclusive_with`` and
-    ``requires`` name the keys that may not, and must, be given together with
-    this one; a construction breaking either raises ``TypeError``.
+    fields are ``None`` on every other key. ``exclusive_with`` names other
+    spellings of the same quantity; ``requires`` names the keys that must be
+    given together with this one, and a construction without them raises
+    ``TypeError``.
     """
 
     name: str
@@ -416,17 +449,6 @@ class MasteringInsertParamInfo:
     """Other siblings that move this key's accepted range in a way ``depends_on`` cannot state.
     ``min`` / ``max`` are measured with them at their defaults; ``domain_*`` is the key's own range.
     Check a change to a coupled key with :func:`mastering_insert_timing`."""
-    integer: bool
-    """Whether only integral values are accepted (``2`` and ``2.0`` pass, ``2.5`` is refused); true
-    for enums too."""
-    step: int | None
-    """Spacing of the accepted integers: a value is accepted when it is ``base + k * step`` for a
-    whole ``k >= 0``, with ``base`` the ``min``, else ``domain_min``, else 0. Set only for an
-    ``integer`` key without ``choices``; None otherwise."""
-    exclusive_with: tuple[str, ...]
-    """Keys naming the same quantity as this one, of which at most one may be given; symmetric."""
-    requires: tuple[str, ...]
-    """Keys that must be given together with this one."""
     choices: tuple[MasteringInsertParamChoice, ...] | None
     """Closed set of accepted values in value order; None when the accepted values are not a closed
     set."""
@@ -443,6 +465,18 @@ class MasteringInsertParamInfo:
     domain_max_exclusive: bool | None = None
     """Whether ``domain_max`` itself is rejected; false when ``domain_max`` is None on a coupled
     number, None on any other key."""
+    integer: bool = False
+    """Whether only integral values are accepted (``2`` and ``2.0`` pass, ``2.5`` is refused); true
+    for enums too."""
+    step: int | None = None
+    """Spacing of the accepted integers: a value is accepted when it is ``base + k * step`` for a
+    whole ``k >= 0``, with ``base`` the ``min``, else ``domain_min``, else 0. Set only for an
+    ``integer`` key without ``choices``; None otherwise."""
+    exclusive_with: tuple[str, ...] = ()
+    """Other spellings of the same quantity as this one; symmetric. When both are given, one is read
+    and the other is ignored with a warning."""
+    requires: tuple[str, ...] = ()
+    """Keys that must be given together with this one."""
 
 
 MasteringProcessorCategory = Literal[

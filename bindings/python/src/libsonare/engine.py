@@ -111,7 +111,7 @@ from .types import (
 # Must match sonare::rt::kEngineAbiVersion (src/rt/command.h) and the WASM
 # binding's _EXPECTED_ENGINE_ABI_VERSION. A mismatch means the loaded native
 # binary lays out engine structs differently than this wrapper expects.
-_EXPECTED_ENGINE_ABI_VERSION = 5
+_EXPECTED_ENGINE_ABI_VERSION = 4
 # The C record's destination_id for a byte meant for every external port.
 _ALL_EXTERNAL_PORTS = 0xFFFFFFFF
 
@@ -232,7 +232,6 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
         self,
         sample_rate: int,
         max_block_size: int | None = None,
-        *,
         command_capacity: int | None = None,
         telemetry_capacity: int | None = None,
         max_channels: int | None = None,
@@ -521,7 +520,7 @@ class RealtimeEngine(_EngineMidiMixin, _EngineMixingMixin, _EngineIoMixin):
         return int(out.value)
 
     @_entry("RealtimeEngine.set_loop")
-    def set_loop(self, start_ppq: float, end_ppq: float, *, enabled: bool = True) -> None:
+    def set_loop(self, start_ppq: float, end_ppq: float, enabled: bool = True) -> None:
         """Set the loop region and whether it is enabled.
 
         A loop wrap, seek or stop sends note-offs plus CC64=0, CC121, CC123 and a

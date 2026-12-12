@@ -5,7 +5,7 @@ from __future__ import annotations
 import ctypes
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any, TypeVar, cast
+from typing import Any, cast
 
 from ._errors import _entry, _malformed_output, _refuse
 from ._ffi import (
@@ -66,8 +66,6 @@ from .types import (
     SystemInfoParallel,
 )
 
-_V = TypeVar("_V")
-
 _CHORD_QUALITY_ORDINALS = {name: ordinal for ordinal, name in enumerate(CHORD_QUALITIES)}
 
 
@@ -103,7 +101,6 @@ def _voiced_hz(value: float) -> float | None:
 def detect_chords(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     min_duration_sec: float = 0.3,
     smoothing_window_sec: float = 2.0,
     threshold: float = 0.5,
@@ -179,7 +176,6 @@ def chord_functional_analysis(
     samples: Sequence[float] | list[float],
     sample_rate: int,
     key_root: PitchClass,
-    *,
     key_mode: KeyMode = "major",
     min_duration_sec: float = 0.3,
     smoothing_window_sec: float = 2.0,
@@ -351,7 +347,6 @@ def chord_functions(
 def analyze_sections(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     min_section_sec: float = 4.0,
@@ -527,7 +522,6 @@ def detect_boundaries(
 def analyze_melody(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     f0_min_hz: float = 65.0,
     f0_max_hz: float = 2093.0,
     frame_length: int = 2048,
@@ -602,68 +596,33 @@ def version() -> str:
 
 
 @_entry("system_info")
-def system_info() -> SystemInfo:
+def system_info() -> dict[str, Any]:
     """Return the host this library runs on: CPU cores, memory and parallelism.
 
-    A fact the platform cannot report is None, never 0.
+    Keys are ``cpu`` (``logical_cores``, ``physical_cores``), ``memory``
+    (``total_gb``, ``available_gb``) and ``parallel`` (``enabled``, ``workers``,
+    ``strategy``). A fact the platform cannot report is absent from its object.
 
     Returns:
-        A frozen :class:`SystemInfo` with ``cpu``, ``memory`` and ``parallel``.
+        The parsed document, keyed as the C ABI spells it: a :class:`SystemInfo`
+        whose attributes read its sections, and an absent fact as None.
     """
     document = json.loads(_call_string(_get_lib().sonare_system_info_json))
     if not isinstance(document, dict):
         raise _malformed_output("libsonare returned a non-object system info document")
-    cpu = _system_info_section(document, "cpu")
-    memory = _system_info_section(document, "memory")
-    parallel = _system_info_section(document, "parallel")
-    return SystemInfo(
-        cpu=SystemInfoCpu(
-            logical_cores=_system_info_count(cpu, "logical_cores", optional=True),
-            physical_cores=_system_info_count(cpu, "physical_cores", optional=True),
-        ),
-        memory=SystemInfoMemory(
-            total_gb=_system_info_size(memory, "total_gb"),
-            available_gb=_system_info_size(memory, "available_gb"),
-        ),
-        parallel=SystemInfoParallel(
-            enabled=_system_info_value(parallel, "enabled", bool),
-            workers=cast(int, _system_info_count(parallel, "workers", optional=False)),
-            strategy=_system_info_value(parallel, "strategy", str),
-        ),
-    )
-
-
-def _system_info_section(document: dict[str, Any], key: str) -> dict[str, Any]:
-    """The named object of the system info document; an unreported section is empty."""
-    section = document.get(key, {})
-    if not isinstance(section, dict):
-        raise _malformed_output(f"libsonare returned a non-object system info {key}")
-    return section
-
-
-def _system_info_value(section: dict[str, Any], key: str, kind: type[_V]) -> _V:
-    value = section.get(key)
-    if not isinstance(value, kind):
-        raise _malformed_output(f"libsonare returned a malformed system info {key}: {value!r}")
-    return value
-
-
-def _system_info_count(section: dict[str, Any], key: str, *, optional: bool) -> int | None:
-    value = section.get(key)
-    if value is None and optional:
-        return None
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise _malformed_output(f"libsonare returned a malformed system info {key}: {value!r}")
-    return value
-
-
-def _system_info_size(section: dict[str, Any], key: str) -> float | None:
-    value = section.get(key)
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise _malformed_output(f"libsonare returned a malformed system info {key}: {value!r}")
-    return float(value)
+    sections: dict[str, type[dict[str, Any]]] = {
+        "cpu": SystemInfoCpu,
+        "memory": SystemInfoMemory,
+        "parallel": SystemInfoParallel,
+    }
+    for key, record in sections.items():
+        section = document.get(key)
+        if section is None:
+            continue
+        if not isinstance(section, dict):
+            raise _malformed_output(f"libsonare returned a non-object system info {key}")
+        document[key] = record(section)
+    return SystemInfo(document)
 
 
 def _capabilities_document() -> dict[str, Any]:

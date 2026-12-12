@@ -592,7 +592,6 @@ def estimate_meter(
 def analyze_bpm(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     bpm_min: float | None = None,
     bpm_max: float | None = None,
     n_fft: int = 2048,
@@ -647,7 +646,6 @@ def analyze_bpm(
 def analyze_impulse_response(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     n_octave_bands: int = 6,
     min_decay_db: float = 30.0,
 ) -> AcousticResult:
@@ -703,7 +701,6 @@ def analyze_impulse_response(
 def detect_acoustic(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     n_octave_bands: int = 6,
     n_third_octave_subbands: int = 24,
     min_decay_db: float = 30.0,
@@ -749,7 +746,6 @@ def detect_acoustic(
 def analyze_rhythm(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     bpm_min: float | None = None,
     bpm_max: float | None = None,
     start_bpm: float = 120.0,
@@ -809,7 +805,6 @@ def analyze_rhythm(
 def analyze_dynamics(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     window_sec: float = 0.4,
     hop_length: int = 512,
     compression_threshold_db: float = 6.0,
@@ -851,7 +846,6 @@ def analyze_dynamics(
 def analyze_timbre(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     n_fft: int = 2048,
     hop_length: int = 512,
     n_mels: int = 128,

@@ -7,7 +7,7 @@ from collections.abc import Callable
 import pytest
 
 from libsonare import RealtimeEngine, SonareError, SonareValueError, SynthPatch
-from libsonare._errors import ErrorCode
+from libsonare._errors import ErrorCode, _SonareShapeError
 
 _BAND = {"type": "peak", "frequencyHz": 1000, "gainDb": 3, "q": 1, "enabled": True}
 _UNKNOWN_ID = 99
@@ -38,7 +38,9 @@ def test_an_undeclared_engine_param_key_is_a_shape_refusal() -> None:
                 SynthPatch(engine_mode="bowedString", engine_params={"noSuchKey": 1.0}),
                 destination_id=3,
             )
-        assert type(exc.value) is TypeError
+        # Also the released SonareValueError, so either handler catches it.
+        assert type(exc.value) is _SonareShapeError
+        assert exc.value.code == int(ErrorCode.INVALID_PARAMETER)
 
 
 _MASTER_INSERT_SETTERS: list[tuple[str, Callable[[RealtimeEngine], object]]] = [

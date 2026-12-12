@@ -588,7 +588,7 @@ def test_decompose_note_pitch_splits_a_curve_into_two_parts_that_add_back_up() -
     assert float(np.max(np.abs(curve.vibrato_cents))) > 10.0
 
 
-def test_the_decompose_note_pitch_cutoff_takes_its_default_only_at_none() -> None:
+def test_the_decompose_note_pitch_cutoff_takes_its_default_at_none_or_zero() -> None:
     center_hz = 220.0
     f0_hz = _injected_f0(center_hz, 400, [(0.5, 60.0), (5.5, 40.0)])
 
@@ -600,12 +600,10 @@ def test_the_decompose_note_pitch_cutoff_takes_its_default_only_at_none() -> Non
 
     explicit_default = both_curves(3.0)
     np.testing.assert_array_equal(both_curves(None), explicit_default)
-    # Only None selects the default; a given 0 is refused, as render_notes refuses it.
-    for bad in (0.0, -1.0, np.nan, np.inf):
-        with pytest.raises(
-            SonareValueError,
-            match=r"^decompose_note_pitch: vibrato_cutoff_hz must be finite and greater than 0$",
-        ):
+    # 0 is the C ABI's spelling of the default and reaches it unchanged.
+    np.testing.assert_array_equal(both_curves(0.0), explicit_default)
+    for bad in (-1.0, np.nan, np.inf):
+        with pytest.raises(SonareValueError, match=r"^decompose_note_pitch: vibrato_cutoff_hz "):
             both_curves(bad)
 
     # Non-vacuity: the cutoff does decide the split, so the equalities above are

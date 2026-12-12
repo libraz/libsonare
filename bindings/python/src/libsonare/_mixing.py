@@ -757,8 +757,8 @@ class Mixer:
     @_entry("Mixer.configure_meter")
     def configure_meter(
         self,
-        *,
         enabled: bool = True,
+        *,
         true_peak_oversample: int = 4,
         measure_lufs: bool = True,
         measure_true_peak: bool = True,
@@ -1185,7 +1185,6 @@ class Mixer:
 def mix_stereo(
     strips: Sequence[tuple[Sequence[float], Sequence[float]]],
     sample_rate: int,
-    *,
     fader_db: Sequence[float] | None = None,
     pan: Sequence[float] | None = None,
     pan_mode: Sequence[PanMode] | PanMode = "balance",

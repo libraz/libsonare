@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import dataclasses
 from collections.abc import Sequence
 from typing import Any, cast
 
@@ -57,23 +56,25 @@ def cmd_system_info(args: argparse.Namespace) -> int:
 
     info = system_info()
     if args.json:
-        print(_strict_json_dumps(_without_none(dataclasses.asdict(info))))
+        print(_strict_json_dumps(_without_none(info)))
         return 0
-    cpu, memory, parallel = info.cpu, info.memory, info.parallel
+    cpu = info.get("cpu", {})
+    memory = info.get("memory", {})
+    parallel = info.get("parallel", {})
     print("System Information")
     print(
-        f"  CPU Cores: {_count_text(cpu.logical_cores)} logical, "
-        f"{_count_text(cpu.physical_cores)} physical"
+        f"  CPU Cores: {_count_text(cpu.get('logical_cores'))} logical, "
+        f"{_count_text(cpu.get('physical_cores'))} physical"
     )
     print(
-        f"  Memory: {_gigabytes_text(memory.total_gb)} total, "
-        f"{_gigabytes_text(memory.available_gb)} available"
+        f"  Memory: {_gigabytes_text(memory.get('total_gb'))} total, "
+        f"{_gigabytes_text(memory.get('available_gb'))} available"
     )
     print()
     print("Parallel Configuration")
-    print(f"  Parallel Enabled: {'yes' if parallel.enabled else 'no'}")
-    print(f"  Workers: {_count_text(parallel.workers)}")
-    print(f"  Strategy: {_count_text(parallel.strategy)}")
+    print(f"  Parallel Enabled: {'yes' if parallel.get('enabled') else 'no'}")
+    print(f"  Workers: {_count_text(parallel.get('workers'))}")
+    print(f"  Strategy: {_count_text(parallel.get('strategy'))}")
     return 0
 
 

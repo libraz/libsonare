@@ -215,6 +215,10 @@ class _VocalEditValueError(VocalEditError, SonareValueError):
         SonareValueError.__init__(self, message, code)
 
 
+class _VocalEditShapeError(_VocalEditValueError, TypeError):
+    """A refused vocal-edit argument of the wrong shape; still a :class:`VocalEditError`."""
+
+
 def _vocal_check(
     rc: int,
     *,
@@ -234,7 +238,13 @@ def _vocal_check(
         prefix = f"[{exc.code}] "
         if message.startswith(prefix):
             message = message[len(prefix) :]
-        error_class = _VocalEditValueError if isinstance(exc, SonareValueError) else VocalEditError
+        error_class: type[VocalEditError] = (
+            _VocalEditShapeError
+            if isinstance(exc, TypeError)
+            else _VocalEditValueError
+            if isinstance(exc, SonareValueError)
+            else VocalEditError
+        )
         error = error_class(
             exc.code,
             message,

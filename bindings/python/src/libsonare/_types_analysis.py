@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import dataclasses
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
 
-from ._errors import _entry
 from ._types_enums import KeyMode, PitchClass
 
 if TYPE_CHECKING:
@@ -49,26 +48,25 @@ class Key:
             been fitted against annotated recordings. A confident wrong answer
             is entirely possible, so a pipeline that branches on it must choose
             its own threshold against its own material.
-        name: Key spelled out, e.g. ``"C major"``.
-        short_name: ``"C"`` for major, ``"Cm"`` for minor, the long form otherwise.
     """
 
     root: PitchClass
     mode: KeyMode
     confidence: float
-    name: str = field(init=False)
-    short_name: str = field(init=False)
 
-    @_entry("Key")
-    def __post_init__(self) -> None:
+    @property
+    def name(self) -> str:
+        """Key spelled out, e.g. ``"C major"``."""
+        return f"{self.root} {self.mode}"
+
+    @property
+    def short_name(self) -> str:
+        """Compact key spelling: ``"C"`` for major, ``"Cm"`` for minor, the long form otherwise."""
         if self.mode == "major":
-            short = f"{self.root}"
-        elif self.mode == "minor":
-            short = f"{self.root}m"
-        else:
-            short = f"{self.root} {self.mode}"
-        object.__setattr__(self, "name", f"{self.root} {self.mode}")
-        object.__setattr__(self, "short_name", short)
+            return f"{self.root}"
+        if self.mode == "minor":
+            return f"{self.root}m"
+        return f"{self.root} {self.mode}"
 
     def __str__(self) -> str:
         return self.name

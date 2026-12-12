@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import math
 from collections.abc import Sequence
 from typing import Any
@@ -13,6 +12,7 @@ import numpy as np
 from ._cli_common import (
     _cli_load_json_document,
     _cli_token,
+    _json_key_to_snake_case,
     _library_token,
     _load_audio_channels,
     _note_output_fit,
@@ -237,8 +237,9 @@ def cmd_playback(args: argparse.Namespace) -> int:
     _note_output_fit(fit)
 
     if args.json:
-        # The stage tokens keyed under latency.stages stay values, as in inactive_stages.
-        report = dataclasses.asdict(diagnostics) if diagnostics is not None else {}
+        # Field names follow CLI stdout; the stage tokens keyed under latency.stages
+        # are values, the same ones inactive_stages lists, so only the top level moves.
+        report = {_json_key_to_snake_case(key): value for key, value in (diagnostics or {}).items()}
         print(_strict_json_dumps({**report, "output_gain_db": fit.gain_db}))
     else:
         print(f"  Rendered {frames} frames ({out_channels} ch @ {sample_rate} Hz) to {args.output}")

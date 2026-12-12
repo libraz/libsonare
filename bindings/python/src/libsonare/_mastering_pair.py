@@ -161,8 +161,8 @@ def mastering_apply_pair_processor(
     source: Sequence[float] | list[float],
     reference: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool] | None = None,
+    *,
     reference_sample_rate: int | None = None,
 ) -> MasteringResult:
     """Apply a named two-input mastering processor.
@@ -217,8 +217,8 @@ def mastering_apply_pair_processor_stereo(
     reference_left: Sequence[float] | list[float],
     reference_right: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool] | None = None,
+    *,
     reference_sample_rate: int | None = None,
 ) -> MasteringStereoResult:
     """Apply the stereo ``match.abCrossfade`` pair processor.
@@ -310,8 +310,8 @@ def mastering_analyze_pair(
     source: Sequence[float] | PlanarChannels,
     reference: Sequence[float] | PlanarChannels,
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool] | None = None,
+    *,
     reference_sample_rate: int | None = None,
 ) -> (
     MatchReferenceLoudnessResult
@@ -536,7 +536,6 @@ def mastering_analyze_stereo(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool] | None = None,
 ) -> StereoMonoCompatCheckResult | StereoMonoCompatCheckLogBandsResult:
     """Run a named stereo mastering analysis and return its record.
@@ -724,7 +723,6 @@ def _audio_profile_from_wire(wire: Mapping[str, Any]) -> MasteringAudioProfile:
 def mastering_streaming_preview(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     platforms: Sequence[StreamingPlatform] | None = None,
 ) -> MasteringStreamingPreviewResult:
     """Preview streaming-platform normalization and ceiling risk.
@@ -754,7 +752,6 @@ def mastering_streaming_preview(
 def mastering_assistant_suggest(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool | str] | None = None,
 ) -> MasteringAssistantResult:
     """Analyze audio and suggest a mastering chain with the reasoning behind it.
@@ -796,7 +793,6 @@ def _chain_config_from_document(json_text: str) -> MasteringChainConfig:
 def mastering_audio_profile(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool] | None = None,
 ) -> MasteringAudioProfile:
     """Analyze audio and return the mastering assistant profile.
@@ -865,7 +861,6 @@ def mastering_streaming_preview_stereo(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     platforms: Sequence[StreamingPlatform] | None = None,
 ) -> MasteringStreamingPreviewResult:
     """Preview streaming normalization for a stereo pair.
@@ -895,7 +890,6 @@ def mastering_assistant_suggest_stereo(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool | str] | None = None,
 ) -> MasteringAssistantResult:
     """Suggest a mastering chain for a stereo pair.
@@ -983,7 +977,6 @@ def mastering_audio_profile_stereo(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool] | None = None,
 ) -> MasteringAudioProfile:
     """Return the mastering assistant profile of a stereo pair.

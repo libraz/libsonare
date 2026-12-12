@@ -82,9 +82,8 @@ from ._types_engine import (
     EngineProcessWithMonitorResult,
 )
 
-# The engine's channel ceiling and the offline audio ceiling, which bound one capture buffer.
+# The engine's channel ceiling, which bounds one capture buffer.
 _CAPTURE_MAX_CHANNELS = 64
-_CAPTURE_MAX_SAMPLES = 500_000_000
 
 
 def _plane_arrays(arrays: Sequence[Any], frame_count: int) -> list[np.ndarray]:
@@ -166,11 +165,7 @@ class _EngineIoMixin:
         """
         # Narrowed, not int()-coerced: int(1024.5) is a buffer one frame short.
         channel_count = _narrow_int(num_channels, "num_channels", 1, _CAPTURE_MAX_CHANNELS)
-        frame_capacity = _narrow_int(capacity_frames, "capacity_frames", 1, _CAPTURE_MAX_SAMPLES)
-        if frame_capacity > _CAPTURE_MAX_SAMPLES // channel_count:
-            raise _refuse(
-                f"num_channels times capacity_frames must be at most {_CAPTURE_MAX_SAMPLES} samples"
-            )
+        frame_capacity = _narrow_int(capacity_frames, "capacity_frames", 1, _INT64_MAX)
         source_value = _capture_source_value(source, "source")
         offset = _narrow_int(record_offset_samples, "record_offset_samples", _INT64_MIN, _INT64_MAX)
         bounds = None

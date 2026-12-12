@@ -21,6 +21,7 @@ from libsonare import (
     SonareValueError,
 )
 from libsonare._engine_conversions import _track_monitor_mode_value
+from libsonare._errors import _SonareShapeError
 
 from ._helpers import scene_bus, scene_strip
 
@@ -328,7 +329,9 @@ def test_strip_scene_refuses_earlier_spellings(
         engine.set_track_lanes([{"track_id": 10}])
         with pytest.raises(error_class, match=current) as caught:
             engine.set_strip(10, scene_strip(_STRIP % strip_fields))
-        assert type(caught.value) is error_class
+        # A core shape refusal is also the released SonareValueError.
+        accepted = (TypeError, _SonareShapeError) if error_class is TypeError else (error_class,)
+        assert type(caught.value) in accepted
 
 
 def test_engine_track_strip_eq_insert_is_bounded_by_the_engine_rate_nyquist() -> None:

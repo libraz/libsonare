@@ -27,6 +27,8 @@ EXEMPT = {("_ffi.py", "sonare_abi_version")}
 EXEMPT_HELPERS = {
     # Asks whether a token in a C message names a C entry, to strip it; not a guard.
     ("_runtime.py", "_strip_c_entry"): "token lookup",
+    # Refuses a library older than the package, which lacks a symbol by design; not a guard.
+    ("_ffi.py", "_check_required_symbols"): "library skew check",
 }
 
 

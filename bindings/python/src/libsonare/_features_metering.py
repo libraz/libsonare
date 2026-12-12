@@ -326,7 +326,6 @@ def metering_rms_db(
 def metering_silence_ratio(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     threshold_db: float = -45.0,
     frame_length: int = 1024,
     hop_length: int = 256,
@@ -405,7 +404,6 @@ def metering_dc_offset(
 def metering_true_peak_dbtp(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     oversample_factor: int | None = None,
 ) -> float:
     """Inter-sample (true) peak in dBFS.
@@ -431,7 +429,6 @@ def metering_true_peak_dbtp(
 def metering_detect_clipping(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     threshold_db: float | None = None,
     min_region_samples: int | None = None,
 ) -> ClippingReport:
@@ -575,7 +572,6 @@ def metering_vectorscope(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     max_points: int | None = None,
 ) -> VectorscopeReport:
     """Mid/side point series for a (left, right) stereo pair.
@@ -615,7 +611,6 @@ def metering_phase_scope(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     max_points: int | None = None,
 ) -> PhaseScopeReport:
     """Phase-scope point series plus summary stats for a stereo pair.
@@ -662,7 +657,6 @@ def metering_phase_scope(
 def metering_spectrum(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     n_fft: int | None = None,
     apply_octave_smoothing: bool = False,
     octave_fraction: int | None = None,
@@ -722,7 +716,6 @@ def metering_spectrum(
 def metering_spectrum_frame(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     frame_offset: int = 0,
     n_fft: int | None = None,
     apply_octave_smoothing: bool = False,
@@ -899,7 +892,6 @@ def waveform_peak_pyramid(
 def metering_dynamic_range(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     window_sec: float | None = None,
     hop_sec: float | None = None,
     low_percentile: float | None = None,

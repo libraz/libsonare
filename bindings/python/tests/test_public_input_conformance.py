@@ -29,6 +29,7 @@ from libsonare import (
     StreamingRetune,
     mix_stereo,
 )
+from libsonare._errors import _SonareShapeError
 from libsonare._field_spelling import surface_spelling
 
 _CORPUS = json.loads(
@@ -585,7 +586,17 @@ def test_declip_link_channels_follow_the_corpus(case: dict[str, Any]) -> None:
         return
     with pytest.raises(TypeError) as refused:
         call()
-    assert type(refused.value).__name__ == _DECLIP_LINK["error"]["python"]
+    assert _python_class_name(refused.value) == _DECLIP_LINK["error"]["python"]
+
+
+def _python_class_name(error: BaseException) -> str:
+    """The corpus class name; a core shape refusal is a TypeError that is also the
+    released SonareValueError."""
+    if type(error) is _SonareShapeError:
+        assert isinstance(error, SonareValueError)
+        assert error.code == libsonare.ErrorCode.INVALID_PARAMETER
+        return "TypeError"
+    return type(error).__name__
 
 
 _INSERT_UNKNOWN_KEY = _CORPUS["insert_unknown_key"]
@@ -616,7 +627,7 @@ _INSERT_UNKNOWN_KEY_CALLS: dict[str, Callable[[str, dict[str, float]], object]] 
 def test_an_unknown_insert_key_follows_the_corpus(entry: str, case: dict[str, Any]) -> None:
     with pytest.raises(Exception) as refused:
         _INSERT_UNKNOWN_KEY_CALLS[entry](case["processor"], case["params"])
-    assert type(refused.value).__name__ == _INSERT_UNKNOWN_KEY["error"]["python"]
+    assert _python_class_name(refused.value) == _INSERT_UNKNOWN_KEY["error"]["python"]
     assert str(refused.value) == f"{entry}: {case['message']}"
 
 
@@ -1118,6 +1129,10 @@ def _json_result_value(value: Any) -> Any:
             if field_value is not None:
                 field_name = _camel_field(field.name)
                 fields[field_name] = _json_result_value(field_value)
+        if isinstance(value, libsonare.Key):
+            # Python derives the names as properties; the other surfaces carry them as fields.
+            fields["name"] = value.name
+            fields["shortName"] = value.short_name
         return fields
     if isinstance(value, dict):
         return {
@@ -1548,7 +1563,7 @@ def test_public_one_shot_refusals_follow_the_shared_corpus(
         fixture = case["fixture"]
         samples = [] if "midi" in case else _one_shot_fixture(fixture)
         _one_shot_call(case["entry"], samples, fixture, case.get("midi"))
-    assert type(refused.value).__name__ == case["python_class"]
+    assert _python_class_name(refused.value) == case["python_class"]
     if case["code"] is None:
         assert not isinstance(refused.value, SonareError)
     else:

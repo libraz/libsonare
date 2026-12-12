@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
 import sys
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -744,16 +743,16 @@ def cmd_voice_preset_validate(args: argparse.Namespace) -> int:
     if args.set and isinstance(text_or_preset, dict):
         with _cli_voice_set_subjects(writes, text_or_preset) as mapper:
             result = validate_realtime_voice_changer_preset_json(text)
-            if not result.ok:
+            if not result.get("ok"):
                 rendered = _render_as_given(_get_lib(), None, None)
                 mapped_override = mapper.matched
                 if mapped_override and rendered is not None:
-                    result = dataclasses.replace(result, error=rendered[0])
+                    result = {**result, "error": rendered[0]}
     else:
         result = validate_realtime_voice_changer_preset_json(text)
-    normalized = result.normalized_json
-    if not result.ok or not normalized:
-        error = result.error or "invalid voice preset"
+    normalized = result.get("normalizedJson")
+    if not result.get("ok") or not normalized:
+        error = str(result.get("error") or "invalid voice preset")
         payload = {"ok": False, "error": error}
         if args.json:
             print(_strict_json_dumps(payload))

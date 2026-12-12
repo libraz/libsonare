@@ -114,20 +114,20 @@ def test_info_reports_the_real_channel_probe_failure_without_a_wav_fallback(
         _cli_analysis.cmd_info(SimpleNamespace(file=str(source), json=True))
 
 
-def test_info_reports_silence_as_the_infinite_low_end(monkeypatch, capsys):
+def test_info_reports_silence_as_a_floor_of_minus_200_db(monkeypatch, capsys):
     monkeypatch.setattr(_cli_analysis, "_load_audio", lambda path: (np.zeros(4), 10))
     monkeypatch.setattr(Audio, "file_num_channels", lambda path: 1)
     _patch_info_tags(monkeypatch, {})
 
     assert _cli_analysis.cmd_info(SimpleNamespace(file="silence.wav", json=True)) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["peak_db"] is None
-    assert payload["rms_db"] is None
+    assert payload["peak_db"] == -200.0
+    assert payload["rms_db"] == -200.0
     assert payload["tags"] == {}
 
 
-def test_meter_reports_silence_as_null_levels_and_leaves_crest_out(monkeypatch, capsys):
-    """Silence is the -inf end of each level (null); the 0/0 crest is not measured (absent)."""
+def test_meter_reports_silence_as_null_levels_and_a_null_crest(monkeypatch, capsys):
+    """Silence is the -inf end of each level (null); the 0/0 crest is not measured (null)."""
     import libsonare
     from libsonare import _cli_features
 
@@ -150,5 +150,6 @@ def test_meter_reports_silence_as_null_levels_and_leaves_crest_out(monkeypatch, 
     assert payload["peak_db"] is None
     assert payload["rms_db"] is None
     assert payload["true_peak_db"] is None
-    assert "crest_factor_db" not in payload
+    assert "crest_factor_db" in payload
+    assert payload["crest_factor_db"] is None
     assert payload["silence_ratio"] == 1.0

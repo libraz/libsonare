@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 import json
 
 import numpy as np
@@ -98,21 +97,29 @@ class TestSystemInfo:
         for size in (info.memory.total_gb, info.memory.available_gb):
             assert size is None or size > 0.0
 
-    def test_is_a_frozen_record(self) -> None:
+    def test_is_the_released_dict(self) -> None:
         info = libsonare.system_info()
-        with pytest.raises(dataclasses.FrozenInstanceError):
-            info.cpu = info.cpu  # type: ignore[misc]
+        assert isinstance(info, dict)
+        assert info["cpu"] is info.cpu
+        assert info["parallel"]["workers"] == info.parallel.workers
 
-    def test_an_unreported_fact_is_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        document = {"parallel": {"enabled": False, "workers": 1, "strategy": "serial"}}
+    def test_an_unreported_fact_is_absent_and_reads_as_none(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        document = {
+            "cpu": {},
+            "memory": {},
+            "parallel": {"enabled": False, "workers": 1, "strategy": "serial"},
+        }
         monkeypatch.setattr(_analysis_music, "_call_string", lambda _function: json.dumps(document))
         info = libsonare.system_info()
-        assert info.cpu == libsonare.SystemInfoCpu(logical_cores=None, physical_cores=None)
-        assert info.memory == libsonare.SystemInfoMemory(total_gb=None, available_gb=None)
+        assert "logical_cores" not in info["cpu"]
+        assert (info.cpu.logical_cores, info.cpu.physical_cores) == (None, None)
+        assert (info.memory.total_gb, info.memory.available_gb) == (None, None)
 
     def test_a_malformed_document_is_invalid_format(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        document = {"parallel": {"enabled": False, "strategy": "serial"}}
+        document = {"parallel": "serial"}
         monkeypatch.setattr(_analysis_music, "_call_string", lambda _function: json.dumps(document))
-        with pytest.raises(libsonare.SonareError, match="system info workers") as caught:
+        with pytest.raises(libsonare.SonareError, match="system info parallel") as caught:
             libsonare.system_info()
         assert caught.value.code == libsonare.ErrorCode.INVALID_FORMAT

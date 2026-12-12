@@ -21,6 +21,7 @@ from ._ffi import (
 )
 from ._integer_domains import DOMAINS as _INTEGER_DOMAINS
 from ._narrowing import _domain_float, _is_number, _resolve_zero_default
+from ._result_records import _DictRecord
 from ._runtime import (
     _C_INT_MAX,
     _C_INT_MIN,
@@ -110,7 +111,6 @@ def _enum_name(field: str, ordinal: int) -> str:
 def voice_change(
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     pitch_semitones: float = 0.0,
     formant_factor: float = 1.0,
     formant_mode: FormantMode = "relative",
@@ -677,23 +677,36 @@ def realtime_voice_changer_preset_json(name: str) -> str:
             lib.sonare_free_string(out)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class RealtimeVoiceChangerValidatePresetJsonResult:
-    """Verdict of :func:`validate_realtime_voice_changer_preset_json`."""
+class RealtimeVoiceChangerValidatePresetJsonResult(_DictRecord):
+    """Verdict of :func:`validate_realtime_voice_changer_preset_json`.
 
-    ok: bool
-    """Whether the document was accepted."""
-    normalized_json: str | None = None
-    """The document with defaults filled in; present when ``ok``."""
-    error: str | None = None
-    """Why the document was refused; present when not ``ok``."""
+    The dict is ``{"ok": True, "normalizedJson": ...}`` or ``{"ok": False, "error": ...}``.
+    """
+
+    __slots__ = ()
+
+    @property
+    def ok(self) -> bool:
+        """Whether the document was accepted."""
+        return cast(bool, self["ok"])
+
+    @property
+    def normalized_json(self) -> str | None:
+        """The document with defaults filled in; present when ``ok``."""
+        return cast("str | None", self.get("normalizedJson"))
+
+    @property
+    def error(self) -> str | None:
+        """Why the document was refused; present when not ``ok``."""
+        return cast("str | None", self.get("error"))
 
 
 @_entry("validate_realtime_voice_changer_preset_json")
-def validate_realtime_voice_changer_preset_json(
-    document: str,
-) -> RealtimeVoiceChangerValidatePresetJsonResult:
-    """Validate a preset JSON text; return the verdict rather than raising."""
+def validate_realtime_voice_changer_preset_json(document: str) -> dict[str, object]:
+    """Validate a preset JSON text; return the verdict as a dict rather than raising.
+
+    The result is a :class:`RealtimeVoiceChangerValidatePresetJsonResult`.
+    """
     lib = _get_lib()
     normalized = ctypes.c_char_p()
     error = ctypes.c_char_p()
@@ -703,7 +716,7 @@ def validate_realtime_voice_changer_preset_json(
     if rc == SONARE_OK:
         try:
             return RealtimeVoiceChangerValidatePresetJsonResult(
-                ok=True, normalized_json=ctypes.string_at(normalized).decode("utf-8")
+                ok=True, normalizedJson=ctypes.string_at(normalized).decode("utf-8")
             )
         finally:
             if normalized:
@@ -811,16 +824,25 @@ def _grain_size_request(grain_size_samples: int | Literal["auto"] | None, name: 
     return value
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class StreamingRetuneAppliedConfig:
-    """The controls :meth:`StreamingRetune.config` reports."""
+class StreamingRetuneAppliedConfig(_DictRecord):
+    """The controls :meth:`StreamingRetune.config` reports, keyed by their keyword names."""
 
-    pitch_semitones: float
-    """Pitch shift in semitones."""
-    mix: float
-    """Dry/wet blend in [0, 1]."""
-    grain_size_samples: int | Literal["auto"]
-    """Configured grain length in samples; ``"auto"`` for the automatic grain."""
+    __slots__ = ()
+
+    @property
+    def pitch_semitones(self) -> float:
+        """Pitch shift in semitones."""
+        return cast(float, self["pitch_semitones"])
+
+    @property
+    def mix(self) -> float:
+        """Dry/wet blend in [0, 1]."""
+        return cast(float, self["mix"])
+
+    @property
+    def grain_size_samples(self) -> int | None:
+        """Configured grain length in samples; ``None`` for the automatic grain."""
+        return cast("int | None", self["grain_size_samples"])
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1317,16 +1339,17 @@ class StreamingRetune:
         return float(pitch_semitones.value), float(mix.value), int(grain_size_samples.value)
 
     @_entry("StreamingRetune.config")
-    def config(self) -> StreamingRetuneAppliedConfig:
-        """The controls as configured; ``grain_size_samples`` is ``"auto"`` when automatic.
+    def config(self) -> dict[str, float | int | None]:
+        """The controls as configured; ``grain_size_samples`` is ``None`` when automatic.
 
-        The grain in use is :attr:`grain_size_samples`.
+        The grain in use is :attr:`grain_size_samples`. :meth:`set_config` reads ``None`` as
+        keep-current, so ``"auto"`` is what returns an explicit grain to automatic.
         """
         pitch_semitones, mix, grain_size_samples = self._read_config()
         return StreamingRetuneAppliedConfig(
             pitch_semitones=pitch_semitones,
             mix=mix,
-            grain_size_samples=grain_size_samples or "auto",
+            grain_size_samples=grain_size_samples or None,
         )
 
     @property

@@ -6,6 +6,8 @@ import ctypes
 import ctypes.util
 import os
 import platform
+import re
+from importlib import metadata
 from pathlib import Path
 
 from ._errors import ErrorCode, SonareError
@@ -27,7 +29,13 @@ from ._ffi_vocal_project import configure_vocal_project_signatures
 
 _type_exports = [name for name in globals() if name.startswith(("Sonare", "SONARE_"))]
 
-EXPECTED_ABI_VERSION = 0x06040309
+EXPECTED_ABI_VERSION = 0x06040308
+
+# Symbols this package calls that a 2.0.0 library does not export. The aggregate ABI
+# version cannot tell such a library apart, so each is resolved by name at load.
+_REQUIRED_SINCE_2_0 = ("sonare_engine_clip_init_sized",)
+# The package release from which the symbols above are required of the library.
+_REQUIRES_SYMBOLS_FROM = (2, 1)
 
 # --- Library discovery ---
 
@@ -104,6 +112,39 @@ def resolved_library_path() -> str:
     return str(candidate.resolve()) if candidate.exists() else path
 
 
+def _package_version() -> tuple[int, int] | None:
+    """The installed package's (major, minor), or None when no metadata is installed."""
+    try:
+        text = metadata.version("libsonare")
+    except metadata.PackageNotFoundError:
+        return None
+    match = re.match(r"(\d+)\.(\d+)", text)
+    return None if match is None else (int(match[1]), int(match[2]))
+
+
+def _check_library_major(library_version: str, path: str, *, package_major: int) -> None:
+    """Refuse a library whose release major differs from the package's."""
+    match = re.match(r"(\d+)\.", library_version)
+    if match is None or int(match[1]) != package_major:
+        raise SonareError(
+            int(ErrorCode.ABI_MISMATCH),
+            f"libsonare ABI mismatch: {path} is release {library_version!r}, but this Python "
+            f"binding needs a {package_major}.x library.",
+        )
+
+
+def _check_required_symbols(lib: object, path: str) -> None:
+    """Refuse a library that lacks a symbol in :data:`_REQUIRED_SINCE_2_0`, naming the first."""
+    for symbol in _REQUIRED_SINCE_2_0:
+        if not hasattr(lib, symbol):
+            raise SonareError(
+                int(ErrorCode.ABI_MISMATCH),
+                f"libsonare ABI mismatch: {path} does not export {symbol}. The shared library "
+                "is older than the Python binding; install a matching library or point "
+                "SONARE_LIB_PATH at a current build.",
+            )
+
+
 def load_library(lib_path: str | None = None) -> ctypes.CDLL:
     """Load libsonare and configure function signatures.
 
@@ -141,6 +182,17 @@ def load_library(lib_path: str | None = None) -> ctypes.CDLL:
             f"expected {EXPECTED_ABI_VERSION}. The installed shared library is "
             "incompatible with this Python binding.",
         )
+
+    package = _package_version()
+    if package is not None:
+        lib.sonare_version.restype = ctypes.c_char_p
+        lib.sonare_version.argtypes = []
+        raw_version = lib.sonare_version()
+        _check_library_major(
+            raw_version.decode("utf-8") if raw_version else "", path, package_major=package[0]
+        )
+        if package >= _REQUIRES_SYMBOLS_FROM:
+            _check_required_symbols(lib, path)
 
     # Additive entry points do not move the ABI version, so a library built
     # before one of them passes the check above and is caught here instead.

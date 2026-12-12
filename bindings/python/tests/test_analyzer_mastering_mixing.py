@@ -893,12 +893,14 @@ def test_loudness_target_limited_matches_on_the_stereo_named_processor() -> None
 def test_mastering_assistant_refuses_snake_case_param_names() -> None:
     """An earlier snake_case param name is refused naming the lowerCamel one."""
     import libsonare
+    from libsonare._errors import _SonareShapeError
 
     samples = [0.2 * math.sin(2 * math.pi * 220 * i / 48000) for i in range(4800)]
     for earlier, current in (("target_lufs", "targetLufs"), ("target_platform", "targetPlatform")):
         with pytest.raises(TypeError, match=current) as raised:
             libsonare.mastering_assistant_suggest(samples, 48000, params={earlier: 3.0})
-        assert type(raised.value) is TypeError
+        # Also the released SonareValueError, so either handler catches it.
+        assert type(raised.value) is _SonareShapeError
 
 
 def test_mastering_assistant_suggest_follows_target_platform() -> None:

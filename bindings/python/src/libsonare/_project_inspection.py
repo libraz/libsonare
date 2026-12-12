@@ -33,6 +33,7 @@ from ._project_model import (
     ProjectTempoCandidate,
     ProjectTempoLabel,
     ProjectTempoSegment,
+    ProjectTimeSignatureFields,
     ProjectTrackKind,
     _absent_or_in_range,
     _automation_target_kind_names,
@@ -191,7 +192,7 @@ class _ProjectInspectionMixin:
         tempo_update_interval_beats: int | None = None,
         ramp_threshold: float | None = None,
         include_octave_candidates: bool | None = None,
-    ) -> list[ProjectTempoCandidate]:
+    ) -> list[dict[str, object]]:
         """Return ranked primary/half/double tempo and meter candidates without editing.
 
         Args:
@@ -212,7 +213,8 @@ class _ProjectInspectionMixin:
                 double-tempo alternatives alongside the primary.
 
         Returns:
-            One record per ranked candidate, most-supported first.
+            One dict per ranked candidate, most-supported first, a
+            :class:`ProjectTempoCandidate` whose attributes read its keys.
 
         Raises:
             SonareValueError: If ``audio`` is empty or holds a NaN or Inf sample.
@@ -251,7 +253,7 @@ class _ProjectInspectionMixin:
                     _ordinal_token(int(candidate.kind), _TEMPO_LABELS, "tempo candidate kind"),
                 ),
                 time_signature_count=int(candidate.time_signature_count),
-                first_time_signature=ProjectTimeSignatureSegment(
+                time_signature=ProjectTimeSignatureFields(
                     start_ppq=float(candidate.first_time_signature.start_ppq),
                     numerator=int(candidate.first_time_signature.numerator),
                     denominator=int(candidate.first_time_signature.denominator),
@@ -1241,7 +1243,7 @@ class _ProjectInspectionMixin:
         return [self._source_by_index(i) for i in range(self._count("sonare_project_source_count"))]
 
     @_entry("Project.tempo_segments")
-    def tempo_segments(self) -> list[ProjectTempoSegment]:
+    def tempo_segments(self) -> list[dict[str, float]]:
         """Every tempo-map segment in stored order, as :meth:`set_tempo_segments` takes it."""
         lib = _get_lib()
         result = SonareProjectTempoSegmentList()
@@ -1262,7 +1264,7 @@ class _ProjectInspectionMixin:
             lib.sonare_free_project_tempo_segment_list(ctypes.byref(result))
 
     @_entry("Project.time_signatures")
-    def time_signatures(self) -> list[ProjectTimeSignatureSegment]:
+    def time_signatures(self) -> list[dict[str, float | int]]:
         """Every time-signature segment in stored order, as :meth:`set_time_signatures` takes it."""
         lib = _get_lib()
         result = SonareProjectTimeSignatureList()
@@ -1272,7 +1274,7 @@ class _ProjectInspectionMixin:
             if bool(result.items) != bool(count):
                 raise _malformed_output("time-signature list has an inconsistent pointer and count")
             return [
-                ProjectTimeSignatureSegment(
+                ProjectTimeSignatureFields(
                     start_ppq=float(result.items[index].start_ppq),
                     numerator=int(result.items[index].numerator),
                     denominator=int(result.items[index].denominator),

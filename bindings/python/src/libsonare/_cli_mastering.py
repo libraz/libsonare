@@ -26,6 +26,7 @@ from ._cli_common import (
     _print_unreconstructed_runs,
     _read_audio_bounded,
     _read_cli_input_text,
+    _require_cli_input_file,
     _strict_json_dumps,
     _write_mastering_output,
 )
@@ -173,14 +174,19 @@ def _assistant_params_from_args(
 
 
 def _chain_config_document(path: str) -> dict[str, Any]:
-    """Read the chain config file ``--chain-config`` names, as flat parameter paths.
+    """Read a chain config document, from inline JSON or a file path, as flat parameter paths.
 
-    The library reads the document, so a refused one is an invalid format, as on the native CLI;
-    a path that cannot be opened is file-not-found.
+    An argument opening with ``{`` is JSON text; anything else is a path, refused when missing
+    as on the native CLI. The library reads the document, so a refused one is an invalid format.
     """
     from . import mastering_chain_config_from_json
 
-    return _chain_config_paths(mastering_chain_config_from_json(_read_cli_input_text(path)))
+    if path.lstrip().startswith("{"):
+        text = path
+    else:
+        _require_cli_input_file(path)
+        text = _read_cli_input_text(path)
+    return _chain_config_paths(mastering_chain_config_from_json(text))
 
 
 def _mastering_chain_payload(

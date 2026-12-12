@@ -39,6 +39,7 @@ import numpy as np
 
 from ._errors import _entry, _malformed_output, _refuse, _refuse_type
 from ._narrowing import _MAX_PUBLIC_PPQ, _narrow_int
+from ._result_records import _DictRecord
 from ._types_analysis import TimeSignature
 
 if TYPE_CHECKING:
@@ -346,21 +347,35 @@ class ProjectChordSymbol(TypedDict):
     """Optional Roman-numeral label, omitted when absent."""
 
 
-@dataclass(frozen=True, slots=True)
-class ChordSymbolFields:
+class ChordSymbolFields(_DictRecord):
     """The annotation fields of one analysis chord, from :func:`chord_symbol_from_analysis`.
 
-    A :meth:`Project.annotate_chords` entry takes the record whole as ``symbol``.
+    The dict holds ``root_pc``, ``quality`` and ``extensions``, plus ``slash_bass_pc`` only
+    for a slash chord, so it spreads into a :meth:`Project.annotate_chords` entry; the entry
+    also takes the record whole as ``symbol``.
     """
 
-    root_pc: int
-    """Root pitch class 0..11 (C=0); kept as given, including for an unknown chord."""
-    quality: ProjectChordQuality
-    """Annotation chord quality token, not the analysis quality."""
-    extensions: tuple[int, ...]
-    """Extensions as scale degrees, e.g. ``(7, 9, 13)`` for a dominant 13th."""
-    slash_bass_pc: int | None
-    """Slash-bass pitch class 0..11, or ``None`` when the bass is the root."""
+    __slots__ = ()
+
+    @property
+    def root_pc(self) -> int:
+        """Root pitch class 0..11 (C=0); kept as given, including for an unknown chord."""
+        return cast(int, self["root_pc"])
+
+    @property
+    def quality(self) -> ProjectChordQuality:
+        """Annotation chord quality token, not the analysis quality."""
+        return cast(ProjectChordQuality, self["quality"])
+
+    @property
+    def extensions(self) -> list[int]:
+        """Extensions as scale degrees, e.g. ``[7, 9, 13]`` for a dominant 13th."""
+        return cast("list[int]", self["extensions"])
+
+    @property
+    def slash_bass_pc(self) -> int | None:
+        """Slash-bass pitch class 0..11, or ``None`` when the bass is the root."""
+        return cast("int | None", self.get("slash_bass_pc"))
 
 
 def _automation_target_kind_value(value: object, key: str) -> int:
@@ -598,16 +613,46 @@ class ProjectTimeSignatureSegment:
     """Beat unit, such as 4 for a quarter note."""
 
 
-@dataclass(frozen=True, slots=True)
-class ProjectTempoSegment:
-    """One tempo-map segment, in the shape the tempo-map setters take."""
+class ProjectTempoSegment(_DictRecord):
+    """One tempo-map segment, ``{"start_ppq", "bpm", "end_bpm"}`` as the setters take it."""
 
-    start_ppq: float
-    """Segment start position in PPQ."""
-    bpm: float
-    """Tempo in BPM at the segment start."""
-    end_bpm: float
-    """Tempo in BPM at the segment end for a ramp; 0 for a constant tempo."""
+    __slots__ = ()
+
+    @property
+    def start_ppq(self) -> float:
+        """Segment start position in PPQ."""
+        return cast(float, self["start_ppq"])
+
+    @property
+    def bpm(self) -> float:
+        """Tempo in BPM at the segment start."""
+        return cast(float, self["bpm"])
+
+    @property
+    def end_bpm(self) -> float:
+        """Tempo in BPM at the segment end for a ramp; 0 for a constant tempo."""
+        return cast(float, self["end_bpm"])
+
+
+class ProjectTimeSignatureFields(_DictRecord):
+    """One time-signature segment, ``{"start_ppq", "numerator", "denominator"}``."""
+
+    __slots__ = ()
+
+    @property
+    def start_ppq(self) -> float:
+        """Segment start position in PPQ."""
+        return cast(float, self["start_ppq"])
+
+    @property
+    def numerator(self) -> int:
+        """Beats per bar."""
+        return cast(int, self["numerator"])
+
+    @property
+    def denominator(self) -> int:
+        """Beat unit, such as 4 for a quarter note."""
+        return cast(int, self["denominator"])
 
 
 ProjectTempoLabel: TypeAlias = Literal["primary", "half", "double"]
@@ -615,20 +660,39 @@ ProjectTempoLabel: TypeAlias = Literal["primary", "half", "double"]
 _TEMPO_LABELS: tuple[str, ...] = get_args(ProjectTempoLabel)
 
 
-@dataclass(frozen=True, slots=True)
-class ProjectTempoCandidate:
-    """One ranked tempo and meter candidate of :meth:`Project.analyze_tempo`."""
+class ProjectTempoCandidate(_DictRecord):
+    """One ranked tempo and meter candidate of :meth:`Project.analyze_tempo`.
 
-    bpm: float
-    """Tempo in BPM."""
-    confidence: float
-    """Ranking confidence in [0, 1]."""
-    label: ProjectTempoLabel
-    """Which tempo octave the candidate is."""
-    time_signature_count: int
-    """Number of time-signature segments the candidate would install."""
-    first_time_signature: ProjectTimeSignatureSegment
-    """The first time-signature segment the candidate would install."""
+    The dict holds ``bpm``, ``confidence``, ``label``, ``time_signature_count`` and
+    ``time_signature``, the first segment the candidate would install.
+    """
+
+    __slots__ = ()
+
+    @property
+    def bpm(self) -> float:
+        """Tempo in BPM."""
+        return cast(float, self["bpm"])
+
+    @property
+    def confidence(self) -> float:
+        """Ranking confidence in [0, 1]."""
+        return cast(float, self["confidence"])
+
+    @property
+    def label(self) -> ProjectTempoLabel:
+        """Which tempo octave the candidate is."""
+        return cast(ProjectTempoLabel, self["label"])
+
+    @property
+    def time_signature_count(self) -> int:
+        """Number of time-signature segments the candidate would install."""
+        return cast(int, self["time_signature_count"])
+
+    @property
+    def first_time_signature(self) -> ProjectTimeSignatureFields:
+        """The first time-signature segment the candidate would install."""
+        return cast(ProjectTimeSignatureFields, self["time_signature"])
 
 
 @dataclass(frozen=True, slots=True)

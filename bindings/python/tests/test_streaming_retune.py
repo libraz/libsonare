@@ -49,7 +49,7 @@ def test_streaming_retune_applies_grain_requested_after_prepare() -> None:
     with StreamingRetune() as retune:
         retune.prepare(SR, BLOCK)
         derived = retune.grain_size_samples
-        assert retune.config().grain_size_samples == "auto"
+        assert retune.config().grain_size_samples is None
         retune.set_config(grain_size_samples=512)
         # Structural: config() reports the configured grain at once, and the
         # grain in use follows at the next prepare.
@@ -63,7 +63,7 @@ def test_streaming_retune_config_round_trips_through_set_config() -> None:
     with StreamingRetune(pitch_semitones=3.0) as retune:
         retune.prepare(SR, BLOCK)
         before = retune.config()
-        assert before.grain_size_samples == "auto"
+        assert before.grain_size_samples is None
         retune.set_config(
             pitch_semitones=before.pitch_semitones,
             mix=before.mix,
@@ -78,12 +78,16 @@ def test_streaming_retune_config_round_trips_through_set_config() -> None:
             retune.set_config(grain_size_samples=0)
 
 
-def test_streaming_retune_auto_config_returns_an_explicit_grain_to_automatic() -> None:
+def test_streaming_retune_auto_returns_an_explicit_grain_to_automatic() -> None:
     with StreamingRetune() as auto, StreamingRetune(grain_size_samples=2232) as explicit:
         explicit.prepare(SR, BLOCK)
         assert explicit.grain_size_samples == 2232
-        explicit.set_config(grain_size_samples=auto.config().grain_size_samples)
-        assert explicit.config().grain_size_samples == "auto"
+        # config() reports automatic as None, which set_config reads as keep-current.
+        assert auto.config().grain_size_samples is None
+        explicit.set_config(grain_size_samples=None)
+        assert explicit.config().grain_size_samples == 2232
+        explicit.set_config(grain_size_samples="auto")
+        assert explicit.config().grain_size_samples is None
         explicit.prepare(22050, BLOCK)
         assert explicit.grain_size_samples == 1024
 

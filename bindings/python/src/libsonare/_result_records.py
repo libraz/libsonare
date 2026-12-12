@@ -19,6 +19,17 @@ from ._errors import SonareError, _malformed_output
 from ._null_means import NULL_MEANS
 
 
+class _DictRecord(dict[str, Any]):
+    """Base of the result records that keep the released ``dict`` shape.
+
+    The dict holds the released keys and values, so ``json.dumps``, ``==``, ``**`` spreading
+    and editing the dict before handing it to a setter behave as for a plain dict. Each
+    attribute is a read-only property reading one key, and none shares a ``dict`` method name.
+    """
+
+    __slots__ = ()
+
+
 def _snake(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
 

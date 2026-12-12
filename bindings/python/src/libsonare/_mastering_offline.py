@@ -124,6 +124,29 @@ def mastering_normalize_loudness(
         lib.sonare_free_mastering_result(ctypes.byref(out))
 
 
+@_entry("mastering")
+@_guard_buffer("samples")
+def mastering(
+    samples: Sequence[float] | list[float],
+    sample_rate: int,
+    target_lufs: float = -14.0,
+    ceiling_dbtp: float = -1.0,
+    true_peak_oversample: int | None = None,
+    release_ms: float | None = None,
+    apply_gain_at_input_rate: bool = False,
+) -> MasteringResult:
+    """The released spelling of :func:`mastering_normalize_loudness`, options positional."""
+    return mastering_normalize_loudness(
+        samples,
+        sample_rate,
+        target_lufs=target_lufs,
+        ceiling_dbtp=ceiling_dbtp,
+        true_peak_oversample=true_peak_oversample,
+        release_ms=release_ms,
+        apply_gain_at_input_rate=apply_gain_at_input_rate,
+    )
+
+
 def _processor_params(
     processor: str, params: Mapping[str, float | int | bool | str] | None
 ) -> dict[str, float | int | bool] | None:
@@ -347,9 +370,8 @@ def mastering_insert_param_info(
 @_entry("mastering_insert_timing")
 def mastering_insert_timing(
     insert: str,
-    *,
     params: Mapping[str, float | bool | str | Sequence[float]] | None = None,
-    sample_rate: int,
+    sample_rate: int | None = None,
 ) -> MasteringInsertTiming:
     """Return the latency and tail of one insert built from ``params`` at ``sample_rate``.
 
@@ -455,7 +477,6 @@ def mastering_apply_processor(
     processor: str,
     samples: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool | str] | None = None,
 ) -> MasteringResult:
     """Apply a named mastering processor using the shared cross-language API.
@@ -500,7 +521,6 @@ def mastering_apply_processor_stereo(
     left: Sequence[float] | list[float],
     right: Sequence[float] | list[float],
     sample_rate: int,
-    *,
     params: dict[str, float | int | bool | str] | None = None,
 ) -> MasteringStereoResult:
     """Apply a named stereo mastering processor using the shared cross-language API.
