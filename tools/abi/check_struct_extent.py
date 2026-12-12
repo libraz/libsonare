@@ -209,6 +209,46 @@ def _helper_args(body: str) -> list[str]:
     return out
 
 
+# A feature-off stub hands its arguments to this without reading them.
+UNREAD_SINKS = ("refuse_not_compiled_in", "refuse_not_compiled_in_handle")
+
+
+def _call_args(body: str, open_paren: int) -> list[str]:
+    """The top-level argument texts of the call whose '(' sits at ``open_paren``."""
+    args, depth, start = [], 0, open_paren + 1
+    for k in range(open_paren, len(body)):
+        ch = body[k]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+            if depth == 0:
+                args.append(body[start:k].strip())
+                return args
+        elif ch == "," and depth == 1:
+            args.append(body[start:k].strip())
+            start = k + 1
+    return args
+
+
+def _handed_on_unread(body: str, pname: str, entries: set[str]) -> bool:
+    """Whether ``pname`` appears only as a whole argument to an entry or an unread sink."""
+    uses = [m.start() for m in re.finditer(rf"\b{re.escape(pname)}\b", body)]
+    if not uses:
+        return False
+    covered: set[int] = set()
+    for m in re.finditer(r"\b(\w+)\s*(?:<[^<>()]*>)?\s*\(", body):
+        if m.group(1) not in entries and m.group(1) not in UNREAD_SINKS:
+            continue
+        open_paren = m.end() - 1
+        if pname not in _call_args(body, open_paren):
+            continue
+        for pos in uses:
+            if open_paren < pos < _match_forward(body, open_paren, "(", ")"):
+                covered.add(pos)
+    return covered == set(uses)
+
+
 def _param_name(params: str, pos: int) -> str:
     """The identifier of the parameter segment of ``params`` containing offset ``pos``."""
     start = params.rfind(",", 0, pos) + 1
@@ -286,6 +326,7 @@ def scan_text(
                 pname = _param_name(params, m.start() - owner.params[0] - 1)
                 if t in growable:
                     ok = any(re.search(rf"\b{re.escape(pname)}\b", a) for a in args)
+                    ok = ok or _handed_on_unread(body, pname, entries)
                     what = f"{owner.name}: parameter {pname} is not read through a helper"
                 else:
                     ok = bool(args)

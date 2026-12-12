@@ -53,6 +53,41 @@ class EntryTest(unittest.TestCase):
             ],
         )
 
+    def test_a_stub_handing_the_pointer_to_the_unread_sink_passes(self) -> None:
+        src = (
+            "SonareError sonare_set_clip(SonareEngine* e, const SonareClip* clip) {\n"
+            "  return refuse_not_compiled_in_handle<SonareEngine>(Feature::kEngine, e, clip);\n"
+            "}\n"
+        )
+        self.assertEqual(_scan(src), [])
+
+    def test_an_entry_forwarding_to_another_entry_passes(self) -> None:
+        src = (
+            "SonareError sonare_set_clips(const SonareClip* clip, size_t n) {\n"
+            "  return sonare_set_clip(nullptr, clip);\n"
+            "}\n"
+            "SonareError sonare_set_clip(SonareEngine* e, const SonareClip* clip) {\n"
+            '  auto c = read_struct(clip, "clip");\n'
+            "  return SONARE_OK;\n"
+            "}\n"
+        )
+        self.assertEqual(_scan(src), [])
+
+    def test_a_forward_beside_a_raw_read_is_reported(self) -> None:
+        src = (
+            "SonareError sonare_set_clips(const SonareClip* clip, size_t n) {\n"
+            "  if (clip->struct_size == 0) return SONARE_OK;\n"
+            "  return sonare_set_clip(nullptr, clip);\n"
+            "}\n"
+            "SonareError sonare_set_clip(SonareEngine* e, const SonareClip* clip) {\n"
+            '  auto c = read_struct(clip, "clip");\n'
+            "  return SONARE_OK;\n"
+            "}\n"
+        )
+        self.assertIn(
+            "1: sonare_set_clips: parameter clip is not read through a helper", _scan(src)
+        )
+
     def test_a_helper_on_another_argument_does_not_cover_the_parameter(self) -> None:
         src = (
             "SonareError sonare_set_clip(const SonareClip* clip) {\n"
