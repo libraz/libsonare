@@ -562,7 +562,10 @@ export interface StreamingRetuneConfig {
 /** The controls {@link StreamingRetune.config} reports; `grainSizeSamples` is absent when automatic. */
 export type StreamingRetuneAppliedConfig = Required<
   Omit<StreamingRetuneConfig, 'grainSizeSamples'>
-> & { grainSizeSamples?: number };
+> & {
+  /** The configured grain in samples; absent while the grain is automatic. */
+  grainSizeSamples?: number;
+};
 
 // The grain is checked here because nothing below refuses a fraction or an out-of-range value;
 // native refuses wrong-typed controls.

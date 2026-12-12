@@ -245,7 +245,10 @@ export interface StreamingRetuneConfig {
 /** The controls {@link StreamingRetune.config} reports; `grainSizeSamples` is absent when automatic. */
 export type StreamingRetuneAppliedConfig = Required<
   Omit<StreamingRetuneConfig, 'grainSizeSamples'>
-> & { grainSizeSamples?: number };
+> & {
+  /** The configured grain in samples; absent while the grain is automatic. */
+  grainSizeSamples?: number;
+};
 
 /** Options for {@link StreamingEqualizer.setAutoGain}. */
 export interface AutoGainOptions {
