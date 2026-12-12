@@ -9,27 +9,9 @@ import { assertDeclaredKeys, refuse, refuseType } from './entry.js';
 import { isAbsent, isNonArrayObject } from './value_guards.js';
 import { checkedVoicePresetId, voicePresetOrdinal } from './voice_preset_ids.js';
 
-/** The top-level keys a preset document declares; an object carrying none of them is a flat config. */
-const PRESET_DOCUMENT_KEYS: readonly string[] = [
-  'schemaVersion',
-  'id',
-  'name',
-  'description',
-  'category',
-  'dsp',
-  'macros',
-];
-
-/**
- * True for the flat config object (as opposed to a nested preset document): it carries
- * `retunePitchSemitones`, which the native reader dispatches on, or no preset-document key.
- */
+/** True for the flat config object (as opposed to a nested preset document). */
 function isFlatConfig(config: unknown): config is Record<string, unknown> {
-  return (
-    isNonArrayObject(config) &&
-    ('retunePitchSemitones' in config ||
-      !Object.keys(config).some((key) => PRESET_DOCUMENT_KEYS.includes(key)))
-  );
+  return isNonArrayObject(config) && 'retunePitchSemitones' in config;
 }
 
 let flatReference: RealtimeVoiceChangerConfig | undefined;

@@ -219,7 +219,7 @@ function resolveRenderFrame(renderFrame: number | null | undefined): number | un
 }
 
 /** Engine ABI version this wrapper was written against; an internal mirror, not part of any package entry. */
-export const EXPECTED_ENGINE_ABI_VERSION = 5;
+export const EXPECTED_ENGINE_ABI_VERSION = 4;
 
 /** Most lanes {@link RealtimeEngine.setTrackLanes} accepts (`SONARE_ENGINE_MAX_TRACK_LANES`). */
 export const MAX_TRACK_LANES = 32;
@@ -1678,7 +1678,7 @@ export class RealtimeEngine {
    * seek.
    *
    * @param renderFrame - Block-relative frame to apply at; omit for the next block head (negative is refused)
-   * @throws SonareError with `OutOfMemory` when the command queue is full
+   * @throws If the command queue is full
    */
   resetProcessorState(renderFrame?: number): void {
     this.native.resetProcessorState(resolveRenderFrame(renderFrame));

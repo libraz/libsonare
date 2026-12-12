@@ -145,9 +145,9 @@ export interface EngineClip {
 export interface EngineParameterInfo {
   /** Parameter id, unique within the engine. */
   id: number;
-  /** Display name; at most 63 UTF-8 bytes, longer is refused. */
+  /** Display name. */
   name: string;
-  /** Display unit; omit for an empty string. At most 15 UTF-8 bytes, longer is refused. */
+  /** Display unit; omit for an empty string. */
   unit?: string;
   /** Lower end of the parameter range. Default `0`. */
   minValue?: number;
@@ -181,7 +181,7 @@ export interface EngineMarker {
   id: number;
   /** Position on the transport timeline, in pulses per quarter note, in [0, 1e12]. */
   ppq: number;
-  /** Display name, at most 63 UTF-8 bytes. Omitted: unnamed (read back without the key); an empty string is refused. */
+  /** Display name. Omitted: unnamed (read back without the key); an empty string is refused. */
   name?: string;
   /** Default `'marker'`. */
   kind?: MarkerKind;

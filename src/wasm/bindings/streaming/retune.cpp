@@ -42,8 +42,7 @@ editing::voice_changer::StreamingRetuneConfig streamingRetuneConfigFromVal(
     result.grain_size = 0;
   } else if (const auto grain = optionalNumber(grain_val, "grainSizeSamples"); grain) {
     if (*grain == 0.0f) {
-      throw WasmRangeError(
-          "grainSizeSamples must not be 0; use 'auto' for an automatic grain size");
+      throw WasmRangeError("grainSizeSamples must not be 0; omit it for an automatic grain size");
     }
     // A grain no int holds exactly is off the domain's grid, so it reaches the refusal below as -1.
     const bool integral =

@@ -20,14 +20,18 @@ void RealtimeEngineWasm::play(const val& render_frame_val) {
   sonare::rt::Command command{};
   command.type = sonare::rt::CommandType::kTransportPlay;
   command.sample_time = renderFrameFromVal(render_frame_val);
-  pushEngineCommand(engine_, command, "failed to queue play command");
+  if (!engine_.push_command(command)) {
+    throw sonare::SonareException(sonare::ErrorCode::InvalidState, "failed to queue play command");
+  }
 }
 
 void RealtimeEngineWasm::resetMasterLoudnessMeter(const val& render_frame_val) {
   const int64_t render_frame = renderFrameFromVal(render_frame_val);
 #if defined(SONARE_WITH_MIXING)
-  requireEngineCommandQueued(engine_.reset_master_meter_integrated(render_frame),
-                             "failed to queue master loudness reset");
+  if (!engine_.reset_master_meter_integrated(render_frame)) {
+    throw sonare::SonareException(sonare::ErrorCode::InvalidState,
+                                  "failed to queue master loudness reset");
+  }
 #else
   (void)render_frame;
   throw sonare::SonareException(sonare::ErrorCode::NotSupported,
@@ -39,7 +43,9 @@ void RealtimeEngineWasm::stop(const val& render_frame_val) {
   sonare::rt::Command command{};
   command.type = sonare::rt::CommandType::kTransportStop;
   command.sample_time = renderFrameFromVal(render_frame_val);
-  pushEngineCommand(engine_, command, "failed to queue stop command");
+  if (!engine_.push_command(command)) {
+    throw sonare::SonareException(sonare::ErrorCode::InvalidState, "failed to queue stop command");
+  }
 }
 
 /// Snaps every in-flight parameter ramp (engine-level smoothed params, mixer
@@ -72,8 +78,10 @@ void RealtimeEngineWasm::primeOfflineParameters(const val& num_channels_val,
 /// renderFrame (instruments excluded). Matches sonare_engine_reset_processor_state.
 void RealtimeEngineWasm::resetProcessorState(const val& render_frame_val) {
   const int64_t render_frame = renderFrameFromVal(render_frame_val);
-  requireEngineCommandQueued(engine_.reset_processor_state(render_frame),
-                             "failed to queue processor state reset");
+  if (!engine_.reset_processor_state(render_frame)) {
+    throw sonare::SonareException(sonare::ErrorCode::InvalidState,
+                                  "failed to queue processor state reset");
+  }
 }
 void RealtimeEngineWasm::settleInsertParameters() { engine_.settle_insert_parameters(); }
 void RealtimeEngineWasm::applyCommandsDueNowPreservingFuture() {
@@ -88,7 +96,9 @@ void RealtimeEngineWasm::seekSample(int64_t timeline_sample, const val& render_f
   command.type = sonare::rt::CommandType::kTransportSeekSample;
   command.sample_time = renderFrameFromVal(render_frame_val);
   command.arg.i = timeline_sample;
-  pushEngineCommand(engine_, command, "failed to queue seek command");
+  if (!engine_.push_command(command)) {
+    throw sonare::SonareException(sonare::ErrorCode::InvalidState, "failed to queue seek command");
+  }
 }
 
 void RealtimeEngineWasm::seekPpq(double ppq, const val& render_frame_val) {
@@ -102,7 +112,9 @@ void RealtimeEngineWasm::seekPpq(double ppq, const val& render_frame_val) {
   // (kTransportSeekPpq -> transport_.seek_ppq(command.arg.d)); writing the
   // float slot of the union would surface as garbage. Match the C API.
   command.arg.d = ppq;
-  pushEngineCommand(engine_, command, "failed to queue seek command");
+  if (!engine_.push_command(command)) {
+    throw sonare::SonareException(sonare::ErrorCode::InvalidState, "failed to queue seek command");
+  }
 }
 
 void RealtimeEngineWasm::setTempo(const val& bpm) { engine_.set_tempo(numberFromVal(bpm, "bpm")); }
@@ -217,10 +229,7 @@ void RealtimeEngineWasm::setMarkers(val markers) {
         },
         std::array<sonare::util::check::MemberKey, 0>{});
     const int8_t key_fifths = static_cast<int8_t>(key_fifths_raw);
-    const std::string name_path = prefix + "name";
     staged_strings.push_back(stringProperty(marker, "name", ""));
-    sonare_c_detail::check_engine_text_fits(staged_strings.back(),
-                                            sonare_c_detail::kEngineMarkerNameMaxBytes, name_path);
     prepared.push_back(
         {ppq, id, wasmCString(staged_strings.back(), "name"), kind, key_fifths, key_minor != 0});
   }
@@ -262,7 +271,10 @@ void RealtimeEngineWasm::seekMarker(const val& id_val, const val& render_frame_v
   command.type = sonare::rt::CommandType::kSeekMarker;
   command.target_id = id;
   command.sample_time = renderFrameFromVal(render_frame_val);
-  pushEngineCommand(engine_, command, "failed to queue seek marker command");
+  if (!engine_.push_command(command)) {
+    throw sonare::SonareException(sonare::ErrorCode::InvalidState,
+                                  "failed to queue seek marker command");
+  }
 }
 
 // Allocation-free, so the AudioWorklet processor can read it once per render quantum.

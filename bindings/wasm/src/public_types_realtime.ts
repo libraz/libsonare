@@ -237,13 +237,15 @@ export interface StreamingRetuneConfig {
    * Grain size in samples, a multiple of 4 in [4, 8192], or `'auto'` for the automatic grain,
    * derived from the sample rate at each `prepare` and readable from
    * `StreamingRetune.grainSizeSamples` after it. Omitted in the constructor: automatic; omitted in
-   * `setConfig`: the configured grain is kept. 0 is refused. Takes effect at the next `prepare`.
+   * `setConfig`: the configured grain is kept; 0 is refused. Takes effect at the next `prepare`.
    */
   grainSizeSamples?: number | 'auto';
 }
 
-/** The controls {@link StreamingRetune.config} reports; `grainSizeSamples` is `'auto'` when automatic. */
-export type StreamingRetuneAppliedConfig = Required<StreamingRetuneConfig>;
+/** The controls {@link StreamingRetune.config} reports; `grainSizeSamples` is absent when automatic. */
+export type StreamingRetuneAppliedConfig = Required<
+  Omit<StreamingRetuneConfig, 'grainSizeSamples'>
+> & { grainSizeSamples?: number };
 
 /** Options for {@link StreamingEqualizer.setAutoGain}. */
 export interface AutoGainOptions {
