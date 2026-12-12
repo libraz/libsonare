@@ -285,6 +285,8 @@ _ALIAS_COVERAGE = {
     # is a lifecycle key, so Python's constructor needs no credit; restore is the classmethod.
     "vocal_session_create": ("create_vocal_edit_session",),
     "vocal_session_restore": ("restore", "restore_vocal_edit_session"),
+    # The released spelling forwards to the loudness normalizer.
+    "mastering_process": ("mastering_normalize_loudness",),
     # C ABI returns a JSON document; facades parse it into the public descriptor.
     "capabilities_json": ("capabilities",),
     "capability_catalog_json": ("capability_catalog",),
@@ -681,8 +683,11 @@ def _binding_call_site(key: str, surface: str, sources: list[tuple[str, str]]) -
 
 
 def _seeder_struct(sig: FunctionSig) -> str | None:
-    """The struct a ``*_init`` seeder fills, or None when ``sig`` is not a seeder."""
-    if not sig.key.endswith("_init") or len(sig.params) != 1:
+    """The struct a ``*_init`` or ``*_init_sized`` seeder fills, or None when ``sig`` is not one."""
+    if sig.key.endswith("_init_sized"):
+        if len(sig.params) != 2 or sig.params[1].type.replace(" ", "") != "size_t":
+            return None
+    elif not sig.key.endswith("_init") or len(sig.params) != 1:
         return None
     m = _SEEDER_STRUCT.match(sig.params[0].type.replace(" ", ""))
     return m.group(1) if m else None
@@ -835,18 +840,28 @@ def _seeder_evidence(
     """
     symbol = f"sonare_{key}"
     call = re.compile(rf"\b{re.escape(symbol)}\s*\(")
+    # The public header spells the unsized init as a macro over the sized one, so a
+    # C or C++ call of the unsized name is a call of the sized seeder.
+    macro_call = (
+        re.compile(rf"\b{re.escape(symbol[: -len('_sized')])}\s*\(")
+        if key.endswith("_init_sized")
+        else None
+    )
     read_symbols = tuple(f"sonare_{reader}" for reader in readers)
     read = (
         re.compile(rf"\bsonare_(?:{'|'.join(map(re.escape, readers))})\s*\(") if readers else None
     )
     calls, read_at = False, None
     for path, text in sources:
-        if symbol not in text and (
-            read_at is not None or not any(reader in text for reader in read_symbols)
+        through_macro = macro_call is not None and path.endswith((".c", ".cc", ".cpp", ".h"))
+        if (
+            symbol not in text
+            and not (through_macro and macro_call.search(text))
+            and (read_at is not None or not any(reader in text for reader in read_symbols))
         ):
             continue
         for lineno, code in _code_lines(path, text):
-            if call.search(code):
+            if call.search(code) or (through_macro and macro_call.search(code)):
                 calls = True
             elif read_at is None and read is not None and read.search(code):
                 read_at = f"{path}:{lineno}"

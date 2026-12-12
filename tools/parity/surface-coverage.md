@@ -14,14 +14,14 @@ The two command-line front-ends get a column each because they are two binaries:
 | core (analysis, IO, conversion) | 69 | 47/69 | 56/69 | 48/69 | 16/69 | 16/69 |
 | creative effects | 57 | 40/57 | 52/57 | 41/57 | 16/57 | 16/57 |
 | feature extraction | 137 | 118/137 | 130/137 | 121/137 | 49/137 | 47/137 |
-| mastering | 137 | 119/137 | 126/137 | 119/137 (1 core) | 26/137 | 26/137 |
+| mastering | 138 | 120/138 | 127/138 | 120/138 (1 core) | 27/138 | 27/138 |
 | metering | 38 | 38/38 | 38/38 | 38/38 | 7/38 | 7/38 |
 | mixing & routing | 62 | 58/62 | 60/62 | 60/62 | 2/62 | 2/62 |
 | playback | 26 | 24/26 | 24/26 | 24/26 | 7/26 | 7/26 |
 | polyphony | 14 | 13/14 | 14/14 | 13/14 | 4/14 | 4/14 |
 | project & arrangement | 207 | 189/207 | 200/207 | 200/207 | 21/207 | 18/207 |
 | project part rig | 3 | 3/3 | 3/3 | 3/3 | 0/3 | 0/3 |
-| realtime engine | 203 | 195/203 | 202/203 | 193/203 | 9/203 | 9/203 |
+| realtime engine | 204 | 195/204 | 203/204 | 193/204 | 9/204 | 9/204 |
 | room acoustics | 12 | 7/12 | 7/12 | 7/12 | 5/12 | 5/12 |
 | sample bank | 6 | 6/6 | 6/6 | 6/6 | 2/6 | 2/6 |
 | streaming | 31 | 29/31 | 29/31 | 29/31 | 8/31 | 8/31 |
@@ -29,4 +29,4 @@ The two command-line front-ends get a column each because they are two binaries:
 | vocal edit | 57 | 43/57 | 56/57 | 56/57 | 11/57 | 11/57 |
 | vocal project | 10 | 6/10 | 10/10 | 10/10 | 2/10 | 2/10 |
 | voice changer | 24 | 22/24 | 23/24 | 23/24 | 2/24 | 2/24 |
-| **all domains** | **1101** | **960/1101** | **1040/1101** | **995/1101 (1 core)** | **189/1101** | **184/1101** |
+| **all domains** | **1103** | **961/1103** | **1042/1103** | **996/1103 (1 core)** | **190/1103** | **185/1103** |

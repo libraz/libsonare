@@ -603,6 +603,42 @@ def test_a_struct_passed_in_without_its_seeder_is_active() -> None:
     assert "without calling" in active[0].message and "py/_widget.py:3" in active[0].location
 
 
+def _sized_seeder_report(path: str, native: str):
+    c = _seeder_c()
+    c.functions[0] = FunctionSig(
+        key="vocal_widget_config_init_sized",
+        surface="c",
+        raw_name="vocal_widget_config_init_sized",
+        params=[
+            Param(name="config", type="SonareWidgetConfig*"),
+            Param(name="size", type="size_t"),
+        ],
+        file="c.h",
+        line=1,
+    )
+    return compare.build_report(
+        {"c": c, "python": _py()},
+        allowlist_mod.Allowlist(),
+        ["c", "python"],
+        native_sources={"python": [(path, native)]},
+    )
+
+
+def test_a_sized_seeder_is_reached_through_its_unsized_macro_in_cpp() -> None:
+    """The header spells the unsized init as a macro over the sized one."""
+    native = (
+        "SonareWidgetConfig cfg;\n"
+        "sonare_vocal_widget_config_init(&cfg);\n"
+        "sonare_vocal_widget_run(&cfg);\n"
+    )
+    covered = _sized_seeder_report("addon/widget.cpp", native)
+    assert [f for f in covered.findings if f.key == "vocal_widget_config_init_sized"] == []
+    # ctypes calls the exported unsized function, never the macro.
+    ctypes = _sized_seeder_report("py/_widget.py", native)
+    active = [f for f in ctypes.active() if f.key == "vocal_widget_config_init_sized"]
+    assert len(active) == 1, ctypes.findings
+
+
 def test_a_struct_the_surface_only_receives_needs_no_seeder() -> None:
     """An out-parameter is filled by the entry that writes it."""
     rep = _seeder_report(

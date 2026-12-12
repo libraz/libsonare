@@ -370,7 +370,8 @@ class Resolver:
             return anchor, None, "the C ABI hop limit was reached"
         hits = set()
         switched = False
-        param = re.compile(rf"\b{struct}\s*(?:const\s*)?[&*]\s*(\w+)")
+        # By pointer, by reference, or by value.
+        param = re.compile(rf"\b{struct}(?:\s*(?:const\s*)?[&*]\s*|\s+)(\w+)")
         for head, body in self.c_defs.values():
             if struct not in head:
                 continue
