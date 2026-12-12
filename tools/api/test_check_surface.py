@@ -3155,6 +3155,21 @@ class SecondFormExtensions(CheckerCase):
             ],
         )
 
+    def test_a_sized_initializer_is_counted_not_refused(self):
+        _, before = self.run_check("--check", "options-struct:suffix")
+        self.add(_fn("c", "sonare_engine_clip"), _fn("c", "sonare_engine_clip_init_sized"))
+        _, lines = self.run_check("--check", "options-struct:suffix")
+        added = [x.strip() for x in set(lines) - set(before) if x.startswith("    ")]
+        self.assertEqual(
+            added,
+            [
+                (
+                    "not compared: functions named as another plus an extension that names what"
+                    " they act on: 1 sized struct initializers"
+                )
+            ],
+        )
+
     def test_a_distinct_operation_is_excused(self):
         self.add(_fn("c", "sonare_cqt"), _fn("c", "sonare_cqt_to_audio"))
         allow = self.allow("sonare_cqt_to_audio")
@@ -3432,6 +3447,86 @@ class AllowCategories(CheckerCase):
         self.run_check("--check", "token-case", allowlist=allow)
         self.assertIn(
             "surface_allowlist.toml allow 1: category scalar does not apply to token-case",
+            self.report["problems"],
+        )
+
+
+class ReleasedShape(CheckerCase):
+    """A shape released earlier and kept for compatibility is excused by its own category."""
+
+    def allow(self, check, surface, name, category="released-shape"):
+        return self.write(
+            "allow.toml",
+            f'[[allow]]\ncheck = "{check}"\nsurface = "{surface}"\nname = "{name}"\n'
+            f'category = "{category}"\nreason = "r"\n',
+        )
+
+    def add_positional(self):
+        self.add(
+            _fn(
+                "python",
+                "detect_tempo",
+                "TempoResult",
+                declarations=["(samples: Samples, sample_rate: int, hop_length: int=512) -> T"],
+            )
+        )
+
+    def test_a_positional_option_is_refused_without_a_row(self):
+        self.add_positional()
+        code, lines = self.run_check("--check", "no-positional-bools:positional-optional")
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "    python function detect_tempo: positional option hop_length; declare it after `*`",
+            lines,
+        )
+
+    def test_a_positional_option_is_excused_by_a_released_shape_row(self):
+        self.add_positional()
+        allow = self.allow("no-positional-bools:positional-optional", "python", "detect_tempo")
+        code, lines = self.run_check(
+            "--check", "no-positional-bools:positional-optional", allowlist=allow
+        )
+        self.assertEqual(code, 0, "\n".join(lines))
+        self.assertIn("excused 1", "\n".join(lines))
+
+    def test_a_restored_old_name_is_refused_without_a_row(self):
+        self.add(_rec("wasm", "function", "getBpm", sigs=[]))
+        code, lines = self.run_check("--check", "doc-comments")
+        self.assertEqual(code, 1)
+        self.assertIn("  wasm function getBpm: old name still present", lines)
+
+    def test_a_restored_old_name_is_excused_as_a_deprecated_alias(self):
+        self.add(_rec("wasm", "function", "getBpm", sigs=[]))
+        allow = self.allow("no-deprecated-alias", "wasm", "getBpm")
+        code, lines = self.run_check("--check", "doc-comments", allowlist=allow)
+        self.assertEqual(code, 0, "\n".join(lines))
+        self.assertIn("Ledger failures: 0", lines)
+        self.assertIn("  no-deprecated-alias: excused 1", lines)
+
+    def test_a_restored_removed_name_is_excused_as_a_deprecated_alias(self):
+        self.add(_rec("python", "function", "bpm_legacy", sigs=[]))
+        allow = self.allow("no-deprecated-alias", "python", "bpm_legacy")
+        code, lines = self.run_check("--check", "doc-comments", allowlist=allow)
+        self.assertEqual(code, 0, "\n".join(lines))
+
+    def test_a_row_for_another_name_excuses_nothing(self):
+        self.add(_rec("wasm", "function", "getBpm", sigs=[]))
+        allow = self.allow("no-deprecated-alias", "wasm", "getTempo")
+        code, lines = self.run_check("--check", "doc-comments", allowlist=allow)
+        self.assertEqual(code, 1)
+        self.assertIn("  wasm function getBpm: old name still present", lines)
+
+    def test_an_alias_row_that_excused_nothing_fails_the_audit(self):
+        allow = self.allow("no-deprecated-alias", "wasm", "getBpm")
+        code, lines = self.run_check("--audit-allowlist", allowlist=allow)
+        self.assertEqual(code, 1)
+        self.assertIn("Allowlist audit: 1 entry excused nothing", lines)
+
+    def test_the_category_covers_only_its_two_checks(self):
+        allow = self.allow("token-case", "wasm", "snap")
+        self.run_check("--check", "token-case", allowlist=allow)
+        self.assertIn(
+            "surface_allowlist.toml allow 1: category released-shape does not apply to token-case",
             self.report["problems"],
         )
 

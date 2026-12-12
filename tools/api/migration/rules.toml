@@ -1175,7 +1175,7 @@ op = VocalSplitNote(note_id=3, source_sample=48000)
 [[rule]]
 slug = "cli-positional-input"
 title = "CLI input is a positional argument"
-summary = "In both CLI front-ends the primary input is positional and `--in`, `--input`, `--smf` and `--midi2` are removed. Commands without a single primary input (`mix`, `suggest-mix`) keep a repeatable `--input [ID=]WAV`. A `-` positional, `-o -`, a path option or an `--input` part is refused as a usage error (exit 2) before any input is read, rather than read as standard input or output."
+summary = "In both CLI front-ends the primary input is positional and `--in`, `--input`, `--smf` and `--midi2` are removed. Commands without a single primary input (`mix`, `suggest-mix`) keep a repeatable `--input [ID=]WAV`."
 [[rule.example]]
 surface = "cli"
 before = '''

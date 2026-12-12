@@ -144,6 +144,9 @@ RULE_SLUGS = (
     "work-size-limit",
     "individual",
 )
+# Ledger findings: a name the ledger records as gone (or renamed) is declared again.
+NO_DEPRECATED_ALIAS = "no-deprecated-alias"
+_ALIAS_FINDINGS = ("old name still present", "removed name still present")
 ALLOW_CATEGORIES = (
     "librosa-mirror",
     "platform",
@@ -153,6 +156,7 @@ ALLOW_CATEGORIES = (
     "scalar",
     "distinct-operation",
     "pending-split",
+    "released-shape",
 )
 # A category that only one kind of finding can use.
 _CATEGORY_CHECKS = {
@@ -160,6 +164,12 @@ _CATEGORY_CHECKS = {
     "scalar": ("one-positional-form",),
     "distinct-operation": ("options-struct:suffix",),
     "pending-split": ("record-input-pair",),
+    "released-shape": (
+        "no-positional-bools:positional-optional",
+        NO_DEPRECATED_ALIAS,
+        "array-results",
+        "frozen-results",
+    ),
 }
 EXAMPLE_SURFACES = ("wasm", "node", "python", "c", "cli")
 
@@ -1974,6 +1984,7 @@ _C_SUFFIX = re.compile(r"_(ex|ex2|v2|checked|with_options|with_progress)$")
 _C_STRUCTURAL_EXTENSION = (
     (re.compile(r"_(?:\w+_)?(?:options|config)_init$"), "struct initializers"),
     (re.compile(r"^sonare_free_"), "releases of a distinct result type"),
+    (re.compile(r"_init_sized$"), "sized struct initializers"),
 )
 _C_EXTENSION_MESSAGE = "is {base} plus _{rest}, a second form of {base}"
 # The decided channel forms of one operation: a left/right pair, N planar channels, and one
@@ -3193,7 +3204,7 @@ CHECKS: tuple[Check, ...] = (
     Check("cli-front-end-parity", CLI, chk_cli_front_end_parity),
     Check("cli-positional-input", CLI, chk_cli_positional_input),
 )
-CHECK_IDS = {c.id for c in CHECKS}
+CHECK_IDS = {c.id for c in CHECKS} | {NO_DEPRECATED_ALIAS}
 # Inputs a check cannot read yet on one surface; reported as not compared, never as clean.
 UNREAD = {
     "absent-not-sentinel:doc": (
@@ -3291,6 +3302,35 @@ _CATEGORY_FITS = {
         "a fixed second-form suffix, a channel form or a sample format names no other operation",
     ),
 }
+
+
+def _excuse_aliases(lfail: list[dict], allow: list[Allow]) -> tuple[list[dict], int]:
+    """Drop ledger findings that only say a recorded-gone name is back and an allow row excuses it."""
+    kept, excused = [], 0
+    for f in lfail:
+        parts = f["message"].split("; ")
+        hit = None
+        if all(p in _ALIAS_FINDINGS for p in parts):
+            name = f["name"].split(" [", 1)[0]
+            hit = next(
+                (
+                    a
+                    for a in allow
+                    if a.check == NO_DEPRECATED_ALIAS
+                    and fnmatch.fnmatchcase(name, a.name)
+                    and (
+                        a.surface == f["surface"]
+                        or (a.surface == "cli" and f["surface"].startswith("cli"))
+                    )
+                ),
+                None,
+            )
+        if hit:
+            hit.used += 1
+            excused += 1
+        else:
+            kept.append(f)
+    return kept, excused
 
 
 def write_baseline(path: Path, records: list[dict]) -> None:
@@ -3470,6 +3510,7 @@ def run(args) -> tuple[int, list[str], dict]:
     lfail, changed, quotes = check_ledger(
         [e for e in entries if keep_entry(e)], lookup, selected, by_key, baseline
     )
+    lfail, alias_excused = _excuse_aliases(lfail, allow)
     quoting = set(selected) & set(_SIG_QUOTE_SURFACES)
     # The tree's ledgers quote signatures; a fixture ledger need not.
     real_ledgers = Path(args.ledger_dir).resolve() == DEFAULT_LEDGER_DIR.resolve()
@@ -3484,6 +3525,8 @@ def run(args) -> tuple[int, list[str], dict]:
             }
         )
     out.append(f"Ledger failures: {len(lfail)}")
+    if alias_excused:
+        out.append(f"  {NO_DEPRECATED_ALIAS}: excused {alias_excused}")
     out.append(f"  ledger signature quotes compared: {quotes}")
     out += [f"  {line_of(f)}" for f in sorted(lfail, key=line_of)]
     if baseline is None:

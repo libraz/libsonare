@@ -4,11 +4,12 @@
 #   check     a check id (slug or slug:aspect)
 #   surface   wasm | node | python | c | cli-python | cli-native | cli
 #   name      fnmatch pattern on the qualified symbol name
-#   category  librosa-mirror | platform | wire-format | hot-path | standard-symbol | scalar | distinct-operation | pending-split
+#   category  librosa-mirror | platform | wire-format | hot-path | standard-symbol | scalar | distinct-operation | pending-split | released-shape
 #             standard-symbol: token-case only; a symbol fixed by a named standard, never one with a word separator
 #             scalar: one-positional-form only; at most four number or boolean parameters and no options
 #             distinct-operation: options-struct:suffix only; a C function named as another plus an extension that is a different operation, never a fixed second-form suffix
 #             pending-split: record-input-pair only; a record Python still spells as one while Node/WASM carry X and XInput, retired with the split; the category is empty at a release
+#             released-shape: no-positional-bools:positional-optional, no-deprecated-alias, array-results and frozen-results only; a shape shipped in v2.0.0, kept for compatibility; emptied at the next major
 #   reason    one line
 # --audit-allowlist fails on an entry that excused nothing in a full run.
 
@@ -564,3 +565,705 @@ surface = "python"
 name = "VocalRange"
 category = "pending-split"
 reason = "Python takes and returns one vocal range record; the returned/input split is not made yet."
+
+# Released shapes: kept for compatibility, removed with the next major release.
+
+[[allow]]
+check = "no-deprecated-alias"
+surface = "c"
+name = "sonare_mastering_process"
+category = "released-shape"
+reason = "The v2.0.0 spelling of sonare_mastering_normalize_loudness, kept as a forwarding export."
+
+[[allow]]
+check = "no-deprecated-alias"
+surface = "python"
+name = "mastering"
+category = "released-shape"
+reason = "The v2.0.0 spelling of mastering_normalize_loudness, kept as an alias."
+
+[[allow]]
+check = "no-deprecated-alias"
+surface = "python"
+name = "Audio.mastering"
+category = "released-shape"
+reason = "The v2.0.0 spelling of mastering_normalize_loudness, kept as an alias."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.analyze_bpm"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.analyze_dynamics"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.analyze_impulse_response"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.analyze_rhythm"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.analyze_timbre"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.chroma"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.detect_acoustic"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.detect_chords"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.detect_clipping"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.detect_key"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.detect_key_candidates"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.dynamic_range"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.from_file"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.hpss"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.mastering"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.mastering_apply_processor"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.mel_spectrogram"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.note_move"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.note_stretch"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.pitch_pyin"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.pitch_yin"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.rms_energy"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.silence_ratio"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.spectrum"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.spectrum_frame"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.trim"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.true_peak_dbtp"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "Audio.voice_change"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "analyze_bpm"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "analyze_dynamics"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "analyze_impulse_response"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "analyze_melody"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "analyze_rhythm"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "analyze_sections"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "analyze_timbre"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "auto_tune"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "bass_chroma"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "chord_functional_analysis"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "chroma"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "cqt_to_audio"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "cyclic_tempogram"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "decompose_stems"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "decompose_stems_linked"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "detect_acoustic"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "detect_chords"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "detect_key"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "detect_key_candidates"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "griffin_lim"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "hpss"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_analyze_pair"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_analyze_stereo"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_apply_pair_processor"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_apply_pair_processor_stereo"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_apply_processor"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_apply_processor_stereo"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_assistant_suggest"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_assistant_suggest_stereo"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_audio_profile"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_audio_profile_stereo"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_repair_noise_band_bins"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_streaming_preview"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mastering_streaming_preview_stereo"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mel_spectrogram"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "metering_detect_clipping"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "metering_dynamic_range"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "metering_phase_scope"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "metering_silence_ratio"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "metering_spectrum"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "metering_spectrum_frame"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "metering_true_peak_dbtp"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "metering_vectorscope"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "mix_stereo"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "note_move"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "note_stretch"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "onset_strength_multi"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "phase_vocoder"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "pitch_correct_timevarying"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "pitch_pyin"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "pitch_shift"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "pitch_yin"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "remix_aligned_intervals"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "rms_energy"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "spectral_flux"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "streaming_loudness_gain"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "streaming_loudness_gain_stereo"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "synthesize_rir"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "time_stretch"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "trim"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "voice_change"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "no-positional-bools:positional-optional"
+surface = "python"
+name = "vqt_to_audio"
+category = "released-shape"
+reason = "Options stay positional-or-keyword as in v2.0.0; keyword-only in the next major."
+
+[[allow]]
+check = "array-results"
+surface = "python"
+name = "ChordSymbolFields.extensions"
+category = "released-shape"
+reason = "A list of numbers as in v2.0.0; an ndarray in the next major."
+
+[[allow]]
+check = "frozen-results"
+surface = "python"
+name = "chord_symbol_from_analysis"
+category = "released-shape"
+reason = "A dict record as in v2.0.0; a frozen dataclass in the next major."
+
+[[allow]]
+check = "frozen-results"
+surface = "python"
+name = "system_info"
+category = "released-shape"
+reason = "A dict record as in v2.0.0; a frozen dataclass in the next major."
+
+[[allow]]
+check = "frozen-results"
+surface = "python"
+name = "validate_realtime_voice_changer_preset_json"
+category = "released-shape"
+reason = "A dict record as in v2.0.0; a frozen dataclass in the next major."
+
+[[allow]]
+check = "frozen-results"
+surface = "python"
+name = "PlaybackRenderer.diagnostics"
+category = "released-shape"
+reason = "A dict record as in v2.0.0; a frozen dataclass in the next major."
+
+[[allow]]
+check = "frozen-results"
+surface = "python"
+name = "Project.analyze_tempo"
+category = "released-shape"
+reason = "A dict record as in v2.0.0; a frozen dataclass in the next major."

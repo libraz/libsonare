@@ -43,3 +43,15 @@ def strip_c_comments(text: str) -> str:
     """Replace ``/* ... */`` and ``// ...`` comments with a single space each."""
     text = re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL)
     return re.sub(r"//[^\n]*", " ", text)
+
+
+_DEFINE_RE = re.compile(r"^[ \t]*#[ \t]*define\b(?:[^\n]*\\\n)*[^\n]*", re.MULTILINE)
+
+
+def blank_defines(text: str) -> str:
+    """Blank every ``#define`` directive, continuation lines included, keeping newlines.
+
+    A function-like macro may share a declared function's name (a size-passing
+    wrapper over the real entry); the declaration is the surface, not the macro.
+    """
+    return _DEFINE_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)

@@ -22,7 +22,7 @@ from pathlib import Path
 from model import Extraction, FunctionSig, Param, RecordField, RecordShape
 from normalize import canonical_field_name, canonical_key, canonical_record_key
 
-from ._tokens import split_top_level_commas, strip_c_comments
+from ._tokens import blank_defines, split_top_level_commas, strip_c_comments
 
 # Return types the tip's public headers spell. extract() adds whatever the read
 # tree's own headers spell (a tagged release can return a type the tip dropped),
@@ -410,7 +410,7 @@ def _extract_records(text: str, raw: str, path_rel: str, ex: Extraction) -> None
 def extract(root: Path) -> Extraction:
     ex = Extraction(surface="c")
     files = [p for p in _collect_api_headers(root) if p.exists()]
-    texts = {p: strip_c_comments(p.read_text(encoding="utf-8")) for p in files}
+    texts = {p: blank_defines(strip_c_comments(p.read_text(encoding="utf-8"))) for p in files}
     return_types = set(_RETURN_TYPES)
     for text in texts.values():
         return_types |= declared_return_types(text)
