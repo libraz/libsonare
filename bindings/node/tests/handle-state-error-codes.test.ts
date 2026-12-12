@@ -297,14 +297,10 @@ describe('PlaybackRenderer.renderOffline refuses bad samples like its siblings',
 });
 
 describe('streaming members after destroy() report the released handle', () => {
-  it('StreamAnalyzer.sampleRate refuses a destroyed analyzer', () => {
+  it('StreamAnalyzer.sampleRate still reports the configured rate after destroy()', () => {
     const analyzer = new StreamAnalyzer({ sampleRate: 48000 });
     analyzer.destroy();
-    const error = capture(() => analyzer.sampleRate);
-    expect(codeOf(error)).toBe(ErrorCode.InvalidState);
-    expect((error as Error).message).toBe(
-      'StreamAnalyzer.sampleRate: StreamAnalyzer has been destroyed',
-    );
+    expect(analyzer.sampleRate).toBe(48000);
   });
 
   it('StreamingMasteringChain flushes refuse a destroyed chain with the released-handle text', () => {

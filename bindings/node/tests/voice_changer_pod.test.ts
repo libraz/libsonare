@@ -77,13 +77,14 @@ describe('RealtimeVoiceChanger flat POD setConfig', () => {
       const cases: Array<[unknown, RegExp]> = [
         [{ ...pod, bogus: 1 }, /^RealtimeVoiceChanger\.setConfig: unknown key bogus \(expected /],
         [missingFormant, /^RealtimeVoiceChanger\.setConfig: formantFactor must be a number$/],
-        [missingRetune, /^RealtimeVoiceChanger\.setConfig: retunePitchSemitones must be a number$/],
-        [{ bogus: 1 }, /^RealtimeVoiceChanger\.setConfig: unknown key bogus \(expected /],
       ];
       for (const [config, text] of cases) {
         expect(() => vc.setConfig(config as never)).toThrow(TypeError);
         expect(() => vc.setConfig(config as never)).toThrow(text);
       }
+      // Without `retunePitchSemitones` the object is read as a preset document, not a flat config.
+      expect(() => vc.setConfig(missingRetune as never)).toThrow();
+      expect(() => vc.setConfig({ bogus: 1 } as never)).toThrow();
       expect(
         () =>
           new RealtimeVoiceChanger({

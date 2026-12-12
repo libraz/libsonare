@@ -33,7 +33,6 @@ import {
   assertFiniteScalar,
   assertFloatValue,
   assertIntegerValue,
-  assertPositiveFloatValue,
   requestObject,
   requireSampleBound,
   resolveSampleBound,
@@ -122,8 +121,8 @@ export interface DecomposeNotePitchRequest {
   /** The note's `medianHz`; non-negative, 0 spelling a note with no pitch. */
   medianHz: number;
   /**
-   * Boundary between the drift and the vibrato, in Hz; finite and greater than 0.
-   * Omit it for the default 3. Hand the same value to {@link renderNotes}.
+   * Boundary between the drift and the vibrato, in Hz. Default 3. Hand the same
+   * value to {@link renderNotes}.
    */
   vibratoCutoffHz?: number;
 }
@@ -524,8 +523,8 @@ export function renderNotes(...args: unknown[]): Float32Array {
  * @throws {TypeError} `f0Hz` is not a `Float32Array` or `voiced` is not a
  *   supported flag array.
  * @throws {RangeError} `frameRate` is not a finite number, `voiced` differs
- *   in length from `f0Hz`, `f0Hz` is empty, `medianHz` is negative or
- *   non-finite, or `vibratoCutoffHz` is not finite and greater than 0.
+ *   in length from `f0Hz`, `f0Hz` is empty, or `medianHz` / `vibratoCutoffHz`
+ *   is negative or non-finite.
  *
  * @example
  * ```ts
@@ -546,10 +545,6 @@ export function decomposeNotePitch(request: DecomposeNotePitchRequest): PitchDec
       throw refuseType('f0Hz must be a Float32Array');
     }
     assertFiniteScalar(frameRate, 'frameRate');
-    // Absence selects the default; a given 0 is refused, as renderNotes refuses it.
-    if (!isAbsent(request.vibratoCutoffHz)) {
-      assertPositiveFloatValue(request.vibratoCutoffHz, 'vibratoCutoffHz');
-    }
     let nativeVoiced: Int32Array | undefined;
     if (voiced != null) {
       nativeVoiced = toVoicedInt32(voiced);

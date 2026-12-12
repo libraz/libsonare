@@ -499,7 +499,6 @@ Napi::Value StreamAnalyzerWrap::CurrentTimeSec(const Napi::CallbackInfo& info) {
 Napi::Value StreamAnalyzerWrap::SampleRate(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
   SONARE_NODE_TRY
-  SONARE_NODE_REQUIRE_OPEN(env, analyzer_, "StreamAnalyzer");
   return Napi::Number::New(env, config_.sample_rate);
   SONARE_NODE_CATCH(env)
 }

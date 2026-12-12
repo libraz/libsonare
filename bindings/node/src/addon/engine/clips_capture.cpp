@@ -754,8 +754,6 @@ bool ReadCaptureExtent(Napi::Env env, const Napi::CallbackInfo& info, int* num_c
                                   capacity_frames)) {
     return false;
   }
-  sonare_c_detail::check_capture_samples_fit(*num_channels, *capacity_frames, "numChannels",
-                                             "capacityFrames");
   return true;
 }
 

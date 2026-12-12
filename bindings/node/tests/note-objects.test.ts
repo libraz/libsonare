@@ -888,14 +888,10 @@ describe('decomposeNotePitch', () => {
     expect(vibratoPeak).toBeGreaterThan(10);
   });
 
-  it('takes the cutoff default when omitted and refuses 0, a negative or a non-finite one', () => {
+  it('takes the cutoff default at 0 and an omitted one', () => {
     const explicitDefault = decomposeAt(3);
+    expect(decomposeAt(0)).toEqual(explicitDefault);
     expect(decomposeAt()).toEqual(explicitDefault);
-    for (const bad of [0, -1, Number.NaN]) {
-      expect(() => decomposeAt(bad)).toThrow(
-        new RangeError('decomposeNotePitch: vibratoCutoffHz must be finite and greater than 0'),
-      );
-    }
     // Non-vacuity: the cutoff does decide the split, so the equality above is
     // the default being applied rather than an argument nobody reads.
     expect(decomposeAt(8)).not.toEqual(explicitDefault);

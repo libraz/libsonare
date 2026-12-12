@@ -884,8 +884,8 @@ namespace {
 // Reads the three scalar controls out of a JS options object using ONLY the
 // shared reader families, so this file keeps no reader of its own -- the
 // reader-shape scan in the Node test suite rejects one. A wrong-typed value is
-// refused by name. grainSizeSamples is "auto" for the automatic grain and absent to keep the
-// current one: an explicit 0 is refused so the sentinel is never typed by accident.
+// refused by name. grainSizeSamples is absent (or "auto") for the automatic grain: an
+// explicit 0 is refused so the sentinel is never typed by accident.
 void ReadRetuneConfig(const Napi::Value& value, float* pitch_semitones, float* mix,
                       int* grain_size_samples) {
   if (!value.IsObject()) return;
@@ -900,7 +900,7 @@ void ReadRetuneConfig(const Napi::Value& value, float* pitch_semitones, float* m
   const int grain = IntProperty(object, "grainSizeSamples", *grain_size_samples);
   if (!given.IsUndefined() && !given.IsNull() && grain == 0) {
     throw Napi::RangeError::New(
-        object.Env(), "grainSizeSamples must not be 0; use 'auto' for an automatic grain size");
+        object.Env(), "grainSizeSamples must not be 0; omit it for an automatic grain size");
   }
   *grain_size_samples = grain;
   // The class states the domain once; the refusal quotes the fields as the caller spelled them.

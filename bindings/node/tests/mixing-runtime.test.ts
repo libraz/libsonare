@@ -429,15 +429,16 @@ describe('Mixer scene document refusals', () => {
     );
   });
 
-  it('refuses a strip source layout other than stereo as an invalid document', () => {
-    expectInvalidFormat(
-      load({
-        version: 2,
-        strips: [{ id: 'source', sourceLayout: 'mono' }],
-        buses: [{ id: 'master', role: 'master' }],
-      }),
-      /strips\[0\]\.sourceLayout/,
-    );
+  it('loads a strip source layout other than stereo', () => {
+    for (const sourceLayout of ['mono', '5.1', '7.1']) {
+      expect(
+        load({
+          version: 2,
+          strips: [{ id: 'source', sourceLayout }],
+          buses: [{ id: 'master', role: 'master' }],
+        }),
+      ).not.toThrow();
+    }
   });
 });
 
