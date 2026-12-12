@@ -111,6 +111,16 @@ describe('engine commands and names', () => {
       engine.addParameter({ id: 1, name: 'p'.repeat(80), unit: 'u'.repeat(30) });
     });
   });
+
+  it('has no capture frame-count or channel-times-frames ceiling, only the channel ceiling', () => {
+    withEngine((engine) => {
+      const native = (
+        engine as unknown as { native: { checkCaptureBuffer: (...args: unknown[]) => void } }
+      ).native;
+      expect(native.checkCaptureBuffer(2, 250_000_001)).toBeUndefined();
+      expect(() => native.checkCaptureBuffer(65, 128)).toThrow(RangeError);
+    });
+  });
 });
 
 describe('polyphonic setNoteEdit', () => {
