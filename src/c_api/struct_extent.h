@@ -201,9 +201,12 @@ void check_nested_exact(const T& inner, const std::string& subject) {
 ///        defaults up to min(n, sizeof(T)), zero past them. @p n is a size the caller accepted.
 template <class T>
 void init_prefix(T* p, size_t n) noexcept {
-  const T full = struct_extent_internal::defaults<T>();
+  // Built in zeroed bytes and copied as bytes: a by-value copy need not carry zero padding.
+  alignas(T) unsigned char full[sizeof(T)];
+  std::memset(full, 0, sizeof full);
+  StructTraits<T>::init_defaults(reinterpret_cast<T*>(full));
   std::memset(p, 0, n);
-  std::memcpy(p, &full, n < sizeof(T) ? n : sizeof(T));
+  std::memcpy(p, full, n < sizeof(T) ? n : sizeof(T));
   const uint32_t size = static_cast<uint32_t>(n);
   std::memcpy(reinterpret_cast<unsigned char*>(p) + offsetof(T, struct_size), &size, sizeof size);
 }

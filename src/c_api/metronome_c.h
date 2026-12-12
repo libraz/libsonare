@@ -26,5 +26,13 @@ inline SonareEngineMetronomeConfig metronome_to_c(const sonare::engine::Metronom
 // build may compile either without the other.
 inline void StructTraits<SonareEngineMetronomeConfig>::init_defaults(
     SonareEngineMetronomeConfig* config) noexcept {
-  *config = sonare_c_detail::metronome_to_c(sonare::engine::MetronomeConfig{});
+  // Field by field, so the zeroed padding the caller handed in stays zero.
+  const SonareEngineMetronomeConfig defaults =
+      sonare_c_detail::metronome_to_c(sonare::engine::MetronomeConfig{});
+  config->struct_size = defaults.struct_size;
+  config->enabled = defaults.enabled;
+  config->beat_gain = defaults.beat_gain;
+  config->accent_gain = defaults.accent_gain;
+  config->click_samples = defaults.click_samples;
+  config->click_sec = defaults.click_sec;
 }
