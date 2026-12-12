@@ -863,16 +863,6 @@ void build_and_compile(SonareMixer* mixer) {
   // sonare_mixer_from_scene_json); they persist across graph rebuilds, so no
   // node or edge is needed here.
 
-  // The stored topology as a scene, so the loop check is the one every scene loader runs.
-  sonare::mixing::api::Scene topology;
-  topology.strips.reserve(mixer->strips.size());
-  for (const auto& strip : mixer->strips) {
-    topology.strips.push_back(strip->scene_strip);
-    topology.strips.back().id = strip->id;
-  }
-  topology.buses = mixer->buses;
-  topology.connections = mixer->connections;
-  sonare::mixing::api::refuse_scene_routing_cycle(topology);
   graph.prepare(static_cast<double>(mixer->sample_rate), mixer->max_block_size);
 
   const sonare::graph::Node* master_node = graph.node(master_id);

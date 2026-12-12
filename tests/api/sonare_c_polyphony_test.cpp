@@ -554,7 +554,7 @@ TEST_CASE("the edit is the one thing a host writes, and it reaches the render",
     CHECK(std::equal(again.begin(), again.end(), unedited.begin()));
   }
 
-  SECTION("an edit render would refuse is refused when set, keeping the stored edit") {
+  SECTION("an edit render would refuse is stored when set and refused by render") {
     SonareNoteEdit kept;
     sonare_note_edit_init(&kept);
     kept.gain_db = -3.0f;
@@ -574,24 +574,29 @@ TEST_CASE("the edit is the one thing a host writes, and it reaches the render",
         {&SonareNoteEdit::vibrato_depth_change, nan, "edit.vibrato_depth_change"},
         {&SonareNoteEdit::drift_change, nan, "edit.drift_change"},
     };
+    const auto render_refused = [&] {
+      float* out = nullptr;
+      size_t length = 0;
+      return sonare_polyphonic_render(handle.get(), nullptr, &out, &length) ==
+             SONARE_ERROR_INVALID_PARAMETER;
+    };
     for (const Case& c : cases) {
       CAPTURE(c.subject, c.value);
       SonareNoteEdit bad;
       sonare_note_edit_init(&bad);
       bad.*c.field = c.value;
-      REQUIRE(sonare_polyphonic_set_note_edit(handle.get(), 0, &bad, nullptr, 0) ==
-              SONARE_ERROR_INVALID_PARAMETER);
-      CHECK(std::string(sonare_last_error_message()).find(c.subject) == 0);
-      CHECK(notes_of(handle.get())[0].edit.gain_db == kept.gain_db);
+      REQUIRE(sonare_polyphonic_set_note_edit(handle.get(), 0, &bad, nullptr, 0) == SONARE_OK);
+      CHECK(render_refused());
     }
     const float overflow_envelope[] = {std::numeric_limits<float>::max()};
     SonareNoteEdit loud;
     sonare_note_edit_init(&loud);
     loud.gain_db = 20.0f;
     REQUIRE(sonare_polyphonic_set_note_edit(handle.get(), 0, &loud, overflow_envelope, 1) ==
-            SONARE_ERROR_INVALID_PARAMETER);
-    CHECK(std::string(sonare_last_error_message()).find("amplitude_envelope") == 0);
-    // Nothing late: the stored edit still renders as it did before the refusals.
+            SONARE_OK);
+    CHECK(render_refused());
+    // Replacing the stored edit with a valid one renders as it did before.
+    REQUIRE(sonare_polyphonic_set_note_edit(handle.get(), 0, &kept, nullptr, 0) == SONARE_OK);
     const std::vector<float> after = render(handle.get());
     REQUIRE(after.size() == before.size());
     CHECK(std::equal(after.begin(), after.end(), before.begin()));

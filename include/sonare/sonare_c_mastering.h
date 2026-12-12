@@ -593,8 +593,11 @@ const char* sonare_mastering_insert_param_names(const char* insert);
 ///   `integer` is true when only whole numbers are accepted (every enum included). `step` is
 ///   set only on an `integer` key without `choices`: the accepted values are `base + k * step`
 ///   for whole `k >= 0`, `base` being `min`, else `domainMin`, else 0; it is null elsewhere.
-///   `exclusiveWith` lists keys naming the same quantity (give at most one; symmetric), and
-///   giving both is refused as a relation. `requires` lists keys a caller giving this one must
+///   `exclusiveWith` lists keys naming the same quantity in another spelling (symmetric). When
+///   both are given the insert reads one (`decaySec` over `decay` and over `reverbTimeSec`,
+///   `damping` over `hfDamping`) and ignores the other, reporting it as a warning: code
+///   `insert_param_ignored` in a project load's diagnostics, `mastering.insert_param_ignored` on
+///   the structured diagnostic channel. `requires` lists keys a caller giving this one must
 ///   give with it. Each choice's `excludes` lists `[{"key","value"}]`, the sibling values
 ///   (a number, or a JSON boolean for a boolean sibling) that construction refuses beside that
 ///   choice when the two are given alone; a refused pair is listed on each side that has

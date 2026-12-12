@@ -630,6 +630,8 @@ const char* sonare_last_error_reason(void);
 ///   | code                           | published by                                   |
 ///   |---|---|
 ///   | `mixing.undeclared_send`       | sonare_mixer_from_scene_json                   |
+///   | `mastering.insert_param_ignored` | sonare_mixer_from_scene_json, the scene, project |
+///   |                                | and part-rig edits, sonare_mastering_apply_*   |
 ///   | `acoustic.*`                   | sonare_synthesize_rir, sonare_room_morph,      |
 ///   |                                | sonare_room_morph_stereo                       |
 typedef struct {

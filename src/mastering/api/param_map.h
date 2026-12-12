@@ -23,7 +23,6 @@
 #include "util/exception.h"
 #include "util/insertion_sort.h"
 #include "util/json_schema.h"
-#include "util/refusal_predicates.h"
 
 namespace sonare::mastering::api::detail {
 
@@ -74,6 +73,39 @@ struct SlotDeclaration {
   bool any_key = false;
   /// Crossover cutoffs in effect needed for the slot to exist; 0 for none.
   int min_crossover_cutoffs = 0;
+};
+
+/// @brief A key a builder left unused because the alias it prefers was given too.
+struct IgnoredParam {
+  std::string key;   ///< The key left unused.
+  std::string used;  ///< The alias the builder read instead.
+};
+
+/// @brief Collects the @ref IgnoredParam entries builders on this thread report while it lives.
+/// @details Scopes nest; only the innermost one collects. Nothing is collected outside a scope.
+class IgnoredParamScope {
+ public:
+  IgnoredParamScope() : previous_(active()) { active() = this; }
+  ~IgnoredParamScope() { active() = previous_; }
+  IgnoredParamScope(const IgnoredParamScope&) = delete;
+  IgnoredParamScope& operator=(const IgnoredParamScope&) = delete;
+
+  /// @brief The keys reported so far, in report order.
+  const std::vector<IgnoredParam>& params() const noexcept { return params_; }
+
+  /// @brief Hands @p key, left unused for @p used, to the innermost live scope, if any.
+  static void report(const std::string& key, const std::string& used) {
+    if (IgnoredParamScope* scope = active()) scope->params_.push_back({key, used});
+  }
+
+ private:
+  static IgnoredParamScope*& active() noexcept {
+    static thread_local IgnoredParamScope* scope = nullptr;
+    return scope;
+  }
+
+  IgnoredParamScope* previous_;
+  std::vector<IgnoredParam> params_;
 };
 
 /// @brief Flat (key -> value) param store that records which keys a config
@@ -202,8 +234,9 @@ class ParamMap {
     return coupled_;
   }
 
-  /// @brief Records that @p first and @p second name one quantity, so a caller gives at most one.
-  /// @details Kept even while declarations are off: @ref refuse_exclusive_pairs needs the pair.
+  /// @brief Records that @p first and @p second name one quantity; the builder reads @p first
+  ///        when both are given.
+  /// @details Kept even while declarations are off: @ref ignore_shadowed_aliases needs the pair.
   void note_exclusive(const std::string& first, const std::string& second) const {
     for (const auto& pair : exclusive_pairs_) {
       if (pair.first == first && pair.second == second) return;
@@ -229,13 +262,13 @@ class ParamMap {
     return requires_;
   }
 
-  /// @brief Refuses the first declared exclusive pair whose keys were both given.
-  void refuse_exclusive_pairs() const {
+  /// @brief For each declared exclusive pair given in full, marks the second key read and reports
+  ///        it to the live @ref IgnoredParamScope; the builder used the first. Reports a key once.
+  void ignore_shadowed_aliases() const {
     for (const auto& [first, second] : exclusive_pairs_) {
-      if (!has(first) || !has(second)) continue;
-      throw SonareParameterRefusal::relation(ErrorCode::InvalidParameter, {first, second},
-                                             sonare::util::refusal::kAbsentWhenPresentRelation)
-          .as_caller_spelled();
+      if (!has(first) || !has(second) || !ignored_.insert(second).second) continue;
+      (void)find(second);
+      IgnoredParamScope::report(second, first);
     }
   }
 
@@ -376,6 +409,7 @@ class ParamMap {
   mutable std::unordered_map<std::string, std::vector<ParamDependency>> depends_;
   mutable std::unordered_map<std::string, std::vector<std::string>> coupled_;
   mutable std::vector<std::pair<std::string, std::string>> exclusive_pairs_;
+  mutable std::unordered_set<std::string> ignored_;
   mutable std::unordered_map<std::string, std::vector<std::string>> exclusive_;
   mutable std::unordered_map<std::string, std::vector<std::string>> requires_;
   mutable std::unordered_map<std::string, ParamDefault> defaults_;
@@ -411,15 +445,9 @@ inline void refuse_unread_params(const std::vector<std::string>& keys,
 
 /// @brief refuse_unread_params() for the keys a configuration read from @p map, which lists the
 ///        keys it read as the expected ones.
-/// @details A declared exclusive pair given in full is refused first, as a relation.
+/// @details The unused half of a declared exclusive pair given in full is ignored, not refused.
 inline void refuse_unread_params(const ParamMap& map, std::string_view root = {}) {
-  try {
-    map.refuse_exclusive_pairs();
-  } catch (const SonareParameterRefusal& e) {
-    if (root.empty()) throw;
-    throw e.respelled(
-        e.code(), [root](const std::string& key) { return std::string(root) + '.' + key; }, true);
-  }
+  map.ignore_shadowed_aliases();
   const std::vector<std::string> unread = map.unprobed_keys();
   if (unread.empty()) return;
   const auto& probed = map.probed_keys();

@@ -129,10 +129,10 @@ std::vector<std::string> insert_param_names(const std::string& name);
 ///         For a key with `coupledWith`, `min`/`max` are measured with every sibling at its
 ///         default and `domain*` is the key's own domain with the coupling set aside; a host
 ///         checks a change to a coupled key with insert_timing() before applying it.
-///         `exclusiveWith` lists keys naming the same quantity (give at most one; symmetric)
-///         and `requires` the keys a caller giving this one must give with it.
-///         A repair stage with no insert form is served by repair_param_info_json(), so
-///         the answer is the catalog's `params` for every catalog id.
+///         `exclusiveWith` lists keys naming the same quantity (when both are given the insert
+///         reads one and reports the other as ignored; symmetric) and `requires` the keys a caller
+///         giving this one must give with it. A repair stage with no insert form is served by
+///         repair_param_info_json(), so the answer is the catalog's `params` for every catalog id.
 /// @throws SonareException(InvalidParameter) if @p name is absent from the processor catalog.
 std::string insert_param_info_json(const std::string& name);
 

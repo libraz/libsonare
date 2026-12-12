@@ -634,13 +634,6 @@ SonareError sonare_project_add_clip(SonareProject* project, const SonareProjectC
   if (!project->history.project().has_track(desc->track_id)) {
     return refuse_unknown("desc.track_id", "a track");
   }
-  if (const SonareError err = check_track_accepts_source_kind(
-          project->history.project().find_track(desc->track_id)->kind,
-          desc->is_midi != 0 ? arr::SourceKind::kMidi : arr::SourceKind::kAudio, "desc.track_id",
-          true);
-      err != SONARE_OK) {
-    return err;
-  }
   if (desc->is_midi == 0) {
     if (const SonareError err = run_validation([&] {
           check_audio_payload({"desc.audio_interleaved", "desc.audio_frames", "desc.audio_channels",

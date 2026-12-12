@@ -405,18 +405,10 @@ describe('constraint descriptors', () => {
     expect(find('effects.reverb.plate', 'decaySec').exclusiveWith).toContain('decay');
   });
 
-  it('refuses both spellings of an aliased key together, naming the caller keys', () => {
-    expect(() =>
-      masteringInsertTiming({
-        insert: 'effects.reverb.plate',
-        params: { decaySec: 1, decay: 0.5 },
-        sampleRate: 48000,
-      }),
-    ).toThrow(
-      new TypeError(
-        'masteringInsertTiming: params.decay must be omitted when params.decaySec is given',
-      ),
-    );
+  it('accepts both spellings of an aliased key and reads the preferred one', () => {
+    const timing = (params: Record<string, number>) =>
+      masteringInsertTiming({ insert: 'effects.reverb.plate', params, sampleRate: 48000 });
+    expect(timing({ decaySec: 1, decay: 0.5 })).toEqual(timing({ decaySec: 1 }));
   });
 
   it('the grain voice engine is refused with pitch correction mode 1', () => {

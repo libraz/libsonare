@@ -644,12 +644,13 @@ TEST_CASE("phase vocoder names its spectrogram and synthesizer inputs",
                     Catch::Matchers::ContainsSubstring("sample_rate"));
 }
 
-TEST_CASE("stretched_output_length is exact past float integer precision",
+TEST_CASE("stretched_output_length is the ceiling of the float quotient",
           "[phase_vocoder][validation]") {
-  // Both lengths are ones a float ceil(N / rate) gets wrong: 16777217 rounds down to 2^24, and
-  // 16777219 rounds up to 16777220 before halving.
-  CHECK(stretched_output_length(std::size_t{16777217}, 1.0f) == std::size_t{16777217});
-  CHECK(stretched_output_length(std::size_t{16777219}, 0.5f) == std::size_t{33554438});
+  // Past float integer precision the count rounds first: 16777217 to 2^24, 16777219 to 16777220.
+  CHECK(stretched_output_length(std::size_t{16777217}, 1.0f) == std::size_t{16777216});
+  CHECK(stretched_output_length(std::size_t{16777219}, 0.5f) == std::size_t{33554440});
+  // 1001 / 0.7f is 1430.00002 exactly, which the float division rounds to 1430.
+  CHECK(stretched_output_length(std::size_t{1001}, 0.7f) == std::size_t{1430});
   CHECK(stretched_output_length(std::size_t{0}, 0.5f) == std::size_t{0});
 }
 

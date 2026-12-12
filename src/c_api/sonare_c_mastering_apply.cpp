@@ -19,6 +19,7 @@
 #if defined(SONARE_WITH_PLAYBACK)
 #include "playback/config.h"
 #endif
+#include "c_api/checked_insert.h"
 #include "c_api/struct_extent.h"
 #include "sonare_c_internal.h"
 #include "sonare_c_mastering_helpers.h"
@@ -35,6 +36,14 @@ namespace {
 const std::vector<std::string>& insert_names() {
   static const auto names = mastering::api::insert_factory_names();
   return names;
+}
+
+// Publishes each setting a processor ignored for its alias as a warning on the diagnostic channel.
+void publish_ignored_params(const sonare::mastering::api::detail::IgnoredParamScope& scope) {
+  for (const auto& param : scope.params()) {
+    add_last_warning(sonare::mastering::api::kInsertParamIgnoredDiagnostic,
+                     sonare::mastering::api::ignored_insert_param_message("params", param));
+  }
 }
 
 sonare::util::json::Array newline_name_array(const char* names) {
@@ -182,11 +191,13 @@ SonareError sonare_mastering_apply_processor(const char* processor, const float*
   SONARE_C_REQUIRE_NONNULL(out);
 
   SONARE_C_TRY
+  sonare::mastering::api::detail::IgnoredParamScope ignored;
   auto result = sonare::util::check::under_member("params", [&] {
     return sonare::mastering::api::apply_named_processor(processor, samples, length, sample_rate,
                                                          to_params(params, param_count));
   });
   set_mastering_result(result, out);
+  publish_ignored_params(ignored);
   return SONARE_OK;
   SONARE_C_CATCH
 }
@@ -212,6 +223,7 @@ SonareError sonare_mastering_apply_processor_stereo(
   SONARE_C_REQUIRE_NONNULL(out);
 
   SONARE_C_TRY
+  sonare::mastering::api::detail::IgnoredParamScope ignored;
   auto result = sonare::util::check::under_member("params", [&] {
     return sonare::mastering::api::apply_named_processor_stereo(
         processor, left, right, length, sample_rate, to_params(params, param_count));
@@ -226,6 +238,7 @@ SonareError sonare_mastering_apply_processor_stereo(
   set_stage_counts(result, out);
   copy_stereo_channels(result.left.data(), result.right.data(), result.left.size(), &out->left,
                        &out->right, &out->length);
+  publish_ignored_params(ignored);
   return SONARE_OK;
   SONARE_C_CATCH
 }
@@ -629,10 +642,12 @@ SonareError sonare_mastering_apply_pair_processor(const char* processor, const f
   SONARE_C_REQUIRE_NONNULL(out);
 
   SONARE_C_TRY
+  sonare::mastering::api::detail::IgnoredParamScope ignored;
   auto result = sonare::mastering::api::apply_named_pair_processor(
       processor, source, reference, source_length, reference_length, sample_rate,
       reference_sample_rate, to_params(params, param_count));
   set_mastering_result(result, out);
+  publish_ignored_params(ignored);
   return SONARE_OK;
   SONARE_C_CATCH
 }
@@ -671,10 +686,12 @@ SonareError sonare_mastering_apply_pair_processor_stereo(
   SONARE_C_REQUIRE_NONNULL(out);
 
   SONARE_C_TRY
+  sonare::mastering::api::detail::IgnoredParamScope ignored;
   const auto result = sonare::mastering::api::apply_named_pair_processor_stereo(
       processor, source_left, source_right, source_length, reference_left, reference_right,
       reference_length, sample_rate, reference_sample_rate, to_params(params, param_count));
   set_stereo_result(result, out);
+  publish_ignored_params(ignored);
   return SONARE_OK;
   SONARE_C_CATCH
 }

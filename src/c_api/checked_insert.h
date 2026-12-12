@@ -1,7 +1,8 @@
 #pragma once
 
 /// @file checked_insert.h
-/// @brief Insert construction that refuses parameters no processor reads.
+/// @brief Insert construction that refuses parameters no processor reads, and reports the ones
+///        a processor ignored because their alias was given.
 
 #include <cstddef>
 #include <memory>
@@ -69,17 +70,39 @@ inline std::unique_ptr<sonare::rt::ProcessorBase> make_checked_insert(
                       "must name a known processor" + retired_processor_note(name)));
 }
 
+/// Warning code of an insert parameter left unused because the alias it shadows was given.
+inline constexpr const char* kInsertParamIgnoredCode = "insert_param_ignored";
+/// The same warning on the structured diagnostic channel, whose codes are dotted.
+inline constexpr const char* kInsertParamIgnoredDiagnostic = "mastering.insert_param_ignored";
+
+/// The warning text for @p ignored, a key of the params object at @p params_path.
+inline std::string ignored_insert_param_message(const std::string& params_path,
+                                                const detail::IgnoredParam& ignored) {
+  namespace schema = sonare::util::json::schema;
+  const auto at = [&params_path](const std::string& key) {
+    return params_path.empty() ? key : schema::child_path(params_path, key);
+  };
+  return at(ignored.key) + " is ignored because " + at(ignored.used) + " is given";
+}
+
 /// Refuses unknown processors and unread insert parameters anywhere in a parsed scene document.
 /// @p path is empty for a scene document or `scene` inside a project document.
-inline void validate_scene_insert_params(const mixing::api::Scene& scene, std::string_view path,
-                                         double build_sample_rate) {
+/// @return One warning message per parameter an insert ignored for its alias, in document order.
+inline std::vector<std::string> validate_scene_insert_params(const mixing::api::Scene& scene,
+                                                             std::string_view path,
+                                                             double build_sample_rate) {
   namespace schema = sonare::util::json::schema;
-  const auto validate = [build_sample_rate](const mixing::api::Insert& insert,
-                                            const std::string& insert_path) {
-    if (!make_checked_insert(insert.processor_name, insert.params_json,
-                             schema::child_path(insert_path, "params"), ErrorCode::InvalidFormat,
-                             build_sample_rate)) {
+  std::vector<std::string> warnings;
+  const auto validate = [build_sample_rate, &warnings](const mixing::api::Insert& insert,
+                                                       const std::string& insert_path) {
+    const std::string params_path = schema::child_path(insert_path, "params");
+    detail::IgnoredParamScope ignored;
+    if (!make_checked_insert(insert.processor_name, insert.params_json, params_path,
+                             ErrorCode::InvalidFormat, build_sample_rate)) {
       refuse_unknown_scene_processor(insert_path, insert.processor_name);
+    }
+    for (const detail::IgnoredParam& param : ignored.params()) {
+      warnings.push_back(ignored_insert_param_message(params_path, param));
     }
   };
 
@@ -103,6 +126,7 @@ inline void validate_scene_insert_params(const mixing::api::Scene& scene, std::s
       validate(bus.inserts[insert_index], insert_path);
     }
   }
+  return warnings;
 }
 
 }  // namespace sonare::mastering::api

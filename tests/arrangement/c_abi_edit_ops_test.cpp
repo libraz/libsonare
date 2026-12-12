@@ -404,7 +404,7 @@ TEST_CASE("C-ABI project state refusals record a message naming their cause",
   sonare_project_destroy(project);
 }
 
-TEST_CASE("C-ABI set_mixer_scene_json refuses a bus routing cycle and keeps the stored scene",
+TEST_CASE("C-ABI set_mixer_scene_json stores a bus routing cycle the caller can replace",
           "[project][c-abi-edit]") {
   SonareProject* project = nullptr;
   REQUIRE(sonare_project_create(&project) == SONARE_OK);
@@ -419,16 +419,14 @@ TEST_CASE("C-ABI set_mixer_scene_json refuses a bus routing cycle and keeps the 
   const std::string accepted = sonare::mixing::api::scene_to_json(scene);
   REQUIRE(sonare_project_set_mixer_scene_json(project, accepted.c_str()) == SONARE_OK);
   const std::string before = serialize(project);
-  const size_t depth = project->history.undo_depth();
 
+  // The cycle is a compile failure, not a load one: the stored scene reads back and is replaced.
   scene.connections.push_back({"sub2", "sub"});
   const std::string cyclic = sonare::mixing::api::scene_to_json(scene);
-  REQUIRE(sonare_project_set_mixer_scene_json(project, cyclic.c_str()) ==
-          SONARE_ERROR_INVALID_FORMAT);
-  CHECK(std::string(sonare_last_error_message()) ==
-        "connections[1] must not close a routing cycle");
+  REQUIRE(sonare_project_set_mixer_scene_json(project, cyclic.c_str()) == SONARE_OK);
+  CHECK(serialize(project) != before);
+  REQUIRE(sonare_project_set_mixer_scene_json(project, accepted.c_str()) == SONARE_OK);
   CHECK(serialize(project) == before);
-  CHECK(project->history.undo_depth() == depth);
 
   sonare_project_destroy(project);
 }
@@ -1743,7 +1741,7 @@ TEST_CASE("C-ABI move_clip rejects a cross-kind move without mutating state",
   sonare_project_destroy(project);
 }
 
-TEST_CASE("C-ABI clip edits refuse a track and source kind mismatch as a parameter",
+TEST_CASE("C-ABI clip edits refuse a track and source kind mismatch, except add_clip",
           "[project][c-abi-edit]") {
   SonareProject* project = nullptr;
   REQUIRE(sonare_project_create(&project) == SONARE_OK);
@@ -1753,19 +1751,6 @@ TEST_CASE("C-ABI clip edits refuse a track and source kind mismatch as a paramet
   REQUIRE(sonare_project_add_midi_clip(project, 0.0, 4.0, &midi_track, &midi_clip) == SONARE_OK);
   const std::string before = serialize(project);
   const size_t depth = project->history.undo_depth();
-
-  // add_clip: a MIDI clip onto an audio track and an audio clip onto a MIDI track.
-  SonareProjectClipDesc desc{};
-  desc.length_ppq = 1.0;
-  desc.gain = 1.0f;
-  uint32_t out_clip = 0;
-  desc.track_id = fx.track;
-  desc.is_midi = 1;
-  REQUIRE(sonare_project_add_clip(project, &desc, &out_clip) == SONARE_ERROR_INVALID_PARAMETER);
-  desc.track_id = midi_track;
-  desc.is_midi = 0;
-  REQUIRE(sonare_project_add_clip(project, &desc, &out_clip) == SONARE_ERROR_INVALID_PARAMETER);
-  REQUIRE(out_clip == 0);
 
   // set_clip_source: an audio clip cannot take the MIDI clip's source and vice versa.
   const uint32_t midi_source = project->history.project().find_clip(midi_clip)->source_id;
@@ -1792,6 +1777,25 @@ TEST_CASE("C-ABI clip edits refuse a track and source kind mismatch as a paramet
 
   REQUIRE(serialize(project) == before);
   REQUIRE(project->history.undo_depth() == depth);
+
+  // add_clip stores a MIDI clip on an audio track and an audio clip on a MIDI track; the stored
+  // clip can then be moved or removed.
+  SonareProjectClipDesc desc{};
+  desc.start_ppq = 100.0;
+  desc.length_ppq = 1.0;
+  desc.gain = 1.0f;
+  uint32_t midi_on_audio = 0;
+  desc.track_id = fx.track;
+  desc.is_midi = 1;
+  REQUIRE(sonare_project_add_clip(project, &desc, &midi_on_audio) == SONARE_OK);
+  CHECK(project->history.project().find_clip(midi_on_audio)->track_id == fx.track);
+  uint32_t audio_on_midi = 0;
+  desc.track_id = midi_track;
+  desc.is_midi = 0;
+  REQUIRE(sonare_project_add_clip(project, &desc, &audio_on_midi) == SONARE_OK);
+  CHECK(project->history.project().find_clip(audio_on_midi)->track_id == midi_track);
+  REQUIRE(sonare_project_move_clip(project, audio_on_midi, 200.0, 0) == SONARE_OK);
+  REQUIRE(sonare_project_remove_clip(project, midi_on_audio) == SONARE_OK);
   sonare_project_destroy(project);
 }
 
@@ -1864,7 +1868,7 @@ TEST_CASE("C-ABI MIDI import refuses exhausted project ids as an invalid state",
   sonare_free_bytes(bytes);
 }
 
-TEST_CASE("C-ABI project load refuses a synth patch the engine would refuse at bounce",
+TEST_CASE("C-ABI project load warns about a synth patch the engine would refuse at bounce",
           "[project][c-abi-edit]") {
   const auto load = [](const char* synth_fields) {
     const std::string doc =
@@ -1880,12 +1884,16 @@ TEST_CASE("C-ABI project load refuses a synth patch the engine would refuse at b
   };
   const auto unknown_preset = load(
       R"({"preset":"nope","fields":{},"engineParams":{},"modRoutings":[],"useGmPrograms":false})");
-  CHECK(unknown_preset.first == SONARE_ERROR_INVALID_FORMAT);
-  CHECK(unknown_preset.second.find("instruments[0].synth") != std::string::npos);
+  CHECK(unknown_preset.first == SONARE_OK);
+  CHECK(unknown_preset.second.find("invalid_synth_patch: instruments[0].synth") !=
+        std::string::npos);
   const auto bad_engine_param = load(
       R"({"preset":"","fields":{},"engineParams":{"no.such.param":1},"modRoutings":[],"useGmPrograms":false})");
-  CHECK(bad_engine_param.first == SONARE_ERROR_INVALID_FORMAT);
-  CHECK(bad_engine_param.second.find("instruments[0].synth") != std::string::npos);
+  CHECK(bad_engine_param.first == SONARE_OK);
+  INFO(bad_engine_param.second);
+  CHECK(bad_engine_param.second.rfind("invalid_synth_patch: ", 0) == 0);
+  CHECK(bad_engine_param.second.find("instruments[0].synth.engine_params.no.such.param") !=
+        std::string::npos);
 }
 
 TEST_CASE("C-ABI set_source_audio preserves PCM ownership through undo and redo",

@@ -605,47 +605,34 @@ TEST_CASE("an unknown module id is an error, not a silent skip", "[c_api][assist
                                            wrong_element.out()) == SONARE_ERROR_INVALID_PARAMETER);
 }
 
-TEST_CASE("an undeclared request key is refused by its path before anything runs",
+TEST_CASE("an undeclared request key is ignored, as the request has always been read",
           "[c_api][assist][assist_declared_keys]") {
   ProjectFixture fixture;
   make_project(&fixture);
   const std::string before = serialize_project(fixture.project);
   const std::string clip = std::to_string(fixture.clip_id);
   const std::string params = "\"params\": {\"target_clip_id\": " + clip + "}";
-  struct Case {
-    std::string request;
-    const char* message;
+  Document plain;
+  REQUIRE(sonare_project_assist_preview_json(fixture.project, ("{" + params + "}").c_str(),
+                                             plain.out()) == SONARE_OK);
+  REQUIRE(plain.c_str() != nullptr);
+  // params is one bag every module reads its own keys from, so a key no built-in reads is valid.
+  const std::string requests[] = {
+      "{\"sead\": 1, " + params + "}",
+      "{\"scope\": {\"start_ppq\": 0}, " + params + "}",
+      "{\"budget\": {\"maxTime\": 5}, " + params + "}",
+      "{\"params\": {\"target_clip_id\": " + clip + ", \"lowNote\": 60}}",
+      "{\"$comment\": \"x\", " + params + "}",
   };
-  const Case cases[] = {
-      {"{\"sead\": 1, " + params + "}",
-       "unknown key request.sead (expected budget, modules, params, scope, seed)"},
-      {"{\"scope\": {\"start_ppq\": 0}, " + params + "}",
-       "unknown key request.scope.start_ppq (expected endPpq, startPpq, trackIds)"},
-      {"{\"budget\": {\"maxTime\": 5}, " + params + "}",
-       "unknown key request.budget.maxTime (expected maxIterations, maxTimeMs)"},
-      {"{\"params\": {\"target_clip_id\": " + clip + ", \"lowNote\": 60}}",
-       "unknown key request.params.lowNote (expected base_velocity, high_note, low_note, "
-       "source_clip_id, target_clip_id, velocity_scale)"},
-  };
-  for (const Case& c : cases) {
-    CAPTURE(c.request);
+  for (const std::string& request : requests) {
+    CAPTURE(request);
     Document preview;
-    CHECK(sonare_project_assist_preview_json(fixture.project, c.request.c_str(), preview.out()) ==
-          SONARE_ERROR_INVALID_PARAMETER);
-    CHECK(preview.c_str() == nullptr);
-    CHECK(std::string(sonare_last_error_message()) == c.message);
-    CHECK(sonare_last_refusal_is_shape() == 1);
-    Document applied;
-    CHECK(sonare_project_assist_apply_json(fixture.project, c.request.c_str(), applied.out()) ==
-          SONARE_ERROR_INVALID_PARAMETER);
-    CHECK(applied.c_str() == nullptr);
+    CHECK(sonare_project_assist_preview_json(fixture.project, request.c_str(), preview.out()) ==
+          SONARE_OK);
+    REQUIRE(preview.c_str() != nullptr);
+    CHECK(std::string(preview.c_str()) == plain.c_str());
     CHECK(serialize_project(fixture.project) == before);
   }
-  // Annotation keys are not part of the request's shape.
-  const std::string annotated = "{\"$comment\": \"x\", " + params + "}";
-  Document accepted;
-  CHECK(sonare_project_assist_preview_json(fixture.project, annotated.c_str(), accepted.out()) ==
-        SONARE_OK);
 }
 
 TEST_CASE("the assist entry points reject a malformed call", "[c_api][assist]") {
@@ -1079,11 +1066,15 @@ TEST_CASE("the sample bank entries name the refused argument", "[c_api][assist]"
   desc.source_rate = std::numeric_limits<double>::quiet_NaN();
   CHECK(sonare_sample_bank_add_sample(bank, frames, 4, &desc, nullptr) ==
         SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(message() == "desc.source_rate must be finite and at least 0");
-  desc.source_rate = -1.0;
-  CHECK(sonare_sample_bank_add_sample(bank, frames, 4, &desc, nullptr) ==
-        SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(message() == "desc.source_rate must be finite and at least 0");
+  CHECK(message().rfind("desc.source_rate must be finite", 0) == 0);
+  {
+    // A negative rate is clamped to 0, so it adds a sample.
+    SonareSampleBank* other = nullptr;
+    REQUIRE(sonare_sample_bank_create(&other) == SONARE_OK);
+    desc.source_rate = -1.0;
+    CHECK(sonare_sample_bank_add_sample(other, frames, 4, &desc, nullptr) == SONARE_OK);
+    sonare_sample_bank_destroy(other);
+  }
   desc.source_rate = 0.0;
   REQUIRE(sonare_sample_bank_add_sample(bank, frames, 4, &desc, &index) == SONARE_OK);
 

@@ -24,6 +24,7 @@
 #include "mastering/api/insert_construction.h"
 #include "mastering/api/insert_factory.h"
 #include "mastering/api/named_processor.h"
+#include "mastering/api/param_map.h"
 #include "mastering/api/processor_params.h"
 #include "mastering/api/repair_params.h"
 #include "mastering/dynamics/compressor.h"
@@ -1576,10 +1577,10 @@ TEST_CASE("a renamed processor parameter is refused with the keys the processor 
   }
 }
 
-TEST_CASE("a reverb key given beside its alias is refused as a presence relation",
+TEST_CASE("a reverb key given beside its alias is ignored for the alias the insert prefers",
           "[mastering][param_wiring]") {
   namespace api = sonare::mastering::api;
-  using sonare::SonareParameterRefusal;
+  namespace detail = sonare::mastering::api::detail;
   struct Alias {
     const char* name;
     const char* first;
@@ -1590,7 +1591,7 @@ TEST_CASE("a reverb key given beside its alias is refused as a presence relation
   const Alias aliases[] = {
       {"effects.reverb.plate", "decaySec", "decay", 2.0, 0.5},
       {"effects.reverb.fdn", "decaySec", "decay", 2.0, 0.5},
-      {"effects.reverb.fdn", "damping", "hfDamping", 0.3, 0.3},
+      {"effects.reverb.fdn", "damping", "hfDamping", 0.3, 0.7},
       {"effects.reverb.velvet", "decaySec", "reverbTimeSec", 2.0, 1.0},
   };
   const auto json_of = [](const std::vector<std::pair<std::string, double>>& keys) {
@@ -1601,13 +1602,21 @@ TEST_CASE("a reverb key given beside its alias is refused as a presence relation
     }
     return json + "}";
   };
+  const auto constructed = [](const sonare::rt::ProcessorBase& processor) {
+    std::vector<std::pair<std::string, float>> values;
+    for (const auto& descriptor : processor.parameter_descriptors()) {
+      float value = 0.0f;
+      if (processor.constructed_parameter_value(descriptor.id, &value)) {
+        values.emplace_back(descriptor.key, value);
+      }
+    }
+    return values;
+  };
   for (const Alias& alias : aliases) {
     CAPTURE(alias.name, alias.first, alias.second);
-    const std::string expected =
-        std::string(alias.second) + " must be NULL when " + alias.first + " is not NULL";
 
-    sonare::mastering::api::detail::ParamMap probe;
-    REQUIRE(sonare::mastering::api::detail::build_insert(alias.name, probe) != nullptr);
+    detail::ParamMap probe;
+    REQUIRE(detail::build_insert(alias.name, probe) != nullptr);
     const auto& exclusive = probe.probed_exclusive();
     REQUIRE(exclusive.count(alias.first) == 1);
     REQUIRE(exclusive.count(alias.second) == 1);
@@ -1616,38 +1625,37 @@ TEST_CASE("a reverb key given beside its alias is refused as a presence relation
     CHECK(std::find(of_first.begin(), of_first.end(), alias.second) != of_first.end());
     CHECK(std::find(of_second.begin(), of_second.end(), alias.first) != of_second.end());
 
+    const auto first_alone = make_insert(alias.name, json_of({{alias.first, alias.first_value}}));
+    REQUIRE(first_alone != nullptr);
     const std::string both =
         json_of({{alias.first, alias.first_value}, {alias.second, alias.second_value}});
     for (const bool report_unknown : {false, true}) {
       CAPTURE(report_unknown);
       std::vector<std::string> unknown;
-      try {
-        (void)make_insert(alias.name, both, report_unknown ? &unknown : nullptr);
-        FAIL("both keys of an alias pair were accepted");
-      } catch (const SonareParameterRefusal& refusal) {
-        CHECK(refusal.code() == sonare::ErrorCode::InvalidParameter);
-        CHECK(refusal.form() == SonareParameterRefusal::Form::Relation);
-        CHECK(refusal.shape_error());
-        CHECK(refusal.subjects() == std::vector<std::string>{alias.first, alias.second});
-        CHECK(std::string(refusal.what()) == expected);
-      }
+      detail::IgnoredParamScope scope;
+      const auto processor = make_insert(alias.name, both, report_unknown ? &unknown : nullptr);
+      REQUIRE(processor != nullptr);
+      CHECK(unknown.empty());
+      REQUIRE(scope.params().size() == 1);
+      CHECK(scope.params()[0].key == alias.second);
+      CHECK(scope.params()[0].used == alias.first);
+      CHECK(constructed(*processor) == constructed(*first_alone));
     }
 
     const std::vector<float> samples(4800, 0.1f);
-    const std::string offline = refusal_of([&] {
-      api::apply_named_processor(
-          alias.name, samples.data(), samples.size(), 48000,
-          {{alias.first, alias.first_value}, {alias.second, alias.second_value}});
-    });
-    CHECK(offline == expected);
+    CHECK_NOTHROW(api::apply_named_processor(
+        alias.name, samples.data(), samples.size(), 48000,
+        {{alias.first, alias.first_value}, {alias.second, alias.second_value}}));
 
     for (const auto& [key, value] :
          {std::pair<const char*, double>{alias.first, alias.first_value},
           std::pair<const char*, double>{alias.second, alias.second_value}}) {
       CAPTURE(key);
       std::vector<std::string> unknown;
+      detail::IgnoredParamScope scope;
       CHECK(make_insert(alias.name, json_of({{key, value}}), &unknown) != nullptr);
       CHECK(unknown.empty());
+      CHECK(scope.params().empty());
     }
   }
 }

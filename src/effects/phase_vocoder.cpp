@@ -574,7 +574,10 @@ std::size_t stretched_output_length(std::size_t input_count, float rate) {
   if (!numeric::checked_projected_count(input_count, rate, kMaxOutputSamples, &length)) {
     util::check::refuse("rate", "must keep the output inside the offline buffer limit");
   }
-  return length;
+  // Inside the limit the length is the float quotient's ceiling, as the stretch has always given.
+  const auto float_length =
+      static_cast<std::size_t>(std::ceil(static_cast<float>(input_count) / rate));
+  return std::min(float_length, kMaxOutputSamples);
 }
 
 Spectrogram phase_vocoder(const Spectrogram& spec, float rate, const PhaseVocoderConfig& config) {

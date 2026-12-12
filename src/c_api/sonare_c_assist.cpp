@@ -125,9 +125,9 @@ bool read_u32(const json::Value& root, const char* key, std::string_view parent,
   return read_u32_value(*value, schema::child_path(parent, key), out, error);
 }
 
-/// Builds the AssistRequest. `params` is handed through verbatim once its keys pass: the
-/// modules own the reading of its values, so re-encoding it here would put a second parser
-/// in front of the one that matters.
+/// Builds the AssistRequest. Keys it does not read are ignored. `params` is handed through
+/// verbatim: it is one bag every module reads its own keys from, so re-encoding it here would put
+/// a second parser in front of the one that matters.
 bool read_request(const char* request_json, assist::AssistRequest* out, bool* out_generator,
                   bool* out_harmonizer, std::string* error) {
   json::Value root;
@@ -147,8 +147,6 @@ bool read_request(const char* request_json, assist::AssistRequest* out, bool* ou
     *error = schema::must_be(kRequestRoot, schema::Kind::Object);
     return false;
   }
-  schema::refuse_undeclared_keys(root, {"budget", "modules", "params", "scope", "seed"},
-                                 kRequestRoot, sonare::ErrorCode::InvalidParameter);
   if (!select_modules(root, out_generator, out_harmonizer, error)) return false;
   if (!read_u32(root, "seed", kRequestRoot, &out->seed, error)) return false;
 
@@ -157,8 +155,6 @@ bool read_request(const char* request_json, assist::AssistRequest* out, bool* ou
       *error = schema::must_be(kScopePath, schema::Kind::Object);
       return false;
     }
-    schema::refuse_undeclared_keys(*scope, {"endPpq", "startPpq", "trackIds"}, kScopePath,
-                                   sonare::ErrorCode::InvalidParameter);
     if (!read_optional_ppq(*scope, "startPpq", &out->scope.start_ppq, error)) return false;
     if (!read_optional_ppq(*scope, "endPpq", &out->scope.end_ppq, error)) return false;
     if (const json::Value* ids = scope->find("trackIds")) {
@@ -184,8 +180,6 @@ bool read_request(const char* request_json, assist::AssistRequest* out, bool* ou
       *error = schema::must_be(budget_path, schema::Kind::Object);
       return false;
     }
-    schema::refuse_undeclared_keys(*budget, {"maxIterations", "maxTimeMs"}, budget_path,
-                                   sonare::ErrorCode::InvalidParameter);
     if (!read_u32(*budget, "maxTimeMs", budget_path, &out->budget.max_time_ms, error)) return false;
     if (!read_u32(*budget, "maxIterations", budget_path, &out->budget.max_iterations, error))
       return false;
@@ -195,9 +189,6 @@ bool read_request(const char* request_json, assist::AssistRequest* out, bool* ou
       *error = schema::must_be(mods::kGeneratorParamsPath, schema::Kind::Object);
       return false;
     }
-    // Only the built-in modules run here, so their shared reader's keys are the declared set.
-    schema::refuse_undeclared_keys(*params, mods::kGeneratorParamKeys, mods::kGeneratorParamsPath,
-                                   sonare::ErrorCode::InvalidParameter);
     out->params_json = json::dump(*params);
   }
   return true;

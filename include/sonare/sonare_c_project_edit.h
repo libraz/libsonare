@@ -439,8 +439,8 @@ SonareError sonare_project_add_track(SonareProject* project, const SonareProject
 /// @brief Adds a clip (audio or MIDI per @p desc); returns the allocated clip id.
 ///        Source registration, clip insertion, and decoded audio ownership are
 ///        one undo transaction. One undo removes all three; redo restores them.
-///        A track that cannot hold the clip's source kind (an aux track holds no
-///        clips) is refused as INVALID_PARAMETER naming desc.track_id.
+///        A source kind the track cannot hold is accepted as given; moving the clip,
+///        setting its source and loop recording refuse such a track.
 SonareError sonare_project_add_clip(SonareProject* project, const SonareProjectClipDesc* desc,
                                     uint32_t* out_clip_id);
 

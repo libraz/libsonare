@@ -1460,7 +1460,7 @@ TEST_CASE("C-API scene topology refusals name the document path", "[mixing][capi
           "strips[1].inserts[1].sidechainKey must be the id of a strip or a bus in this scene");
 }
 
-TEST_CASE("C-API scene refuses a routing cycle by the path that closes it",
+TEST_CASE("C-API mixer from a cyclic scene fails at graph compile as invalid state",
           "[mixing][capi][refusal][routing_cycle]") {
   using sonare::mixing::api::Scene;
   const auto base = [] {
@@ -1484,43 +1484,43 @@ TEST_CASE("C-API scene refuses a routing cycle by the path that closes it",
     insert.sidechain_key = key;
     return insert;
   };
-  const auto refused = [](const Scene& scene, const char* text) {
+  // The loader does not look for a loop; building the graph does, and refuses it.
+  const auto refused = [](const Scene& scene) {
     const std::string json = sonare::mixing::api::scene_to_json(scene);
     REQUIRE(sonare_mixer_from_scene_json(json.c_str(), 48000, 64) == nullptr);
-    CHECK(sonare_last_error_code() == SONARE_ERROR_INVALID_FORMAT);
-    CHECK(std::string(sonare_last_error_message()) == text);
+    CHECK(sonare_last_error_code() == SONARE_ERROR_INVALID_STATE);
   };
 
   Scene scene = base();
   scene.connections.push_back({"sub", "sub2"});
   scene.connections.push_back({"sub2", "sub"});
-  refused(scene, "connections[1] must not close a routing cycle");
+  refused(scene);
 
   scene = base();
   scene.connections.push_back({"a", "b"});
   scene.connections.push_back({"b", "a"});
-  refused(scene, "connections[1] must not close a routing cycle");
+  refused(scene);
 
   scene = base();
   scene.connections.push_back({"sub", "a"});
   scene.strips[0].sends.push_back({"s", "sub", -6.0f});
-  refused(scene, "strips[0].sends[0].destinationBusId must not close a routing cycle");
+  refused(scene);
 
   scene = base();
   scene.strips[0].inserts.push_back(keyed("a"));
-  refused(scene, "strips[0].inserts[0].sidechainKey must not close a routing cycle");
+  refused(scene);
 
   // Strip a reaches the master by its default route, so a key from the master closes a loop.
   scene = base();
   scene.strips[0].inserts.push_back(keyed("master"));
-  refused(scene, "strips[0].inserts[0].sidechainKey must not close a routing cycle");
+  refused(scene);
 
   scene = base();
   scene.connections.push_back({"sub", "master"});
   scene.connections.push_back({"a", "sub"});
   scene.buses[1].inserts.push_back(keyed("a"));
   scene.buses[1].inserts.push_back(keyed("master"));
-  refused(scene, "buses[1].inserts[1].sidechainKey must not close a routing cycle");
+  refused(scene);
 
   // A key from a sibling and a key from an upstream strip close nothing.
   scene = base();

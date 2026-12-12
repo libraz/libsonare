@@ -1397,12 +1397,12 @@ void attach_constructed_parameter_values(Processor* processor, const ParamMap& p
   processor->set_constructed_parameter_values(std::move(values));
 }
 
-// Refuses a declared exclusive pair given in full, attaches the constructed values and, for a
-// built processor, reports the keys it never read.
+// Reports the unused half of a declared exclusive pair given in full, attaches the constructed
+// values and, for a built processor, reports the keys it never read.
 std::unique_ptr<Processor> finish_insert(std::unique_ptr<Processor> processor,
                                          const ParamMap& params,
                                          std::vector<std::string>* out_unknown_keys) {
-  params.refuse_exclusive_pairs();
+  params.ignore_shadowed_aliases();
   attach_constructed_parameter_values(processor.get(), params);
   if (out_unknown_keys != nullptr && processor != nullptr) {
     *out_unknown_keys = params.unprobed_keys();

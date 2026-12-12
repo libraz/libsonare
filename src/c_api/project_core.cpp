@@ -124,8 +124,9 @@ std::string serialize_deserialize_diagnostics(
 namespace {
 
 #if defined(SONARE_WITH_ARRANGEMENT)
-// A loaded synth patch the engine would refuse at bounce is a document-content refusal at load.
-void check_loaded_synth_patches(const arr::Project& project) {
+// A loaded synth patch the engine would refuse at bounce loads with a warning; the bounce refuses.
+void warn_loaded_synth_patches(const arr::Project& project,
+                               std::vector<sonare::serialize::Diagnostic>* diagnostics) {
   size_t index = 0;
   for (const auto& entry : project.destination_instruments()) {
     const auto* synth = std::get_if<arr::DestinationSynthInstrument>(&entry.second.instrument);
@@ -136,7 +137,8 @@ void check_loaded_synth_patches(const arr::Project& project) {
         (void)sonare_c_detail::synth_config_from_patch_c(
             patch, "instruments[" + std::to_string(index) + "].synth");
       } catch (const sonare::SonareParameterRefusal& error) {
-        throw sonare::SonareException(sonare::ErrorCode::InvalidFormat, error.what());
+        diagnostics->push_back(
+            {sonare::serialize::DiagnosticSeverity::kWarning, "invalid_synth_patch", error.what()});
       }
     }
     ++index;
@@ -167,6 +169,7 @@ SonareError sonare_project_deserialize(const char* document, size_t len, SonareP
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out, out_diag);
 #if defined(SONARE_WITH_ARRANGEMENT)
+  sonare_c_detail::clear_last_diagnostics();
   SONARE_C_REQUIRE_NONNULL(document);
   SONARE_C_REQUIRE_NONNULL(out);
   if (len > sonare::resource::kDefaultProjectImportResourceLimits.max_json_bytes) {
@@ -187,24 +190,25 @@ SonareError sonare_project_deserialize(const char* document, size_t len, SonareP
     if (refusal) return refuse_with(SONARE_ERROR_INVALID_FORMAT, message, *refusal, result.reason);
     return refuse_with(SONARE_ERROR_INVALID_FORMAT, message, result.reason);
   }
-  try {
-    check_loaded_synth_patches(*result.project);
-  } catch (const sonare::SonareException& error) {
-    if (error.code() == sonare::ErrorCode::InvalidFormat && out_diag != nullptr) {
-      *out_diag = copy_string(std::string("invalid_format: ") + error.what());
-    }
-    throw;
-  }
+  warn_loaded_synth_patches(*result.project, &result.diagnostics);
 #if defined(SONARE_WITH_MASTERING)
   if (const auto* scene = result.project->find_scene()) {
+    std::vector<std::string> ignored;
     try {
-      sonare::mastering::api::validate_scene_insert_params(*scene, "scene",
-                                                           result.project->sample_rate());
+      ignored = sonare::mastering::api::validate_scene_insert_params(*scene, "scene",
+                                                                     result.project->sample_rate());
     } catch (const sonare::SonareException& error) {
       if (error.code() == sonare::ErrorCode::InvalidFormat && out_diag != nullptr) {
         *out_diag = copy_string(std::string("invalid_format: ") + error.what());
       }
       throw;
+    }
+    for (std::string& message : ignored) {
+      sonare_c_detail::add_last_warning(sonare::mastering::api::kInsertParamIgnoredDiagnostic,
+                                        message);
+      result.diagnostics.push_back({sonare::serialize::DiagnosticSeverity::kWarning,
+                                    sonare::mastering::api::kInsertParamIgnoredCode,
+                                    std::move(message)});
     }
   }
 #endif

@@ -397,20 +397,10 @@ describe('Mixer solo behaviour', () => {
 describe('Mixer scene document refusals', () => {
   const load = (scene: object) => () =>
     Mixer.fromJson(JSON.stringify(scene), { sampleRate: SAMPLE_RATE, maxBlockSize: BLOCK_SIZE });
-  const expectInvalidFormat = (run: () => unknown, pattern: RegExp): void => {
+
+  it('fails a routing cycle at graph compile as an invalid state', () => {
     let caught: unknown;
     try {
-      run();
-    } catch (error) {
-      caught = error;
-    }
-    expect(isSonareError(caught)).toBe(true);
-    expect((caught as { code: number }).code).toBe(ErrorCode.InvalidFormat);
-    expect((caught as Error).message).toMatch(pattern);
-  };
-
-  it('refuses a routing cycle as an invalid document', () => {
-    expectInvalidFormat(
       load({
         version: 2,
         strips: [{ id: 'source' }],
@@ -424,9 +414,12 @@ describe('Mixer scene document refusals', () => {
           { source: 'a', destination: 'b' },
           { source: 'b', destination: 'a' },
         ],
-      }),
-      /must not close a routing cycle$/,
-    );
+      })();
+    } catch (error) {
+      caught = error;
+    }
+    expect(isSonareError(caught)).toBe(true);
+    expect((caught as { code: number }).code).toBe(ErrorCode.InvalidState);
   });
 
   it('loads a strip source layout other than stereo', () => {

@@ -4,6 +4,7 @@
 
 #include "c_api/part_rig_json.h"
 #if defined(SONARE_WITH_MASTERING)
+#include "c_api/checked_insert.h"
 #include "mastering/api/insert_factory.h"
 #endif
 #include "midi/part_rig.h"
@@ -50,6 +51,7 @@ SonareError sonare_project_set_part_rig(SonareProject* project, uint32_t destina
   SONARE_C_API_ENTRY;
 #if defined(SONARE_WITH_ARRANGEMENT)
   midi::PartRig rig;
+  sonare_c_detail::clear_last_diagnostics();
   SONARE_C_REQUIRE_NONNULL(project);
   if (const SonareError err = sonare_c_detail::run_validation([&] {
         check_part(part);
@@ -74,7 +76,30 @@ SonareError sonare_project_set_part_rig(SonareProject* project, uint32_t destina
   // The part was admitted above, so what is left to refuse is the content of inserts_json.
   if (!midi::validate_part_rig(part, rig)) sonare_c_detail::refuse_part_rig_stage_count();
 #if defined(SONARE_WITH_MASTERING)
-  sonare::mastering::api::validate_part_rig_chain(rig.stages);
+  // One stage at a time, so a key a stage ignores for its alias is reported under that stage.
+  std::vector<std::string> ignored;
+  for (size_t index = 0; index < rig.stages.size(); ++index) {
+    namespace schema = sonare::util::json::schema;
+    static constexpr std::string_view kFirstStage = "inserts[0]";
+    const std::string at = schema::index_path("inserts", index);
+    sonare::mastering::api::detail::IgnoredParamScope scope;
+    try {
+      sonare::mastering::api::validate_part_rig_chain({rig.stages[index]});
+    } catch (const sonare::SonareParameterRefusal& refusal) {
+      throw refusal.respelled(
+          refusal.code(),
+          [&at](const std::string& subject) {
+            return subject.compare(0, kFirstStage.size(), kFirstStage) == 0
+                       ? at + subject.substr(kFirstStage.size())
+                       : subject;
+          },
+          refusal.caller_spelled());
+    }
+    for (const auto& param : scope.params()) {
+      ignored.push_back(sonare::mastering::api::ignored_insert_param_message(
+          schema::child_path(at, "params"), param));
+    }
+  }
 #else
   if (rig.mode == midi::PartRigMode::kChain) {
     return sonare_c_detail::refuse_value_not_compiled_in(sonare_c_detail::Feature::kMastering,
@@ -85,6 +110,12 @@ SonareError sonare_project_set_part_rig(SonareProject* project, uint32_t destina
   if (!project->history.apply(std::move(command))) {
     return refuse_with(SONARE_ERROR_INVALID_STATE, "the part rig edit was not applied");
   }
+#if defined(SONARE_WITH_MASTERING)
+  for (const std::string& message : ignored) {
+    sonare_c_detail::add_last_warning(sonare::mastering::api::kInsertParamIgnoredDiagnostic,
+                                      message);
+  }
+#endif
   return SONARE_OK;
   SONARE_C_CATCH
 #else

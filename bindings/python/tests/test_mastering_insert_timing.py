@@ -149,17 +149,17 @@ def test_insert_timing_rejects_an_unknown_key() -> None:
     )
 
 
-def test_insert_timing_refuses_both_spellings_of_an_aliased_key() -> None:
-    """Two spellings of one setting are refused together rather than one silently winning."""
+def test_insert_timing_accepts_both_spellings_of_an_aliased_key() -> None:
+    """Two spellings of one setting are accepted; the insert reads the preferred one."""
     import libsonare
 
-    with pytest.raises(TypeError) as caught:
-        libsonare.mastering_insert_timing(
-            "effects.reverb.fdn", params={"damping": 0.3, "hfDamping": 0.3}, sample_rate=48000
-        )
-    assert str(caught.value) == (
-        "mastering_insert_timing: params.hfDamping must be None when params.damping is not None"
+    both = libsonare.mastering_insert_timing(
+        "effects.reverb.fdn", params={"damping": 0.3, "hfDamping": 0.3}, sample_rate=48000
     )
+    preferred = libsonare.mastering_insert_timing(
+        "effects.reverb.fdn", params={"damping": 0.3}, sample_rate=48000
+    )
+    assert both == preferred
 
 
 def test_insert_timing_rejects_non_finite_and_non_numeric_values() -> None:

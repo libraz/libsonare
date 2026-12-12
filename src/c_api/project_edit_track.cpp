@@ -449,15 +449,20 @@ SonareError sonare_project_set_mixer_scene_json(SonareProject* project, const ch
     // SONARE_ERROR_UNKNOWN.
     return refuse_with(SONARE_ERROR_INVALID_FORMAT, ex.what());
   }
-  sonare::mixing::api::refuse_scene_routing_cycle(scene);
 #if defined(SONARE_WITH_MASTERING)
-  sonare::mastering::api::validate_scene_insert_params(scene, "",
-                                                       project->history.project().sample_rate());
+  const std::vector<std::string> ignored = sonare::mastering::api::validate_scene_insert_params(
+      scene, "", project->history.project().sample_rate());
 #endif
   auto command = std::make_unique<arr::SetScene>(std::move(scene));
   if (!project->history.apply(std::move(command))) {
     return refuse_with(SONARE_ERROR_INVALID_STATE, "the mixer scene edit was not applied");
   }
+#if defined(SONARE_WITH_MASTERING)
+  for (const std::string& message : ignored) {
+    sonare_c_detail::add_last_warning(sonare::mastering::api::kInsertParamIgnoredDiagnostic,
+                                      message);
+  }
+#endif
   return SONARE_OK;
   SONARE_C_CATCH
 #else

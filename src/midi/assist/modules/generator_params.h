@@ -14,7 +14,6 @@
 /// not structure. A request naming no target clip produces an empty result with
 /// a diagnostic saying so, rather than inventing somewhere to put the notes.
 
-#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -27,10 +26,6 @@ namespace sonare::midi::assist::modules {
 /// @brief Path of the params object in the request a caller writes; every refusal of a params
 ///        field names its path under it.
 inline constexpr std::string_view kGeneratorParamsPath = "request.params";
-
-/// @brief The keys @ref read_generator_params reads: the declared key set of a params object.
-inline constexpr std::array<std::string_view, 6> kGeneratorParamKeys = {
-    "target_clip_id", "source_clip_id", "low_note", "high_note", "base_velocity", "velocity_scale"};
 
 /// @brief Fields the built-in generators share. Absent fields keep the default.
 struct GeneratorParams {

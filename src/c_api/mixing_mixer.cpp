@@ -21,13 +21,21 @@ namespace bus_role = sonare::mixing::api::bus_role;
 
 namespace {
 
-// Builds an insert from a loaded scene, refusing unread parameters under its document path.
+// Builds an insert from a loaded scene, refusing unread parameters under its document path and
+// appending a message to @p ignored for each parameter its alias shadowed.
 std::unique_ptr<sonare::rt::ProcessorBase> make_scene_insert(
-    const sonare::mixing::api::Insert& insert, const std::string& insert_path, int sample_rate) {
+    const sonare::mixing::api::Insert& insert, const std::string& insert_path, int sample_rate,
+    std::vector<std::string>& ignored) {
   namespace schema = sonare::util::json::schema;
-  return sonare::mastering::api::make_checked_insert(
-      insert.processor_name, insert.params_json, schema::child_path(insert_path, "params"),
-      sonare::ErrorCode::InvalidFormat, static_cast<double>(sample_rate));
+  const std::string params_path = schema::child_path(insert_path, "params");
+  sonare::mastering::api::detail::IgnoredParamScope scope;
+  auto processor = sonare::mastering::api::make_checked_insert(
+      insert.processor_name, insert.params_json, params_path, sonare::ErrorCode::InvalidFormat,
+      static_cast<double>(sample_rate));
+  for (const auto& param : scope.params()) {
+    ignored.push_back(sonare::mastering::api::ignored_insert_param_message(params_path, param));
+  }
+  return processor;
 }
 
 // Path of insert @p insert_index of strip or bus @p index in the scene document.
@@ -559,6 +567,7 @@ SonareMixer* sonare_mixer_from_scene_json(const char* document, int sample_rate,
     return nullptr;
   }
   std::unique_ptr<SonareMixer> mixer(created);
+  std::vector<std::string> ignored_params;
   for (size_t strip_index = 0; strip_index < scene.strips.size(); ++strip_index) {
     const auto& scene_strip = scene.strips[strip_index];
     for (size_t earlier = 0; earlier < strip_index; ++earlier) {
@@ -612,7 +621,7 @@ SonareMixer* sonare_mixer_from_scene_json(const char* document, int sample_rate,
     for (size_t insert_index = 0; insert_index < scene_strip.inserts.size(); ++insert_index) {
       const auto& insert = scene_strip.inserts[insert_index];
       const std::string insert_path = scene_insert_path("strips", strip_index, insert_index);
-      auto processor = make_scene_insert(insert, insert_path, mixer->sample_rate);
+      auto processor = make_scene_insert(insert, insert_path, mixer->sample_rate, ignored_params);
       if (!processor) {
         sonare::mastering::api::refuse_unknown_scene_processor(insert_path, insert.processor_name);
       }
@@ -679,7 +688,7 @@ SonareMixer* sonare_mixer_from_scene_json(const char* document, int sample_rate,
     for (size_t insert_index = 0; insert_index < bus.inserts.size(); ++insert_index) {
       const auto& insert = bus.inserts[insert_index];
       const std::string insert_path = scene_insert_path("buses", bus_index, insert_index);
-      auto processor = make_scene_insert(insert, insert_path, mixer->sample_rate);
+      auto processor = make_scene_insert(insert, insert_path, mixer->sample_rate, ignored_params);
       if (!processor) {
         sonare::mastering::api::refuse_unknown_scene_processor(insert_path, insert.processor_name);
       }
@@ -714,6 +723,10 @@ SonareMixer* sonare_mixer_from_scene_json(const char* document, int sample_rate,
   // Scene loaded successfully; publish undeclared sends, one Warning per note.
   for (std::string& note : send_notes) {
     sonare_c_detail::add_last_warning("mixing.undeclared_send", std::move(note));
+  }
+  for (std::string& message : ignored_params) {
+    sonare_c_detail::add_last_warning(sonare::mastering::api::kInsertParamIgnoredDiagnostic,
+                                      std::move(message));
   }
   return mixer.release();
   SONARE_C_CATCH_RETURN(nullptr)
