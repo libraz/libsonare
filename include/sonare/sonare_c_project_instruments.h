@@ -597,8 +597,8 @@ typedef struct {
   size_t builtin_instrument_count;  ///< Entries in @p builtin_instruments. Default 0.
   /// Patch-driven NativeSynths (the full synthesizer: every @ref SonareSynthEngineMode engine
   /// plus the realism layer). Each patch resolves through the preset catalog + field overrides;
-  /// a struct_size below sizeof, an unknown preset name or a refused engine param fails with
-  /// SONARE_ERROR_INVALID_PARAMETER. Default NULL.
+  /// a patch struct_size other than sizeof(SonareSynthPatch), an unknown preset name or a refused
+  /// engine param fails with SONARE_ERROR_INVALID_PARAMETER. Default NULL.
   const SonareSynthInstrumentBinding* synth_instruments;
   size_t synth_instrument_count;  ///< Entries in @p synth_instruments. Default 0.
   /// GS-compatible SoundFont players. Each player's @p sound_font_uri selects a

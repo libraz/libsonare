@@ -156,13 +156,17 @@ SonareError process_realtime_voice_change_compensated(SonareRealtimeVoiceChanger
 }
 #endif
 
-void sonare_voice_change_config_init(SonareVoiceChangeConfig* config) {
-  if (config == nullptr) return;
-  *config = SonareVoiceChangeConfig{};
+void StructTraits<SonareVoiceChangeConfig>::init_defaults(
+    SonareVoiceChangeConfig* config) noexcept {
   config->struct_size = sizeof(SonareVoiceChangeConfig);
   config->pitch_semitones = 0.0f;
   config->formant_factor = 1.0f;
   config->formant_mode = SONARE_FORMANT_MODE_RELATIVE;
+}
+
+void sonare_voice_change_config_init(SonareVoiceChangeConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareVoiceChangeConfig>::kReleased[0]);
 }
 
 #if defined(SONARE_WITH_VOICE_CHANGER)
@@ -184,13 +188,8 @@ SonareError sonare_voice_change(const float* samples, size_t length, int sample_
     return err;
   }
   SonareVoiceChangeConfig resolved;
-  sonare_voice_change_config_init(&resolved);
   if (const SonareError err = run_validation([&] {
-        if (config != nullptr) {
-          sonare_c_detail::require_struct_size(config->struct_size, sizeof(SonareVoiceChangeConfig),
-                                               "config", "sonare_voice_change_config_init");
-          resolved = *config;
-        }
+        resolved = read_struct_or_default(config, "config");
         constexpr std::array<int, 2> kFormantModes = {SONARE_FORMANT_MODE_RELATIVE,
                                                       SONARE_FORMANT_MODE_ABSOLUTE};
         util::check::one_of(resolved.formant_mode, kFormantModes, "config.formant_mode");
@@ -482,15 +481,20 @@ SonareError sonare_realtime_voice_changer_preset_config(SonareVoiceCharacterPres
 #endif
 }
 
-void sonare_realtime_voice_changer_config_init(SonareRealtimeVoiceChangerConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonareRealtimeVoiceChangerConfig>::init_defaults(
+    SonareRealtimeVoiceChangerConfig* config) noexcept {
   config->struct_size = sizeof(*config);
 #if defined(SONARE_WITH_VOICE_CHANGER)
   vc_config_to_pod(editing::voice_changer::realtime_voice_changer_preset(
                        editing::voice_changer::VoiceCharacterPreset::NeutralMonitor),
                    config);
 #endif
+}
+
+void sonare_realtime_voice_changer_config_init(SonareRealtimeVoiceChangerConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config,
+                               StructTraits<SonareRealtimeVoiceChangerConfig>::kReleased[0]);
 }
 
 SonareError sonare_realtime_voice_changer_create(const SonareRealtimeVoiceChangerConfig* config,
@@ -503,14 +507,13 @@ SonareError sonare_realtime_voice_changer_create(const SonareRealtimeVoiceChange
   SONARE_C_TRY
   editing::voice_changer::RealtimeVoiceChangerConfig cfg;
   if (config) {
-    require_struct_size(config->struct_size, sizeof(SonareRealtimeVoiceChangerConfig), "config",
-                        "sonare_realtime_voice_changer_config_init");
+    const SonareRealtimeVoiceChangerConfig c_config = read_struct(config, "config");
     // Mirror the JSON entry path: refuse NaN/Inf and out-of-range fields.
     editing::voice_changer::RealtimeVoiceChangerConfig normalized;
     std::string error;
-    if (!vc_pod_is_valid(*config, &error) ||
+    if (!vc_pod_is_valid(c_config, &error) ||
         !editing::voice_changer::validate_realtime_voice_changer_config(
-            vc_config_from_pod(*config), &normalized, &error,
+            vc_config_from_pod(c_config), &normalized, &error,
             editing::voice_changer::ConfigFieldSpelling::CStruct)) {
       set_last_error(SONARE_ERROR_INVALID_PARAMETER, error.c_str());
       return SONARE_ERROR_INVALID_PARAMETER;
@@ -551,13 +554,12 @@ SonareError sonare_realtime_voice_changer_set_config(
   SONARE_C_REQUIRE_NONNULL(handle);
   SONARE_C_REQUIRE_NONNULL(config);
   SONARE_C_TRY
-  require_struct_size(config->struct_size, sizeof(SonareRealtimeVoiceChangerConfig), "config",
-                      "sonare_realtime_voice_changer_config_init");
+  const SonareRealtimeVoiceChangerConfig c_config = read_struct(config, "config");
   editing::voice_changer::RealtimeVoiceChangerConfig normalized;
   std::string error;
-  if (!vc_pod_is_valid(*config, &error) ||
+  if (!vc_pod_is_valid(c_config, &error) ||
       !editing::voice_changer::validate_realtime_voice_changer_config(
-          vc_config_from_pod(*config), &normalized, &error,
+          vc_config_from_pod(c_config), &normalized, &error,
           editing::voice_changer::ConfigFieldSpelling::CStruct)) {
     set_last_error(SONARE_ERROR_INVALID_PARAMETER, error.c_str());
     return SONARE_ERROR_INVALID_PARAMETER;

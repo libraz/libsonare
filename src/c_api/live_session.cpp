@@ -40,11 +40,15 @@ void sonare_free_live_midi_device_list(SonareLiveMidiDeviceList* list) {
   *list = {};
 }
 
-void sonare_live_session_config_init(SonareLiveSessionConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonareLiveSessionConfig>::init_defaults(
+    SonareLiveSessionConfig* config) noexcept {
   config->struct_size = sizeof(*config);
   config->block_size = sonare::engine::RealtimeEngine::kDefaultOfflineBlock;
+}
+
+void sonare_live_session_config_init(SonareLiveSessionConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareLiveSessionConfig>::kReleased[0]);
 }
 
 #if defined(SONARE_C_LIVE_AVAILABLE)
@@ -210,14 +214,13 @@ SonareError sonare_live_session_create(SonareEngine* engine, const SonareLiveSes
   SONARE_C_REQUIRE_NONNULL(config);
   SONARE_C_REQUIRE_NONNULL(out);
   SONARE_C_TRY
-  require_struct_size(config->struct_size, sizeof(*config), "config",
-                      "sonare_live_session_config_init");
+  const SonareLiveSessionConfig c_config = read_struct(config, "config");
   host::LiveSession::SelectorConfig settings;
-  settings.audio_output = selector(config->audio_output, config->audio_output_uid,
+  settings.audio_output = selector(c_config.audio_output, c_config.audio_output_uid,
                                    "config.audio_output", "config.audio_output_uid");
-  settings.audio_input = selector(config->audio_input, config->audio_input_uid,
+  settings.audio_input = selector(c_config.audio_input, c_config.audio_input_uid,
                                   "config.audio_input", "config.audio_input_uid");
-  settings.midi_input = selector(config->midi_input, config->midi_input_uid, "config.midi_input",
+  settings.midi_input = selector(c_config.midi_input, c_config.midi_input_uid, "config.midi_input",
                                  "config.midi_input_uid", true);
   if (settings.audio_output.selection == Selection::kNone &&
       (settings.audio_input.selection == Selection::kNone ||
@@ -226,13 +229,13 @@ SonareError sonare_live_session_create(SonareEngine* engine, const SonareLiveSes
                   "must select audio output when there is no audio input "
                   "or MIDI input is selected");
   }
-  if (config->sample_rate != 0) {
-    check::integer_within(config->sample_rate, kEngineSampleRateDomain, "config.sample_rate");
+  if (c_config.sample_rate != 0) {
+    check::integer_within(c_config.sample_rate, kEngineSampleRateDomain, "config.sample_rate");
   }
-  check::integer_within(config->block_size, kEngineMaxBlockSizeDomain, "config.block_size");
-  settings.sample_rate = config->sample_rate;
-  settings.block_size = config->block_size;
-  settings.destination_id = config->destination_id;
+  check::integer_within(c_config.block_size, kEngineMaxBlockSizeDomain, "config.block_size");
+  settings.sample_rate = c_config.sample_rate;
+  settings.block_size = c_config.block_size;
+  settings.destination_id = c_config.destination_id;
   engine->engine.require_quiescent();
   auto session = std::make_unique<SonareLiveSession>();
   const SonareError result =

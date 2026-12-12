@@ -10,6 +10,7 @@
 
 #include "c_api/mastering_streaming_internal.h"
 #include "c_api/streaming_mastering_chain_process.h"
+#include "c_api/struct_extent.h"
 #include "core/audio.h"
 #include "mastering/assistant/suggester.h"
 #include "mastering/maximizer/streaming_preview.h"
@@ -281,12 +282,17 @@ SonareError sonare_mastering_audio_profile_stereo(const float* left, const float
 // Streaming mastering chain
 // ============================================================================
 
-void sonare_streaming_mastering_chain_options_init(SonareStreamingMasteringChainOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareStreamingMasteringChainOptions>::init_defaults(
+    SonareStreamingMasteringChainOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->loudness_static_gain_db = std::numeric_limits<float>::quiet_NaN();
   options->loudness_static_gain_peak_dbtp = std::numeric_limits<float>::quiet_NaN();
+}
+
+void sonare_streaming_mastering_chain_options_init(SonareStreamingMasteringChainOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options,
+                               StructTraits<SonareStreamingMasteringChainOptions>::kReleased[0]);
 }
 
 SonareError sonare_streaming_mastering_chain_create(
@@ -300,8 +306,7 @@ SonareError sonare_streaming_mastering_chain_create(
       "config", [&] { sonare::mastering::api::validate_streaming_chain_config(config); });
   SonareStreamingMasteringChainOptions resolved;
   if (const SonareError err = sonare_c_detail::resolve_options(
-          options, sonare_streaming_mastering_chain_options_init,
-          "sonare_streaming_mastering_chain_options_init", &resolved);
+          &resolved, [&] { return sonare_c_detail::read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }

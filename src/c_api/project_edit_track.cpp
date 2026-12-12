@@ -6,6 +6,7 @@
 #include "c_api/ppq_domains.h"
 #include "c_api/project_input_domains.h"
 #include "c_api/project_internal.h"
+#include "c_api/struct_extent.h"
 #if defined(SONARE_WITH_MASTERING) && defined(SONARE_WITH_ARRANGEMENT)
 #include "c_api/checked_insert.h"
 #endif
@@ -68,12 +69,12 @@ constexpr sonare::util::check::NumericDomain kAutomationInsertIndexDomain =
 
 // Validates lane descriptor fields and builds an automation::AutomationLane, refusing by throwing.
 // A non-null @p current preserves the target identity when the descriptor uses UNCHANGED.
-void automation_lane_from_desc(const SonareAutomationLaneDesc* desc,
+void automation_lane_from_desc(const SonareAutomationLaneDesc* given,
                                const sonare::automation::AutomationLane* current,
                                sonare::automation::AutomationLane* out) {
   namespace check = sonare::util::check;
-  sonare_c_detail::require_struct_size(desc->struct_size, sizeof(SonareAutomationLaneDesc), "desc",
-                                       "sonare_automation_lane_desc_init");
+  const SonareAutomationLaneDesc read = sonare_c_detail::read_struct(given, "desc");
+  const SonareAutomationLaneDesc* desc = &read;
   if (desc->reserved != 0) check::refuse("desc.reserved", "must be 0");
 
   sonare::automation::AutomationTargetKind kind{};
@@ -746,12 +747,16 @@ SonareError sonare_project_set_track_route(SonareProject* project, uint32_t trac
 #endif
 }
 
-void sonare_automation_lane_desc_init(SonareAutomationLaneDesc* desc) {
-  if (desc == nullptr) return;
-  *desc = {};
+void StructTraits<SonareAutomationLaneDesc>::init_defaults(
+    SonareAutomationLaneDesc* desc) noexcept {
   desc->struct_size = sizeof(SonareAutomationLaneDesc);
   desc->target_kind = SONARE_AUTOMATION_TARGET_OPAQUE;
   desc->insert_index = SONARE_AUTOMATION_INSERT_INDEX_NONE;
+}
+
+void sonare_automation_lane_desc_init(SonareAutomationLaneDesc* desc) {
+  if (desc == nullptr) return;
+  sonare_c_detail::init_prefix(desc, StructTraits<SonareAutomationLaneDesc>::kReleased[0]);
 }
 
 void sonare_free_project_automation_lane_list(SonareProjectAutomationLaneList* list) {

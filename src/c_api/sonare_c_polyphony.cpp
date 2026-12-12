@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,6 +19,7 @@
 #endif
 #include <sonare/sonare_c.h>
 
+#include "c_api/struct_extent.h"
 #include "core/audio.h"
 #include "core/spectrum.h"
 #include "sonare_c_internal.h"
@@ -38,14 +40,14 @@ namespace {
 
 using sonare::editing::polyphony::PolyphonicEditConfig;
 
-/// @brief Copies @p in onto the core config field by field; NULL keeps the defaults.
+/// @brief Copies @p given onto the core config field by field; absent keeps the defaults.
 /// @details Nothing is resolved here: every range is the core's, checked where each
 ///          stage reads it, so one stage's bounds are stated in one place.
-SonareError resolve_config(const SonarePolyphonicConfig* in, PolyphonicEditConfig& out) {
-  if (in == nullptr) return SONARE_OK;
+SonareError resolve_config(const std::optional<SonarePolyphonicConfig>& given,
+                           PolyphonicEditConfig& out) {
+  if (!given) return SONARE_OK;
+  const auto* in = &*given;
   if (const SonareError err = run_validation([&] {
-        require_struct_size(in->struct_size, sizeof(SonarePolyphonicConfig), "config",
-                            "sonare_polyphonic_config_init");
         if (in->win_length != 0) {
           sonare::util::check::integer_within(in->win_length, sonare::kColaWinLengthDomain,
                                               "config.win_length");
@@ -179,9 +181,7 @@ struct SonarePolyphonicAnalysis {};
 
 #endif
 
-void sonare_polyphonic_config_init(SonarePolyphonicConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonarePolyphonicConfig>::init_defaults(SonarePolyphonicConfig* config) noexcept {
   config->struct_size = sizeof(*config);
 #if defined(SONARE_WITH_PITCH_EDITOR)
   const PolyphonicEditConfig defaults;
@@ -238,6 +238,11 @@ void sonare_polyphonic_config_init(SonarePolyphonicConfig* config) {
 #endif
 }
 
+void sonare_polyphonic_config_init(SonarePolyphonicConfig* config) {
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonarePolyphonicConfig>::kReleased[0]);
+}
+
 SonareError sonare_polyphonic_analyze(const float* samples, size_t length, int sample_rate,
                                       const SonarePolyphonicConfig* config,
                                       SonarePolyphonicAnalysis** out) {
@@ -250,8 +255,15 @@ SonareError sonare_polyphonic_analyze(const float* samples, size_t length, int s
     return err;
   }
 
+  std::optional<SonarePolyphonicConfig> given;
+  if (const SonareError err = run_validation([&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      });
+      err != SONARE_OK) {
+    return err;
+  }
   PolyphonicEditConfig resolved;
-  const SonareError config_error = resolve_config(config, resolved);
+  const SonareError config_error = resolve_config(given, resolved);
   if (config_error != SONARE_OK) return config_error;
   SONARE_C_REQUIRE_NONNULL(out);
 
@@ -337,23 +349,23 @@ SonareError sonare_polyphonic_set_note_edit(SonarePolyphonicAnalysis* analysis, 
   SONARE_C_TRY
   sonare::editing::note_model::NoteEdit replacement;
   if (edit != nullptr) {
+    SonareNoteEdit given;
     if (const SonareError err = run_validation([&] {
-          require_struct_size(edit->struct_size, sizeof(SonareNoteEdit), "edit",
-                              "sonare_note_edit_init");
-          sonare::util::check::greater_than(edit->time_stretch_ratio, 0.0,
+          given = read_struct(edit, "edit");
+          sonare::util::check::greater_than(given.time_stretch_ratio, 0.0,
                                             "edit.time_stretch_ratio");
         });
         err != SONARE_OK) {
       return err;
     }
-    replacement.pitch_shift_semitones = edit->pitch_semitones;
-    replacement.gain_db = edit->gain_db;
-    replacement.time_offset_samples = edit->time_offset_samples;
-    replacement.time_stretch_ratio = edit->time_stretch_ratio;
-    replacement.muted = edit->muted != 0;
-    replacement.formant_shift_semitones = edit->formant_semitones;
-    replacement.vibrato_depth_change = edit->vibrato_depth_change;
-    replacement.drift_change = edit->drift_change;
+    replacement.pitch_shift_semitones = given.pitch_semitones;
+    replacement.gain_db = given.gain_db;
+    replacement.time_offset_samples = given.time_offset_samples;
+    replacement.time_stretch_ratio = given.time_stretch_ratio;
+    replacement.muted = given.muted != 0;
+    replacement.formant_shift_semitones = given.formant_semitones;
+    replacement.vibrato_depth_change = given.vibrato_depth_change;
+    replacement.drift_change = given.drift_change;
   }
   editing::note_model::validate_amplitude_envelope(amplitude_envelope, amplitude_envelope_count,
                                                    "amplitude_envelope");
@@ -531,8 +543,15 @@ SonareError sonare_polyphonic_render(const SonarePolyphonicAnalysis* analysis,
 
   // Resolved the way sonare_render_notes resolves the same struct, so one config
   // means one thing whichever door applies it.
+  std::optional<SonareNoteRenderConfig> given;
+  if (const SonareError err = run_validation([&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      });
+      err != SONARE_OK) {
+    return err;
+  }
   sonare::editing::note_model::NoteRenderConfig render_config;
-  const SonareError config_error = resolve_note_render_config(config, render_config);
+  const SonareError config_error = resolve_note_render_config(given, render_config);
   if (config_error != SONARE_OK) return config_error;
   SONARE_C_REQUIRE_NONNULL(out);
   SONARE_C_REQUIRE_NONNULL(out_length);

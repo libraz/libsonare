@@ -725,7 +725,7 @@ TEST_CASE("vocal C create and restore enforce the supported sample-rate range",
         f.samples.data(), 3200, 1, rate, state.data, state.size, nullptr, &restored);
     if (supported) {
       // In range, the rate gate passes and the recorded source rate decides instead.
-      CHECK(restore_error == (rate == 16000 ? SONARE_OK : SONARE_ERROR_INVALID_PARAMETER));
+      CHECK(restore_error == (rate == 16000 ? SONARE_OK : SONARE_ERROR_INVALID_STATE));
     } else {
       CHECK(restore_error == SONARE_ERROR_INVALID_PARAMETER);
     }

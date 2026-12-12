@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "c_api/ppq_domains.h"
+#include "c_api/struct_extent.h"
 #include "core/audio.h"
 #include "core/channel_layout.h"
 #include "core/resample.h"
@@ -108,11 +109,15 @@ SonareError sonare_engine_process(SonareEngine* engine, float* const* channels,
   return SONARE_OK;
 }
 
-void sonare_engine_render_offline_options_init(SonareEngineRenderOfflineOptions* options) {
-  if (options == nullptr) return;
-  *options = SonareEngineRenderOfflineOptions{};
+void StructTraits<SonareEngineRenderOfflineOptions>::init_defaults(
+    SonareEngineRenderOfflineOptions* options) noexcept {
   options->struct_size = sizeof(SonareEngineRenderOfflineOptions);
   options->finalize = 1;
+}
+
+void sonare_engine_render_offline_options_init(SonareEngineRenderOfflineOptions* options) {
+  if (options == nullptr) return;
+  init_prefix(options, StructTraits<SonareEngineRenderOfflineOptions>::kReleased[0]);
 }
 
 SonareError sonare_engine_render_offline(SonareEngine* engine, float* const* out, int num_channels,
@@ -123,17 +128,13 @@ SonareError sonare_engine_render_offline(SonareEngine* engine, float* const* out
   SONARE_C_REQUIRE_NONNULL(engine);
   SONARE_C_REQUIRE_NONNULL(out);
   engine->engine.require_quiescent();
-  int finalize = 1;
-  if (options != nullptr) {
-    if (const SonareError err = run_validation([&] {
-          require_struct_size(options->struct_size, sizeof(SonareEngineRenderOfflineOptions),
-                              "options", "sonare_engine_render_offline_options_init");
-        });
-        err != SONARE_OK) {
-      return err;
-    }
-    finalize = options->finalize;
+  SonareEngineRenderOfflineOptions read;
+  if (const SonareError err =
+          run_validation([&] { read = read_struct_or_default(options, "options"); });
+      err != SONARE_OK) {
+    return err;
   }
+  const int finalize = read.finalize;
   if (const SonareError err = run_validation([&] {
         util::check::integer_within(total_frames, kEngineRenderFramesDomain, "total_frames");
       });
@@ -199,9 +200,8 @@ static_assert(SONARE_ENGINE_DEFAULT_DITHER_SEED == mastering::final::DitherConfi
               "SONARE_ENGINE_DEFAULT_DITHER_SEED must name the dither's built-in seed");
 #endif
 
-void sonare_engine_bounce_options_init(SonareEngineBounceOptions* options) {
-  if (options == nullptr) return;
-  *options = SonareEngineBounceOptions{};
+void StructTraits<SonareEngineBounceOptions>::init_defaults(
+    SonareEngineBounceOptions* options) noexcept {
   options->struct_size = sizeof(SonareEngineBounceOptions);
   options->block_size = SONARE_ENGINE_BLOCK_SIZE_AUTO;
   options->target_sample_rate = SONARE_ENGINE_SAMPLE_RATE_PREPARED;
@@ -211,12 +211,21 @@ void sonare_engine_bounce_options_init(SonareEngineBounceOptions* options) {
   options->dither_seed = SONARE_ENGINE_DEFAULT_DITHER_SEED;
 }
 
-void sonare_engine_freeze_options_init(SonareEngineFreezeOptions* options) {
+void sonare_engine_bounce_options_init(SonareEngineBounceOptions* options) {
   if (options == nullptr) return;
-  *options = SonareEngineFreezeOptions{};
+  init_prefix(options, StructTraits<SonareEngineBounceOptions>::kReleased[0]);
+}
+
+void StructTraits<SonareEngineFreezeOptions>::init_defaults(
+    SonareEngineFreezeOptions* options) noexcept {
   options->struct_size = sizeof(SonareEngineFreezeOptions);
   options->block_size = SONARE_ENGINE_BLOCK_SIZE_AUTO;
   options->gain = 1.0f;
+}
+
+void sonare_engine_freeze_options_init(SonareEngineFreezeOptions* options) {
+  if (options == nullptr) return;
+  init_prefix(options, StructTraits<SonareEngineFreezeOptions>::kReleased[0]);
 }
 
 SonareError sonare_engine_bounce_offline(SonareEngine* engine,
@@ -229,12 +238,12 @@ SonareError sonare_engine_bounce_offline(SonareEngine* engine,
   SONARE_C_REQUIRE_NONNULL(engine);
   SONARE_C_REQUIRE_NONNULL(options);
   engine->engine.require_quiescent();
+  SonareEngineBounceOptions read;
   if (const SonareError err = run_validation([&] {
-        require_struct_size(options->struct_size, sizeof(SonareEngineBounceOptions), "options",
-                            "sonare_engine_bounce_options_init");
-        util::check::integer_within(options->total_frames, kEngineBounceFramesDomain,
+        read = read_struct(options, "options");
+        util::check::integer_within(read.total_frames, kEngineBounceFramesDomain,
                                     "options.total_frames");
-        sonare_c_engine_detail::check_offline_block(options->block_size, "options.block_size");
+        sonare_c_engine_detail::check_offline_block(read.block_size, "options.block_size");
       });
       err != SONARE_OK) {
     return err;
@@ -247,7 +256,7 @@ SonareError sonare_engine_bounce_offline(SonareEngine* engine,
   }
   // Planes past the prepared count would be written as silence rather than refused.
   if (const SonareError err = run_validation([&] {
-        sonare_c_engine_detail::check_render_channels(engine->engine, options->num_channels,
+        sonare_c_engine_detail::check_render_channels(engine->engine, read.num_channels,
                                                       "options.num_channels");
       });
       err != SONARE_OK) {
@@ -256,20 +265,20 @@ SonareError sonare_engine_bounce_offline(SonareEngine* engine,
   // The bounce width must map to a supported speaker layout (1 mono, 2 stereo,
   // 6 = 5.1, 8 = 7.1). Counts like 3/4/5/7 have no layout and would silently
   // leave their extra planes unpanned, so reject them up front.
-  if (sonare::channel_count(sonare::layout_from_channel_count(options->num_channels)) !=
-      options->num_channels) {
+  if (sonare::channel_count(sonare::layout_from_channel_count(read.num_channels)) !=
+      read.num_channels) {
     return run_validation([&] {
       util::check::refuse("options.num_channels",
                           util::refusal::one_of_predicate(std::array<int, 4>{1, 2, 6, 8}));
     });
   }
   if (const SonareError err = run_validation([&] {
-        sonare_c_engine_detail::check_engine_rate(options->target_sample_rate,
+        sonare_c_engine_detail::check_engine_rate(read.target_sample_rate,
                                                   "options.target_sample_rate");
-        sonare_c_engine_detail::check_engine_rate(options->source_sample_rate,
+        sonare_c_engine_detail::check_engine_rate(read.source_sample_rate,
                                                   "options.source_sample_rate");
-        if (!std::isnan(options->target_lufs)) {
-          util::check::finite(options->target_lufs, "options.target_lufs");
+        if (!std::isnan(read.target_lufs)) {
+          util::check::finite(read.target_lufs, "options.target_lufs");
         }
       });
       err != SONARE_OK) {
@@ -278,15 +287,15 @@ SonareError sonare_engine_bounce_offline(SonareEngine* engine,
   // Reject an out-of-range dither type instead of silently mapping it to None,
   // which would return SONARE_OK with undithered audio and no way to tell that
   // the request was ignored (same policy as the analysis options' chroma_method).
-  if (!valid_c_enum(options->dither, 0, 3)) {
+  if (!valid_c_enum(read.dither, 0, 3)) {
     return run_validation([&] {
-      util::check::one_of(options->dither, std::array<int, 4>{0, 1, 2, 3}, "options.dither");
+      util::check::one_of(read.dither, std::array<int, 4>{0, 1, 2, 3}, "options.dither");
     });
   }
-  if (options->dither != 0) {
+  if (read.dither != 0) {
 #if defined(SONARE_WITH_MASTERING)
     if (const SonareError err = run_validation([&] {
-          util::check::integer_within(options->dither_bits, kEngineDitherBitsDomain,
+          util::check::integer_within(read.dither_bits, kEngineDitherBitsDomain,
                                       "options.dither_bits");
         });
         err != SONARE_OK) {
@@ -297,12 +306,12 @@ SonareError sonare_engine_bounce_offline(SonareEngine* engine,
 #endif
   }
   // prepare admits only whole-hertz rates, so the prepared rate converts exactly.
-  const int source_sample_rate = options->source_sample_rate == SONARE_ENGINE_SAMPLE_RATE_PREPARED
+  const int source_sample_rate = read.source_sample_rate == SONARE_ENGINE_SAMPLE_RATE_PREPARED
                                      ? static_cast<int>(engine->engine.sample_rate())
-                                     : options->source_sample_rate;
-  const int target_sample_rate = options->target_sample_rate == SONARE_ENGINE_SAMPLE_RATE_PREPARED
+                                     : read.source_sample_rate;
+  const int target_sample_rate = read.target_sample_rate == SONARE_ENGINE_SAMPLE_RATE_PREPARED
                                      ? source_sample_rate
-                                     : options->target_sample_rate;
+                                     : read.target_sample_rate;
   if (source_sample_rate <= 0) {
     return run_validation([&] {
       util::check::refuse("options.source_sample_rate",
@@ -310,9 +319,8 @@ SonareError sonare_engine_bounce_offline(SonareEngine* engine,
     });
   }
   // Every option-derived refusal precedes the render, which consumes engine state.
-  if (!resource::engine_bounce_shape_fits(options->total_frames, options->num_channels,
-                                          source_sample_rate, target_sample_rate,
-                                          options->dither != 0)) {
+  if (!resource::engine_bounce_shape_fits(read.total_frames, read.num_channels, source_sample_rate,
+                                          target_sample_rate, read.dither != 0)) {
     return run_validation([&] {
       util::check::refuse_relation(
           {"options.total_frames", "options.num_channels", "options.source_sample_rate",
@@ -322,7 +330,7 @@ SonareError sonare_engine_bounce_offline(SonareEngine* engine,
   }
   SONARE_C_REQUIRE_NONNULL(out);
   const int block_size = sonare_c_engine_detail::resolve_offline_block(
-      engine->engine, sonare_c_engine_detail::offline_block_from_c(options->block_size));
+      engine->engine, sonare_c_engine_detail::offline_block_from_c(read.block_size));
   if (block_size > engine->engine.max_block_size()) {
     return run_validation([&] {
       util::check::integer_in_range(block_size, 1, engine->engine.max_block_size(),
@@ -330,8 +338,8 @@ SonareError sonare_engine_bounce_offline(SonareEngine* engine,
     });
   }
   // The render runs at the prepared rate, which an explicit source_sample_rate must name exactly.
-  if (options->source_sample_rate != SONARE_ENGINE_SAMPLE_RATE_PREPARED &&
-      engine->engine.sample_rate() != static_cast<double>(options->source_sample_rate)) {
+  if (read.source_sample_rate != SONARE_ENGINE_SAMPLE_RATE_PREPARED &&
+      engine->engine.sample_rate() != static_cast<double>(read.source_sample_rate)) {
     return run_validation([&] {
       util::check::refuse("options.source_sample_rate",
                           "must equal the prepared sample rate " +
@@ -343,41 +351,41 @@ SonareError sonare_engine_bounce_offline(SonareEngine* engine,
   // the defaults the way a live stream legitimately does (see
   // RealtimeEngine::prime_offline_parameters, and the same pre-roll in the
   // project bounce path).
-  engine->engine.prime_offline_parameters(options->num_channels, block_size);
-  std::vector<std::vector<float>> channels = engine->engine.render_offline_aligned(
-      options->num_channels, options->total_frames, block_size);
+  engine->engine.prime_offline_parameters(read.num_channels, block_size);
+  std::vector<std::vector<float>> channels =
+      engine->engine.render_offline_aligned(read.num_channels, read.total_frames, block_size);
 
   channels = resample_channels(channels, source_sample_rate, target_sample_rate);
   std::vector<float> interleaved = interleave_channels(channels);
-  if (options->normalize_lufs) {
+  if (read.normalize_lufs) {
     static_assert(SONARE_DEFAULT_BOUNCE_TARGET_LUFS == -14.0f,
                   "SONARE_DEFAULT_BOUNCE_TARGET_LUFS must match the WASM/Node "
                   "facade default to keep cross-binding bounce behaviour identical");
     const float effective_target_lufs =
-        std::isnan(options->target_lufs) ? SONARE_DEFAULT_BOUNCE_TARGET_LUFS : options->target_lufs;
-    metering::normalize_interleaved_to_lufs(interleaved, channels[0].size(), options->num_channels,
+        std::isnan(read.target_lufs) ? SONARE_DEFAULT_BOUNCE_TARGET_LUFS : read.target_lufs;
+    metering::normalize_interleaved_to_lufs(interleaved, channels[0].size(), read.num_channels,
                                             target_sample_rate, effective_target_lufs);
   }
 #if defined(SONARE_WITH_MASTERING)
-  if (options->dither != 0) {
+  if (read.dither != 0) {
     mastering::final::DitherConfig config{};
-    config.type = dither_type_from_int(options->dither);
-    config.target_bits = options->dither_bits;
-    config.seed = options->dither_seed;
+    config.type = dither_type_from_int(read.dither);
+    config.target_bits = read.dither_bits;
+    config.seed = read.dither_seed;
     QuantizeReport quantize_report;
     Audio dithered = mastering::final::dither_interleaved(
         Audio::from_buffer(interleaved.data(), interleaved.size(), target_sample_rate),
-        static_cast<size_t>(options->num_channels), config, &quantize_report);
+        static_cast<size_t>(read.num_channels), config, &quantize_report);
     interleaved.assign(dithered.data(), dithered.data() + dithered.size());
     out->quantize_clipped_samples = quantize_report.clipped_samples;
     out->has_quantize_clipped_samples = 1;
   }
 #endif
   const auto loudness = metering::lufs_interleaved(interleaved.data(), channels[0].size(),
-                                                   options->num_channels, target_sample_rate);
+                                                   read.num_channels, target_sample_rate);
   out->sample_count = interleaved.size();
   out->frames = static_cast<int64_t>(channels[0].size());
-  out->num_channels = options->num_channels;
+  out->num_channels = read.num_channels;
   out->sample_rate = target_sample_rate;
   out->integrated_lufs = loudness.integrated_lufs;
   out->interleaved = new float[interleaved.size()];
@@ -395,12 +403,12 @@ SonareError sonare_engine_freeze_offline(SonareEngine* engine,
   SONARE_C_REQUIRE_NONNULL(engine);
   SONARE_C_REQUIRE_NONNULL(options);
   engine->engine.require_quiescent();
+  SonareEngineFreezeOptions read;
   if (const SonareError err = run_validation([&] {
-        require_struct_size(options->struct_size, sizeof(SonareEngineFreezeOptions), "options",
-                            "sonare_engine_freeze_options_init");
-        util::check::integer_within(options->total_frames, kEngineBounceFramesDomain,
+        read = read_struct(options, "options");
+        util::check::integer_within(read.total_frames, kEngineBounceFramesDomain,
                                     "options.total_frames");
-        sonare_c_engine_detail::check_offline_block(options->block_size, "options.block_size");
+        sonare_c_engine_detail::check_offline_block(read.block_size, "options.block_size");
       });
       err != SONARE_OK) {
     return err;
@@ -413,21 +421,21 @@ SonareError sonare_engine_freeze_offline(SonareEngine* engine,
   }
   // Planes past the prepared count would be written as silence rather than refused.
   if (const SonareError err = run_validation([&] {
-        sonare_c_engine_detail::check_render_channels(engine->engine, options->num_channels,
+        sonare_c_engine_detail::check_render_channels(engine->engine, read.num_channels,
                                                       "options.num_channels");
       });
       err != SONARE_OK) {
     return err;
   }
   if (const SonareError err = run_validation(
-          [&] { util::check::within(options->start_ppq, kPublicPpqDomain, "options.start_ppq"); });
+          [&] { util::check::within(read.start_ppq, kPublicPpqDomain, "options.start_ppq"); });
       err != SONARE_OK) {
     return err;
   }
-  if (!(std::isfinite(options->gain) && options->gain >= 0.0f)) {
-    return run_validation([&] { util::check::at_least(options->gain, 0.0, "options.gain"); });
+  if (!(std::isfinite(read.gain) && read.gain >= 0.0f)) {
+    return run_validation([&] { util::check::at_least(read.gain, 0.0, "options.gain"); });
   }
-  if (!resource::engine_offline_shape_fits(options->total_frames, options->num_channels, 1)) {
+  if (!resource::engine_offline_shape_fits(read.total_frames, read.num_channels, 1)) {
     return run_validation([&] {
       util::check::refuse_relation({"options.total_frames", "options.num_channels"},
                                    "{0} times {1} exceeds the supported size");
@@ -435,7 +443,7 @@ SonareError sonare_engine_freeze_offline(SonareEngine* engine,
   }
   SONARE_C_REQUIRE_NONNULL(out);
   const int block_size = sonare_c_engine_detail::resolve_offline_block(
-      engine->engine, sonare_c_engine_detail::offline_block_from_c(options->block_size));
+      engine->engine, sonare_c_engine_detail::offline_block_from_c(read.block_size));
   if (block_size > engine->engine.max_block_size()) {
     return run_validation([&] {
       util::check::integer_in_range(block_size, 1, engine->engine.max_block_size(),
@@ -445,16 +453,16 @@ SonareError sonare_engine_freeze_offline(SonareEngine* engine,
   // Offline pre-roll, as in sonare_engine_bounce_offline: a freeze captures the
   // lane at its settled values, so the frozen clip does not carry a fade-in that
   // the live lane never had.
-  engine->engine.prime_offline_parameters(options->num_channels, block_size);
+  engine->engine.prime_offline_parameters(read.num_channels, block_size);
   constexpr std::array<CName, 1> names{{{"total_frames", "options.total_frames"}}};
   out->clip_id = with_c_names(names, [&] {
     return engine->engine
-        .freeze_offline(options->num_channels, options->total_frames, block_size, options->clip_id,
-                        options->start_ppq, options->gain)
+        .freeze_offline(read.num_channels, read.total_frames, block_size, read.clip_id,
+                        read.start_ppq, read.gain)
         .id;
   });
-  out->frames = options->total_frames;
-  out->num_channels = options->num_channels;
+  out->frames = read.total_frames;
+  out->num_channels = read.num_channels;
   return SONARE_OK;
   SONARE_C_CATCH
 }

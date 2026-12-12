@@ -32,7 +32,7 @@
 #if defined(SONARE_WITH_ACOUSTIC_SIM)
 using sonare::Audio;
 using sonare_c_detail::CName;
-using sonare_c_detail::require_struct_size;
+using sonare_c_detail::read_struct;
 using sonare_c_detail::run_mono_offline;
 using sonare_c_detail::run_offline;
 using sonare_c_detail::with_c_names;
@@ -177,9 +177,7 @@ const char* enum_name(const std::array<const char*, N>& names, int value) {
 
 }  // namespace
 
-void sonare_rir_synth_config_init(SonareRirSynthConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonareRirSynthConfig>::init_defaults(SonareRirSynthConfig* config) noexcept {
   config->struct_size = sizeof(*config);
   init_room_fields(config);
   const sonare::acoustic::RirSynthConfig defaults;
@@ -192,9 +190,12 @@ void sonare_rir_synth_config_init(SonareRirSynthConfig* config) {
   config->air_absorption_enabled = defaults.air_absorption_enabled ? 1 : 0;
 }
 
-void sonare_room_morph_config_init(SonareRoomMorphConfig* config) {
+void sonare_rir_synth_config_init(SonareRirSynthConfig* config) {
   if (config == nullptr) return;
-  *config = {};
+  sonare_c_detail::init_prefix(config, StructTraits<SonareRirSynthConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareRoomMorphConfig>::init_defaults(SonareRoomMorphConfig* config) noexcept {
   config->struct_size = sizeof(*config);
   init_room_fields(config);
   const sonare::effects::acoustic::RoomMorphConfig defaults;
@@ -209,6 +210,11 @@ void sonare_room_morph_config_init(SonareRoomMorphConfig* config) {
   config->receiver_spacing_m = std::numeric_limits<float>::quiet_NaN();
   config->prefer_eyring = defaults.late_model == sonare::acoustic::ReverbModel::Eyring ? 1 : 0;
   config->air_absorption_enabled = defaults.air_absorption_enabled ? 1 : 0;
+}
+
+void sonare_room_morph_config_init(SonareRoomMorphConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareRoomMorphConfig>::kReleased[0]);
 }
 
 const char* sonare_material_preset_name(int preset) {
@@ -259,9 +265,8 @@ SonareError sonare_room_geometry_from_estimate(const SonareRoomEstimate* estimat
 #endif
 }
 
-void sonare_room_estimate_config_init(SonareRoomEstimateConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonareRoomEstimateConfig>::init_defaults(
+    SonareRoomEstimateConfig* config) noexcept {
   config->struct_size = sizeof(*config);
 #if defined(SONARE_WITH_ACOUSTIC_SIM)
   const sonare::RoomEstimateConfig defaults;
@@ -276,6 +281,11 @@ void sonare_room_estimate_config_init(SonareRoomEstimateConfig* config) {
 #endif
 }
 
+void sonare_room_estimate_config_init(SonareRoomEstimateConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareRoomEstimateConfig>::kReleased[0]);
+}
+
 SonareError sonare_synthesize_rir(const SonareRirSynthConfig* config, int sample_rate,
                                   SonareRirSynthResult* out) {
   SONARE_C_API_ENTRY;
@@ -284,26 +294,25 @@ SonareError sonare_synthesize_rir(const SonareRirSynthConfig* config, int sample
   sonare_c_detail::clear_last_diagnostics();
   SONARE_C_REQUIRE_NONNULL(config);
   SONARE_C_TRY
-  require_struct_size(config->struct_size, sizeof(SonareRirSynthConfig), "config",
-                      "sonare_rir_synth_config_init");
+  const SonareRirSynthConfig c_config = read_struct(config, "config");
   namespace check = sonare::util::check;
   check::integer_within(sample_rate, sonare::kAudioSampleRateDomain, "sample_rate");
-  check::finite_float(config->length_m, "config.length_m");
-  check::finite_float(config->width_m, "config.width_m");
-  check::finite_float(config->height_m, "config.height_m");
+  check::finite_float(c_config.length_m, "config.length_m");
+  check::finite_float(c_config.width_m, "config.width_m");
+  check::finite_float(c_config.height_m, "config.height_m");
   using namespace sonare::acoustic;
-  const SourceListener placement = resolve_placement(*config).placement;
+  const SourceListener placement = resolve_placement(c_config).placement;
   RirSynthConfig rc;
-  rc.late_model = config->prefer_eyring != 0 ? ReverbModel::Eyring : ReverbModel::Sabine;
-  rc.air_absorption_enabled = config->air_absorption_enabled != 0;
-  rc.ism_order = config->ism_order;
-  rc.seed = config->seed;
-  rc.max_seconds = config->max_sec;
-  rc.mixing_time_ms = config->mixing_time_ms;
-  rc.crossfade_ms = config->crossfade_ms;
-  rc.air.temperature_c = config->air_temperature_c;
-  rc.air.humidity_percent = config->air_humidity_percent;
-  const sonare::RoomDimensions dims{config->length_m, config->width_m, config->height_m};
+  rc.late_model = c_config.prefer_eyring != 0 ? ReverbModel::Eyring : ReverbModel::Sabine;
+  rc.air_absorption_enabled = c_config.air_absorption_enabled != 0;
+  rc.ism_order = c_config.ism_order;
+  rc.seed = c_config.seed;
+  rc.max_seconds = c_config.max_sec;
+  rc.mixing_time_ms = c_config.mixing_time_ms;
+  rc.crossfade_ms = c_config.crossfade_ms;
+  rc.air.temperature_c = c_config.air_temperature_c;
+  rc.air.humidity_percent = c_config.air_humidity_percent;
+  const sonare::RoomDimensions dims{c_config.length_m, c_config.width_m, c_config.height_m};
   try {
     with_c_names(kRirSynthNames, [&] {
       sonare::effects::common::check_room_geometry(dims, placement.source, placement.listener,
@@ -320,12 +329,12 @@ SonareError sonare_synthesize_rir(const SonareRirSynthConfig* config, int sample
     publish_rir_diagnostics(diagnostics);
     throw;
   }
-  check_wall_material(*config);
+  check_wall_material(c_config);
   SONARE_C_REQUIRE_NONNULL(out);
   const ShoeboxRoom room =
-      make_room(config->length_m, config->width_m, config->height_m, config->absorption,
-                config->band_absorption, config->band_absorption_count, config->band_scattering,
-                config->band_scattering_count, config->material_preset);
+      make_room(c_config.length_m, c_config.width_m, c_config.height_m, c_config.absorption,
+                c_config.band_absorption, c_config.band_absorption_count, c_config.band_scattering,
+                c_config.band_scattering_count, c_config.material_preset);
 
   const RirSynthResult res = synthesize_rir(room, placement, sample_rate, rc);
   publish_rir_diagnostics(res.diagnostics);
@@ -363,35 +372,34 @@ SonareError sonare_estimate_room(const float* samples, size_t length, int sample
 #if defined(SONARE_WITH_ACOUSTIC_SIM)
   SONARE_C_REQUIRE_NONNULL(config);
   SONARE_C_TRY
-  require_struct_size(config->struct_size, sizeof(SonareRoomEstimateConfig), "config",
-                      "sonare_room_estimate_config_init");
+  const SonareRoomEstimateConfig c_config = read_struct(config, "config");
   namespace check = sonare::util::check;
   sonare::AcousticConfig::Mode mode = sonare::AcousticConfig::Mode::Auto;
-  if (!sonare_c_detail::ordinal_to_enum(config->mode, SONARE_ACOUSTIC_MODE_AUTO,
+  if (!sonare_c_detail::ordinal_to_enum(c_config.mode, SONARE_ACOUSTIC_MODE_AUTO,
                                         SONARE_ACOUSTIC_MODE_IMPULSE_RESPONSE, &mode)) {
-    check::integer_in_range(config->mode, SONARE_ACOUSTIC_MODE_AUTO,
+    check::integer_in_range(c_config.mode, SONARE_ACOUSTIC_MODE_AUTO,
                             SONARE_ACOUSTIC_MODE_IMPULSE_RESPONSE, "config.mode");
   }
-  check::greater_than(config->aspect_hint_lw, 0.0, "config.aspect_hint_lw");
-  check::greater_than(config->aspect_hint_lh, 0.0, "config.aspect_hint_lh");
-  check::in_range(config->reference_absorption, sonare::kRoomReferenceAbsorptionMin,
+  check::greater_than(c_config.aspect_hint_lw, 0.0, "config.aspect_hint_lw");
+  check::greater_than(c_config.aspect_hint_lh, 0.0, "config.aspect_hint_lh");
+  check::in_range(c_config.reference_absorption, sonare::kRoomReferenceAbsorptionMin,
                   sonare::kRoomReferenceAbsorptionMax, "config.reference_absorption");
-  check::greater_than(config->min_decay_db, 0.0, "config.min_decay_db");
-  check::at_least(config->noise_floor_margin_db, 0.0, "config.noise_floor_margin_db");
-  check::integer_within(config->n_octave_bands, sonare::kRoomEstimateOctaveBandsDomain,
+  check::greater_than(c_config.min_decay_db, 0.0, "config.min_decay_db");
+  check::at_least(c_config.noise_floor_margin_db, 0.0, "config.noise_floor_margin_db");
+  check::integer_within(c_config.n_octave_bands, sonare::kRoomEstimateOctaveBandsDomain,
                         "config.n_octave_bands");
   SONARE_C_REQUIRE_NONNULL(out);
 
   return run_offline(
       "samples", samples, length, sample_rate, [&](const Audio& audio) -> SonareError {
         sonare::RoomEstimateConfig cfg;
-        cfg.aspect_hint_lw = config->aspect_hint_lw;
-        cfg.aspect_hint_lh = config->aspect_hint_lh;
-        cfg.reference_absorption = config->reference_absorption;
-        cfg.prefer_eyring = config->prefer_eyring != 0;
-        cfg.acoustic.n_octave_bands = config->n_octave_bands;
-        cfg.acoustic.min_decay_db = config->min_decay_db;
-        cfg.acoustic.noise_floor_margin_db = config->noise_floor_margin_db;
+        cfg.aspect_hint_lw = c_config.aspect_hint_lw;
+        cfg.aspect_hint_lh = c_config.aspect_hint_lh;
+        cfg.reference_absorption = c_config.reference_absorption;
+        cfg.prefer_eyring = c_config.prefer_eyring != 0;
+        cfg.acoustic.n_octave_bands = c_config.n_octave_bands;
+        cfg.acoustic.min_decay_db = c_config.min_decay_db;
+        cfg.acoustic.noise_floor_margin_db = c_config.noise_floor_margin_db;
         cfg.acoustic.mode = mode;
 
         const sonare::RoomEstimate est = sonare::estimate_room(audio, cfg);
@@ -439,15 +447,14 @@ void sonare_free_room_estimate(SonareRoomEstimate* result) {
 namespace {
 
 // The scalar and band checks the core does not repeat, shared by both morph entries.
-void check_room_morph_config(const SonareRoomMorphConfig& config) {
+void check_room_morph_config(SonareRoomMorphConfig config) {
   namespace check = sonare::util::check;
   check_wall_material(config);
   check::in_range(config.source_tail_suppression, 0.0, 1.0, "config.source_tail_suppression");
   check::in_range(config.wet, 0.0, 1.0, "config.wet");
 }
 
-sonare::effects::acoustic::RoomMorphConfig room_morph_config_from(
-    const SonareRoomMorphConfig& config) {
+sonare::effects::acoustic::RoomMorphConfig room_morph_config_from(SonareRoomMorphConfig config) {
   sonare::effects::acoustic::RoomMorphConfig cfg;
   cfg.target =
       make_room(config.length_m, config.width_m, config.height_m, config.absorption,
@@ -505,15 +512,14 @@ SonareError sonare_room_morph(const float* samples, size_t length, int sample_ra
   sonare_c_detail::clear_last_diagnostics();
   SONARE_C_TRY
   SONARE_C_REQUIRE_NONNULL(config);
-  require_struct_size(config->struct_size, sizeof(SonareRoomMorphConfig), "config",
-                      "sonare_room_morph_config_init");
-  check_room_morph_config(*config);
+  const SonareRoomMorphConfig c_config = read_struct(config, "config");
+  check_room_morph_config(c_config);
   SONARE_C_REQUIRE_NONNULL(out);
   SONARE_C_REQUIRE_NONNULL(out_length);
   return run_mono_offline(
       "samples", samples, length, sample_rate, out, out_length, [&](const Audio& audio) -> Audio {
         sonare::effects::acoustic::RoomMorphResult result = with_c_names(kRoomMorphNames, [&] {
-          return sonare::effects::acoustic::room_morph(audio, room_morph_config_from(*config));
+          return sonare::effects::acoustic::room_morph(audio, room_morph_config_from(c_config));
         });
         // Published the way synthesize_rir publishes its own: the target RIR is
         // synthesized by the same code, and a clamp there means this morph used
@@ -541,9 +547,8 @@ SonareError sonare_room_morph_stereo(const float* left, const float* right, size
   if (err != SONARE_OK) return err;
   SONARE_C_TRY
   SONARE_C_REQUIRE_NONNULL(config);
-  require_struct_size(config->struct_size, sizeof(SonareRoomMorphConfig), "config",
-                      "sonare_room_morph_config_init");
-  check_room_morph_config(*config);
+  const SonareRoomMorphConfig c_config = read_struct(config, "config");
+  check_room_morph_config(c_config);
   SONARE_C_REQUIRE_NONNULL(out_left);
   SONARE_C_REQUIRE_NONNULL(out_right);
   SONARE_C_REQUIRE_NONNULL(out_length);
@@ -551,7 +556,7 @@ SonareError sonare_room_morph_stereo(const float* left, const float* right, size
       with_c_names(kRoomMorphNames, [&] {
         return sonare::effects::acoustic::room_morph_stereo(
             Audio::from_buffer(left, length, sample_rate),
-            Audio::from_buffer(right, length, sample_rate), room_morph_config_from(*config));
+            Audio::from_buffer(right, length, sample_rate), room_morph_config_from(c_config));
       });
   publish_rir_diagnostics(result.diagnostics);
   const size_t n = result.left.size();

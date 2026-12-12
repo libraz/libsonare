@@ -780,7 +780,10 @@ TEST_CASE("engine clip refusals name the clip field", "[c_api][engine_refusal]")
   clip_set[1] = valid_clip(channels);
   clip_set[1].struct_size = 0;
   CHECK(sonare_engine_set_clips(engine, clip_set, 2) == SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(last_message() == "clips[1].struct_size must be set by sonare_engine_clip_init");
+  CHECK(last_message() == "clips[1].struct_size must equal clips[0].struct_size");
+  clip_set[0].struct_size = 0;
+  CHECK(sonare_engine_set_clips(engine, clip_set, 2) == SONARE_ERROR_INVALID_PARAMETER);
+  CHECK(last_message() == "clips[0].struct_size must be set by sonare_engine_clip_init");
 
   CHECK(sonare_engine_remove_clip(engine, 99) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(last_message() == "clip_id must be the id of a clip in this engine");

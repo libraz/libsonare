@@ -61,11 +61,9 @@ constexpr std::array<CName, 7> kDecomposeStemsNames{{
 }};
 
 /// Checks a decompose-stems config and copies it onto the core one. Throws the refusal.
-void fill_decompose_stems_config(const SonareDecomposeStemsConfig& config,
+void fill_decompose_stems_config(SonareDecomposeStemsConfig config,
                                  DecomposeStemsConfig* core_config) {
   namespace check = sonare::util::check;
-  require_struct_size(config.struct_size, sizeof(config), "config",
-                      "sonare_decompose_stems_config_init");
   check::integer_within(config.n_components, kDecomposeNComponentsDomain, "config.n_components");
   check::even_within(config.n_fft, kColaNFftDomain, "config.n_fft");
   check_stft_hop(config.hop_length, "config.hop_length");
@@ -129,12 +127,15 @@ SonareError run_mono_prevalidated(const float* samples, size_t length, int sampl
 
 }  // namespace
 
-void sonare_hpss_options_init(SonareHpssOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareHpssOptions>::init_defaults(SonareHpssOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->n_fft = constants::kDefaultNFft;
   options->use_soft_mask = 1;
+}
+
+void sonare_hpss_options_init(SonareHpssOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareHpssOptions>::kReleased[0]);
 }
 
 SonareError sonare_hpss(const float* samples, size_t length, int sample_rate, int kernel_harmonic,
@@ -148,7 +149,7 @@ SonareError sonare_hpss(const float* samples, size_t length, int sample_rate, in
   }
   SonareHpssOptions resolved;
   if (const SonareError err =
-          resolve_options(options, sonare_hpss_options_init, "sonare_hpss_options_init", &resolved);
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -237,11 +238,15 @@ SonareError sonare_percussive(const float* samples, size_t length, int sample_ra
                                [](const Audio& a) { return percussive(a); });
 }
 
-void sonare_time_stretch_options_init(SonareTimeStretchOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareTimeStretchOptions>::init_defaults(
+    SonareTimeStretchOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->n_fft = constants::kDefaultNFft;
+}
+
+void sonare_time_stretch_options_init(SonareTimeStretchOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareTimeStretchOptions>::kReleased[0]);
 }
 
 SonareError sonare_time_stretch(const float* samples, size_t length, int sample_rate,
@@ -254,8 +259,8 @@ SonareError sonare_time_stretch(const float* samples, size_t length, int sample_
     return err;
   }
   SonareTimeStretchOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_time_stretch_options_init,
-                                              "sonare_time_stretch_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -278,11 +283,15 @@ SonareError sonare_time_stretch(const float* samples, size_t length, int sample_
       });
 }
 
-void sonare_pitch_shift_options_init(SonarePitchShiftOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonarePitchShiftOptions>::init_defaults(
+    SonarePitchShiftOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->n_fft = constants::kDefaultNFft;
+}
+
+void sonare_pitch_shift_options_init(SonarePitchShiftOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonarePitchShiftOptions>::kReleased[0]);
 }
 
 SonareError sonare_pitch_shift(const float* samples, size_t length, int sample_rate,
@@ -295,8 +304,8 @@ SonareError sonare_pitch_shift(const float* samples, size_t length, int sample_r
     return err;
   }
   SonarePitchShiftOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_pitch_shift_options_init,
-                                              "sonare_pitch_shift_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -386,9 +395,8 @@ SonareError sonare_fade(const float* samples, size_t length, int sample_rate, fl
                                });
 }
 
-void sonare_biquad_filter_config_init(SonareBiquadFilterConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonareBiquadFilterConfig>::init_defaults(
+    SonareBiquadFilterConfig* config) noexcept {
   config->struct_size = sizeof(*config);
   config->type = SONARE_BIQUAD_FILTER_HIGH_PASS;
   config->order = 2;
@@ -397,13 +405,16 @@ void sonare_biquad_filter_config_init(SonareBiquadFilterConfig* config) {
   config->bandwidth_hz = std::numeric_limits<float>::quiet_NaN();
 }
 
+void sonare_biquad_filter_config_init(SonareBiquadFilterConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareBiquadFilterConfig>::kReleased[0]);
+}
+
 namespace {
 
 /// @brief Refuses the biquad filter configuration in member order.
-void check_biquad_filter_config(const SonareBiquadFilterConfig& config, int sample_rate) {
+void check_biquad_filter_config(SonareBiquadFilterConfig config, int sample_rate) {
   namespace check = sonare::util::check;
-  sonare_c_detail::require_struct_size(config.struct_size, sizeof(config), "config",
-                                       "sonare_biquad_filter_config_init");
   check::integer_within(config.type, kBiquadFilterTypeDomain, "config.type");
   check::one_of(config.order, std::array<int, 2>{2, 4}, "config.order");
   const bool corner =
@@ -438,7 +449,7 @@ void check_biquad_filter_config(const SonareBiquadFilterConfig& config, int samp
 }
 
 /// @brief The filter the native CLI's `filter` command runs, for a checked configuration.
-std::vector<float> run_biquad_filter(const Audio& audio, const SonareBiquadFilterConfig& config) {
+std::vector<float> run_biquad_filter(const Audio& audio, SonareBiquadFilterConfig config) {
   const int sr = audio.sample_rate();
   const bool zero_phase = config.zero_phase != 0;
   switch (config.type) {
@@ -478,14 +489,16 @@ SonareError sonare_biquad_filter(const float* samples, size_t length, int sample
     return err;
   }
   SONARE_C_REQUIRE_NONNULL(config);
-  if (const SonareError err =
-          run_validation([&] { check_biquad_filter_config(*config, sample_rate); });
+  SonareBiquadFilterConfig checked;
+  if (const SonareError err = run_validation([&] {
+        checked = read_struct(config, "config");
+        check_biquad_filter_config(checked, sample_rate);
+      });
       err != SONARE_OK) {
     return err;
   }
   SONARE_C_REQUIRE_NONNULL(out);
   SONARE_C_REQUIRE_NONNULL(out_length);
-  const SonareBiquadFilterConfig checked = *config;
   return run_mono_prevalidated(
       samples, length, sample_rate, out, out_length, [&checked](const Audio& a) {
         return Audio::from_vector(run_biquad_filter(a, checked), a.sample_rate());
@@ -544,12 +557,15 @@ SonareError sonare_normalize_rms_stereo(const float* left, const float* right, s
                               });
 }
 
-void sonare_trim_options_init(SonareTrimOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareTrimOptions>::init_defaults(SonareTrimOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->frame_length = static_cast<size_t>(kDefaultSilenceFrameLength);
   options->hop_length = static_cast<size_t>(kDefaultSilenceHopLength);
+}
+
+void sonare_trim_options_init(SonareTrimOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareTrimOptions>::kReleased[0]);
 }
 
 SonareError sonare_trim(const float* samples, size_t length, int sample_rate, float threshold_db,
@@ -562,7 +578,7 @@ SonareError sonare_trim(const float* samples, size_t length, int sample_rate, fl
   }
   SonareTrimOptions resolved;
   if (const SonareError err =
-          resolve_options(options, sonare_trim_options_init, "sonare_trim_options_init", &resolved);
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -587,10 +603,13 @@ SonareError sonare_trim(const float* samples, size_t length, int sample_rate, fl
                                });
 }
 
+void StructTraits<SonareDecomposeOptions>::init_defaults(SonareDecomposeOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_decompose_options_init(SonareDecomposeOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareDecomposeOptions>::kReleased[0]);
 }
 
 SonareError sonare_decompose(const float* s, int n_features, int n_frames, int n_components,
@@ -601,8 +620,8 @@ SonareError sonare_decompose(const float* s, int n_features, int n_frames, int n
   SONARE_C_ZERO_OUTS(out_w, out_w_length, out_h, out_h_length);
   SONARE_C_REQUIRE_NONNULL(s);
   SonareDecomposeOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_decompose_options_init,
-                                              "sonare_decompose_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -703,9 +722,8 @@ SonareError sonare_remix(const float* samples, size_t length, int sample_rate, c
       });
 }
 
-void sonare_decompose_stems_config_init(SonareDecomposeStemsConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonareDecomposeStemsConfig>::init_defaults(
+    SonareDecomposeStemsConfig* config) noexcept {
   config->struct_size = sizeof(*config);
   const DecomposeStemsConfig defaults;
   config->n_components = defaults.n_components;
@@ -715,6 +733,11 @@ void sonare_decompose_stems_config_init(SonareDecomposeStemsConfig* config) {
   config->beta = defaults.beta;
   config->init = "random";
   config->mask_power = defaults.mask_power;
+}
+
+void sonare_decompose_stems_config_init(SonareDecomposeStemsConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareDecomposeStemsConfig>::kReleased[0]);
 }
 
 SonareError sonare_decompose_stems(const float* samples, size_t length, int sample_rate,
@@ -729,8 +752,8 @@ SonareError sonare_decompose_stems(const float* samples, size_t length, int samp
   }
   DecomposeStemsConfig core_config;
   if (config != nullptr) {
-    if (const SonareError err =
-            run_validation([&] { fill_decompose_stems_config(*config, &core_config); });
+    if (const SonareError err = run_validation(
+            [&] { fill_decompose_stems_config(read_struct(config, "config"), &core_config); });
         err != SONARE_OK) {
       return err;
     }
@@ -797,7 +820,7 @@ SonareError sonare_decompose_stems_linked(const float* const* channels, size_t n
 
   SONARE_C_TRY
   DecomposeStemsConfig core_config;
-  if (config != nullptr) fill_decompose_stems_config(*config, &core_config);
+  if (config != nullptr) fill_decompose_stems_config(read_struct(config, "config"), &core_config);
   SONARE_C_REQUIRE_NONNULL(out);
   SONARE_C_REQUIRE_NONNULL(out_frames);
   SONARE_C_REQUIRE_NONNULL(out_n_components);
@@ -928,9 +951,8 @@ SonareError sonare_phase_vocoder(const float* samples, size_t length, int sample
       });
 }
 
-void sonare_spectral_edit_config_init(SonareSpectralEditConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonareSpectralEditConfig>::init_defaults(
+    SonareSpectralEditConfig* config) noexcept {
   config->struct_size = sizeof(*config);
   const SpectralEditConfig defaults;
   config->n_fft = defaults.n_fft;
@@ -939,12 +961,20 @@ void sonare_spectral_edit_config_init(SonareSpectralEditConfig* config) {
   config->heal_radius_frames = defaults.heal_radius_frames;
 }
 
-void sonare_spectral_region_op_init(SonareSpectralRegionOp* op) {
-  if (op == nullptr) return;
-  *op = {};
+void sonare_spectral_edit_config_init(SonareSpectralEditConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareSpectralEditConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareSpectralRegionOp>::init_defaults(SonareSpectralRegionOp* op) noexcept {
   op->struct_size = sizeof(*op);
   op->high_hz = std::numeric_limits<float>::quiet_NaN();
   op->mode = SONARE_SPECTRAL_EDIT_MODE_GAIN;
+}
+
+void sonare_spectral_region_op_init(SonareSpectralRegionOp* op) {
+  if (op == nullptr) return;
+  sonare_c_detail::init_prefix(op, StructTraits<SonareSpectralRegionOp>::kReleased[0]);
 }
 
 namespace {
@@ -969,51 +999,55 @@ SonareError sonare_spectral_edit(const float* samples, size_t length, int sample
 
   SpectralEditConfig core_config;  // n_fft=2048, hop a quarter of n_fft, Hann, heal_radius=2
   if (config != nullptr) {
+    SonareSpectralEditConfig c_config;
     if (const SonareError err = run_validation([&] {
           namespace check = sonare::util::check;
-          require_struct_size(config->struct_size, sizeof(*config), "config",
-                              "sonare_spectral_edit_config_init");
-          check::power_of_two_within(config->n_fft, sonare::kSpectralEditNFftDomain,
+          c_config = read_struct(config, "config");
+          check::power_of_two_within(c_config.n_fft, sonare::kSpectralEditNFftDomain,
                                      "config.n_fft");
-          check_stft_hop(config->hop_length, "config.hop_length");
-          check::integer_within(config->heal_radius_frames, kSpectralEditHealRadiusDomain,
+          check_stft_hop(c_config.hop_length, "config.hop_length");
+          check::integer_within(c_config.heal_radius_frames, kSpectralEditHealRadiusDomain,
                                 "config.heal_radius_frames");
-          check::integer_within(config->window, kSpectralEditWindowDomain, "config.window");
+          check::integer_within(c_config.window, kSpectralEditWindowDomain, "config.window");
         });
         err != SONARE_OK) {
       return err;
     }
-    core_config.n_fft = config->n_fft;
-    core_config.hop_length = core_stft_hop(config->hop_length);
-    core_config.window = to_window_type(config->window);
-    core_config.heal_radius_frames = config->heal_radius_frames;
+    core_config.n_fft = c_config.n_fft;
+    core_config.hop_length = core_stft_hop(c_config.hop_length);
+    core_config.window = to_window_type(c_config.window);
+    core_config.heal_radius_frames = c_config.heal_radius_frames;
   }
 
   // ops may be NULL iff there are no ops (identity transform).
   SONARE_C_REQUIRE_NONNULL_WHEN_COUNT(ops, n_ops);
 
+  std::vector<SonareSpectralRegionOp> c_ops;
+  if (const SonareError err = run_validation([&] { c_ops = read_struct_array(ops, n_ops, "ops"); });
+      err != SONARE_OK) {
+    return err;
+  }
   std::vector<SpectralRegionOp> core_ops(n_ops);
   for (size_t i = 0; i < n_ops; ++i) {
     if (const SonareError err = run_validation([&] {
           const std::string subject = "ops[" + std::to_string(i) + "]";
-          require_struct_size(ops[i].struct_size, sizeof(SonareSpectralRegionOp), subject,
-                              "sonare_spectral_region_op_init");
-          if (!std::isnan(ops[i].high_hz)) {
-            sonare::util::check::greater_than(ops[i].high_hz, 0.0, (subject + ".high_hz").c_str());
+          if (!std::isnan(c_ops[i].high_hz)) {
+            sonare::util::check::greater_than(c_ops[i].high_hz, 0.0,
+                                              (subject + ".high_hz").c_str());
           }
-          sonare::util::check::integer_within(ops[i].mode, kSpectralEditModeDomain,
+          sonare::util::check::integer_within(c_ops[i].mode, kSpectralEditModeDomain,
                                               (subject + ".mode").c_str());
         });
         err != SONARE_OK) {
       return err;
     }
-    core_ops[i].mode = admitted_ordinal_to_enum<SpectralEditMode>(ops[i].mode);
-    core_ops[i].start_sample = ops[i].start_sample;
-    core_ops[i].end_sample = ops[i].end_sample;
-    core_ops[i].low_hz = ops[i].low_hz;
+    core_ops[i].mode = admitted_ordinal_to_enum<SpectralEditMode>(c_ops[i].mode);
+    core_ops[i].start_sample = c_ops[i].start_sample;
+    core_ops[i].end_sample = c_ops[i].end_sample;
+    core_ops[i].low_hz = c_ops[i].low_hz;
     // The core reads a high edge of 0 or less as nyquist.
-    core_ops[i].high_hz = std::isnan(ops[i].high_hz) ? 0.0f : ops[i].high_hz;
-    core_ops[i].gain_db = ops[i].gain_db;
+    core_ops[i].high_hz = std::isnan(c_ops[i].high_hz) ? 0.0f : c_ops[i].high_hz;
+    core_ops[i].gain_db = c_ops[i].gain_db;
   }
 
   SONARE_C_REQUIRE_NONNULL(out);

@@ -87,10 +87,8 @@ void copy_stream_frame_arrays(const Buffer& buffer, Frames* out) {
 
 }  // namespace
 
-void sonare_stream_config_init(SonareStreamConfig* config) {
-  if (config == nullptr) return;
+void StructTraits<SonareStreamConfig>::init_defaults(SonareStreamConfig* config) noexcept {
   const StreamConfig defaults;
-  *config = {};
   config->struct_size = sizeof(*config);
   config->sample_rate = defaults.sample_rate;
   config->n_fft = defaults.n_fft;
@@ -117,44 +115,51 @@ void sonare_stream_config_init(SonareStreamConfig* config) {
   config->max_progression_entries = defaults.max_progression_entries;
 }
 
+void sonare_stream_config_init(SonareStreamConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareStreamConfig>::kReleased[0]);
+}
+
 SonareError sonare_stream_analyzer_create(const SonareStreamConfig* config,
                                           SonareStreamAnalyzer** out) {
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
   SONARE_C_REQUIRE_NONNULL(config);
+  SonareStreamConfig c_config;
   if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(config->struct_size, sizeof(SonareStreamConfig),
-                                             "config", "sonare_stream_config_init");
-        check::integer_within(config->sample_rate, kAudioSampleRateDomain, "config.sample_rate");
-        check::integer_within(config->n_fft, kStreamConfigNFftDomain, "config.n_fft");
-        check::integer_within(config->hop_length, kStreamConfigHopLengthDomain,
+        c_config = read_struct(config, "config");
+        check::integer_within(c_config.sample_rate, kAudioSampleRateDomain, "config.sample_rate");
+        check::integer_within(c_config.n_fft, kStreamConfigNFftDomain, "config.n_fft");
+        check::integer_within(c_config.hop_length, kStreamConfigHopLengthDomain,
                               "config.hop_length");
-        if (config->hop_length > static_cast<size_t>(config->n_fft)) {
+        if (c_config.hop_length > static_cast<size_t>(c_config.n_fft)) {
           check::refuse_relation({"config.hop_length", "config.n_fft"}, "{0} must be at most {1}");
         }
-        check::integer_within(config->n_mels, kStreamConfigNMelsDomain, "config.n_mels");
-        check::at_least(config->fmin_hz, 0.0, "config.fmin_hz");
-        if (!std::isnan(config->fmax_hz)) {
-          check::greater_than(config->fmax_hz, 0.0, "config.fmax_hz");
-          if (config->fmax_hz <= config->fmin_hz) {
+        check::integer_within(c_config.n_mels, kStreamConfigNMelsDomain, "config.n_mels");
+        check::at_least(c_config.fmin_hz, 0.0, "config.fmin_hz");
+        if (!std::isnan(c_config.fmax_hz)) {
+          check::greater_than(c_config.fmax_hz, 0.0, "config.fmax_hz");
+          if (c_config.fmax_hz <= c_config.fmin_hz) {
             check::refuse_relation({"config.fmax_hz", "config.fmin_hz"},
                                    "{0} must be greater than {1}");
           }
         }
-        check::in_range(config->reference_hz, kMinTuningRefHz, kMaxTuningRefHz,
+        check::in_range(c_config.reference_hz, kMinTuningRefHz, kMaxTuningRefHz,
                         "config.reference_hz");
-        check::integer_within(config->emit_every_n_frames, kStreamConfigEmitEveryNFramesDomain,
+        check::integer_within(c_config.emit_every_n_frames, kStreamConfigEmitEveryNFramesDomain,
                               "config.emit_every_n_frames");
-        check::integer_at_least(config->magnitude_downsample, 1, "config.magnitude_downsample");
-        check::integer_within(static_cast<long long>(config->max_pending_frames),
+        check::integer_at_least(c_config.magnitude_downsample, 1, "config.magnitude_downsample");
+        check::integer_within(static_cast<long long>(c_config.max_pending_frames),
                               kStreamConfigMaxPendingFramesDomain, "config.max_pending_frames");
-        check::greater_than(config->key_update_interval_sec, 0.0, "config.key_update_interval_sec");
-        check::greater_than(config->bpm_update_interval_sec, 0.0, "config.bpm_update_interval_sec");
-        check::integer_in_range(config->window, SONARE_WINDOW_HANN, SONARE_WINDOW_RECTANGULAR,
+        check::greater_than(c_config.key_update_interval_sec, 0.0,
+                            "config.key_update_interval_sec");
+        check::greater_than(c_config.bpm_update_interval_sec, 0.0,
+                            "config.bpm_update_interval_sec");
+        check::integer_in_range(c_config.window, SONARE_WINDOW_HANN, SONARE_WINDOW_RECTANGULAR,
                                 "config.window");
-        check::one_of(config->output_format, std::array<int, 1>{SONARE_STREAM_OUTPUT_FLOAT32},
+        check::one_of(c_config.output_format, std::array<int, 1>{SONARE_STREAM_OUTPUT_FLOAT32},
                       "config.output_format");
-        check::integer_within(static_cast<long long>(config->max_progression_entries),
+        check::integer_within(static_cast<long long>(c_config.max_progression_entries),
                               kStreamConfigMaxProgressionEntriesDomain,
                               "config.max_progression_entries");
       });
@@ -167,31 +172,31 @@ SonareError sonare_stream_analyzer_create(const SonareStreamConfig* config,
   StreamConfig cfg;
   // Magnitude readout is not surfaced by any SOA read path, so use the shared
   // NotSupported cause with the C config field as its subject.
-  cfg.compute_magnitude = config->compute_magnitude != 0;
+  cfg.compute_magnitude = c_config.compute_magnitude != 0;
   validate_soa_stream_config(cfg, "config.compute_magnitude");
-  cfg.sample_rate = config->sample_rate;
-  cfg.n_fft = config->n_fft;
-  cfg.hop_length = static_cast<int>(config->hop_length);
-  cfg.n_mels = config->n_mels;
-  cfg.fmin = config->fmin_hz;
-  cfg.fmax = std::isnan(config->fmax_hz) ? 0.0f : config->fmax_hz;
-  cfg.tuning_ref_hz = config->reference_hz;
-  cfg.window = to_window_type(config->window);
+  cfg.sample_rate = c_config.sample_rate;
+  cfg.n_fft = c_config.n_fft;
+  cfg.hop_length = static_cast<int>(c_config.hop_length);
+  cfg.n_mels = c_config.n_mels;
+  cfg.fmin = c_config.fmin_hz;
+  cfg.fmax = std::isnan(c_config.fmax_hz) ? 0.0f : c_config.fmax_hz;
+  cfg.tuning_ref_hz = c_config.reference_hz;
+  cfg.window = to_window_type(c_config.window);
   // The SOA read paths (read_frames / read_frames_u8 / read_frames_i16) do not
   // surface the per-frame magnitude spectrum. An explicit compute_magnitude is
   // rejected above; the default config leaves it off, so this is always false.
   cfg.compute_magnitude = false;
-  cfg.compute_mel = config->compute_mel != 0;
-  cfg.compute_chroma = config->compute_chroma != 0;
-  cfg.compute_onset = config->compute_onset != 0;
-  cfg.compute_spectral = config->compute_spectral != 0;
-  cfg.emit_every_n_frames = config->emit_every_n_frames;
-  cfg.magnitude_downsample = config->magnitude_downsample;
-  cfg.max_pending_frames = config->max_pending_frames;
-  cfg.max_progression_entries = config->max_progression_entries;
+  cfg.compute_mel = c_config.compute_mel != 0;
+  cfg.compute_chroma = c_config.compute_chroma != 0;
+  cfg.compute_onset = c_config.compute_onset != 0;
+  cfg.compute_spectral = c_config.compute_spectral != 0;
+  cfg.emit_every_n_frames = c_config.emit_every_n_frames;
+  cfg.magnitude_downsample = c_config.magnitude_downsample;
+  cfg.max_pending_frames = c_config.max_pending_frames;
+  cfg.max_progression_entries = c_config.max_progression_entries;
   cfg.output_format = OutputFormat::Float32;
-  cfg.key_update_interval_sec = config->key_update_interval_sec;
-  cfg.bpm_update_interval_sec = config->bpm_update_interval_sec;
+  cfg.key_update_interval_sec = c_config.key_update_interval_sec;
+  cfg.bpm_update_interval_sec = c_config.bpm_update_interval_sec;
   validate_stream_config_sizing(cfg);
 
   auto handle = std::make_unique<SonareStreamAnalyzer>();
@@ -257,34 +262,33 @@ SonareError sonare_stream_analyzer_read_frames(SonareStreamAnalyzer* analyzer, s
 
 namespace {
 
-// Maps the flat C quantization config onto the C++ QuantizeConfig. A null
-// pointer yields the library defaults (matching the no-arg read path).
-QuantizeConfig to_quantize_config(const SonareStreamQuantizeConfig* config) {
+// Maps the flat C quantization config onto the C++ QuantizeConfig.
+QuantizeConfig to_quantize_config(SonareStreamQuantizeConfig config) {
   QuantizeConfig q;
-  if (config) {
-    sonare_c_detail::require_struct_size(config->struct_size, sizeof(SonareStreamQuantizeConfig),
-                                         "config", "sonare_stream_quantize_config_init");
-    q.mel_db_min = config->mel_db_min;
-    q.mel_db_max = config->mel_db_max;
-    q.onset_max = config->onset_max;
-    q.rms_max = config->rms_max;
-    q.centroid_max = config->centroid_max;
-  }
+  q.mel_db_min = config.mel_db_min;
+  q.mel_db_max = config.mel_db_max;
+  q.onset_max = config.onset_max;
+  q.rms_max = config.rms_max;
+  q.centroid_max = config.centroid_max;
   return q;
 }
 
 }  // namespace
 
-void sonare_stream_quantize_config_init(SonareStreamQuantizeConfig* config) {
-  if (config == nullptr) return;
+void StructTraits<SonareStreamQuantizeConfig>::init_defaults(
+    SonareStreamQuantizeConfig* config) noexcept {
   const QuantizeConfig q;
-  *config = {};
   config->struct_size = sizeof(*config);
   config->mel_db_min = q.mel_db_min;
   config->mel_db_max = q.mel_db_max;
   config->onset_max = q.onset_max;
   config->rms_max = q.rms_max;
   config->centroid_max = q.centroid_max;
+}
+
+void sonare_stream_quantize_config_init(SonareStreamQuantizeConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareStreamQuantizeConfig>::kReleased[0]);
 }
 
 SonareError sonare_stream_analyzer_read_quantized_frames_u8(
@@ -298,7 +302,8 @@ SonareError sonare_stream_analyzer_read_quantized_frames_u8(
 
   SONARE_C_TRY
   QuantizedFrameBufferU8 buffer;
-  analyzer->analyzer->read_frames_quantized_u8(max_frames, buffer, to_quantize_config(config));
+  analyzer->analyzer->read_frames_quantized_u8(
+      max_frames, buffer, to_quantize_config(read_struct_or_default(config, "config")));
   copy_stream_frame_arrays(buffer, out);
   return SONARE_OK;
   SONARE_C_CATCH
@@ -315,7 +320,8 @@ SonareError sonare_stream_analyzer_read_quantized_frames_i16(
 
   SONARE_C_TRY
   QuantizedFrameBufferI16 buffer;
-  analyzer->analyzer->read_frames_quantized_i16(max_frames, buffer, to_quantize_config(config));
+  analyzer->analyzer->read_frames_quantized_i16(
+      max_frames, buffer, to_quantize_config(read_struct_or_default(config, "config")));
   copy_stream_frame_arrays(buffer, out);
   return SONARE_OK;
   SONARE_C_CATCH

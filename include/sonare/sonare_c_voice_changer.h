@@ -48,9 +48,8 @@ extern "C" {
 ///          @c SONARE_ERROR_INVALID_PARAMETER (the message names the field, its range and the
 ///          value) and the handle keeps its previous configuration, as the JSON entry points do.
 typedef struct {
-  /// @brief sizeof(SonareRealtimeVoiceChangerConfig), set by
-  ///        @ref sonare_realtime_voice_changer_config_init. A smaller value is refused with
-  ///        SONARE_ERROR_INVALID_PARAMETER.
+  /// @brief Set by @ref sonare_realtime_voice_changer_config_init; the accepted sizes are the
+  ///        caller-filled struct rule's.
   uint32_t struct_size;
 
   /// Gain applied before the chain in dB, [-24, 24].

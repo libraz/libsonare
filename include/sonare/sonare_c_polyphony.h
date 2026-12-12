@@ -54,8 +54,8 @@ typedef struct SonarePolyphonicAnalysis SonarePolyphonicAnalysis;
 ///          one framing, so a second way to state it would be a second thing to keep
 ///          in agreement.
 typedef struct {
-  /// Size of this struct in bytes, set by @ref sonare_polyphonic_config_init. A smaller value is
-  /// refused with SONARE_ERROR_INVALID_PARAMETER.
+  /// Set by @ref sonare_polyphonic_config_init; the accepted sizes are the caller-filled struct
+  /// rule's.
   uint32_t struct_size;
 
   // Framing. One STFT serves the extraction, the claims, the apportionment and the render, so
@@ -208,7 +208,8 @@ void sonare_polyphonic_config_init(SonarePolyphonicConfig* config);
 ///        @ref sonare_polyphonic_analysis_destroy. Set to NULL before validation.
 /// @note SONARE_ERROR_INVALID_PARAMETER when @p length is zero, or too short for
 ///       at least two STFT frames at the configured n_fft/hop_length, when
-///       @c config->struct_size is below sizeof, or when a field is outside its range.
+///       @c config->struct_size is not one the caller-filled struct rule accepts, or when a field
+///       is outside its range.
 /// @note SONARE_ERROR_NOT_SUPPORTED when the library was built without the pitch
 ///       editor.
 /// @note A @c config->cents_per_bin that would make the cent spectrum pass 500000000 elements is

@@ -2,8 +2,10 @@
 
 #include <array>
 #include <cstring>
+#include <optional>
 #include <vector>
 
+#include "c_api/struct_extent.h"
 #include "mastering/api/internal_processor_runner.h"
 #include "mastering/dynamics/compressor.h"
 #include "mastering/dynamics/gate.h"
@@ -41,11 +43,9 @@ sonare::mastering::dynamics::DetectorMode to_cpp_detector_mode(int mode) {
 }
 
 sonare::mastering::dynamics::CompressorConfig to_cpp_compressor_config(
-    const SonareCompressorConfig* config) {
+    const std::optional<SonareCompressorConfig>& config) {
   sonare::mastering::dynamics::CompressorConfig cpp;
   if (!config) return cpp;
-  require_struct_size(config->struct_size, sizeof(SonareCompressorConfig), "config",
-                      "sonare_compressor_config_init");
   cpp.threshold_db = config->threshold_db;
   cpp.ratio = config->ratio;
   cpp.attack_ms = config->attack_ms;
@@ -60,11 +60,10 @@ sonare::mastering::dynamics::CompressorConfig to_cpp_compressor_config(
   return cpp;
 }
 
-sonare::mastering::dynamics::GateConfig to_cpp_gate_config(const SonareGateConfig* config) {
+sonare::mastering::dynamics::GateConfig to_cpp_gate_config(
+    const std::optional<SonareGateConfig>& config) {
   sonare::mastering::dynamics::GateConfig cpp;
   if (!config) return cpp;
-  require_struct_size(config->struct_size, sizeof(SonareGateConfig), "config",
-                      "sonare_gate_config_init");
   cpp.threshold_db = config->threshold_db;
   cpp.attack_ms = config->attack_ms;
   cpp.release_ms = config->release_ms;
@@ -76,11 +75,9 @@ sonare::mastering::dynamics::GateConfig to_cpp_gate_config(const SonareGateConfi
 }
 
 sonare::mastering::dynamics::TransientShaperConfig to_cpp_transient_shaper_config(
-    const SonareTransientShaperConfig* config) {
+    const std::optional<SonareTransientShaperConfig>& config) {
   sonare::mastering::dynamics::TransientShaperConfig cpp;
   if (!config) return cpp;
-  require_struct_size(config->struct_size, sizeof(SonareTransientShaperConfig), "config",
-                      "sonare_transient_shaper_config_init");
   cpp.attack_gain_db = config->attack_gain_db;
   cpp.sustain_gain_db = config->sustain_gain_db;
   cpp.fast_attack_ms = config->fast_attack_ms;
@@ -107,16 +104,32 @@ void run_processor_offline(Processor& processor, std::vector<float>& samples, in
 
 }  // namespace
 
+void StructTraits<SonareCompressorConfig>::init_defaults(SonareCompressorConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_compressor_config_init(SonareCompressorConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareCompressorConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareGateConfig>::init_defaults(SonareGateConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
 void sonare_gate_config_init(SonareGateConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareGateConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareTransientShaperConfig>::init_defaults(
+    SonareTransientShaperConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
 void sonare_transient_shaper_config_init(SonareTransientShaperConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareTransientShaperConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_dynamics_compressor(const float* samples, size_t length,
@@ -131,8 +144,10 @@ SonareError sonare_mastering_dynamics_compressor(const float* samples, size_t le
   SONARE_C_REQUIRE_NONNULL(out_length);
 
   SONARE_C_TRY
+  std::optional<SonareCompressorConfig> given;
+  if (config != nullptr) given = read_struct(config, "config");
   std::vector<float> buffer(samples, samples + length);
-  sonare::mastering::dynamics::Compressor processor(to_cpp_compressor_config(config));
+  sonare::mastering::dynamics::Compressor processor(to_cpp_compressor_config(given));
   int latency_samples = 0;
   run_processor_offline(processor, buffer, sample_rate,
                         out_latency_samples ? &latency_samples : nullptr);
@@ -153,10 +168,12 @@ SonareError sonare_mastering_dynamics_gate(const float* samples, size_t length, 
   SONARE_C_REQUIRE_NONNULL(out_length);
 
   SONARE_C_TRY
+  std::optional<SonareGateConfig> given;
+  if (config != nullptr) given = read_struct(config, "config");
   std::vector<float> buffer(samples, samples + length);
   int latency_samples = 0;
   with_c_names(kGateNames, [&] {
-    sonare::mastering::dynamics::Gate processor(to_cpp_gate_config(config));
+    sonare::mastering::dynamics::Gate processor(to_cpp_gate_config(given));
     run_processor_offline(processor, buffer, sample_rate,
                           out_latency_samples ? &latency_samples : nullptr);
   });
@@ -179,8 +196,10 @@ SonareError sonare_mastering_dynamics_transient_shaper(const float* samples, siz
   SONARE_C_REQUIRE_NONNULL(out_length);
 
   SONARE_C_TRY
+  std::optional<SonareTransientShaperConfig> given;
+  if (config != nullptr) given = read_struct(config, "config");
   std::vector<float> buffer(samples, samples + length);
-  sonare::mastering::dynamics::TransientShaper processor(to_cpp_transient_shaper_config(config));
+  sonare::mastering::dynamics::TransientShaper processor(to_cpp_transient_shaper_config(given));
   int latency_samples = 0;
   run_processor_offline(processor, buffer, sample_rate,
                         out_latency_samples ? &latency_samples : nullptr);

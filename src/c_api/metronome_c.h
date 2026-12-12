@@ -5,6 +5,7 @@
 
 #include <sonare/sonare_c.h>
 
+#include "c_api/struct_extent.h"
 #include "engine/metronome.h"
 
 namespace sonare_c_detail {
@@ -20,3 +21,10 @@ inline SonareEngineMetronomeConfig metronome_to_c(const sonare::engine::Metronom
 }
 
 }  // namespace sonare_c_detail
+
+// Inline here because the engine and the project bounce entries both read this struct, and a
+// build may compile either without the other.
+inline void StructTraits<SonareEngineMetronomeConfig>::init_defaults(
+    SonareEngineMetronomeConfig* config) noexcept {
+  *config = sonare_c_detail::metronome_to_c(sonare::engine::MetronomeConfig{});
+}

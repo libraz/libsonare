@@ -76,8 +76,7 @@ typedef struct {
 /// public surface (C ABI / Node / Python / WASM): the shoebox model covers the
 /// supported room-acoustics use cases and keeps the ABI mesh-free.
 typedef struct {
-  /// sizeof(SonareRirSynthConfig), set by sonare_rir_synth_config_init. A smaller value is
-  /// refused with SONARE_ERROR_INVALID_PARAMETER.
+  /// Set by sonare_rir_synth_config_init; the accepted sizes are the caller-filled struct rule's.
   uint32_t struct_size;
   float length_m;  ///< Room extent along x in metres.
   float width_m;   ///< Room extent along y in metres.
@@ -146,8 +145,8 @@ typedef struct {
 /// field's library default; every field is then read literally and checked against its
 /// domain, so a 0 in a field whose domain excludes it is refused by name.
 typedef struct {
-  /// sizeof(SonareRoomEstimateConfig), set by sonare_room_estimate_config_init. A smaller value
-  /// is refused with SONARE_ERROR_INVALID_PARAMETER.
+  /// Set by sonare_room_estimate_config_init; the accepted sizes are the caller-filled struct
+  /// rule's.
   uint32_t struct_size;
   float aspect_hint_lw;  ///< Length/width shape prior, finite and > 0; default 1.
   float aspect_hint_lh;  ///< Length/height shape prior, finite and > 0; default 1.
@@ -194,8 +193,8 @@ typedef struct {
 /// arrays stay the caller's and are read during the call only; the library
 /// never frees them.
 typedef struct {
-  /// sizeof(SonareRoomMorphConfig), set by sonare_room_morph_config_init. A smaller value is
-  /// refused with SONARE_ERROR_INVALID_PARAMETER.
+  /// Set by sonare_room_morph_config_init; the accepted sizes are the caller-filled struct
+  /// rule's.
   uint32_t struct_size;
   float length_m;  ///< Target room extent along x in metres.
   float width_m;   ///< Target room extent along y in metres.

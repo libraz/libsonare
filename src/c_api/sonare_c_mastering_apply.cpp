@@ -4,6 +4,7 @@
 #include <cstring>
 #include <memory>
 #include <new>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #if defined(SONARE_WITH_PLAYBACK)
 #include "playback/config.h"
 #endif
+#include "c_api/struct_extent.h"
 #include "sonare_c_internal.h"
 #include "sonare_c_mastering_helpers.h"
 #include "sonare_c_mastering_init_defaults.h"
@@ -84,15 +86,22 @@ const std::array<CName, 4> kMasteringConfigNames{
 
 }  // namespace
 
-void sonare_mastering_config_init(SonareMasteringConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+void StructTraits<SonareMasteringConfig>::init_defaults(SonareMasteringConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
-SonareError sonare_mastering_normalize_loudness(const float* samples, size_t length,
-                                                int sample_rate,
-                                                const SonareMasteringConfig* config,
-                                                SonareMasteringResult* out) {
-  SONARE_C_API_ENTRY;
+void sonare_mastering_config_init(SonareMasteringConfig* config) {
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareMasteringConfig>::kReleased[0]);
+}
+
+namespace {
+
+/// The body of the loudness entry and its alias. @p read returns the caller's config, or nothing
+/// for NULL; it runs after the audio is validated.
+template <typename Read>
+SonareError normalize_loudness(const float* samples, size_t length, int sample_rate, Read read,
+                               SonareMasteringResult* out) {
   SONARE_C_ZERO_OUTS(out);
   if (out != nullptr) out->sample_rate = sample_rate;
 
@@ -104,7 +113,7 @@ SonareError sonare_mastering_normalize_loudness(const float* samples, size_t len
 
   return run_prevalidated_offline(
       samples, length, sample_rate, [&](const Audio& audio) -> SonareError {
-        const auto cpp_config = to_cpp_config(config);
+        const auto cpp_config = to_cpp_config(read());
         auto result = with_c_names(kMasteringConfigNames, [&] {
           return sonare::mastering::maximizer::loudness_optimize(audio, cpp_config);
         });
@@ -122,10 +131,33 @@ SonareError sonare_mastering_normalize_loudness(const float* samples, size_t len
       });
 }
 
+}  // namespace
+
+SonareError sonare_mastering_normalize_loudness(const float* samples, size_t length,
+                                                int sample_rate,
+                                                const SonareMasteringConfig* config,
+                                                SonareMasteringResult* out) {
+  SONARE_C_API_ENTRY;
+  return normalize_loudness(
+      samples, length, sample_rate,
+      [&]() -> std::optional<SonareMasteringConfig> {
+        if (config == nullptr) return std::nullopt;
+        return read_struct(config, "config");
+      },
+      out);
+}
+
 SonareError sonare_mastering_process(const float* samples, size_t length, int sample_rate,
                                      const SonareMasteringConfig* config,
                                      SonareMasteringResult* out) {
-  return sonare_mastering_normalize_loudness(samples, length, sample_rate, config, out);
+  SONARE_C_API_ENTRY;
+  return normalize_loudness(
+      samples, length, sample_rate,
+      [&]() -> std::optional<SonareMasteringConfig> {
+        if (config == nullptr) return std::nullopt;
+        return read_struct(config, "config");
+      },
+      out);
 }
 
 SonareError sonare_mastering_apply_processor(const char* processor, const float* samples,

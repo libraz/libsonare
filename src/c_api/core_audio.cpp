@@ -131,10 +131,13 @@ SonareError downmix_planar(const float* channels, size_t frames, size_t num_chan
 
 }  // namespace
 
+void StructTraits<SonareDownmixOptions>::init_defaults(SonareDownmixOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_downmix_options_init(SonareDownmixOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareDownmixOptions>::kReleased[0]);
 }
 
 SonareError sonare_downmix(const float* channels, size_t frames, size_t num_channels,
@@ -144,25 +147,27 @@ SonareError sonare_downmix(const float* channels, size_t frames, size_t num_chan
   SONARE_C_ZERO_OUTS(out_samples);
   mixing::DownmixOptions fold;
   if (options != nullptr) {
-    if (const SonareError err = sonare_c_detail::run_validation([&] {
-          sonare_c_detail::require_struct_size(options->struct_size, sizeof(SonareDownmixOptions),
-                                               "options", "sonare_downmix_options_init");
-        });
+    SonareDownmixOptions opts;
+    if (const SonareError err =
+            sonare_c_detail::run_validation([&] { opts = read_struct(options, "options"); });
         err != SONARE_OK) {
       return err;
     }
-    fold.include_lfe = options->include_lfe != 0;
-    fold.normalize = options->normalize != 0;
+    fold.include_lfe = opts.include_lfe != 0;
+    fold.normalize = opts.normalize != 0;
   }
   return downmix_planar(channels, frames, num_channels, target_layout, fold, out_samples);
 }
 
 #ifndef __EMSCRIPTEN__
-void sonare_audio_file_options_init(SonareAudioFileOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareAudioFileOptions>::init_defaults(SonareAudioFileOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->channel_index = SONARE_AUDIO_CHANNEL_DOWNMIX;
+}
+
+void sonare_audio_file_options_init(SonareAudioFileOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareAudioFileOptions>::kReleased[0]);
 }
 
 namespace {
@@ -176,7 +181,7 @@ SonareError sonare_audio_from_file(const char* path, const SonareAudioFileOption
   SONARE_C_REQUIRE_NONNULL(path);
   SonareAudioFileOptions resolved;
   if (const SonareError err = sonare_c_detail::resolve_options(
-          options, sonare_audio_file_options_init, "sonare_audio_file_options_init", &resolved);
+          &resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }

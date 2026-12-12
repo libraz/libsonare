@@ -6,11 +6,9 @@
 
 namespace {
 
-// The C-layer fields: the struct size and the integer stand-ins for enums. The numeric
-// fields are the core's rule, applied by check_chord_detection_options.
-void validate_chord_detection_options(const SonareChordDetectionOptions& options) {
-  sonare_c_detail::require_struct_size(options.struct_size, sizeof(SonareChordDetectionOptions),
-                                       "options", "sonare_chord_detection_options_init");
+// The C-layer fields: the integer stand-ins for enums. The numeric fields are the core's rule,
+// applied by check_chord_detection_options.
+void validate_chord_detection_options(SonareChordDetectionOptions options) {
   // Reject out-of-range enum-like fields instead of silently mapping them to a
   // default (chroma_method only documents 0 = STFT, 1 = NNLS, 2 = CQT). When key context
   // is enabled, also require an in-range key_root / key_mode.
@@ -23,7 +21,7 @@ void validate_chord_detection_options(const SonareChordDetectionOptions& options
   util::check::integer_in_range(options.chroma_method, 0, 2, "options.chroma_method");
 }
 
-ChordConfig chord_config_from_options(const SonareChordDetectionOptions& options) {
+ChordConfig chord_config_from_options(SonareChordDetectionOptions options) {
   ChordConfig config;
   config.min_duration = options.min_duration_sec;
   config.smoothing_window = options.smoothing_window_sec;
@@ -66,7 +64,7 @@ const std::array<CName, 6> kChordOptionNames{{{"min_duration", "options.min_dura
                                               {"hop_length", "options.hop_length"},
                                               {"hmm_beam_width", "options.hmm_beam_width"}}};
 
-SonareError check_chord_detection_options(const SonareChordDetectionOptions& options) {
+SonareError check_chord_detection_options(SonareChordDetectionOptions options) {
   return run_validation([&] {
     validate_chord_detection_options(options);
     with_c_names(kChordOptionNames,
@@ -125,11 +123,16 @@ SonareError sonare_analyze_bpm(const float* samples, size_t length, int sample_r
       });
 }
 
-void sonare_analyze_impulse_response_options_init(SonareAnalyzeImpulseResponseOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareAnalyzeImpulseResponseOptions>::init_defaults(
+    SonareAnalyzeImpulseResponseOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->min_decay_db = 30.0f;
+}
+
+void sonare_analyze_impulse_response_options_init(SonareAnalyzeImpulseResponseOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options,
+                               StructTraits<SonareAnalyzeImpulseResponseOptions>::kReleased[0]);
 }
 
 SonareError sonare_analyze_impulse_response(const float* samples, size_t length, int sample_rate,
@@ -147,16 +150,10 @@ SonareError sonare_analyze_impulse_response(const float* samples, size_t length,
   // uninitialised pointer.
   SONARE_C_ZERO_OUTS(out);
   SonareAnalyzeImpulseResponseOptions resolved;
-  sonare_analyze_impulse_response_options_init(&resolved);
-  if (options != nullptr) {
-    if (const SonareError err = run_validation([&] {
-          require_struct_size(options->struct_size, sizeof(SonareAnalyzeImpulseResponseOptions),
-                              "options", "sonare_analyze_impulse_response_options_init");
-        });
-        err != SONARE_OK) {
-      return err;
-    }
-    resolved = *options;
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
+      err != SONARE_OK) {
+    return err;
   }
   AcousticConfig config;
   config.n_octave_bands = n_octave_bands;
@@ -349,11 +346,10 @@ SonareError sonare_analyze_timbre(const float* samples, size_t length, int sampl
       });
 }
 
-void sonare_chord_detection_options_init(SonareChordDetectionOptions* options) {
-  if (options == nullptr) return;
+void StructTraits<SonareChordDetectionOptions>::init_defaults(
+    SonareChordDetectionOptions* options) noexcept {
   // Copied from the core defaults rather than restated, so the two cannot part.
   const ChordConfig config;
-  *options = {};
   options->struct_size = sizeof(*options);
   options->min_duration_sec = config.min_duration;
   options->smoothing_window_sec = config.smoothing_window;
@@ -373,6 +369,11 @@ void sonare_chord_detection_options_init(SonareChordDetectionOptions* options) {
   options->tuning_auto = config.tuning ? 0 : 1;
 }
 
+void sonare_chord_detection_options_init(SonareChordDetectionOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareChordDetectionOptions>::kReleased[0]);
+}
+
 SonareError sonare_detect_chords(const float* samples, size_t length, int sample_rate,
                                  const SonareChordDetectionOptions* options,
                                  SonareChordAnalysisResult* out) {
@@ -384,12 +385,15 @@ SonareError sonare_detect_chords(const float* samples, size_t length, int sample
   // pointer.
   if (out != nullptr) *out = {};
   SonareChordDetectionOptions resolved;
-  sonare_chord_detection_options_init(&resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
+      err != SONARE_OK) {
+    return err;
+  }
   if (options != nullptr) {
-    if (const SonareError err = check_chord_detection_options(*options); err != SONARE_OK) {
+    if (const SonareError err = check_chord_detection_options(resolved); err != SONARE_OK) {
       return err;
     }
-    resolved = *options;
   }
   SONARE_C_REQUIRE_NONNULL(out);
 
@@ -465,12 +469,15 @@ SonareError sonare_chord_functional_analysis(const float* samples, size_t length
     functions->count = 0;
   }
   SonareChordDetectionOptions resolved;
-  sonare_chord_detection_options_init(&resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
+      err != SONARE_OK) {
+    return err;
+  }
   if (options != nullptr) {
-    if (const SonareError err = check_chord_detection_options(*options); err != SONARE_OK) {
+    if (const SonareError err = check_chord_detection_options(resolved); err != SONARE_OK) {
       return err;
     }
-    resolved = *options;
   }
   // The analysis key drives the Roman-numeral labelling.
   if (const SonareError err = run_validation([&] {
@@ -555,16 +562,19 @@ SonareError sonare_chord_functions(const SonareChord* chords, size_t count,
   SONARE_C_CATCH
 }
 
-void sonare_section_options_init(SonareSectionOptions* options) {
-  if (options == nullptr) return;
+void StructTraits<SonareSectionOptions>::init_defaults(SonareSectionOptions* options) noexcept {
   // Copied from the core defaults rather than restated, so the two cannot part.
   const SectionConfig config;
-  *options = {};
   options->struct_size = sizeof(*options);
   options->n_fft = config.n_fft;
   options->hop_length = static_cast<size_t>(config.hop_length);
   options->min_section_sec = config.min_section_sec;
   options->threshold = config.boundary_threshold;
+}
+
+void sonare_section_options_init(SonareSectionOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareSectionOptions>::kReleased[0]);
 }
 
 namespace {
@@ -594,19 +604,19 @@ SonareError sonare_analyze_sections(const float* samples, size_t length, int sam
                                     const SonareSectionOptions* options, SonareSectionResult* out) {
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
-  SonareSectionOptions defaults;
-  sonare_section_options_init(&defaults);
-  const SonareSectionOptions& opts = options != nullptr ? *options : defaults;
+  SonareSectionOptions opts;
+  if (const SonareError err =
+          resolve_options(&opts, [&] { return read_struct_or_default(options, "options"); });
+      err != SONARE_OK) {
+    return err;
+  }
   SectionConfig config;
   config.n_fft = opts.n_fft;
   config.hop_length = core_length(opts.hop_length);
   config.min_section_sec = opts.min_section_sec;
   config.boundary_threshold = opts.threshold;
-  if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(opts.struct_size, sizeof(SonareSectionOptions),
-                                             "options", "sonare_section_options_init");
-        with_c_names(kSectionOptionNames, [&] { validate_section_config(config); });
-      });
+  if (const SonareError err = run_validation(
+          [&] { with_c_names(kSectionOptionNames, [&] { validate_section_config(config); }); });
       err != SONARE_OK) {
     return err;
   }
@@ -635,11 +645,9 @@ SonareError sonare_analyze_sections(const float* samples, size_t length, int sam
                      });
 }
 
-void sonare_boundary_options_init(SonareBoundaryOptions* options) {
-  if (options == nullptr) return;
+void StructTraits<SonareBoundaryOptions>::init_defaults(SonareBoundaryOptions* options) noexcept {
   // Copied from the core defaults rather than restated, so the two cannot part.
   const BoundaryConfig config;
-  *options = {};
   options->struct_size = sizeof(*options);
   options->n_fft = config.n_fft;
   options->hop_length = static_cast<size_t>(config.hop_length);
@@ -654,14 +662,22 @@ void sonare_boundary_options_init(SonareBoundaryOptions* options) {
   options->reference_window_sec = config.reference_window;
 }
 
+void sonare_boundary_options_init(SonareBoundaryOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareBoundaryOptions>::kReleased[0]);
+}
+
 SonareError sonare_detect_boundaries(const float* samples, size_t length, int sample_rate,
                                      const SonareBoundaryOptions* options,
                                      SonareBoundaryResult* out) {
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
-  SonareBoundaryOptions defaults;
-  sonare_boundary_options_init(&defaults);
-  const SonareBoundaryOptions& opts = options != nullptr ? *options : defaults;
+  SonareBoundaryOptions opts;
+  if (const SonareError err =
+          resolve_options(&opts, [&] { return read_struct_or_default(options, "options"); });
+      err != SONARE_OK) {
+    return err;
+  }
   BoundaryConfig config;
   config.n_fft = opts.n_fft;
   config.hop_length = core_length(opts.hop_length);
@@ -674,11 +690,8 @@ SonareError sonare_detect_boundaries(const float* samples, size_t length, int sa
   config.use_mfcc = opts.use_mfcc != 0;
   config.use_chroma = opts.use_chroma != 0;
   config.reference_window = opts.reference_window_sec;
-  if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(opts.struct_size, sizeof(SonareBoundaryOptions),
-                                             "options", "sonare_boundary_options_init");
-        with_c_names(kBoundaryOptionNames, [&] { validate_boundary_config(config); });
-      });
+  if (const SonareError err = run_validation(
+          [&] { with_c_names(kBoundaryOptionNames, [&] { validate_boundary_config(config); }); });
       err != SONARE_OK) {
     return err;
   }
@@ -716,12 +729,16 @@ SonareError sonare_detect_boundaries(const float* samples, size_t length, int sa
                      });
 }
 
-void sonare_analyze_melody_options_init(SonareAnalyzeMelodyOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareAnalyzeMelodyOptions>::init_defaults(
+    SonareAnalyzeMelodyOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->use_pyin = 0;
   options->center = 1;
+}
+
+void sonare_analyze_melody_options_init(SonareAnalyzeMelodyOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareAnalyzeMelodyOptions>::kReleased[0]);
 }
 
 SonareError sonare_analyze_melody(const float* samples, size_t length, int sample_rate,
@@ -736,16 +753,10 @@ SonareError sonare_analyze_melody(const float* samples, size_t length, int sampl
   // sonare_free_melody_result(&r) would delete[] an uninitialised pointer.
   SONARE_C_ZERO_OUTS(out);
   SonareAnalyzeMelodyOptions resolved;
-  sonare_analyze_melody_options_init(&resolved);
-  if (options != nullptr) {
-    if (const SonareError err = run_validation([&] {
-          require_struct_size(options->struct_size, sizeof(SonareAnalyzeMelodyOptions), "options",
-                              "sonare_analyze_melody_options_init");
-        });
-        err != SONARE_OK) {
-      return err;
-    }
-    resolved = *options;
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
+      err != SONARE_OK) {
+    return err;
   }
   MelodyConfig config;
   config.fmin = f0_min_hz;

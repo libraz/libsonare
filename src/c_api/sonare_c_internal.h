@@ -15,6 +15,7 @@
 #include "automation/automation_lane.h"
 #include "automation/parameter.h"
 #include "c_api/c_ordinal.h"
+#include "c_api/struct_extent.h"
 #include "core/audio.h"
 #include "core/diagnostic.h"
 #include "core/spectrum.h"
@@ -105,24 +106,6 @@ void set_last_error(SonareError code, const char* msg,
 void set_last_error_with_refusal(SonareError code, const char* msg,
                                  const sonare::SonareParameterRefusal& refusal,
                                  std::optional<sonare::ErrorReason> reason = std::nullopt) noexcept;
-/// @brief Refuses a @c struct_size below the struct this library was built with,
-///        naming the struct in the recorded message.
-inline bool struct_size_accepted(uint32_t struct_size, size_t expected, const char* name) {
-  if (struct_size >= expected) return true;
-  set_last_error(SONARE_ERROR_INVALID_PARAMETER,
-                 (std::string(name) + ".struct_size is below sizeof").c_str());
-  return false;
-}
-/// @brief Refuses a caller-filled struct whose @c struct_size is below the layout this
-///        library was built with, which is what a struct not started from its _init carries.
-/// @throws sonare::SonareParameterRefusal naming "<subject>.struct_size" and @p init_name.
-inline void require_struct_size(uint32_t struct_size, size_t expected, const std::string& subject,
-                                const char* init_name) {
-  if (struct_size >= expected) return;
-  throw sonare::SonareParameterRefusal::predicate(sonare::ErrorCode::InvalidParameter,
-                                                  subject + ".struct_size",
-                                                  std::string("must be set by ") + init_name);
-}
 /// @brief Refuses a C hop that is neither 0 (auto) nor within @c kStftHopDomain, by @p subject.
 /// @throws sonare::SonareParameterRefusal naming @p subject.
 inline void check_stft_hop(size_t hop_length, const char* subject) {
@@ -866,17 +849,12 @@ SonareError run_validation_under(const char* root, Fn check) {
   SONARE_C_CATCH
 }
 
-/// Resolves an entry's options: NULL gives the values @p init writes; a non-NULL struct must carry
-/// at least the size @p init_name records and is copied over them.
-template <typename Options>
-SonareError resolve_options(const Options* options, void (*init)(Options*), const char* init_name,
-                            Options* resolved) {
-  init(resolved);
-  if (options == nullptr) return SONARE_OK;
-  const SonareError err = run_validation(
-      [&] { require_struct_size(options->struct_size, sizeof(Options), "options", init_name); });
-  if (err == SONARE_OK) *resolved = *options;
-  return err;
+/// @brief Stores an entry's options in @p resolved, recording a refusal as the returned status.
+/// @details @p read is the entry's read_struct_or_default call, so NULL gives every default and
+///          a non-NULL struct is accepted at any size read_struct accepts.
+template <typename Options, typename Read>
+SonareError resolve_options(Options* resolved, Read read) {
+  return run_validation([&] { *resolved = read(); });
 }
 
 }  // namespace sonare_c_detail

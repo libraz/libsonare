@@ -5,22 +5,22 @@
 
 #include <sonare/sonare_c_effects.h>
 
+#include <optional>
+
 #include "editing/note_model/note_renderer.h"
 #include "sonare_c_internal.h"
 #include "util/parameter_checks.h"
 
 namespace sonare_c_detail {
 
-/// Checks the C config and copies it onto note-render defaults.
+/// Checks a normalized C config and copies it onto note-render defaults.
 ///
-/// A null config deliberately leaves @p out untouched, matching the public
+/// An absent config deliberately leaves @p out untouched, matching the public
 /// entry points' default-constructed core config.
-inline SonareError resolve_note_render_config(const SonareNoteRenderConfig* config,
+inline SonareError resolve_note_render_config(std::optional<SonareNoteRenderConfig> config,
                                               sonare::editing::note_model::NoteRenderConfig& out) {
-  if (config == nullptr) return SONARE_OK;
+  if (!config) return SONARE_OK;
   const SonareError error = run_validation([&] {
-    require_struct_size(config->struct_size, sizeof(SonareNoteRenderConfig), "config",
-                        "sonare_note_render_config_init");
     sonare::util::check::greater_than(config->fade_ms, 0.0, "config.fade_ms");
     sonare::util::check::greater_than(config->vibrato_cutoff_hz, 0.0, "config.vibrato_cutoff_hz");
   });

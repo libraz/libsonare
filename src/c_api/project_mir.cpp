@@ -5,6 +5,7 @@
 #include "c_api/ppq_domains.h"
 #include "c_api/project_input_domains.h"
 #include "c_api/project_internal.h"
+#include "c_api/struct_extent.h"
 #include "mir/tempo_estimator_bridge.h"
 #include "util/parameter_checks.h"
 
@@ -21,19 +22,22 @@ namespace check = sonare::util::check;
 // MIR
 // ============================================================================
 
-void sonare_project_tempo_options_init(SonareProjectTempoOptions* out) {
-  if (out == nullptr) return;
-  SonareProjectTempoOptions options = {};
-  options.struct_size = sizeof(SonareProjectTempoOptions);
+void StructTraits<SonareProjectTempoOptions>::init_defaults(
+    SonareProjectTempoOptions* options) noexcept {
+  options->struct_size = sizeof(SonareProjectTempoOptions);
   // Seed from the core configs so defaults remain the same with or without the
   // arrangement entry points in the build.
   const sonare::BeatConfig beat_config;
   const sonare::mir::TempoEstimatorConfig bridge_config;
-  options.adaptive_tempo = beat_config.adaptive_tempo ? 1 : 0;
-  options.tempo_update_interval_beats = beat_config.tempo_update_interval_beats;
-  options.ramp_threshold = bridge_config.ramp_threshold;
-  options.include_octave_candidates = bridge_config.include_octave_candidates ? 1 : 0;
-  *out = options;
+  options->adaptive_tempo = beat_config.adaptive_tempo ? 1 : 0;
+  options->tempo_update_interval_beats = beat_config.tempo_update_interval_beats;
+  options->ramp_threshold = bridge_config.ramp_threshold;
+  options->include_octave_candidates = bridge_config.include_octave_candidates ? 1 : 0;
+}
+
+void sonare_project_tempo_options_init(SonareProjectTempoOptions* out) {
+  if (out == nullptr) return;
+  sonare_c_detail::init_prefix(out, StructTraits<SonareProjectTempoOptions>::kReleased[0]);
 }
 
 #if defined(SONARE_WITH_ARRANGEMENT)
@@ -60,7 +64,7 @@ void fill_tempo_candidate(const sonare::mir::TempoEstimate& estimate,
 }
 
 std::vector<sonare::mir::TempoEstimate> analyze_tempo_candidates(
-    const float* audio, size_t len, int sample_rate, const SonareProjectTempoOptions& options) {
+    const float* audio, size_t len, int sample_rate, SonareProjectTempoOptions options) {
   sonare::BeatConfig beat_config;
   beat_config.adaptive_tempo = options.adaptive_tempo != 0;
   beat_config.tempo_update_interval_beats = options.tempo_update_interval_beats;
@@ -73,9 +77,7 @@ std::vector<sonare::mir::TempoEstimate> analyze_tempo_candidates(
 }
 
 // The values are checked rather than clamped.
-void check_tempo_options(const SonareProjectTempoOptions& options) {
-  sonare_c_detail::require_struct_size(options.struct_size, sizeof(SonareProjectTempoOptions),
-                                       "options", "sonare_project_tempo_options_init");
+void check_tempo_options(SonareProjectTempoOptions options) {
   check::integer_within(options.tempo_update_interval_beats, sonare::kMusicCountDomain,
                         "options.tempo_update_interval_beats");
   check::at_least(options.ramp_threshold, 0.0, "options.ramp_threshold");
@@ -103,16 +105,18 @@ SonareError sonare_project_analyze_tempo(const SonareProject* project, const flo
   SONARE_C_REQUIRE_NONNULL(project);
   SonareError err = validate_audio_params("audio", audio, len, sample_rate);
   if (err != SONARE_OK) return err;
-  SonareProjectTempoOptions defaults{};
-  if (options == nullptr) {
-    sonare_project_tempo_options_init(&defaults);
-    options = &defaults;
+  SonareProjectTempoOptions resolved;
+  if (err = run_validation([&] {
+        resolved = sonare_c_detail::read_struct_or_default(options, "options");
+        check_tempo_options(resolved);
+      });
+      err != SONARE_OK) {
+    return err;
   }
-  if (err = run_validation([&] { check_tempo_options(*options); }); err != SONARE_OK) return err;
   SONARE_C_REQUIRE_NONNULL_WHEN_COUNT(candidates, capacity);
   SONARE_C_TRY
   const std::vector<sonare::mir::TempoEstimate> estimates =
-      analyze_tempo_candidates(audio, len, sample_rate, *options);
+      analyze_tempo_candidates(audio, len, sample_rate, resolved);
   if (estimates.empty()) {
     return refuse_with(SONARE_ERROR_INVALID_STATE, "audio yields no tempo estimate");
   }
@@ -139,18 +143,17 @@ SonareError sonare_project_auto_tempo(SonareProject* project, const float* audio
   SONARE_C_REQUIRE_NONNULL(project);
   SonareError err = validate_audio_params("audio", audio, len, sample_rate);
   if (err != SONARE_OK) return err;
-  SonareProjectTempoOptions defaults{};
-  const SonareProjectTempoOptions* supplied_options = options;
-  if (supplied_options == nullptr) {
-    sonare_project_tempo_options_init(&defaults);
-    supplied_options = &defaults;
-  }
-  if (err = run_validation([&] { check_tempo_options(*supplied_options); }); err != SONARE_OK) {
+  SonareProjectTempoOptions resolved;
+  if (err = run_validation([&] {
+        resolved = sonare_c_detail::read_struct_or_default(options, "options");
+        check_tempo_options(resolved);
+      });
+      err != SONARE_OK) {
     return err;
   }
   SONARE_C_TRY
   const std::vector<sonare::mir::TempoEstimate> estimates =
-      analyze_tempo_candidates(audio, len, sample_rate, *supplied_options);
+      analyze_tempo_candidates(audio, len, sample_rate, resolved);
   check_tempo_candidate(estimates, candidate_index);
   SONARE_C_REQUIRE_NONNULL(out);
   const sonare::mir::TempoEstimate& selected = estimates[candidate_index];
@@ -181,11 +184,15 @@ SonareError sonare_project_auto_tempo(SonareProject* project, const float* audio
 #endif
 }
 
-void sonare_project_snap_to_grid_options_init(SonareProjectSnapToGridOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareProjectSnapToGridOptions>::init_defaults(
+    SonareProjectSnapToGridOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->division = 1;
+}
+
+void sonare_project_snap_to_grid_options_init(SonareProjectSnapToGridOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareProjectSnapToGridOptions>::kReleased[0]);
 }
 
 SonareError sonare_project_snap_to_grid(const SonareProject* project, double ppq, double strength,
@@ -202,15 +209,11 @@ SonareError sonare_project_snap_to_grid(const SonareProject* project, double ppq
   }
   int division = 1;
   if (options != nullptr) {
-    if (const SonareError err = run_validation([&] {
-          sonare_c_detail::require_struct_size(options->struct_size,
-                                               sizeof(SonareProjectSnapToGridOptions), "options",
-                                               "sonare_project_snap_to_grid_options_init");
-        });
+    if (const SonareError err = run_validation(
+            [&] { division = sonare_c_detail::read_struct(options, "options").division; });
         err != SONARE_OK) {
       return err;
     }
-    division = options->division;
   }
   if (const SonareError err = run_validation(
           [&] { check::integer_within(division, kSnapDivisionDomain, "options.division"); });
@@ -636,15 +639,18 @@ SonareError sonare_key_mode_from_analysis(SonareMode mode, uint32_t* out_mode) {
 // Take alignment
 // ============================================================================
 
-void sonare_take_align_config_init(SonareTakeAlignConfig* config) {
-  if (config == nullptr) return;
-  *config = SonareTakeAlignConfig{};
+void StructTraits<SonareTakeAlignConfig>::init_defaults(SonareTakeAlignConfig* config) noexcept {
   config->struct_size = sizeof(SonareTakeAlignConfig);
 #if defined(SONARE_WITH_ARRANGEMENT)
   const sonare::mir::ChromaDtwConfig defaults;
   config->hop_length = static_cast<size_t>(defaults.hop_length);
   config->bins_per_octave = defaults.bins_per_octave;
 #endif
+}
+
+void sonare_take_align_config_init(SonareTakeAlignConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareTakeAlignConfig>::kReleased[0]);
 }
 
 #if defined(SONARE_WITH_ARRANGEMENT)
@@ -695,14 +701,8 @@ SonareError sonare_align_take_to_reference(const float* reference, size_t refere
     });
   }
   SonareTakeAlignConfig resolved;
-  if (config != nullptr) {
-    resolved = *config;
-  } else {
-    sonare_take_align_config_init(&resolved);
-  }
   if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(resolved.struct_size, sizeof(SonareTakeAlignConfig),
-                                             "config", "sonare_take_align_config_init");
+        resolved = sonare_c_detail::read_struct_or_default(config, "config");
         // The chroma is a constant-Q one, so its hop takes the transform's bound.
         check::integer_within(resolved.hop_length, sonare::kCqtHopLengthDomain,
                               "config.hop_length");

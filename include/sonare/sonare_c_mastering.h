@@ -2144,7 +2144,7 @@ void sonare_free_dereverb_linked_result(SonareDereverbLinkedResult* result);
 ///
 ///   @p config is read AND written, and every field of it is taken literally:
 ///   it must come from @ref sonare_dereverb_classical_config_init (a struct_size
-///   below sizeof is refused). Fill in what the render needs first, then call
+///   that function did not set is refused). Fill in what the render needs first, then call
 ///   this to point it at the room.
 ///
 ///   A field whose measurement did not converge is left alone, so a partial

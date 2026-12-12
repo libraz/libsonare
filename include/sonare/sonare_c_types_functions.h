@@ -156,8 +156,8 @@ void sonare_downmix_options_init(SonareDownmixOptions* options);
 ///          its planes whatever the options, which is what the decoders do for such
 ///          a source, and has no other target. A NULL @p options takes the defaults.
 ///          Anything else (an upmix, an unknown @p target_layout, a zero @p frames or
-///          @p num_channels, a NULL pointer, an @p options whose @c struct_size is
-///          smaller than this struct) returns @c SONARE_ERROR_INVALID_PARAMETER.
+///          @p num_channels, a NULL pointer) returns @c SONARE_ERROR_INVALID_PARAMETER.
+///          The @c struct_size of @p options follows the caller-filled struct rule.
 ///          @p out_samples receives the target layout's channel count of planes,
 ///          @p frames samples each.
 /// @note Free @p out_samples with @ref sonare_free_floats.
@@ -656,11 +656,13 @@ void sonare_diagnostic_init(SonareDiagnostic* diagnostic);
 size_t sonare_last_diagnostic_count(void);
 
 /// @brief Copies diagnostic @p index of the most recent call into @p out.
+/// @details @p out's @c struct_size is set by the caller and left as given; at most that
+///   many bytes are written.
 /// @return SONARE_ERROR_INVALID_PARAMETER when @p out is NULL, its @c struct_size
-///   is below sizeof(SonareDiagnostic), or @p index is not below
-///   sonare_last_diagnostic_count(); @p out is left untouched then. Like every
-///   sonare_last_* accessor, it records no error, so the message of the call
-///   being inspected survives the read.
+///   is below the first released size of SonareDiagnostic or above 4096, or
+///   @p index is not below sonare_last_diagnostic_count(); @p out is left
+///   untouched then. Like every sonare_last_* accessor, it records no error, so
+///   the message of the call being inspected survives the read.
 SonareError sonare_last_diagnostic(size_t index, SonareDiagnostic* out);
 
 /// @brief Number of subjects in the parameter refusal the most recent failing call on the calling

@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "c_api/struct_extent.h"
 #include "editing_input_domains.h"
 #include "feature/pitch.h"
 #include "sonare_c_internal.h"
@@ -44,8 +45,15 @@ thread_local SonareVocalErrorDetail last_detail = [] {
 template <typename T>
 void initialize(T* value) {
   if (!value) return;
-  *value = {};
-  value->struct_size = sizeof(T);
+  sonare_c_detail::init_prefix(value, sizeof(T));
+}
+
+/// Clears an accepted caller-sized result, keeping the struct_size the caller set.
+template <typename T>
+void clear_result(T* out) {
+  T empty;
+  initialize(&empty);
+  sonare_c_detail::write_struct_out(out, empty);
 }
 
 template <typename T>
@@ -53,18 +61,10 @@ void require_pointer(const T* value, const char* field) {
   if (!value) throw sonare::SonareException(sonare::ErrorCode::InvalidParameter, field);
 }
 
-template <typename T>
-void require_header(const T* value, const char* path) {
-  require_pointer(value, path);
-  if (value->struct_size < sizeof(T)) {
-    throw sonare::SonareException(sonare::ErrorCode::InvalidParameter, path);
-  }
-}
-
-/// Whether a result struct carries the header its init function writes.
+/// Whether a result struct carries a struct_size its init function can have written.
 template <typename T>
 bool result_header_valid(const T* value) {
-  return value && value->struct_size >= sizeof(T);
+  return value && sonare_c_detail::out_accept(value) == sonare_c_detail::OutStatus::kAccepted;
 }
 
 /// Refuses a result struct whose header was not valid when the call began.
@@ -132,7 +132,9 @@ SonareError invoke(F&& action) {
     return code;
 #endif
   } catch (const sonare::SonareParameterRefusal& refusal) {
-    last_detail.reason = SONARE_VOCAL_REASON_INVALID_INPUT;
+    last_detail.reason = refusal.code() == sonare::ErrorCode::NotSupported
+                             ? SONARE_VOCAL_REASON_UNSUPPORTED
+                             : SONARE_VOCAL_REASON_INVALID_INPUT;
     copy_text(last_detail.field, refusal.subject());
     return sonare_c_detail::record_current_exception();
   } catch (const sonare::SonareException& error) {
@@ -161,9 +163,7 @@ SonareError invoke(F&& action) {
 
 uint32_t sonare_vocal_edit_abi_version(void) { return SONARE_VOCAL_EDIT_ABI_VERSION; }
 
-void sonare_vocal_analysis_init(SonareVocalAnalysis* analysis) {
-  if (!analysis) return;
-  *analysis = {};
+void StructTraits<SonareVocalAnalysis>::init_defaults(SonareVocalAnalysis* analysis) noexcept {
   analysis->struct_size = sizeof(*analysis);
   const sonare::PitchConfig pitch;
   analysis->samples_per_frame = pitch.hop_length;
@@ -180,9 +180,13 @@ void sonare_vocal_analysis_init(SonareVocalAnalysis* analysis) {
   analysis->reference_hz = sonare::constants::kA4Hz;
 }
 
-void sonare_vocal_create_options_init(SonareVocalCreateOptions* options) {
-  if (!options) return;
-  *options = {};
+void sonare_vocal_analysis_init(SonareVocalAnalysis* analysis) {
+  if (!analysis) return;
+  sonare_c_detail::init_prefix(analysis, StructTraits<SonareVocalAnalysis>::kReleased[0]);
+}
+
+void StructTraits<SonareVocalCreateOptions>::init_defaults(
+    SonareVocalCreateOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->edge_fade_ms = 5.0;
   options->vibrato_cutoff_hz = 3.0;
@@ -203,11 +207,16 @@ void sonare_vocal_create_options_init(SonareVocalCreateOptions* options) {
   options->max_render_jobs = 4;
 }
 
-void sonare_vocal_restore_options_init(SonareVocalRestoreOptions* options) {
+void sonare_vocal_create_options_init(SonareVocalCreateOptions* options) {
   if (!options) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareVocalCreateOptions>::kReleased[0]);
+}
+
+void StructTraits<SonareVocalRestoreOptions>::init_defaults(
+    SonareVocalRestoreOptions* options) noexcept {
   SonareVocalCreateOptions create;
-  sonare_vocal_create_options_init(&create);
-  *options = {};
+  std::memset(&create, 0, sizeof create);
+  StructTraits<SonareVocalCreateOptions>::init_defaults(&create);
   options->struct_size = sizeof(*options);
   options->max_history_bytes = create.max_history_bytes;
   options->max_cache_bytes = create.max_cache_bytes;
@@ -215,22 +224,59 @@ void sonare_vocal_restore_options_init(SonareVocalRestoreOptions* options) {
   options->max_render_jobs = create.max_render_jobs;
 }
 
-void sonare_vocal_note_edit_init(SonareVocalNoteEdit* edit) {
-  if (!edit) return;
-  *edit = {};
+void sonare_vocal_restore_options_init(SonareVocalRestoreOptions* options) {
+  if (!options) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareVocalRestoreOptions>::kReleased[0]);
+}
+
+void StructTraits<SonareVocalNoteEdit>::init_defaults(SonareVocalNoteEdit* edit) noexcept {
   edit->struct_size = sizeof(*edit);
   edit->max_correction_semitones = 12.0;
   edit->drift_scale = 1.0;
   edit->vibrato_scale = 1.0;
 }
 
-void sonare_vocal_operation_init(SonareVocalOperation* operation) {
-  if (!operation) return;
-  *operation = {};
+void sonare_vocal_note_edit_init(SonareVocalNoteEdit* edit) {
+  if (!edit) return;
+  sonare_c_detail::init_prefix(edit, StructTraits<SonareVocalNoteEdit>::kReleased[0]);
+}
+
+void StructTraits<SonareVocalOperation>::init_defaults(SonareVocalOperation* operation) noexcept {
   operation->struct_size = sizeof(*operation);
   operation->policy = SONARE_VOCAL_MERGE_PRESERVE;
-  sonare_vocal_note_edit_init(&operation->edit);
-  operation->transition.struct_size = sizeof(operation->transition);
+  StructTraits<SonareVocalNoteEdit>::init_defaults(&operation->edit);
+  StructTraits<SonareVocalTransition>::init_defaults(&operation->transition);
+}
+
+void sonare_vocal_operation_init(SonareVocalOperation* operation) {
+  if (!operation) return;
+  sonare_c_detail::init_prefix(operation, StructTraits<SonareVocalOperation>::kReleased[0]);
+}
+
+// Library-filled results carry nothing but their header by default.
+void StructTraits<SonareVocalNotesResult>::init_defaults(SonareVocalNotesResult* v) noexcept {
+  v->struct_size = sizeof(*v);
+}
+void StructTraits<SonareVocalAnalysisResult>::init_defaults(SonareVocalAnalysisResult* v) noexcept {
+  v->struct_size = sizeof(*v);
+}
+void StructTraits<SonareVocalEditResult>::init_defaults(SonareVocalEditResult* v) noexcept {
+  v->struct_size = sizeof(*v);
+}
+void StructTraits<SonareVocalPitchResult>::init_defaults(SonareVocalPitchResult* v) noexcept {
+  v->struct_size = sizeof(*v);
+}
+void StructTraits<SonareVocalRenderResult>::init_defaults(SonareVocalRenderResult* v) noexcept {
+  v->struct_size = sizeof(*v);
+}
+void StructTraits<SonareVocalStateBytes>::init_defaults(SonareVocalStateBytes* v) noexcept {
+  v->struct_size = sizeof(*v);
+}
+void StructTraits<SonareVocalCapabilities>::init_defaults(SonareVocalCapabilities* v) noexcept {
+  v->struct_size = sizeof(*v);
+}
+void StructTraits<SonareVocalErrorDetail>::init_defaults(SonareVocalErrorDetail* v) noexcept {
+  v->struct_size = sizeof(*v);
 }
 
 void sonare_vocal_notes_result_init(SonareVocalNotesResult* v) { initialize(v); }
@@ -242,7 +288,9 @@ void sonare_vocal_state_bytes_init(SonareVocalStateBytes* v) { initialize(v); }
 void sonare_vocal_capabilities_init(SonareVocalCapabilities* v) { initialize(v); }
 void sonare_vocal_error_detail_init(SonareVocalErrorDetail* v) { initialize(v); }
 void sonare_vocal_last_error_detail(SonareVocalErrorDetail* v) {
-  if (v && v->struct_size >= sizeof(*v)) *v = last_detail;
+  if (v && sonare_c_detail::out_accept(v) == sonare_c_detail::OutStatus::kAccepted) {
+    sonare_c_detail::write_struct_out(v, last_detail);
+  }
 }
 
 bool sonare_c_detail::vocal_edit_compiled_in() noexcept {
@@ -320,8 +368,8 @@ std::string hex(const vocal::Sha256Digest& digest) {
   }
   return out;
 }
-vocal::VocalNoteEdit import_edit(const SonareVocalNoteEdit& v) {
-  require_header(&v, "edit header");
+vocal::VocalNoteEdit import_edit(const SonareVocalNoteEdit& v, const std::string& subject) {
+  sonare_c_detail::check_nested_exact(v, subject);
   if (v.muted > 1)
     throw vocal::VocalEditException(vocal::VocalReason::kInvalidInput, "muted must be boolean",
                                     "muted");
@@ -355,8 +403,9 @@ vocal::VocalNoteEdit import_edit(const SonareVocalNoteEdit& v) {
       copy_input(v.amplitude_envelope, v.amplitude_envelope_count, "amplitude_envelope");
   return e;
 }
-vocal::PitchTransition import_transition(const SonareVocalTransition& v) {
-  require_header(&v, "transition header");
+vocal::PitchTransition import_transition(const SonareVocalTransition& v,
+                                         const std::string& subject) {
+  sonare_c_detail::check_nested_exact(v, subject);
   vocal::PitchTransition t;
   t.left_note_id = v.left_note_id;
   t.right_note_id = v.right_note_id;
@@ -365,11 +414,11 @@ vocal::PitchTransition import_transition(const SonareVocalTransition& v) {
   t.strength = v.strength;
   return t;
 }
-vocal::Operation import_operation(const SonareVocalOperation& v) {
-  require_header(&v, "operation header");
+/// Imports one operation already read through read_struct_array; @p subject names its element.
+vocal::Operation import_operation(SonareVocalOperation v, const std::string& subject) {
   switch (v.kind) {
     case SONARE_VOCAL_SET_EDIT:
-      return vocal::SetNoteEditOp{v.note_id, import_edit(v.edit)};
+      return vocal::SetNoteEditOp{v.note_id, import_edit(v.edit, subject + ".edit")};
     case SONARE_VOCAL_SET_SOURCE_SPAN:
       return vocal::SetNoteSourceSpanOp{v.note_id,
                                         {v.source_start_sample, v.source_end_sample},
@@ -387,7 +436,7 @@ vocal::Operation import_operation(const SonareVocalOperation& v) {
       return vocal::MergeNotesOp{copy_input(v.note_ids, v.note_id_count, "note_ids"), merge};
     }
     case SONARE_VOCAL_SET_TRANSITION:
-      return vocal::SetTransitionOp{import_transition(v.transition)};
+      return vocal::SetTransitionOp{import_transition(v.transition, subject + ".transition")};
     case SONARE_VOCAL_REMOVE_TRANSITION:
       return vocal::RemoveTransitionOp{v.transition.left_note_id, v.transition.right_note_id};
     case SONARE_VOCAL_RESET:
@@ -468,7 +517,7 @@ void map_notes(const Owner& owner, SonareVocalNotesResult* out) {
   local.transition_count = transitions.size();
   for (size_t i = 0; i < local.transition_count; ++i)
     local.transitions[i] = map_transition(transitions[i]);
-  *out = local;
+  sonare_c_detail::write_struct_out(out, local);
   initialize(&local);
 }
 void map_ranges(const std::vector<vocal::SampleRange>& ranges, SonareVocalRange*& data,
@@ -506,7 +555,7 @@ struct PreparedEditResult {
   PreparedEditResult() { initialize(&value); }
   ~PreparedEditResult() { sonare_free_vocal_edit_result(&value); }
   void publish(SonareVocalEditResult* out) noexcept {
-    *out = value;
+    sonare_c_detail::write_struct_out(out, value);
     initialize(&value);
   }
 };
@@ -569,11 +618,8 @@ sonare::Audio import_source(const float* samples, int64_t frames, int channels, 
                                     std::to_string(sample_rate));
   return sonare::Audio::from_buffer(samples, static_cast<size_t>(frames), sample_rate);
 }
-vocal::VocalSessionCreateOptions import_options(const SonareVocalCreateOptions* options) {
-  SonareVocalCreateOptions defaults;
-  sonare_vocal_create_options_init(&defaults);
-  const auto& v = options ? *options : defaults;
-  require_header(&v, "options.struct_size");
+/// Imports options already read through read_struct_or_default.
+vocal::VocalSessionCreateOptions import_options(SonareVocalCreateOptions v) {
   // The options struct is a per-call parameter bag: every member is refused by its C path.
   namespace check = sonare::util::check;
   check::at_least(v.edge_fade_ms, 0.0, "options.edge_fade_ms");
@@ -616,8 +662,7 @@ vocal::VocalSessionCreateOptions import_options(const SonareVocalCreateOptions* 
   result.analysis_options.reference_hz = v.reference_hz;
   result.limits = {v.max_history_bytes, v.max_cache_bytes, v.max_undo_depth, v.max_render_jobs};
   if (v.analysis) {
-    const auto& a = *v.analysis;
-    require_header(&a, "options.analysis.struct_size");
+    const SonareVocalAnalysis a = sonare_c_detail::read_struct(v.analysis, "options.analysis");
     vocal::VocalAnalysisData analysis;
     analysis.grid = {a.frame_origin_sample, a.samples_per_frame, a.frame_length_samples};
     analysis.f0_hz = copy_input(a.f0_hz, a.frame_count, "f0_hz");
@@ -664,7 +709,7 @@ SonareError refuse_vocal_edit_not_compiled_in() noexcept {
 }
 template <typename T>
 SonareError refuse_vocal_edit_result_not_compiled_in(T* out) noexcept {
-  if (result_header_valid(out)) initialize(out);
+  if (result_header_valid(out)) clear_result(out);
   return refuse_vocal_edit_not_compiled_in();
 }
 }  // namespace
@@ -676,7 +721,7 @@ SonareError refuse_vocal_edit_result_not_compiled_in(T* out) noexcept {
 #define VOCAL_OUTPUT_ACTION(out, ...)                                 \
   return invoke([&]([[maybe_unused]] const char*& expected_subject) { \
     const bool result_header_ok = result_header_valid(out);           \
-    if (result_header_ok) initialize(out);                            \
+    if (result_header_ok) clear_result(out);                          \
     VOCAL_SUPPORTED_BODY(__VA_ARGS__);                                \
   })
 #else
@@ -688,11 +733,13 @@ SonareError sonare_vocal_session_create(const float* samples, int64_t frames, in
                                         SonareVocalSession** out_session) {
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out_session);
-  VOCAL_ACTION(
-      auto source = import_source(samples, frames, channels, sample_rate);
-      auto create_options = import_options(options); require_pointer(out_session, "out_session");
-      auto session = vocal::VocalEditSession::create(std::move(source), std::move(create_options));
-      *out_session = new SonareVocalSession{std::move(session)});
+  VOCAL_ACTION(auto source = import_source(samples, frames, channels, sample_rate);
+               auto create_options =
+                   import_options(sonare_c_detail::read_struct_or_default(options, "options"));
+               require_pointer(out_session, "out_session");
+               auto session =
+                   vocal::VocalEditSession::create(std::move(source), std::move(create_options));
+               *out_session = new SonareVocalSession{std::move(session)});
 }
 SonareError sonare_vocal_session_restore(const float* samples, int64_t frames, int channels,
                                          int sample_rate, const uint8_t* state, uint64_t size,
@@ -700,11 +747,9 @@ SonareError sonare_vocal_session_restore(const float* samples, int64_t frames, i
                                          SonareVocalSession** out_session) {
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out_session);
-  VOCAL_ACTION(SonareVocalRestoreOptions defaults; sonare_vocal_restore_options_init(&defaults);
-               const auto& v = options ? *options : defaults;
-               auto source = import_source(samples, frames, channels, sample_rate);
+  VOCAL_ACTION(auto source = import_source(samples, frames, channels, sample_rate);
                auto bytes = copy_input(state, size, "state");
-               require_header(&v, "options.struct_size");
+               const auto v = sonare_c_detail::read_struct_or_default(options, "options");
                require_pointer(out_session, "out_session"); const vocal::VocalSessionLimits limits{
                    v.max_history_bytes, v.max_cache_bytes, v.max_undo_depth, v.max_render_jobs};
                auto restored = vocal::VocalEditSession::restore(std::move(source), bytes, limits);
@@ -794,7 +839,8 @@ SonareError sonare_vocal_session_analysis(const SonareVocalSession* session,
       local.source_length_samples = descriptor.sample_count;
       local.sample_rate = static_cast<int>(descriptor.sample_rate);
       local.analysis.f0_hz = f0.release(); local.analysis.voiced = voiced.release();
-      local.analysis.algorithm_id = name.release(); *result = local);
+      local.analysis.algorithm_id = name.release();
+      sonare_c_detail::write_struct_out(result, local));
 }
 SonareError sonare_vocal_session_capabilities(const SonareVocalSession* session,
                                               SonareVocalCapabilities* result) {
@@ -824,9 +870,11 @@ SonareError sonare_vocal_draft_apply(SonareVocalDraft* draft, uint64_t expected_
   SONARE_C_API_ENTRY;
   VOCAL_OUTPUT_ACTION(
       result, expected_subject = "expected_generation"; require_pointer(draft, "draft");
-      checked_count(operations, count, "operations"); std::vector<vocal::Operation> ops;
-      ops.reserve(static_cast<size_t>(count));
-      for (uint64_t i = 0; i < count; ++i) ops.push_back(import_operation(operations[i]));
+      const auto given = sonare_c_detail::read_struct_array(
+          operations, checked_count(operations, count, "operations"), "operations");
+      std::vector<vocal::Operation> ops; ops.reserve(given.size());
+      for (size_t i = 0; i < given.size(); ++i)
+          ops.push_back(import_operation(given[i], "operations[" + std::to_string(i) + "]"));
       require_result_header(result_header_ok, result, "result"); PreparedEditResult prepared;
       draft->value->apply(expected_generation, ops,
                           [&](const auto& change) { map_apply(change, &prepared.value); });

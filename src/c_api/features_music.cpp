@@ -134,11 +134,15 @@ SonareError sonare_chroma(const float* samples, size_t length, int sample_rate, 
                      });
 }
 
-void sonare_chroma_cens_options_init(SonareChromaCensOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareChromaCensOptions>::init_defaults(
+    SonareChromaCensOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->bins_per_octave = 36;
+}
+
+void sonare_chroma_cens_options_init(SonareChromaCensOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareChromaCensOptions>::kReleased[0]);
 }
 
 SonareError sonare_chroma_cens(const float* samples, size_t length, int sample_rate,
@@ -147,8 +151,8 @@ SonareError sonare_chroma_cens(const float* samples, size_t length, int sample_r
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
   SonareChromaCensOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_chroma_cens_options_init,
-                                              "sonare_chroma_cens_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -159,11 +163,14 @@ SonareError sonare_chroma_cens(const float* samples, size_t length, int sample_r
       });
 }
 
-void sonare_chroma_cqt_options_init(SonareChromaCqtOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareChromaCqtOptions>::init_defaults(SonareChromaCqtOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->bins_per_octave = 36;
+}
+
+void sonare_chroma_cqt_options_init(SonareChromaCqtOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareChromaCqtOptions>::kReleased[0]);
 }
 
 SonareError sonare_chroma_cqt(const float* samples, size_t length, int sample_rate,
@@ -172,8 +179,8 @@ SonareError sonare_chroma_cqt(const float* samples, size_t length, int sample_ra
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
   SonareChromaCqtOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_chroma_cqt_options_init,
-                                              "sonare_chroma_cqt_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -202,14 +209,18 @@ SonareError sonare_bass_chroma(const float* samples, size_t length, int sample_r
                      });
 }
 
-void sonare_nnls_chroma_options_init(SonareNnlsChromaOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareNnlsChromaOptions>::init_defaults(
+    SonareNnlsChromaOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->enable_stft_blend = 1;
   options->stft_blend_weight = 0.55f;
   options->stft_blend_n_fft = 4096;
   options->hop_length = static_cast<size_t>(constants::kDefaultHopLength);
+}
+
+void sonare_nnls_chroma_options_init(SonareNnlsChromaOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareNnlsChromaOptions>::kReleased[0]);
 }
 
 SonareError sonare_nnls_chroma(const float* samples, size_t length, int sample_rate,
@@ -218,8 +229,8 @@ SonareError sonare_nnls_chroma(const float* samples, size_t length, int sample_r
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out, out_length, out_n_frames);
   SonareNnlsChromaOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_nnls_chroma_options_init,
-                                              "sonare_nnls_chroma_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }

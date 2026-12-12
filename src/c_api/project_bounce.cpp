@@ -8,6 +8,7 @@
 
 #include "c_api/project_input_domains.h"
 #include "c_api/project_internal.h"
+#include "c_api/struct_extent.h"
 #include "c_api/synth_patch_common.h"
 #include "util/numeric_validation.h"
 #include "util/parameter_checks.h"
@@ -24,6 +25,7 @@
 #include "c_api/checked_insert.h"
 #include "c_api/engine_config_domains.h"
 #include "c_api/instrument_config_domains.h"
+#include "c_api/metronome_c.h"
 #include "c_api/project_bounce_internal.h"
 #include "c_api/sample_bank_internal.h"
 #include "core/channel_layout.h"
@@ -95,12 +97,12 @@ int64_t prepare_click_map(const arr::Project& project, double rate, int32_t coun
   return frames;
 }
 
-sonare::engine::MetronomeConfig bounce_metronome(const SonareEngineMetronomeConfig* config) {
-  if (config == nullptr) return {};
+sonare::engine::MetronomeConfig bounce_metronome(const SonareEngineMetronomeConfig* given) {
+  if (given == nullptr) return {};
   namespace check = sonare::util::check;
   using namespace sonare_c_detail;
-  require_struct_size(config->struct_size, sizeof(*config), "options.metronome",
-                      "sonare_engine_metronome_config_init");
+  const SonareEngineMetronomeConfig metronome = read_struct(given, "options.metronome");
+  const auto* config = &metronome;
   check::within(config->beat_gain, kMetronomeGainDomain, "options.metronome.beat_gain");
   check::within(config->accent_gain, kMetronomeGainDomain, "options.metronome.accent_gain");
   const int click_samples = config->click_samples;
@@ -244,7 +246,8 @@ int master_output_channels(const sonare::mixing::api::Scene* scene) noexcept {
 // the render fans out into per-track stems summed through the scene's mixer so
 // channel-strip FX are applied; otherwise a single offline render is used.
 // Returns through the SONARE_C_TRY/CATCH guard of the caller.
-SonareError do_project_bounce(SonareProject* project, const SonareProjectBounceOptions* options,
+SonareError do_project_bounce(SonareProject* project,
+                              const std::optional<SonareProjectBounceOptions>& options,
                               const std::vector<HostedInstrument>& instruments,
                               int64_t count_in_frames, std::unique_ptr<float[]>* out_interleaved,
                               size_t* out_len, int* out_num_channels,
@@ -257,8 +260,6 @@ SonareError do_project_bounce(SonareProject* project, const SonareProjectBounceO
   SonareProjectBounceOptions opts;
   if (options) {
     opts = *options;
-    sonare_c_detail::require_struct_size(opts.struct_size, sizeof(SonareProjectBounceOptions),
-                                         "options", "sonare_project_bounce_options_init");
   } else {
     sonare_project_bounce_options_init(&opts);
   }
@@ -664,7 +665,7 @@ struct BounceInstruments {
 };
 
 // Refuses every destination the four binding lists name more than once, within or across kinds.
-void check_unique_destinations(const SonareProjectBounceOptions& options) {
+void check_unique_destinations(SonareProjectBounceOptions options) {
   namespace check = sonare::util::check;
   std::set<uint32_t> seen;
   const auto claim = [&](uint32_t destination_id, const char* list, size_t index) {
@@ -690,8 +691,7 @@ void check_unique_destinations(const SonareProjectBounceOptions& options) {
 // Validates every binding list of @p options, then builds the instruments they describe. Nothing
 // is constructed until every list has passed, so a bad entry anywhere refuses the whole bounce.
 SonareError collect_bounce_instruments(const SonareProject* project,
-                                       const SonareProjectBounceOptions& options,
-                                       BounceInstruments* out) {
+                                       SonareProjectBounceOptions options, BounceInstruments* out) {
   namespace check = sonare::util::check;
   check::non_null_when_count(options.instruments, options.instrument_count, "options.instruments",
                              "options.instrument_count");
@@ -713,24 +713,21 @@ SonareError collect_bounce_instruments(const SonareProject* project,
   // bindings and then failing.
   for (size_t i = 0; i < options.builtin_instrument_count; ++i) {
     const SonareBuiltinInstrumentBinding& binding = options.builtin_instruments[i];
-    sonare_c_detail::require_struct_size(
-        binding.config.struct_size, sizeof(SonareBuiltinSynthConfig),
-        "options.builtin_instruments[" + std::to_string(i) + "].config",
-        "sonare_builtin_synth_config_init");
+    sonare_c_detail::check_nested_exact(
+        binding.config, "options.builtin_instruments[" + std::to_string(i) + "].config");
     check::integer_in_range(
         binding.config.waveform, 0, SONARE_SYNTH_WAVEFORM_COUNT - 1,
         check::indexed_subject("options.builtin_instruments", i, "config.waveform").c_str());
   }
   for (size_t i = 0; i < options.synth_instrument_count; ++i) {
-    sonare_c_detail::require_struct_size(
-        options.synth_instruments[i].patch.struct_size, sizeof(SonareSynthPatch),
-        "options.synth_instruments[" + std::to_string(i) + "].patch", "sonare_synth_patch_init");
+    sonare_c_detail::check_nested_exact(
+        options.synth_instruments[i].patch,
+        "options.synth_instruments[" + std::to_string(i) + "].patch");
   }
   for (size_t i = 0; i < options.sf2_instrument_count; ++i) {
-    sonare_c_detail::require_struct_size(
-        options.sf2_instruments[i].config.struct_size, sizeof(SonareSf2InstrumentConfig),
-        "options.sf2_instruments[" + std::to_string(i) + "].config",
-        "sonare_sf2_instrument_config_init");
+    sonare_c_detail::check_nested_exact(
+        options.sf2_instruments[i].config,
+        "options.sf2_instruments[" + std::to_string(i) + "].config");
   }
   check_unique_destinations(options);
 
@@ -883,7 +880,7 @@ SonareError collect_bounce_instruments(const SonareProject* project,
   return SONARE_OK;
 }
 
-SonareError apply_bounce_instrument_controls(const SonareProjectBounceOptions& options,
+SonareError apply_bounce_instrument_controls(SonareProjectBounceOptions options,
                                              std::vector<HostedInstrument>& hosted) {
   namespace check = sonare::util::check;
   check::non_null_when_count(options.controller_profiles, options.controller_profile_count,
@@ -1003,13 +1000,17 @@ static_assert(sonare::engine::RealtimeEngine::kDefaultOfflineBlock == 128,
               "the documented default block of SonareProjectBounceOptions");
 #endif
 
-void sonare_project_bounce_options_init(SonareProjectBounceOptions* options) {
-  if (options == nullptr) return;
-  *options = SonareProjectBounceOptions{};
+void StructTraits<SonareProjectBounceOptions>::init_defaults(
+    SonareProjectBounceOptions* options) noexcept {
   options->struct_size = sizeof(SonareProjectBounceOptions);
   options->total_frames = SONARE_PROJECT_BOUNCE_LENGTH_FROM_ARRANGEMENT;
   options->block_size = 128;
   options->num_channels = SONARE_PROJECT_BOUNCE_CHANNELS_FROM_MASTER;
+}
+
+void sonare_project_bounce_options_init(SonareProjectBounceOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareProjectBounceOptions>::kReleased[0]);
 }
 
 SonareError sonare_project_count_in_frames(const SonareProject* project, int32_t count_in_bars,
@@ -1040,11 +1041,9 @@ SonareError sonare_project_bounce(SonareProject* project, const SonareProjectBou
   SONARE_C_ZERO_OUTS(out, out_frames, out_channels);
 #if defined(SONARE_WITH_ARRANGEMENT)
   SONARE_C_REQUIRE_NONNULL(project);
+  std::optional<SonareProjectBounceOptions> given;
   const SonareError validation = run_validation([&] {
-    if (options != nullptr) {
-      sonare_c_detail::require_struct_size(options->struct_size, sizeof(SonareProjectBounceOptions),
-                                           "options", "sonare_project_bounce_options_init");
-    }
+    if (options != nullptr) given = sonare_c_detail::read_struct(options, "options");
     sonare::util::check::non_null(out, "out");
     sonare::util::check::non_null(out_frames, "out_frames");
     sonare::util::check::non_null(out_channels, "out_channels");
@@ -1056,24 +1055,23 @@ SonareError sonare_project_bounce(SonareProject* project, const SonareProjectBou
   double rate = 0.0;
   int64_t count_in_frames = 0;
   BounceInstruments instruments;
-  if (options != nullptr) {
-    if (const SonareError err = collect_bounce_instruments(project, *options, &instruments);
+  if (given) {
+    if (const SonareError err = collect_bounce_instruments(project, *given, &instruments);
         err != SONARE_OK) {
       return err;
     }
-    if (const SonareError err = apply_bounce_instrument_controls(*options, instruments.hosted);
+    if (const SonareError err = apply_bounce_instrument_controls(*given, instruments.hosted);
         err != SONARE_OK) {
       return err;
     }
-    sonare::util::check::integer_within(options->count_in_bars,
-                                        sonare_c_detail::kProjectCountInBarsDomain,
-                                        "options.count_in_bars");
-    click = bounce_metronome(options->metronome);
-    if (options->count_in_bars > 0 || click.enabled) {
+    sonare::util::check::integer_within(
+        given->count_in_bars, sonare_c_detail::kProjectCountInBarsDomain, "options.count_in_bars");
+    click = bounce_metronome(given->metronome);
+    if (given->count_in_bars > 0 || click.enabled) {
       const auto& model = project->history.project();
       rate = bounce_sample_rate(model);
-      count_in_frames = prepare_click_map(model, rate, options->count_in_bars, click_map,
-                                          "options.count_in_bars");
+      count_in_frames =
+          prepare_click_map(model, rate, given->count_in_bars, click_map, "options.count_in_bars");
     }
   } else if (!project->history.project().destination_instruments().empty()) {
     SonareProjectBounceOptions defaults;
@@ -1095,16 +1093,15 @@ SonareError sonare_project_bounce(SonareProject* project, const SonareProjectBou
   int channels = 0;
   std::unique_ptr<float[]> audio;
   BounceCompileSnapshot snapshot;
-  const SonareError err = do_project_bounce(project, options, instruments.hosted, count_in_frames,
+  const SonareError err = do_project_bounce(project, given, instruments.hosted, count_in_frames,
                                             &audio, &samples, &channels, &snapshot);
   if (err != SONARE_OK) return err;
   const int64_t prefix =
-      options != nullptr && options->total_frames != SONARE_PROJECT_BOUNCE_LENGTH_FROM_ARRANGEMENT
-          ? std::min(count_in_frames, options->total_frames)
+      given && given->total_frames != SONARE_PROJECT_BOUNCE_LENGTH_FROM_ARRANGEMENT
+          ? std::min(count_in_frames, given->total_frames)
           : count_in_frames;
-  const SonareError click_err =
-      add_bounce_count_in(&audio, &samples, channels, prefix, options ? options->block_size : 0,
-                          rate, click_map, click);
+  const SonareError click_err = add_bounce_count_in(
+      &audio, &samples, channels, prefix, given ? given->block_size : 0, rate, click_map, click);
   if (click_err != SONARE_OK) return click_err;
   project->last_bounce_diagnostics = std::move(snapshot.diagnostics);
   project->last_bounce_has_timeline = snapshot.has_timeline;
@@ -1119,12 +1116,22 @@ SonareError sonare_project_bounce(SonareProject* project, const SonareProjectBou
 #endif
 }
 
+void StructTraits<SonareBuiltinSynthConfig>::init_defaults(
+    SonareBuiltinSynthConfig* config) noexcept {
+  sonare_c_detail::builtin_synth_config_init(config);
+}
+
 void sonare_builtin_synth_config_init(SonareBuiltinSynthConfig* config) {
   if (config == nullptr) return;
-  sonare_c_detail::builtin_synth_config_init(config);
+  sonare_c_detail::init_prefix(config, StructTraits<SonareBuiltinSynthConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareSf2InstrumentConfig>::init_defaults(
+    SonareSf2InstrumentConfig* config) noexcept {
+  sonare_c_detail::sf2_instrument_config_init(config);
 }
 
 void sonare_sf2_instrument_config_init(SonareSf2InstrumentConfig* config) {
   if (config == nullptr) return;
-  sonare_c_detail::sf2_instrument_config_init(config);
+  sonare_c_detail::init_prefix(config, StructTraits<SonareSf2InstrumentConfig>::kReleased[0]);
 }

@@ -345,8 +345,8 @@ void sonare_engine_metronome_config_init(SonareEngineMetronomeConfig* config);
 /// @details @p config is started from @ref sonare_engine_metronome_config_init. Explicit click
 ///          lengths are limited to 384000 samples or one second. The engine clamps accepted
 ///          values further to one second at the prepared sample rate.
-/// @return @ref SONARE_ERROR_INVALID_PARAMETER for a struct_size below sizeof, non-finite or
-///         negative gains, or a click length outside the documented ranges.
+/// @return @ref SONARE_ERROR_INVALID_PARAMETER for a struct_size the init function did not set,
+///         non-finite or negative gains, or a click length outside the documented ranges.
 SonareError sonare_engine_set_metronome(SonareEngine* engine,
                                         const SonareEngineMetronomeConfig* config);
 /// @brief Reads the current metronome configuration, struct_size included.
@@ -359,14 +359,32 @@ SonareError sonare_engine_metronome(SonareEngine* engine, SonareEngineMetronomeC
 /// @return @ref SONARE_ERROR_INVALID_PARAMETER for a negative @p start_sample.
 SonareError sonare_engine_count_in_end_sample(SonareEngine* engine, int64_t start_sample, int bars,
                                               int64_t* out_sample);
-/// @brief Fills @p clip with sizeof and the library defaults: no source, gain 1, the length to the
-///        end of the source, no fades, no warp. A NULL @p clip is ignored.
+/// @brief Fills @p clip with the library defaults: no source, gain 1, the length to the end of
+///        the source, no fades, no warp. A NULL @p clip is ignored.
 /// @details Allocates nothing and does not transfer ownership; every pointer it writes is NULL.
+///          Through the macro below, which C and C++ callers reach by default, it initializes
+///          sizeof(*clip) bytes with @ref sonare_engine_clip_init_sized. Called as a function (a
+///          function pointer, or a binding that looks the symbol up by name) it fills the first
+///          released size, 120 bytes, and sets struct_size to 120; the fields past it read as
+///          their defaults. A binding that cannot expand the macro calls
+///          sonare_engine_clip_init_sized(clip, sizeof) instead, as an array element must carry
+///          the size of the element stride.
 void sonare_engine_clip_init(SonareEngineClip* clip);
+/// @brief Fills the first @p size bytes at @p clip as a clip with struct_size @p size: the
+///        defaults up to the library's sizeof, zero past it.
+/// @details @p size is a released size of SonareEngineClip, or above this header's sizeof up to
+///          4096. Any other size writes struct_size 0 when @p size is at least 4, so the next
+///          entry refuses the struct, and records SONARE_ERROR_INVALID_PARAMETER as the last
+///          error; a NULL @p clip writes nothing and records the same.
+void sonare_engine_clip_init_sized(SonareEngineClip* clip, size_t size);
+/// Initializes the struct at @p p at the size the caller compiled against. @p p must point to a
+/// SonareEngineClip; the macro does not apply to a void pointer.
+#define sonare_engine_clip_init(p) sonare_engine_clip_init_sized((p), sizeof(*(p)))
 /// @brief Replaces the whole clip set with @p clip_count clips (control thread).
 /// @details Each clip is validated and its audio copied unless it names a page provider. A refused
 ///   clip returns its error and leaves the published set unchanged. @p clips may be NULL only when
-///   @p clip_count is 0, which clears the set.
+///   @p clip_count is 0, which clears the set. The array's stride is clips[0].struct_size, and
+///   every element must carry the same struct_size.
 SonareError sonare_engine_set_clips(SonareEngine* engine, const SonareEngineClip* clips,
                                     size_t clip_count);
 /// @brief Replaces the clip whose id is @p clip->id, or adds it when no clip has
@@ -1436,12 +1454,12 @@ void sonare_engine_builtin_synth_config_init(SonareEngineBuiltinSynthConfig* con
 ///          block boundary; for a frame-exact switch, bind both instruments
 ///          ahead of time and switch with timed MIDI, or use a timed program
 ///          change.
-/// @return SONARE_ERROR_INVALID_PARAMETER if @p config has a struct_size below sizeof or a field
-///         outside its domain, or the instrument cannot prepare at the engine's sample rate
-///         and block size; SONARE_ERROR_INVALID_STATE if the rack is full or the instrument
-///         cannot prepare a SysEx already scheduled or queued for
-///         @p destination_id; SONARE_ERROR_OUT_OF_MEMORY if allocation fails.
-///         Either way the previous binding stays in place.
+/// @return SONARE_ERROR_INVALID_PARAMETER if @p config has a struct_size its init function did not
+///         set or a field outside its domain, or the instrument cannot prepare at the engine's
+///         sample rate and block size; SONARE_ERROR_INVALID_STATE if the rack is full or the
+///         instrument cannot prepare a SysEx already scheduled or queued for @p destination_id;
+///         SONARE_ERROR_OUT_OF_MEMORY if allocation fails. Either way the previous binding stays in
+///         place.
 SonareError sonare_engine_set_builtin_instrument(SonareEngine* engine, uint32_t destination_id,
                                                  const SonareEngineBuiltinSynthConfig* config);
 
@@ -1453,8 +1471,8 @@ SonareError sonare_engine_set_builtin_instrument(SonareEngine* engine, uint32_t 
 ///        resolve one binding identically.
 /// @details Reads destination_id, patch and use_gm_programs as the bounce does.
 ///        The patch resolves through the preset catalog base + field overrides;
-///        a struct_size below sizeof or an unknown preset name fails with
-///        SONARE_ERROR_INVALID_PARAMETER. The engine takes a share of
+///        a patch struct_size other than sizeof(SonareSynthPatch) or an unknown preset name
+///        fails with SONARE_ERROR_INVALID_PARAMETER. The engine takes a share of
 ///        sample_bank (the bounce only borrows it), so the caller may destroy
 ///        its handle afterwards; a NULL sample_bank binds none, and a sample
 ///        patch bound without a bank is accepted and renders silence. Control-
@@ -1581,9 +1599,9 @@ void sonare_engine_sf2_instrument_config_init(SonareEngineSf2InstrumentConfig* c
 ///        carried over). A binding is applied at a block boundary; for a
 ///        frame-exact switch, bind both instruments ahead of time and switch
 ///        with timed MIDI, or use a timed program change.
-/// @return SONARE_ERROR_INVALID_PARAMETER if @p config has a struct_size below sizeof or a field
-///         outside its domain, or the player cannot prepare at the engine's sample rate
-///         and block size; SONARE_ERROR_INVALID_STATE if the rack is full or the player
+/// @return SONARE_ERROR_INVALID_PARAMETER if @p config has a struct_size its init function did not
+///         set or a field outside its domain, or the player cannot prepare at the engine's
+///         sample rate and block size; SONARE_ERROR_INVALID_STATE if the rack is full or the player
 ///         cannot prepare a SysEx already scheduled or queued for
 ///         @p destination_id; SONARE_ERROR_OUT_OF_MEMORY if allocation fails.
 ///         Either way the previous binding stays in place.

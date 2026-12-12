@@ -8,6 +8,7 @@
 
 #include "c_api/project_input_domains.h"
 #include "c_api/project_internal.h"
+#include "c_api/struct_extent.h"
 
 #if defined(SONARE_WITH_ARRANGEMENT)
 
@@ -157,10 +158,15 @@ class ExternalStemImportCommand final : public arr::EditCommand,
 
 #endif
 
+void StructTraits<SonareExternalStemImportRequest>::init_defaults(
+    SonareExternalStemImportRequest* request) noexcept {
+  request->struct_size = sizeof(SonareExternalStemImportRequest);
+}
+
 void sonare_external_stem_import_request_init(SonareExternalStemImportRequest* request) {
   if (request == nullptr) return;
-  *request = SonareExternalStemImportRequest{};
-  request->struct_size = sizeof(SonareExternalStemImportRequest);
+  sonare_c_detail::init_prefix(request,
+                               StructTraits<SonareExternalStemImportRequest>::kReleased[0]);
 }
 
 SonareError sonare_project_import_external_stems(SonareProject* project,
@@ -175,23 +181,20 @@ SonareError sonare_project_import_external_stems(SonareProject* project,
   SONARE_C_TRY
   namespace check = sonare::util::check;
   constexpr size_t kMaxSamples = sonare::resource::kMaxOfflineAudioSamples;
-  sonare_c_detail::require_struct_size(request->struct_size,
-                                       sizeof(SonareExternalStemImportRequest), "request",
-                                       "sonare_external_stem_import_request_init");
-  check::non_null_when_count(request->stems, request->stem_count, "request.stems",
-                             "request.stem_count");
-  if (request->stem_count == 0 || request->stem_count > kMaxSamples) {
+  const SonareExternalStemImportRequest given = sonare_c_detail::read_struct(request, "request");
+  check::non_null_when_count(given.stems, given.stem_count, "request.stems", "request.stem_count");
+  if (given.stem_count == 0 || given.stem_count > kMaxSamples) {
     check::refuse("request.stem_count", sonare::util::refusal::integer_range_predicate(
                                             1, static_cast<double>(kMaxSamples)));
   }
-  check::integer_within(request->sample_rate, kExternalStemSampleRateDomain, "request.sample_rate");
+  check::integer_within(given.sample_rate, kExternalStemSampleRateDomain, "request.sample_rate");
   sonare::arrangement::ExternalSeparatedStemSet input;
-  input.sample_rate = request->sample_rate;
+  input.sample_rate = given.sample_rate;
   std::set<std::string> names;
-  input.stems.reserve(request->stem_count);
+  input.stems.reserve(given.stem_count);
   size_t total_samples = 0;
-  for (size_t i = 0; i < request->stem_count; ++i) {
-    const SonareExternalStemDesc& desc = request->stems[i];
+  for (size_t i = 0; i < given.stem_count; ++i) {
+    const SonareExternalStemDesc& desc = given.stems[i];
     sonare::arrangement::ExternalSeparatedStemLayout layout{};
     const auto member = [i](const char* field) {
       return check::indexed_subject("request.stems", i, field);

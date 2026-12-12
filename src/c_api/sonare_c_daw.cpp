@@ -30,6 +30,7 @@
 #include <sonare/sonare_c.h>
 
 #include "c_api/daw_config_domains.h"
+#include "c_api/struct_extent.h"
 #include "core/audio.h"
 #include "core/spectrum.h"
 // Ungated: the percussive event model depends only on HPSS and the onset
@@ -190,10 +191,8 @@ SonareError check_timevarying_args(const float* f0_hz, const float* voiced_prob,
 
 /// Validates the correction knobs shared by every config-driven entry point and
 /// copies them (and the scale reference) onto the core config. Throws the refusal.
-void apply_correction_knobs(const SonarePitchCorrectionConfig& config,
+void apply_correction_knobs(SonarePitchCorrectionConfig config,
                             editing::pitch_editor::PitchCorrectionConfig& core_config) {
-  require_struct_size(config.struct_size, sizeof(SonarePitchCorrectionConfig), "config",
-                      "sonare_pitch_correction_config_init");
   util::check::finite_float(config.scale_reference_midi, "config.scale_reference_midi");
   util::check::in_range(config.retune_amount, 0.0, 1.0, "config.retune_amount");
   util::check::at_least(config.max_correction_semitones, 0.0, "config.max_correction_semitones");
@@ -224,13 +223,12 @@ editing::pitch_editor::F0Track build_pitch_track(const float* f0_hz, const float
   return track;
 }
 
-/// Checks a note-extractor config and copies it onto the core one; NULL keeps the core defaults.
-SonareError resolve_extractor_config(const SonareNoteExtractorConfig* config,
+/// Checks a note-extractor config and copies it onto the core one; absent keeps the core defaults.
+SonareError resolve_extractor_config(const std::optional<SonareNoteExtractorConfig>& given,
                                      editing::note_model::NoteExtractorConfig& out) {
-  if (config == nullptr) return SONARE_OK;
+  if (!given) return SONARE_OK;
+  const auto* config = &*given;
   if (const SonareError err = run_validation([&] {
-        require_struct_size(config->struct_size, sizeof(SonareNoteExtractorConfig), "config",
-                            "sonare_note_extractor_config_init");
         util::check::greater_than(config->segmentation_threshold_cents, 0.0,
                                   "config.segmentation_threshold_cents");
         util::check::at_least(config->min_note_ms, 0.0, "config.min_note_ms");
@@ -387,9 +385,7 @@ SonareError to_core_edit(const SonareNoteEdit& edit, const std::string& edit_sub
                          const float* envelopes, size_t envelope_count,
                          editing::note_model::NoteEdit& out) {
   if (const SonareError err = run_validation([&] {
-        require_struct_size(edit.struct_size, sizeof(SonareNoteEdit),
-                            edit_subject.substr(0, edit_subject.size() - 1),
-                            "sonare_note_edit_init");
+        check_nested_exact(edit, edit_subject.substr(0, edit_subject.size() - 1));
         util::check::greater_than(edit.time_stretch_ratio, 0.0,
                                   (edit_subject + "time_stretch_ratio").c_str());
       });
@@ -502,14 +498,14 @@ SonareError fill_note_objects_result(const std::vector<editing::note_model::Note
 /// Shared body of sonare_split_note and sonare_merge_notes: both validate the
 /// same arguments, rebuild the same note set, and return the same result shape.
 /// @p out must already be non-null and cleared. @p check refuses the edit's own
-/// arguments once the track and the note spans are known to be valid.
-template <typename Check, typename Fn>
+/// arguments once the track and the note spans are known to be valid; @p read_config
+/// then reads the entry's config, absent for NULL.
+template <typename ReadConfig, typename Check, typename Fn>
 SonareError run_note_set_edit(const char* name, const float* samples, size_t length,
                               int sample_rate, const float* f0_hz, const float* voiced_prob,
                               const int32_t* voiced, size_t n_frames, float frame_rate,
-                              const SonareNoteExtractorConfig* config,
-                              const SonareNoteObject* notes, size_t note_count,
-                              const float* envelopes, size_t envelope_count,
+                              ReadConfig read_config, const SonareNoteObject* notes,
+                              size_t note_count, const float* envelopes, size_t envelope_count,
                               SonareNoteObjectsResult* out, Check check, Fn apply) {
   const SonareError track_error =
       validate_track_args(f0_hz, voiced_prob, voiced, n_frames, frame_rate);
@@ -520,8 +516,12 @@ SonareError run_note_set_edit(const char* name, const float* samples, size_t len
   const SonareError argument_error = check();
   if (argument_error != SONARE_OK) return argument_error;
 
+  std::optional<SonareNoteExtractorConfig> given;
+  if (const SonareError err = run_validation([&] { given = read_config(); }); err != SONARE_OK) {
+    return err;
+  }
   editing::note_model::NoteExtractorConfig extractor_config;
-  const SonareError config_error = resolve_extractor_config(config, extractor_config);
+  const SonareError config_error = resolve_extractor_config(given, extractor_config);
   if (config_error != SONARE_OK) return config_error;
 
   // An envelope slice outside the caller's pool is a bad argument rather than a
@@ -570,16 +570,10 @@ static_assert(static_cast<int>(editing::note_model::UnmatchedTargetPolicy::Neare
 
 /// Checks a note-target assign config and copies it onto the core one; NULL keeps the core
 /// defaults. Both floats are taken literally: 0 is a legal value for each.
-SonareError resolve_note_target_config(const SonareNoteTargetAssignConfig* config,
+SonareError resolve_note_target_config(const std::optional<SonareNoteTargetAssignConfig>& given,
                                        editing::note_model::NoteTargetAssignConfig& out) {
-  if (config == nullptr) return SONARE_OK;
-  if (const SonareError err = run_validation([&] {
-        require_struct_size(config->struct_size, sizeof(SonareNoteTargetAssignConfig), "config",
-                            "sonare_note_target_assign_config_init");
-      });
-      err != SONARE_OK) {
-    return err;
-  }
+  if (!given) return SONARE_OK;
+  const auto* config = &*given;
   editing::note_model::UnmatchedTargetPolicy policy{};
   if (!ordinal_to_enum(config->unmatched_policy, SONARE_NOTE_TARGET_UNMATCHED_LEAVE,
                        SONARE_NOTE_TARGET_UNMATCHED_NEAREST, &policy)) {
@@ -678,9 +672,8 @@ SonareError sonare_pitch_correct_to_midi_timevarying(const float* samples, size_
 #endif
 }
 
-void sonare_pitch_correction_config_init(SonarePitchCorrectionConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonarePitchCorrectionConfig>::init_defaults(
+    SonarePitchCorrectionConfig* config) noexcept {
   config->struct_size = sizeof(*config);
 #if defined(SONARE_WITH_PITCH_EDITOR)
   const editing::pitch_editor::PitchCorrectionConfig defaults{};
@@ -694,6 +687,11 @@ void sonare_pitch_correction_config_init(SonarePitchCorrectionConfig* config) {
   config->retune_speed_ms = defaults.retune_speed_ms;
   config->vibrato_threshold_cents = defaults.vibrato_threshold_cents;
 #endif
+}
+
+void sonare_pitch_correction_config_init(SonarePitchCorrectionConfig* config) {
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonarePitchCorrectionConfig>::kReleased[0]);
 }
 
 SonareError sonare_pitch_correct_timevarying(const float* samples, size_t length, int sample_rate,
@@ -724,32 +722,36 @@ SonareError sonare_pitch_correct_timevarying(const float* samples, size_t length
   // so a NaN/out-of-range value cannot poison the retune pipeline.
   editing::pitch_editor::PitchCorrectionConfig core_config{};
   bool scale_mode = false;
+  float target_midi = constants::kMidiA4;
   if (config) {
-    scale_mode = config->target_mode == SONARE_PITCH_TARGET_SCALE;
+    SonarePitchCorrectionConfig given;
+    if (const SonareError err = run_validation([&] { given = read_struct(config, "config"); });
+        err != SONARE_OK) {
+      return err;
+    }
+    scale_mode = given.target_mode == SONARE_PITCH_TARGET_SCALE;
     if (const SonareError err = run_validation([&] {
-          require_struct_size(config->struct_size, sizeof(SonarePitchCorrectionConfig), "config",
-                              "sonare_pitch_correction_config_init");
           util::check::one_of(
-              config->target_mode,
+              given.target_mode,
               std::array<int, 2>{SONARE_PITCH_TARGET_FIXED_MIDI, SONARE_PITCH_TARGET_SCALE},
               "config.target_mode");
           if (!scale_mode) {
-            util::check::in_range(config->target_midi, 0.0, 127.0, "config.target_midi");
+            util::check::in_range(given.target_midi, 0.0, 127.0, "config.target_midi");
           }
-          util::check::integer_within(config->scale_root, editing::pitch_editor::kScaleRootDomain,
+          util::check::integer_within(given.scale_root, editing::pitch_editor::kScaleRootDomain,
                                       "config.scale_root");
-          util::check::integer_within(config->scale_mode_mask,
+          util::check::integer_within(given.scale_mode_mask,
                                       editing::pitch_editor::kScaleModeMaskDomain,
                                       "config.scale_mode_mask");
-          apply_correction_knobs(*config, core_config);
+          apply_correction_knobs(given, core_config);
         });
         err != SONARE_OK) {
       return err;
     }
-    core_config.scale.root = config->scale_root;
-    core_config.scale.mode_mask = static_cast<uint16_t>(config->scale_mode_mask);
+    core_config.scale.root = given.scale_root;
+    core_config.scale.mode_mask = static_cast<uint16_t>(given.scale_mode_mask);
+    target_midi = given.target_midi;
   }
-  const float target_midi = config ? config->target_midi : constants::kMidiA4;
 
   SONARE_C_REQUIRE_NONNULL(out);
   SONARE_C_REQUIRE_NONNULL(out_length);
@@ -793,8 +795,8 @@ SonareError sonare_auto_tune(const float* samples, size_t length, int sample_rat
   }
   editing::pitch_editor::PitchCorrectionConfig core_config{};
   if (config) {
-    if (const SonareError err =
-            run_validation([&] { apply_correction_knobs(*config, core_config); });
+    if (const SonareError err = run_validation(
+            [&] { apply_correction_knobs(read_struct(config, "config"), core_config); });
         err != SONARE_OK) {
       return err;
     }
@@ -870,8 +872,15 @@ SonareError sonare_extract_notes(const float* samples, size_t length, int sample
       validate_track_args(f0_hz, voiced_prob, voiced, n_frames, frame_rate);
   if (track_error != SONARE_OK) return track_error;
 
+  std::optional<SonareNoteExtractorConfig> given;
+  if (const SonareError err = run_validation([&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      });
+      err != SONARE_OK) {
+    return err;
+  }
   editing::note_model::NoteExtractorConfig extractor_config;
-  const SonareError config_error = resolve_extractor_config(config, extractor_config);
+  const SonareError config_error = resolve_extractor_config(given, extractor_config);
   if (config_error != SONARE_OK) return config_error;
 
   return run_offline(
@@ -928,8 +937,15 @@ SonareError sonare_render_notes(const float* samples, size_t length, int sample_
     if (track_error != SONARE_OK) return track_error;
   }
 
+  std::optional<SonareNoteRenderConfig> given;
+  if (const SonareError err = run_validation([&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      });
+      err != SONARE_OK) {
+    return err;
+  }
   editing::note_model::NoteRenderConfig render_config;
-  const SonareError config_error = resolve_note_render_config(config, render_config);
+  const SonareError config_error = resolve_note_render_config(given, render_config);
   if (config_error != SONARE_OK) return config_error;
 
   return run_offline(
@@ -1073,6 +1089,10 @@ SonareError sonare_split_note(const float* samples, size_t length, int sample_ra
       util::check::refuse_relation({"index", "note_count"}, "{0} must be less than {1}");
     });
   }
+  const auto read_config = [&]() -> std::optional<SonareNoteExtractorConfig> {
+    if (config == nullptr) return std::nullopt;
+    return read_struct(config, "config");
+  };
   const auto check_frame = [&] {
     if (frame > notes[index].frame_start && frame < notes[index].frame_end) return SONARE_OK;
     return run_validation([&] {
@@ -1083,7 +1103,7 @@ SonareError sonare_split_note(const float* samples, size_t length, int sample_ra
   };
 
   return run_note_set_edit("samples", samples, length, sample_rate, f0_hz, voiced_prob, voiced,
-                           n_frames, frame_rate, config, notes, note_count, envelopes,
+                           n_frames, frame_rate, read_config, notes, note_count, envelopes,
                            envelope_count, out, check_frame,
                            [&](const Audio& audio, const editing::pitch_editor::F0Track& track,
                                const std::vector<editing::note_model::NoteObject>& core_notes,
@@ -1120,6 +1140,10 @@ SonareError sonare_merge_notes(const float* samples, size_t length, int sample_r
     return run_validation(
         [&] { util::check::refuse_relation({"last", "note_count"}, "{0} must be less than {1}"); });
   }
+  const auto read_config = [&]() -> std::optional<SonareNoteExtractorConfig> {
+    if (config == nullptr) return std::nullopt;
+    return read_struct(config, "config");
+  };
   const auto check_order = [&] {
     if (notes[last].frame_end > notes[first].frame_start) return SONARE_OK;
     return run_validation([&] {
@@ -1130,7 +1154,7 @@ SonareError sonare_merge_notes(const float* samples, size_t length, int sample_r
   };
 
   return run_note_set_edit("samples", samples, length, sample_rate, f0_hz, voiced_prob, voiced,
-                           n_frames, frame_rate, config, notes, note_count, envelopes,
+                           n_frames, frame_rate, read_config, notes, note_count, envelopes,
                            envelope_count, out, check_order,
                            [&](const Audio& audio, const editing::pitch_editor::F0Track& track,
                                const std::vector<editing::note_model::NoteObject>& core_notes,
@@ -1147,9 +1171,8 @@ SonareError sonare_merge_notes(const float* samples, size_t length, int sample_r
   SONARE_C_CATCH
 }
 
-void sonare_note_target_assign_config_init(SonareNoteTargetAssignConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonareNoteTargetAssignConfig>::init_defaults(
+    SonareNoteTargetAssignConfig* config) noexcept {
   config->struct_size = sizeof(*config);
 #if defined(SONARE_WITH_PITCH_EDITOR)
   const editing::note_model::NoteTargetAssignConfig defaults{};
@@ -1157,6 +1180,11 @@ void sonare_note_target_assign_config_init(SonareNoteTargetAssignConfig* config)
   config->min_overlap_ratio = defaults.min_overlap_ratio;
   config->max_correction_semitones = defaults.max_correction_semitones;
 #endif
+}
+
+void sonare_note_target_assign_config_init(SonareNoteTargetAssignConfig* config) {
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareNoteTargetAssignConfig>::kReleased[0]);
 }
 
 SonareError sonare_note_targets_from_smf(const uint8_t* bytes, size_t len, int track_index,
@@ -1205,8 +1233,15 @@ SonareError sonare_assign_note_targets(SonareNoteObject* notes, size_t note_coun
   SONARE_C_REQUIRE_NONNULL_WHEN_COUNT(targets, target_count);
 
   SONARE_C_TRY
+  std::optional<SonareNoteTargetAssignConfig> given;
+  if (const SonareError err = run_validation([&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      });
+      err != SONARE_OK) {
+    return err;
+  }
   editing::note_model::NoteTargetAssignConfig assign_config;
-  const SonareError config_error = resolve_note_target_config(config, assign_config);
+  const SonareError config_error = resolve_note_target_config(given, assign_config);
   if (config_error != SONARE_OK) return config_error;
 
   std::vector<editing::note_model::NoteTarget> core_targets(target_count);
@@ -1236,10 +1271,8 @@ SonareError sonare_assign_note_targets(SonareNoteObject* notes, size_t note_coun
   // untouched -- which is what editing in place has to mean here.
   std::vector<editing::note_model::NoteObject> core_notes(note_count);
   for (size_t i = 0; i < note_count; ++i) {
-    if (const SonareError err = run_validation([&] {
-          require_struct_size(notes[i].edit.struct_size, sizeof(SonareNoteEdit),
-                              "notes[" + std::to_string(i) + "].edit", "sonare_note_edit_init");
-        });
+    if (const SonareError err = run_validation(
+            [&] { check_nested_exact(notes[i].edit, "notes[" + std::to_string(i) + "].edit"); });
         err != SONARE_OK) {
       return err;
     }
@@ -1265,9 +1298,8 @@ SonareError sonare_assign_note_targets(SonareNoteObject* notes, size_t note_coun
 #endif
 }
 
-void sonare_percussive_event_config_init(SonarePercussiveEventConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonarePercussiveEventConfig>::init_defaults(
+    SonarePercussiveEventConfig* config) noexcept {
   config->struct_size = sizeof(*config);
   const editing::event_model::PercussiveEventExtractorConfig defaults;
   config->n_fft = defaults.separation.n_fft;
@@ -1280,9 +1312,13 @@ void sonare_percussive_event_config_init(SonarePercussiveEventConfig* config) {
   config->min_percussive_ratio = defaults.min_percussive_ratio;
 }
 
-void sonare_percussive_render_config_init(SonarePercussiveRenderConfig* config) {
+void sonare_percussive_event_config_init(SonarePercussiveEventConfig* config) {
   if (config == nullptr) return;
-  *config = {};
+  init_prefix(config, StructTraits<SonarePercussiveEventConfig>::kReleased[0]);
+}
+
+void StructTraits<SonarePercussiveRenderConfig>::init_defaults(
+    SonarePercussiveRenderConfig* config) noexcept {
   config->struct_size = sizeof(*config);
   const editing::event_model::PercussiveEventRenderConfig defaults;
   config->n_fft = defaults.separation.n_fft;
@@ -1292,16 +1328,23 @@ void sonare_percussive_render_config_init(SonarePercussiveRenderConfig* config) 
   config->fade_ms = defaults.fade_ms;
 }
 
-void sonare_note_edit_init(SonareNoteEdit* edit) {
-  if (edit == nullptr) return;
-  *edit = {};
+void sonare_percussive_render_config_init(SonarePercussiveRenderConfig* config) {
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonarePercussiveRenderConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareNoteEdit>::init_defaults(SonareNoteEdit* edit) noexcept {
   edit->struct_size = sizeof(*edit);
   edit->time_stretch_ratio = 1.0f;
 }
 
-void sonare_note_extractor_config_init(SonareNoteExtractorConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void sonare_note_edit_init(SonareNoteEdit* edit) {
+  if (edit == nullptr) return;
+  init_prefix(edit, StructTraits<SonareNoteEdit>::kReleased[0]);
+}
+
+void StructTraits<SonareNoteExtractorConfig>::init_defaults(
+    SonareNoteExtractorConfig* config) noexcept {
   config->struct_size = sizeof(*config);
 #if defined(SONARE_WITH_PITCH_EDITOR)
   const editing::note_model::NoteExtractorConfig defaults;
@@ -1312,15 +1355,23 @@ void sonare_note_extractor_config_init(SonareNoteExtractorConfig* config) {
 #endif
 }
 
-void sonare_note_render_config_init(SonareNoteRenderConfig* config) {
+void sonare_note_extractor_config_init(SonareNoteExtractorConfig* config) {
   if (config == nullptr) return;
-  *config = {};
+  init_prefix(config, StructTraits<SonareNoteExtractorConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareNoteRenderConfig>::init_defaults(SonareNoteRenderConfig* config) noexcept {
   config->struct_size = sizeof(*config);
 #if defined(SONARE_WITH_PITCH_EDITOR)
   const editing::note_model::NoteRenderConfig defaults;
   config->fade_ms = defaults.fade_ms;
   config->vibrato_cutoff_hz = defaults.decomposition.vibrato_cutoff_hz;
 #endif
+}
+
+void sonare_note_render_config_init(SonareNoteRenderConfig* config) {
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareNoteRenderConfig>::kReleased[0]);
 }
 
 SonareError sonare_extract_percussive_events(const float* samples, size_t length, int sample_rate,
@@ -1332,33 +1383,31 @@ SonareError sonare_extract_percussive_events(const float* samples, size_t length
 
   editing::event_model::PercussiveEventExtractorConfig extractor_config;
   if (config != nullptr) {
-    if (const SonareError err = run_validation([&] {
-          require_struct_size(config->struct_size, sizeof(SonarePercussiveEventConfig), "config",
-                              "sonare_percussive_event_config_init");
-        });
+    SonarePercussiveEventConfig given;
+    if (const SonareError err = run_validation([&] { given = read_struct(config, "config"); });
         err != SONARE_OK) {
       return err;
     }
-    const SonareError separation_error = resolve_percussive_separation(
-        config->n_fft, config->hop_length, config->hpss_kernel_harmonic,
-        config->hpss_kernel_percussive, extractor_config.separation);
+    const SonareError separation_error =
+        resolve_percussive_separation(given.n_fft, given.hop_length, given.hpss_kernel_harmonic,
+                                      given.hpss_kernel_percussive, extractor_config.separation);
     if (separation_error != SONARE_OK) return separation_error;
 
     if (const SonareError err = run_validation([&] {
-          util::check::greater_than(config->max_event_ms, 0.0, "config.max_event_ms");
+          util::check::greater_than(given.max_event_ms, 0.0, "config.max_event_ms");
           with_c_names(kPercussiveEventNames, [&] {
             editing::event_model::check_percussive_extract_controls(
-                config->onset_wait, config->onset_delta, config->max_event_ms,
-                config->min_percussive_ratio);
+                given.onset_wait, given.onset_delta, given.max_event_ms,
+                given.min_percussive_ratio);
           });
         });
         err != SONARE_OK) {
       return err;
     }
-    extractor_config.onset.wait = config->onset_wait;
-    extractor_config.onset.delta = config->onset_delta;
-    extractor_config.max_event_ms = config->max_event_ms;
-    extractor_config.min_percussive_ratio = config->min_percussive_ratio;
+    extractor_config.onset.wait = given.onset_wait;
+    extractor_config.onset.delta = given.onset_delta;
+    extractor_config.max_event_ms = given.max_event_ms;
+    extractor_config.min_percussive_ratio = given.min_percussive_ratio;
   }
 
   return run_offline("samples", samples, length, sample_rate,
@@ -1393,24 +1442,22 @@ SonareError sonare_render_percussive_events(const float* samples, size_t length,
 
   editing::event_model::PercussiveEventRenderConfig render_config;
   if (config != nullptr) {
-    if (const SonareError err = run_validation([&] {
-          require_struct_size(config->struct_size, sizeof(SonarePercussiveRenderConfig), "config",
-                              "sonare_percussive_render_config_init");
-        });
+    SonarePercussiveRenderConfig given;
+    if (const SonareError err = run_validation([&] { given = read_struct(config, "config"); });
         err != SONARE_OK) {
       return err;
     }
-    const SonareError separation_error = resolve_percussive_separation(
-        config->n_fft, config->hop_length, config->hpss_kernel_harmonic,
-        config->hpss_kernel_percussive, render_config.separation);
+    const SonareError separation_error =
+        resolve_percussive_separation(given.n_fft, given.hop_length, given.hpss_kernel_harmonic,
+                                      given.hpss_kernel_percussive, render_config.separation);
     if (separation_error != SONARE_OK) return separation_error;
 
     if (const SonareError err = run_validation(
-            [&] { util::check::greater_than(config->fade_ms, 0.0, "config.fade_ms"); });
+            [&] { util::check::greater_than(given.fade_ms, 0.0, "config.fade_ms"); });
         err != SONARE_OK) {
       return err;
     }
-    render_config.fade_ms = config->fade_ms;
+    render_config.fade_ms = given.fade_ms;
   }
 
   std::vector<editing::event_model::PercussiveEvent> core_events(count);

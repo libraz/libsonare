@@ -97,11 +97,15 @@ SonareError sonare_spectral_centroid(const float* samples, size_t length, int sa
       });
 }
 
-void sonare_spectral_bandwidth_options_init(SonareSpectralBandwidthOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareSpectralBandwidthOptions>::init_defaults(
+    SonareSpectralBandwidthOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->p = 2.0f;
+}
+
+void sonare_spectral_bandwidth_options_init(SonareSpectralBandwidthOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareSpectralBandwidthOptions>::kReleased[0]);
 }
 
 SonareError sonare_spectral_bandwidth(const float* samples, size_t length, int sample_rate,
@@ -111,8 +115,8 @@ SonareError sonare_spectral_bandwidth(const float* samples, size_t length, int s
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out, out_count);
   SonareSpectralBandwidthOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_spectral_bandwidth_options_init,
-                                              "sonare_spectral_bandwidth_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -634,15 +638,19 @@ namespace {
 constexpr float kDefaultVoicedThreshold = 0.5f;
 }  // namespace
 
-void sonare_note_segmenter_config_init(SonareNoteSegmenterConfig* config) {
-  if (config == nullptr) return;
+void StructTraits<SonareNoteSegmenterConfig>::init_defaults(
+    SonareNoteSegmenterConfig* config) noexcept {
   const sonare::editing::pitch_editor::NoteSegmenterConfig native;
-  *config = {};
   config->struct_size = sizeof(*config);
   config->segmentation_threshold_cents = native.segmentation_threshold_cents;
   config->min_note_ms = native.min_note_ms;
   config->reference_hz = native.reference_hz;
   config->voiced_threshold = kDefaultVoicedThreshold;
+}
+
+void sonare_note_segmenter_config_init(SonareNoteSegmenterConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareNoteSegmenterConfig>::kReleased[0]);
 }
 
 SonareError sonare_note_segments(const float* f0_hz, const float* voiced_prob,
@@ -674,29 +682,27 @@ SonareError sonare_note_segments(const float* f0_hz, const float* voiced_prob,
   sonare::editing::pitch_editor::NoteSegmenterConfig segmenter_config;
   float voiced_threshold = kDefaultVoicedThreshold;
   if (config != nullptr) {
-    if (const SonareError err = run_validation([&] {
-          require_struct_size(config->struct_size, sizeof(SonareNoteSegmenterConfig), "config",
-                              "sonare_note_segmenter_config_init");
-        });
+    SonareNoteSegmenterConfig c_config;
+    if (const SonareError err = run_validation([&] { c_config = read_struct(config, "config"); });
         err != SONARE_OK) {
       return err;
     }
     if (const SonareError err = run_validation_under(
             "config",
             [&] {
-              check::greater_than(config->segmentation_threshold_cents, 0.0,
+              check::greater_than(c_config.segmentation_threshold_cents, 0.0,
                                   "segmentation_threshold_cents");
-              check::at_least(config->min_note_ms, 0.0, "min_note_ms");
-              check::greater_than(config->reference_hz, 0.0, "reference_hz");
-              check::in_range(config->voiced_threshold, 0.0, 1.0, "voiced_threshold");
+              check::at_least(c_config.min_note_ms, 0.0, "min_note_ms");
+              check::greater_than(c_config.reference_hz, 0.0, "reference_hz");
+              check::in_range(c_config.voiced_threshold, 0.0, 1.0, "voiced_threshold");
             });
         err != SONARE_OK) {
       return err;
     }
-    segmenter_config.segmentation_threshold_cents = config->segmentation_threshold_cents;
-    segmenter_config.min_note_ms = config->min_note_ms;
-    segmenter_config.reference_hz = config->reference_hz;
-    voiced_threshold = config->voiced_threshold;
+    segmenter_config.segmentation_threshold_cents = c_config.segmentation_threshold_cents;
+    segmenter_config.min_note_ms = c_config.min_note_ms;
+    segmenter_config.reference_hz = c_config.reference_hz;
+    voiced_threshold = c_config.voiced_threshold;
   }
   SONARE_C_REQUIRE_NONNULL(out);
 

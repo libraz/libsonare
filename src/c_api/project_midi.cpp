@@ -5,6 +5,7 @@
 #include "c_api/midi_input_domains.h"
 #include "c_api/ppq_domains.h"
 #include "c_api/project_internal.h"
+#include "c_api/struct_extent.h"
 #if defined(SONARE_WITH_ARRANGEMENT)
 #include "arrangement/midi_event_rules.h"
 #endif
@@ -1049,14 +1050,17 @@ static_assert(sonare::midi::MidiRouteConfig{}.thru,
               "the documented default of SonareMidiRouteConfig.thru");
 #endif
 
-void sonare_midi_route_config_init(SonareMidiRouteConfig* config) {
-  if (config == nullptr) return;
-  *config = SonareMidiRouteConfig{};
+void StructTraits<SonareMidiRouteConfig>::init_defaults(SonareMidiRouteConfig* config) noexcept {
   config->struct_size = sizeof(SonareMidiRouteConfig);
   config->filter_group = SONARE_MIDI_ROUTE_ANY;
   config->filter_channel = SONARE_MIDI_ROUTE_ANY;
   config->remap_channel = SONARE_MIDI_ROUTE_NO_REMAP;
   config->thru = 1;
+}
+
+void sonare_midi_route_config_init(SonareMidiRouteConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareMidiRouteConfig>::kReleased[0]);
 }
 
 SonareError sonare_midi_route_events(const SonareMidiEventPod* events, size_t count,
@@ -1077,12 +1081,9 @@ SonareError sonare_midi_route_events(const SonareMidiEventPod* events, size_t co
       err != SONARE_OK) {
     return err;
   }
-  SonareMidiRouteConfig default_config;
-  sonare_midi_route_config_init(&default_config);
-  const SonareMidiRouteConfig& c = config != nullptr ? *config : default_config;
+  SonareMidiRouteConfig c;
   if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(c.struct_size, sizeof(SonareMidiRouteConfig), "config",
-                                             "sonare_midi_route_config_init");
+        c = sonare_c_detail::read_struct_or_default(config, "config");
         // SONARE_MIDI_ROUTE_ANY / SONARE_MIDI_ROUTE_NO_REMAP leave the field unfiltered (or the
         // channel unmapped).
         const auto route_field = [](int value, const char* subject) {

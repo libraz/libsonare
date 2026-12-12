@@ -2,8 +2,10 @@
 
 #include <cmath>
 #include <limits>
+#include <optional>
 
 #include "c_api/project_internal.h"
+#include "c_api/struct_extent.h"
 
 #if defined(SONARE_WITH_ARRANGEMENT) && defined(SONARE_WITH_PITCH_EDITOR)
 #include "analysis/bpm_analyzer.h"
@@ -46,17 +48,15 @@ using sonare::util::check::within;
 /// REFUSED when outside it, because a silently substituted default is indistinguishable
 /// downstream from a deliberate one. The core spells some defaults as 0 (and a real 0 as a
 /// negative), which is mapped here and nowhere else.
-void read_config(const SonareTranscribeConfig* in, ntm::TranscribeConfig* out, uint8_t* out_group,
-                 uint8_t* out_channel, bool* out_reference_auto) {
+void read_config(const std::optional<SonareTranscribeConfig>& given, ntm::TranscribeConfig* out,
+                 uint8_t* out_group, uint8_t* out_channel, bool* out_reference_auto) {
   *out = ntm::TranscribeConfig{};
   *out_group = 0;
   *out_channel = 0;
   *out_reference_auto = false;
-  if (in == nullptr) return;
-  // Under run_validation_under("config"), so the subject is the bare field.
-  if (in->struct_size < sizeof(SonareTranscribeConfig)) {
-    refuse("struct_size", "must be set by sonare_transcribe_config_init");
-  }
+  if (!given) return;
+  // Under run_validation_under("config"), so each subject is the bare field.
+  const auto* in = &*given;
   *out_reference_auto = in->reference_auto != 0;
 
   out->source =
@@ -226,9 +226,7 @@ float resolve_tempo(float requested, const sonare::Audio& audio) {
 }  // namespace
 #endif
 
-void sonare_transcribe_config_init(SonareTranscribeConfig* config) {
-  if (config == nullptr) return;
-  *config = {};
+void StructTraits<SonareTranscribeConfig>::init_defaults(SonareTranscribeConfig* config) noexcept {
   config->struct_size = sizeof(*config);
   constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
   config->f0_min_hz = kNaN;
@@ -253,6 +251,11 @@ void sonare_transcribe_config_init(SonareTranscribeConfig* config) {
 #endif
 }
 
+void sonare_transcribe_config_init(SonareTranscribeConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareTranscribeConfig>::kReleased[0]);
+}
+
 SonareError sonare_validate_transcribe_config(const SonareTranscribeConfig* config) {
   SONARE_C_API_ENTRY;
 #if defined(SONARE_WITH_ARRANGEMENT) && defined(SONARE_WITH_PITCH_EDITOR)
@@ -260,8 +263,13 @@ SonareError sonare_validate_transcribe_config(const SonareTranscribeConfig* conf
   uint8_t group = 0;
   uint8_t channel = 0;
   bool reference_auto = false;
+  std::optional<SonareTranscribeConfig> given;
+  const SonareError read_error = sonare_c_detail::run_validation([&] {
+    if (config != nullptr) given = sonare_c_detail::read_struct(config, "config");
+  });
+  if (read_error != SONARE_OK) return read_error;
   return sonare_c_detail::run_validation_under(
-      "config", [&] { read_config(config, &core_config, &group, &channel, &reference_auto); });
+      "config", [&] { read_config(given, &core_config, &group, &channel, &reference_auto); });
 #else
   return sonare_c_detail::refuse_not_compiled_in(
       sonare_c_detail::first_missing(sonare_c_detail::Feature::kArrangement,
@@ -298,8 +306,13 @@ SonareError sonare_transcribe(const float* samples, size_t length, int sample_ra
   uint8_t group = 0;
   uint8_t channel = 0;
   bool reference_auto = false;
+  std::optional<SonareTranscribeConfig> given;
+  const SonareError read_error = sonare_c_detail::run_validation([&] {
+    if (config != nullptr) given = sonare_c_detail::read_struct(config, "config");
+  });
+  if (read_error != SONARE_OK) return read_error;
   const SonareError config_error = sonare_c_detail::run_validation_under(
-      "config", [&] { read_config(config, &core_config, &group, &channel, &reference_auto); });
+      "config", [&] { read_config(given, &core_config, &group, &channel, &reference_auto); });
   if (config_error != SONARE_OK) return config_error;
   SONARE_C_REQUIRE_NONNULL(out);
 
@@ -351,8 +364,13 @@ SonareError sonare_project_transcribe_to_clip(SonareProject* project, uint32_t c
   uint8_t group = 0;
   uint8_t channel = 0;
   bool reference_auto = false;
+  std::optional<SonareTranscribeConfig> given;
+  const SonareError read_error = sonare_c_detail::run_validation([&] {
+    if (config != nullptr) given = sonare_c_detail::read_struct(config, "config");
+  });
+  if (read_error != SONARE_OK) return read_error;
   const SonareError config_error = sonare_c_detail::run_validation_under(
-      "config", [&] { read_config(config, &core_config, &group, &channel, &reference_auto); });
+      "config", [&] { read_config(given, &core_config, &group, &channel, &reference_auto); });
   if (config_error != SONARE_OK) return config_error;
 
   SONARE_C_TRY

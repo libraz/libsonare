@@ -34,11 +34,20 @@
 
 /// @brief Caller-filled structs: every struct a caller fills that has a field with
 ///        a library default starts with @c uint32_t struct_size and has a
-///        @c void sonare_<struct>_init(T*) that writes sizeof(T) and every
-///        default (a NULL pointer is ignored). Start from it rather than zeroing:
-///        an entry refuses a struct_size below sizeof(T) by name. A plain data
-///        record whose every field is the caller's own value (an event, a point,
-///        a segment) carries neither. Library-filled results carry no version.
+///        @c void sonare_<struct>_init(T*) that writes its size and every default
+///        (a NULL pointer is ignored). Start from it rather than zeroing.
+///        An entry accepts a struct_size that a release of the struct shipped, or
+///        one above the library's sizeof(T) up to 4096 whose bytes past sizeof(T)
+///        are all zero; fields past a shorter released size read as their
+///        defaults. A nonzero byte past sizeof(T) is SONARE_ERROR_NOT_SUPPORTED and
+///        any other size SONARE_ERROR_INVALID_PARAMETER, both naming
+///        <argument>.struct_size. An array of such structs strides by element 0's
+///        struct_size, which every element must carry. A field a later release
+///        adds defaults to all-zero bytes, meaning the behaviour before it existed.
+///        Copy an initialized struct with memcpy rather than by assignment, which
+///        may leave padding bytes nonzero. A plain data record whose every field
+///        is the caller's own value (an event, a point, a segment) carries
+///        neither. Library-filled results carry no version.
 ///
 /// @brief Optional floats: a float field or argument documented as optional is
 ///        "not given" when it holds NaN (NAN from <math.h>). Its _init function

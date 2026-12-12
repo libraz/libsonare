@@ -309,11 +309,11 @@ TEST_CASE("vocal source and options refusals name the first invalid argument",
   check_source_detail("channels");
   REQUIRE(sonare_vocal_session_create(samples.data(), samples.size(), 1, kRate, &options,
                                       nullptr) == SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(last_message() == "options.struct_size");
+  CHECK(last_message().rfind("options.struct_size must be set by ", 0) == 0);
   REQUIRE(sonare_vocal_session_restore(samples.data(), samples.size(), 1, kRate, nullptr, 0,
                                        &restore_options,
                                        nullptr) == SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(last_message() == "options.struct_size");
+  CHECK(last_message().rfind("options.struct_size must be set by ", 0) == 0);
   REQUIRE(sonare_vocal_session_restore(samples.data(), samples.size(), 1, kRate, nullptr, 0,
                                        nullptr, nullptr) == SONARE_ERROR_INVALID_PARAMETER);
   CHECK(last_message() == "out_session");

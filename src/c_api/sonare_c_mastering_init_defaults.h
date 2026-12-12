@@ -15,6 +15,7 @@
 #include "mastering/repair/trim_silence.h"
 #include "util/db.h"
 
+// The library defaults of the mastering config structs, written onto a zero-filled struct.
 namespace sonare_c_mastering_defaults {
 
 inline int detector_mode_to_c(sonare::mastering::dynamics::DetectorMode mode) noexcept {
@@ -73,10 +74,8 @@ inline int trim_silence_mode_to_c(sonare::mastering::repair::TrimSilenceMode mod
              : SONARE_TRIM_SILENCE_MODE_PEAK;
 }
 
-inline void initialize(SonareMasteringConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareMasteringConfig* config) noexcept {
   const sonare::mastering::maximizer::LoudnessOptimizeConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->target_lufs = defaults.target_lufs;
   config->ceiling_dbtp = defaults.ceiling_dbtp;
@@ -85,10 +84,8 @@ inline void initialize(SonareMasteringConfig* config) noexcept {
   config->apply_gain_at_input_rate = defaults.apply_gain_at_input_rate ? 1 : 0;
 }
 
-inline void initialize(SonareCompressorConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareCompressorConfig* config) noexcept {
   const sonare::mastering::dynamics::CompressorConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->threshold_db = defaults.threshold_db;
   config->ratio = defaults.ratio;
@@ -103,10 +100,8 @@ inline void initialize(SonareCompressorConfig* config) noexcept {
   config->pdr_release_scale = defaults.pdr_release_scale;
 }
 
-inline void initialize(SonareGateConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareGateConfig* config) noexcept {
   const sonare::mastering::dynamics::GateConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->threshold_db = defaults.threshold_db;
   config->attack_ms = defaults.attack_ms;
@@ -117,10 +112,8 @@ inline void initialize(SonareGateConfig* config) noexcept {
   config->key_high_pass_hz = defaults.key_high_pass_hz;
 }
 
-inline void initialize(SonareTransientShaperConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareTransientShaperConfig* config) noexcept {
   const sonare::mastering::dynamics::TransientShaperConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->attack_gain_db = defaults.attack_gain_db;
   config->sustain_gain_db = defaults.sustain_gain_db;
@@ -134,10 +127,8 @@ inline void initialize(SonareTransientShaperConfig* config) noexcept {
   config->lookahead_ms = defaults.lookahead_ms;
 }
 
-inline void initialize(SonareDeclickConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareDeclickConfig* config) noexcept {
   const sonare::mastering::repair::DeclickConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->threshold = defaults.threshold;
   config->neighbor_ratio = defaults.neighbor_ratio;
@@ -146,10 +137,8 @@ inline void initialize(SonareDeclickConfig* config) noexcept {
   config->residual_ratio = defaults.residual_ratio;
 }
 
-inline void initialize(SonareDenoiseClassicalConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareDenoiseClassicalConfig* config) noexcept {
   const sonare::mastering::repair::DenoiseClassicalConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->mode = denoise_mode_to_c(defaults.mode);
   config->noise_estimator = denoise_noise_estimator_to_c(defaults.noise_estimator);
@@ -164,30 +153,24 @@ inline void initialize(SonareDenoiseClassicalConfig* config) noexcept {
   config->gain_smoothing = defaults.gain_smoothing ? 1 : 0;
 }
 
-inline void initialize(SonareDeclipConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareDeclipConfig* config) noexcept {
   const sonare::mastering::repair::DeclipConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->clip_threshold_db = sonare::linear_to_db(defaults.clip_threshold);
   config->lpc_order = defaults.lpc_order;
   config->iterations = defaults.iterations;
 }
 
-inline void initialize(SonareDecrackleConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareDecrackleConfig* config) noexcept {
   const sonare::mastering::repair::DecrackleConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->threshold = defaults.threshold;
   config->mode = decrackle_mode_to_c(defaults.mode);
   config->levels = defaults.levels;
 }
 
-inline void initialize(SonareDehumConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareDehumConfig* config) noexcept {
   const sonare::mastering::repair::DehumConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->fundamental_hz = defaults.fundamental_hz;
   config->harmonics = defaults.harmonics;
@@ -200,10 +183,8 @@ inline void initialize(SonareDehumConfig* config) noexcept {
   config->mode = dehum_mode_to_c(defaults.mode);
 }
 
-inline void initialize(SonareDereverbClassicalConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareDereverbClassicalConfig* config) noexcept {
   const sonare::mastering::repair::DereverbClassicalConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->threshold = defaults.threshold;
   config->attenuation = defaults.attenuation;
@@ -219,10 +200,8 @@ inline void initialize(SonareDereverbClassicalConfig* config) noexcept {
   config->wpe_strength = defaults.wpe_strength;
 }
 
-inline void initialize(SonareTrimSilenceConfig* config) noexcept {
-  if (config == nullptr) return;
+inline void init_defaults(SonareTrimSilenceConfig* config) noexcept {
   const sonare::mastering::repair::TrimSilenceConfig defaults{};
-  *config = {};
   config->struct_size = sizeof(*config);
   config->threshold_db = sonare::linear_to_db(defaults.threshold);
   config->padding_samples = defaults.padding_samples;

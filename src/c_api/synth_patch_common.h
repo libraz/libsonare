@@ -19,6 +19,7 @@
 #include "c_api/c_ordinal.h"
 #include "c_api/instrument_config_domains.h"
 #include "c_api/sonare_c_internal.h"
+#include "c_api/struct_extent.h"
 #include "midi/builtin_synth.h"
 #include "midi/synth/native_synth.h"
 #include "midi/synth/patch_tuning.h"
@@ -29,11 +30,12 @@
 
 namespace sonare_c_detail {
 
-/// Fills either C ABI built-in-synth config spelling with sizeof and the core defaults.
+/// Fills either C ABI built-in-synth config spelling with sizeof and the core defaults, padding
+/// zeroed.
 template <typename C>
 inline void builtin_synth_config_init(C* c) {
   const sonare::midi::BuiltinSynthConfig defaults{};
-  *c = C{};
+  std::memset(c, 0, sizeof(C));
   c->struct_size = sizeof(C);
   c->waveform = static_cast<int>(defaults.waveform);
   c->gain = defaults.gain;
@@ -44,11 +46,11 @@ inline void builtin_synth_config_init(C* c) {
   c->polyphony = defaults.polyphony;
 }
 
-/// Fills either C ABI SF2 config spelling with sizeof and the core defaults.
+/// Fills either C ABI SF2 config spelling with sizeof and the core defaults, padding zeroed.
 template <typename C>
 inline void sf2_instrument_config_init(C* c) {
   const sonare::midi::synth::Sf2PlayerConfig defaults{};
-  *c = C{};
+  std::memset(c, 0, sizeof(C));
   c->struct_size = sizeof(C);
   c->gain = defaults.gain;
   c->polyphony = defaults.polyphony;
@@ -319,7 +321,7 @@ inline void copy_engine_section(const sonare::midi::synth::NativeSynthPatch& fro
 /// The presence words @c present_fields and @c present_fields2 let a caller also override with an
 /// explicit zero. The sample-engine block is read only by a sample patch. @p subject is the C path
 /// of the patch ("patch", "options.synth_instruments[i].patch"); each refusal names the field under
-/// it. Refused, never clamped: a struct_size below sizeof(SonareSynthPatch), an unknown preset
+/// it. Refused, never clamped: a struct_size other than sizeof(SonareSynthPatch), an unknown preset
 /// name, a refused engine param, a bounded numeric field that is non-finite or outside the range
 /// sonare_synth_patch_param_info() publishes for it, an enum ordinal outside its set, a mod routing
 /// with an unknown source or destination or a depth that is non-finite or beyond the patch clamp,
@@ -349,7 +351,7 @@ inline sonare::midi::synth::NativeSynthConfig synth_config_from_patch_c(
     synth_patch_param_in_range(id, value, field(name));
     *dst = value;
   };
-  require_struct_size(c.struct_size, sizeof(SonareSynthPatch), subject, "sonare_synth_patch_init");
+  check_nested_exact(c, subject);
   const uint32_t present = c.present_fields;
   const auto set = [present](uint32_t bit) { return (present & bit) != 0u; };
   const uint32_t present2 = c.present_fields2;

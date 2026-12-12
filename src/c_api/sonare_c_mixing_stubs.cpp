@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "c_api/mixing_meter_defaults.h"
+#include "c_api/struct_extent.h"
 #include "sonare_c_internal.h"
 
 using namespace sonare_c_detail;
@@ -18,8 +19,17 @@ SonareError sonare_mixer_create(int sample_rate, int max_block_size, SonareMixer
   return refuse_not_compiled_in(Feature::kMixing, sample_rate, max_block_size);
 }
 
+void StructTraits<SonareMixerAddStripOptions>::init_defaults(
+    SonareMixerAddStripOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+  options->enable_metering = 1;
+  sonare_c_mixing_detail::set_meter_measurement_defaults(
+      options->measure_lufs, options->measure_true_peak, options->true_peak_oversample);
+}
+
 void sonare_mixer_add_strip_options_init(SonareMixerAddStripOptions* options) {
-  sonare_c_mixing_detail::initialize_strip_meter_options(options);
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMixerAddStripOptions>::kReleased[0]);
 }
 
 SonareStrip* sonare_mixer_add_strip(SonareMixer* mixer, const char* id,
@@ -304,8 +314,17 @@ SonareError sonare_mixer_drain_tail_stereo(SonareMixer* mixer, float* output_lef
   return refuse_not_compiled_in(Feature::kMixing, mixer, output_left, output_right, num_samples);
 }
 
+void StructTraits<SonareMixerMasterMeterConfig>::init_defaults(
+    SonareMixerMasterMeterConfig* config) noexcept {
+  config->struct_size = sizeof(*config);
+  config->enabled = 1;
+  sonare_c_mixing_detail::set_meter_measurement_defaults(
+      config->measure_lufs, config->measure_true_peak, config->true_peak_oversample);
+}
+
 void sonare_mixer_master_meter_config_init(SonareMixerMasterMeterConfig* config) {
-  sonare_c_mixing_detail::initialize_master_meter_config(config);
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareMixerMasterMeterConfig>::kReleased[0]);
 }
 
 SonareError sonare_mixer_configure_master_meter(SonareMixer* mixer,

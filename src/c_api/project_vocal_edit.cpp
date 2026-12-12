@@ -19,6 +19,7 @@
 #include "c_api/ppq_domains.h"
 #include "c_api/project_input_domains.h"
 #include "c_api/project_internal.h"
+#include "c_api/struct_extent.h"
 #include "editing/vocal_edit/source_digest.h"
 #include "util/parameter_checks.h"
 #include "util/resource_limits.h"
@@ -39,20 +40,30 @@ namespace {
 template <typename T>
 void init_value(T* value) {
   if (value == nullptr) return;
-  *value = {};
-  value->struct_size = sizeof(T);
+  sonare_c_detail::init_prefix(value, sizeof(T));
 }
 
+/// Whether a caller-sized result carries a struct_size this library may write to.
 template <typename T>
 bool initialized(const T* value) noexcept {
-  return value != nullptr && value->struct_size >= sizeof(T);
+  return value != nullptr &&
+         sonare_c_detail::out_accept(value) == sonare_c_detail::OutStatus::kAccepted;
 }
 
-/// Refuses a struct whose header this library cannot read.
+/// Clears an accepted caller-sized result, keeping the struct_size the caller set.
 template <typename T>
-void check_header(const T& value, const std::string& name) {
-  namespace check = sonare::util::check;
-  check::integer_at_least<uint32_t>(value.struct_size, sizeof(T), (name + ".struct_size").c_str());
+void clear_result(T* out) noexcept {
+  T empty;
+  init_value(&empty);
+  sonare_c_detail::write_struct_out(out, empty);
+}
+
+/// Refuses a result whose struct_size this library may not write to.
+template <typename T>
+[[noreturn]] void refuse_result_header(const T* /*value*/, const std::string& name) {
+  throw sonare::SonareParameterRefusal::predicate(
+      sonare::ErrorCode::InvalidParameter, name + ".struct_size",
+      std::string("must be set by ") + StructTraits<T>::kInitName);
 }
 
 template <size_t N>
@@ -344,13 +355,12 @@ struct SourceInput {
 };
 
 #if defined(SONARE_WITH_PITCH_EDITOR)
-void check_original_input(const SonareProjectVocalOriginalSource& value, size_t index,
-                          SourceInput* out) {
+/// Checks one original already read through read_struct_array.
+void check_original_input(SonareProjectVocalOriginalSource value, size_t index, SourceInput* out) {
   namespace check = sonare::util::check;
   const auto member = [index](const char* field) {
     return check::indexed_subject("originals", index, field);
   };
-  check_header(value, "originals[" + std::to_string(index) + "]");
   check::integer_within(value.source_id, kVocalSourceIdDomain, member("source_id").c_str());
   check::non_null(value.mono, member("mono").c_str());
   check::integer_within(value.sample_count, kVocalSourceSampleCountDomain,
@@ -376,25 +386,58 @@ void check_original_input(const SonareProjectVocalOriginalSource& value, size_t 
 
 extern "C" {
 
+void StructTraits<SonareProjectVocalEditApplyDesc>::init_defaults(
+    SonareProjectVocalEditApplyDesc* value) noexcept {
+  value->struct_size = sizeof(*value);
+}
+
 void sonare_project_vocal_edit_apply_desc_init(SonareProjectVocalEditApplyDesc* value) {
-  init_value(value);
+  if (value == nullptr) return;
+  sonare_c_detail::init_prefix(value, StructTraits<SonareProjectVocalEditApplyDesc>::kReleased[0]);
+}
+
+void StructTraits<SonareProjectVocalEditApplyResult>::init_defaults(
+    SonareProjectVocalEditApplyResult* value) noexcept {
+  value->struct_size = sizeof(*value);
 }
 
 void sonare_project_vocal_edit_apply_result_init(SonareProjectVocalEditApplyResult* value) {
-  init_value(value);
+  if (value == nullptr) return;
+  sonare_c_detail::init_prefix(value,
+                               StructTraits<SonareProjectVocalEditApplyResult>::kReleased[0]);
+}
+
+void StructTraits<SonareProjectVocalEditDependenciesResult>::init_defaults(
+    SonareProjectVocalEditDependenciesResult* value) noexcept {
+  value->struct_size = sizeof(*value);
 }
 
 void sonare_project_vocal_edit_dependencies_result_init(
     SonareProjectVocalEditDependenciesResult* value) {
-  init_value(value);
+  if (value == nullptr) return;
+  sonare_c_detail::init_prefix(
+      value, StructTraits<SonareProjectVocalEditDependenciesResult>::kReleased[0]);
+}
+
+void StructTraits<SonareProjectVocalOriginalSource>::init_defaults(
+    SonareProjectVocalOriginalSource* value) noexcept {
+  value->struct_size = sizeof(*value);
 }
 
 void sonare_project_vocal_original_source_init(SonareProjectVocalOriginalSource* value) {
-  init_value(value);
+  if (value == nullptr) return;
+  sonare_c_detail::init_prefix(value, StructTraits<SonareProjectVocalOriginalSource>::kReleased[0]);
+}
+
+void StructTraits<SonareProjectVocalRehydrateResult>::init_defaults(
+    SonareProjectVocalRehydrateResult* value) noexcept {
+  value->struct_size = sizeof(*value);
 }
 
 void sonare_project_vocal_rehydrate_result_init(SonareProjectVocalRehydrateResult* value) {
-  init_value(value);
+  if (value == nullptr) return;
+  sonare_c_detail::init_prefix(value,
+                               StructTraits<SonareProjectVocalRehydrateResult>::kReleased[0]);
 }
 
 SonareError sonare_project_apply_vocal_edit(SonareProject* project,
@@ -403,43 +446,41 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
   SONARE_C_API_ENTRY;
   // The result's header is read before the struct is written, so a zeroing waits for it.
   const bool result_ready = initialized(result);
-  if (result_ready) {
-    *result = {};
-    result->struct_size = sizeof(*result);
-  }
+  if (result_ready) clear_result(result);
 #if defined(SONARE_WITH_ARRANGEMENT) && defined(SONARE_WITH_PITCH_EDITOR)
   SONARE_C_REQUIRE_NONNULL(project);
   SONARE_C_REQUIRE_NONNULL(desc);
+  SonareProjectVocalEditApplyDesc given;
   if (const SonareError invalid = sonare_c_detail::run_validation([&] {
         namespace check = sonare::util::check;
         const auto max_payload = static_cast<long long>(
             sonare::resource::kDefaultProjectImportResourceLimits.max_decoded_payload_bytes);
-        check_header(*desc, "desc");
-        check::integer_within(desc->clip_id, kVocalClipIdDomain, "desc.clip_id");
-        check::integer_within(desc->take_id, kVocalTakeIdDomain, "desc.take_id");
-        check::integer_within(desc->expected_source_sample_rate, sonare::kAudioSampleRateDomain,
+        given = sonare_c_detail::read_struct(desc, "desc");
+        check::integer_within(given.clip_id, kVocalClipIdDomain, "desc.clip_id");
+        check::integer_within(given.take_id, kVocalTakeIdDomain, "desc.take_id");
+        check::integer_within(given.expected_source_sample_rate, sonare::kAudioSampleRateDomain,
                               "desc.expected_source_sample_rate");
-        check::integer_within(desc->expected_source_sample_count, kVocalSourceSampleCountDomain,
+        check::integer_within(given.expected_source_sample_count, kVocalSourceSampleCountDomain,
                               "desc.expected_source_sample_count");
-        check::within(desc->expected_clip_length_ppq, sonare_c_detail::kPublicPpqLengthDomain,
+        check::within(given.expected_clip_length_ppq, sonare_c_detail::kPublicPpqLengthDomain,
                       "desc.expected_clip_length_ppq");
-        check::within(desc->expected_source_offset_ppq, sonare_c_detail::kPublicPpqDomain,
+        check::within(given.expected_source_offset_ppq, sonare_c_detail::kPublicPpqDomain,
                       "desc.expected_source_offset_ppq");
-        check::non_null(desc->rendered_mono, "desc.rendered_mono");
-        if (desc->rendered_sample_count != desc->expected_source_sample_count) {
+        check::non_null(given.rendered_mono, "desc.rendered_mono");
+        if (given.rendered_sample_count != given.expected_source_sample_count) {
           check::refuse_relation(
               {"desc.rendered_sample_count", "desc.expected_source_sample_count"},
               "{0} must equal {1}");
         }
-        if (desc->rendered_sample_rate != desc->expected_source_sample_rate) {
+        if (given.rendered_sample_rate != given.expected_source_sample_rate) {
           check::refuse_relation({"desc.rendered_sample_rate", "desc.expected_source_sample_rate"},
                                  "{0} must equal {1}");
         }
-        if (desc->rendered_start_sample != 0) {
+        if (given.rendered_start_sample != 0) {
           check::refuse("desc.rendered_start_sample", "must be 0");
         }
-        check::non_null(desc->sve1, "desc.sve1");
-        check::integer_in_range(static_cast<long long>(desc->sve1_size), 1, max_payload,
+        check::non_null(given.sve1, "desc.sve1");
+        check::integer_in_range(static_cast<long long>(given.sve1_size), 1, max_payload,
                                 "desc.sve1_size");
       });
       invalid != SONARE_OK) {
@@ -447,12 +488,12 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
   }
   SONARE_C_REQUIRE_NONNULL(result);
   if (!result_ready) {
-    return sonare_c_detail::run_validation([&] { check_header(*result, "result"); });
+    return sonare_c_detail::run_validation([&] { refuse_result_header(result, "result"); });
   }
   SONARE_C_TRY
   if (rehydrate_in_progress(project)) return refuse_during_rehydrate();
   const Project& model = project->history.project();
-  const EditClip* clip = resolve_clip(model, desc->clip_id);
+  const EditClip* clip = resolve_clip(model, given.clip_id);
   if (clip == nullptr || clip->source_id == 0) {
     sonare::util::check::refuse_unknown_id("desc.clip_id", "a clip with a source", "project");
   }
@@ -461,21 +502,21 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
     sonare::util::check::refuse_unknown_id("desc.clip_id", "a clip on an audio track", "project");
   }
   double target_offset = 0.0;
-  const SourceId bound_source_id = resolved_source(*clip, desc->take_id, &target_offset);
+  const SourceId bound_source_id = resolved_source(*clip, given.take_id, &target_offset);
   if (!valid_id(bound_source_id)) {
     return refuse_with(SONARE_ERROR_INVALID_STATE,
                        "desc.take_id resolves to no source on the clip");
   }
-  if (clip->length_ppq != desc->expected_clip_length_ppq) {
+  if (clip->length_ppq != given.expected_clip_length_ppq) {
     return refuse_with(SONARE_ERROR_INVALID_STATE,
                        "desc.expected_clip_length_ppq does not match the clip's current length");
   }
-  if (target_offset != desc->expected_source_offset_ppq) {
+  if (target_offset != given.expected_source_offset_ppq) {
     return refuse_with(SONARE_ERROR_INVALID_STATE,
                        "desc.expected_source_offset_ppq does not match the clip's current source "
                        "offset");
   }
-  const Key key{desc->clip_id, desc->take_id};
+  const Key key{given.clip_id, given.take_id};
   // A derived binding is re-edited from its root original, which its envelope names.
   const std::optional<Envelope> derived_binding = bound_envelope(model, key, bound_source_id);
   const SourceId original_source_id =
@@ -485,8 +526,8 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
                        "vocal edit state was authored against a derived source; restore the "
                        "session against the original source and apply again");
   };
-  if (original_source_id != desc->expected_source_id) {
-    if (derived_binding.has_value() && desc->expected_source_id == bound_source_id) {
+  if (original_source_id != given.expected_source_id) {
+    if (derived_binding.has_value() && given.expected_source_id == bound_source_id) {
       return refuse_derived_state();
     }
     return refuse_with(SONARE_ERROR_INVALID_STATE,
@@ -507,12 +548,12 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
                        "the clip's original source holds no mono audio in the project");
   }
   const auto& original_pcm = original_pcm_it->second.channels.front();
-  if (original_pcm.size() != static_cast<size_t>(desc->expected_source_sample_count)) {
+  if (original_pcm.size() != static_cast<size_t>(given.expected_source_sample_count)) {
     return refuse_with(SONARE_ERROR_INVALID_STATE,
                        "desc.expected_source_sample_count does not match the original source");
   }
   if (original_pcm_it->second.sample_rate !=
-      static_cast<double>(desc->expected_source_sample_rate)) {
+      static_cast<double>(given.expected_source_sample_rate)) {
     return refuse_with(SONARE_ERROR_INVALID_STATE,
                        "desc.expected_source_sample_rate does not match the original source");
   }
@@ -521,22 +562,22 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
                        "the clip's original source holds a non-finite sample");
   }
   const auto original_digest = digest_samples(original_pcm);
-  if (!digest_equal(desc->expected_source_sha256, original_digest)) {
+  if (!digest_equal(given.expected_source_sha256, original_digest)) {
     return refuse_with(SONARE_ERROR_INVALID_STATE,
                        "desc.expected_source_sha256 does not match the original source");
   }
 
   const auto persisted = sonare::editing::vocal_edit::decode_vocal_state(
-      desc->sve1, static_cast<size_t>(desc->sve1_size));
+      given.sve1, static_cast<size_t>(given.sve1_size));
   if (derived_binding.has_value() && persisted.source.digest == derived_binding->derived_digest) {
     return refuse_derived_state();
   }
   if (!state_matches_envelope(persisted,
                               Envelope{original_source_id,
                                        0,
-                                       desc->expected_source_sample_rate,
+                                       given.expected_source_sample_rate,
                                        static_cast<uint32_t>(persisted.render_settings.profile),
-                                       static_cast<int64_t>(desc->expected_source_sample_count),
+                                       static_cast<int64_t>(given.expected_source_sample_count),
                                        persisted.committed_revision,
                                        original_digest,
                                        {},
@@ -544,18 +585,18 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
     return refuse_with(SONARE_ERROR_INVALID_STATE,
                        "desc.sve1 was not authored against the clip's original source");
   }
-  if (desc->render_token.revision != persisted.committed_revision ||
-      desc->render_token.draft_id != 0 || desc->render_token.generation != 0 ||
-      desc->render_token.profile_id != static_cast<uint32_t>(persisted.render_settings.profile)) {
+  if (given.render_token.revision != persisted.committed_revision ||
+      given.render_token.draft_id != 0 || given.render_token.generation != 0 ||
+      given.render_token.profile_id != static_cast<uint32_t>(persisted.render_settings.profile)) {
     return refuse_with(SONARE_ERROR_INVALID_STATE,
                        "desc.render_token does not name the committed render of desc.sve1");
   }
-  if (persisted.output_length_samples != static_cast<int64_t>(desc->expected_source_sample_count)) {
+  if (persisted.output_length_samples != static_cast<int64_t>(given.expected_source_sample_count)) {
     return refuse_with(SONARE_ERROR_INVALID_STATE,
                        "desc.sve1 renders a length other than desc.expected_source_sample_count");
   }
   std::vector<float> rendered(
-      desc->rendered_mono, desc->rendered_mono + static_cast<size_t>(desc->rendered_sample_count));
+      given.rendered_mono, given.rendered_mono + static_cast<size_t>(given.rendered_sample_count));
   if (!finite_pcm(rendered)) {
     sonare::util::check::refuse("desc.rendered_mono", "must hold only finite samples");
   }
@@ -568,14 +609,14 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
 
   arr::AudioSourceRef derived_ref;
   derived_ref.channel_count = 1;
-  derived_ref.sample_rate_hint = static_cast<double>(desc->rendered_sample_rate);
+  derived_ref.sample_rate_hint = static_cast<double>(given.rendered_sample_rate);
   derived_ref.content_hash = canonical_hash(derived_digest);
   auto attach = std::make_unique<arr::AttachAudioSource>(derived_ref);
   attach->reseed_id(derived_source_id);
 
   std::map<SourceId, AudioSourceSamples> pcm;
   AudioSourceSamples rendered_content;
-  rendered_content.sample_rate = static_cast<double>(desc->rendered_sample_rate);
+  rendered_content.sample_rate = static_cast<double>(given.rendered_sample_rate);
   rendered_content.channels.push_back(std::move(rendered));
   pcm.emplace(derived_source_id, std::move(rendered_content));
 
@@ -584,7 +625,7 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
   commands.push_back(std::move(attach));
   commands.push_back(
       sonare_project_make_store_audio_content_command(&project->audio, std::move(pcm)));
-  if (desc->take_id == 0) {
+  if (given.take_id == 0) {
     std::vector<ClipTake> takes = clip->takes;
     bool materialized = false;
     for (ClipTake& take : takes) {
@@ -601,7 +642,7 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
     std::vector<ClipTake> takes = clip->takes;
     ClipTake* selected = nullptr;
     for (ClipTake& take : takes) {
-      if (take.id == desc->take_id) {
+      if (take.id == given.take_id) {
         selected = &take;
         break;
       }
@@ -617,18 +658,18 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
   Envelope envelope;
   envelope.original_source_id = original_source_id;
   envelope.derived_source_id = derived_source_id;
-  envelope.source_sample_rate = desc->expected_source_sample_rate;
+  envelope.source_sample_rate = given.expected_source_sample_rate;
   envelope.profile_id = static_cast<uint32_t>(persisted.render_settings.profile);
-  envelope.source_sample_count = static_cast<int64_t>(desc->expected_source_sample_count);
+  envelope.source_sample_count = static_cast<int64_t>(given.expected_source_sample_count);
   envelope.committed_revision = persisted.committed_revision;
   envelope.original_digest = original_digest;
   envelope.derived_digest = derived_digest;
-  envelope.sve1.assign(desc->sve1, desc->sve1 + static_cast<size_t>(desc->sve1_size));
+  envelope.sve1.assign(given.sve1, given.sve1 + static_cast<size_t>(given.sve1_size));
   const std::string sidecar_key = arr::vocal_sidecar::make_key(key);
   SonareProjectVocalEditApplyResult prepared_result;
   init_value(&prepared_result);
-  prepared_result.clip_id = desc->clip_id;
-  prepared_result.take_id = desc->take_id;
+  prepared_result.clip_id = given.clip_id;
+  prepared_result.take_id = given.take_id;
   prepared_result.original_source_id = original_source_id;
   prepared_result.derived_source_id = derived_source_id;
   prepared_result.committed_revision = persisted.committed_revision;
@@ -644,7 +685,7 @@ SonareError sonare_project_apply_vocal_edit(SonareProject* project,
   if (!project->history.apply_transaction(std::move(commands))) {
     return refuse_with(SONARE_ERROR_INVALID_STATE, "the vocal edit was not applied");
   }
-  *result = prepared_result;
+  sonare_c_detail::write_struct_out(result, prepared_result);
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -659,15 +700,12 @@ SonareError sonare_project_get_vocal_edit_dependencies(
     const SonareProject* project, SonareProjectVocalEditDependenciesResult* result) {
   SONARE_C_API_ENTRY;
   const bool result_ready = initialized(result);
-  if (result_ready) {
-    *result = {};
-    result->struct_size = sizeof(*result);
-  }
+  if (result_ready) clear_result(result);
 #if defined(SONARE_WITH_ARRANGEMENT)
   SONARE_C_REQUIRE_NONNULL(project);
   SONARE_C_REQUIRE_NONNULL(result);
   if (!result_ready) {
-    return sonare_c_detail::run_validation([&] { check_header(*result, "result"); });
+    return sonare_c_detail::run_validation([&] { refuse_result_header(result, "result"); });
   }
   SONARE_C_TRY
   std::vector<SonareProjectVocalEditDependency> dependencies;
@@ -758,10 +796,7 @@ SonareError sonare_project_rehydrate_vocal_edits(SonareProject* project,
                                                  SonareProjectVocalRehydrateResult* result) {
   SONARE_C_API_ENTRY;
   const bool result_ready = initialized(result);
-  if (result_ready) {
-    *result = {};
-    result->struct_size = sizeof(*result);
-  }
+  if (result_ready) clear_result(result);
 #if defined(SONARE_WITH_ARRANGEMENT) && defined(SONARE_WITH_PITCH_EDITOR)
   SONARE_C_REQUIRE_NONNULL(project);
   SONARE_C_REQUIRE_NONNULL_WHEN_COUNT(originals, original_count);
@@ -777,7 +812,7 @@ SonareError sonare_project_rehydrate_vocal_edits(SonareProject* project,
   }
   SONARE_C_REQUIRE_NONNULL(result);
   if (!result_ready) {
-    return sonare_c_detail::run_validation([&] { check_header(*result, "result"); });
+    return sonare_c_detail::run_validation([&] { refuse_result_header(result, "result"); });
   }
   SONARE_C_TRY
   if (rehydrate_in_progress(project)) return refuse_during_rehydrate();
@@ -785,9 +820,10 @@ SonareError sonare_project_rehydrate_vocal_edits(SonareProject* project,
   std::vector<SourceInput> source_inputs;
   source_inputs.reserve(original_count);
   std::set<uint32_t> source_ids;
+  const auto given = sonare_c_detail::read_struct_array(originals, original_count, "originals");
   for (size_t i = 0; i < original_count; ++i) {
     SourceInput input;
-    check_original_input(originals[i], i, &input);
+    check_original_input(given[i], i, &input);
     if (!source_ids.insert(input.source_id).second) {
       sonare::util::check::refuse(
           sonare::util::check::indexed_subject("originals", static_cast<size_t>(i), "source_id")

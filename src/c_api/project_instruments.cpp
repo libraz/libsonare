@@ -1,13 +1,18 @@
 #include "c_api/project_internal.h"
+#include "c_api/struct_extent.h"
 
-void sonare_project_instrument_init(SonareProjectInstrument* instrument) {
-  if (instrument == nullptr) return;
-  *instrument = {};
+void StructTraits<SonareProjectInstrument>::init_defaults(
+    SonareProjectInstrument* instrument) noexcept {
   instrument->struct_size = sizeof(*instrument);
   instrument->kind = SONARE_PROJECT_INSTRUMENT_SYNTH;
   instrument->bank_msb = SONARE_PROJECT_INSTRUMENT_FROM_CLIP;
   instrument->bank_lsb = SONARE_PROJECT_INSTRUMENT_FROM_CLIP;
   instrument->program = SONARE_PROJECT_INSTRUMENT_FROM_CLIP;
+}
+
+void sonare_project_instrument_init(SonareProjectInstrument* instrument) {
+  if (instrument == nullptr) return;
+  sonare_c_detail::init_prefix(instrument, StructTraits<SonareProjectInstrument>::kReleased[0]);
 }
 
 void sonare_free_project_instrument_list(SonareProjectInstrumentList* list) {
@@ -148,9 +153,8 @@ void copy_model_binding(const arr::DestinationInstrumentBinding& model,
   }
 }
 
+/// Converts an instrument already read through read_struct; its pointer members are read here.
 arr::DestinationInstrumentBinding to_model_binding(const SonareProjectInstrument& input) {
-  require_struct_size(input.struct_size, sizeof(input), "instrument",
-                      "sonare_project_instrument_init");
   if (input.kind < SONARE_PROJECT_INSTRUMENT_SYNTH || input.kind > SONARE_PROJECT_INSTRUMENT_SF2) {
     check::refuse("instrument.kind", sonare::util::refusal::kDeclaredValuePredicate);
   }
@@ -187,18 +191,15 @@ arr::DestinationInstrumentBinding to_model_binding(const SonareProjectInstrument
   }
   if (input.program != absent) binding.program = input.program;
   if (input.synth != nullptr) {
-    binding.instrument = to_model_patch(*input.synth, input.use_gm_programs != 0);
+    binding.instrument =
+        to_model_patch(read_struct(input.synth, "instrument.synth"), input.use_gm_programs != 0);
   } else if (input.builtin != nullptr) {
-    const auto& config = *input.builtin;
-    require_struct_size(config.struct_size, sizeof(config), "instrument.builtin",
-                        "sonare_builtin_synth_config_init");
+    const SonareBuiltinSynthConfig config = read_struct(input.builtin, "instrument.builtin");
     binding.instrument = arr::DestinationBuiltinInstrument{
         config.waveform, config.gain,       config.attack_ms, config.decay_ms,
         config.sustain,  config.release_ms, config.polyphony};
   } else {
-    const auto& config = *input.sf2;
-    require_struct_size(config.struct_size, sizeof(config), "instrument.sf2",
-                        "sonare_sf2_instrument_config_init");
+    const SonareSf2InstrumentConfig config = read_struct(input.sf2, "instrument.sf2");
     arr::DestinationSf2Instrument model{
         config.gain,           config.polyphony,          config.prefer_model_for_modeled_families,
         config.clear_bank_rig, config.gs_efx_realization, std::nullopt};
@@ -310,7 +311,7 @@ SonareError sonare_project_set_destination_instrument(SonareProject* project,
         })) {
       check::refuse_unknown_id("destination_id", "a MIDI destination", "project");
     }
-    value = to_model_binding(*instrument);
+    value = to_model_binding(read_struct(instrument, "instrument"));
   } else if (model.destination_instruments().count(destination_id) == 0) {
     return SONARE_OK;
   }

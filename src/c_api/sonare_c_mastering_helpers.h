@@ -6,10 +6,12 @@
 #include <array>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "c_api/struct_extent.h"
 #include "core/audio.h"
 #include "mastering/api/chain.h"
 #include "mastering/api/master_audio_selector.h"
@@ -52,11 +54,9 @@ decltype(auto) with_c_bag_keys(std::string_view entry, Call&& call) {
 const std::vector<std::string>& capability_catalog_schema_paths();
 
 inline sonare::mastering::maximizer::LoudnessOptimizeConfig to_cpp_config(
-    const SonareMasteringConfig* config) {
+    const std::optional<SonareMasteringConfig>& config) {
   sonare::mastering::maximizer::LoudnessOptimizeConfig cpp;
   if (config) {
-    sonare_c_detail::require_struct_size(config->struct_size, sizeof(SonareMasteringConfig),
-                                         "config", "sonare_mastering_config_init");
     cpp.target_lufs = config->target_lufs;
     cpp.ceiling_dbtp = config->ceiling_dbtp;
     // The loudness validator refuses an oversample outside {1, 2, 4, 8, 16} and a

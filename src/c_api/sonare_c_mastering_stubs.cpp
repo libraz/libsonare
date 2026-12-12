@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <limits>
 
+#include "c_api/struct_extent.h"
 #include "sonare_c_internal.h"
 #include "sonare_c_mastering_init_defaults.h"
 #include "util/constants.h"
@@ -22,8 +23,13 @@ const SonareStreamingLoudnessGain kUndefinedLoudnessGain = {
 
 }  // namespace
 
+void StructTraits<SonareMasteringConfig>::init_defaults(SonareMasteringConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_mastering_config_init(SonareMasteringConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareMasteringConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_normalize_loudness(const float* samples, size_t length,
@@ -77,10 +83,14 @@ SonareError sonare_mastering_chain_config_from_json(const char* document, char**
   return refuse_not_compiled_in(Feature::kMastering, document);
 }
 
+void StructTraits<SonareMasterAudioOptions>::init_defaults(
+    SonareMasterAudioOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_master_audio_options_init(SonareMasterAudioOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMasterAudioOptions>::kReleased[0]);
 }
 
 SonareError sonare_master_audio(const char* preset, const float* samples, size_t length,
@@ -293,8 +303,13 @@ void sonare_free_mastering_chain_stereo_result(SonareMasteringChainStereoResult*
   (void)result;
 }
 
+void StructTraits<SonareCompressorConfig>::init_defaults(SonareCompressorConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_compressor_config_init(SonareCompressorConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareCompressorConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_dynamics_compressor(const float* samples, size_t length,
@@ -306,8 +321,13 @@ SonareError sonare_mastering_dynamics_compressor(const float* samples, size_t le
   return refuse_not_compiled_in(Feature::kMastering, samples, length, sample_rate, config);
 }
 
+void StructTraits<SonareGateConfig>::init_defaults(SonareGateConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_gate_config_init(SonareGateConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareGateConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_dynamics_gate(const float* samples, size_t length, int sample_rate,
@@ -318,8 +338,14 @@ SonareError sonare_mastering_dynamics_gate(const float* samples, size_t length, 
   return refuse_not_compiled_in(Feature::kMastering, samples, length, sample_rate, config);
 }
 
+void StructTraits<SonareTransientShaperConfig>::init_defaults(
+    SonareTransientShaperConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_transient_shaper_config_init(SonareTransientShaperConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareTransientShaperConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_dynamics_transient_shaper(const float* samples, size_t length,
@@ -510,12 +536,17 @@ SonareError sonare_eq_magnitude_response(const SonareEq* eq, int placement,
   return refuse_not_compiled_in(Feature::kMastering, eq, placement, frequencies_hz, count, out_db);
 }
 
-void sonare_streaming_mastering_chain_options_init(SonareStreamingMasteringChainOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareStreamingMasteringChainOptions>::init_defaults(
+    SonareStreamingMasteringChainOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->loudness_static_gain_db = std::numeric_limits<float>::quiet_NaN();
   options->loudness_static_gain_peak_dbtp = std::numeric_limits<float>::quiet_NaN();
+}
+
+void sonare_streaming_mastering_chain_options_init(SonareStreamingMasteringChainOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options,
+                               StructTraits<SonareStreamingMasteringChainOptions>::kReleased[0]);
 }
 
 SonareError sonare_streaming_mastering_chain_create(
@@ -612,12 +643,23 @@ void sonare_streaming_mastering_chain_destroy(SonareStreamingMasteringChain* han
   (void)handle;
 }
 
+void StructTraits<SonareDeclickConfig>::init_defaults(SonareDeclickConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_declick_config_init(SonareDeclickConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDeclickConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareDenoiseClassicalConfig>::init_defaults(
+    SonareDenoiseClassicalConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
 void sonare_denoise_classical_config_init(SonareDenoiseClassicalConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDenoiseClassicalConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_repair_detect_clicks(const float* samples, size_t length,
@@ -699,8 +741,13 @@ SonareError sonare_mastering_repair_denoise_classical_linked(
 
 void sonare_free_denoise_linked_result(SonareDenoiseLinkedResult* result) { (void)result; }
 
+void StructTraits<SonareDeclipConfig>::init_defaults(SonareDeclipConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_declip_config_init(SonareDeclipConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDeclipConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_repair_detect_clipping(const float* samples, size_t length,
@@ -733,8 +780,13 @@ SonareError sonare_mastering_repair_declip(const float* samples, size_t length, 
 
 void sonare_free_declip_result(SonareDeclipResult* result) { (void)result; }
 
+void StructTraits<SonareDecrackleConfig>::init_defaults(SonareDecrackleConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_decrackle_config_init(SonareDecrackleConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDecrackleConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_repair_detect_crackle(const float* samples, size_t length,
@@ -767,8 +819,13 @@ SonareError sonare_mastering_repair_decrackle(const float* samples, size_t lengt
 
 void sonare_free_decrackle_result(SonareDecrackleResult* result) { (void)result; }
 
+void StructTraits<SonareDehumConfig>::init_defaults(SonareDehumConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_dehum_config_init(SonareDehumConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDehumConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_repair_detect_hum(const float* samples, size_t length, int sample_rate,
@@ -799,8 +856,14 @@ SonareError sonare_mastering_repair_dehum(const float* samples, size_t length, i
 
 void sonare_free_dehum_result(SonareDehumResult* result) { (void)result; }
 
+void StructTraits<SonareDereverbClassicalConfig>::init_defaults(
+    SonareDereverbClassicalConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_dereverb_classical_config_init(SonareDereverbClassicalConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDereverbClassicalConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_repair_detect_reverb(const float* samples, size_t length,
@@ -850,8 +913,14 @@ SonareError sonare_mastering_repair_dereverb_apply_room_estimate(
   return refuse_not_compiled_in(Feature::kMastering, estimate, config);
 }
 
+void StructTraits<SonareTrimSilenceConfig>::init_defaults(
+    SonareTrimSilenceConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_trim_silence_config_init(SonareTrimSilenceConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareTrimSilenceConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_repair_detect_trim_range(const float* samples, size_t length,

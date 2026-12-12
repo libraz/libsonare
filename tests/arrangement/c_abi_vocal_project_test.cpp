@@ -1244,15 +1244,13 @@ TEST_CASE("vocal project entries refuse an argument by its header name",
   bad.struct_size = 0;
   REQUIRE(sonare_project_apply_vocal_edit(project, &bad, &applied) ==
           SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(message() == "desc.struct_size must be an integer in [" +
-                         std::to_string(sizeof(SonareProjectVocalEditApplyDesc)) + ", 4294967295]");
+  CHECK(message() == "desc.struct_size must be set by sonare_project_vocal_edit_apply_desc_init");
   SonareProjectVocalEditApplyResult stale;
   std::memset(&stale, 0, sizeof(stale));
   REQUIRE(sonare_project_apply_vocal_edit(project, &valid, &stale) ==
           SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(message() == "result.struct_size must be an integer in [" +
-                         std::to_string(sizeof(SonareProjectVocalEditApplyResult)) +
-                         ", 4294967295]");
+  CHECK(message() ==
+        "result.struct_size must be set by sonare_project_vocal_edit_apply_result_init");
   REQUIRE(sonare_project_apply_vocal_edit(project, &valid, &applied) ==
           SONARE_ERROR_INVALID_PARAMETER);
   CHECK(message() == "desc.clip_id must be the id of a clip with a source in this project");

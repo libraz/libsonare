@@ -6,6 +6,7 @@
 #include "c_api/mixing_input_domains.h"
 #include "c_api/mixing_internal.h"
 #include "c_api/mixing_meter_defaults.h"
+#include "c_api/struct_extent.h"
 #include "mastering/api/insert_factory.h"
 #include "mastering/api/named_processor.h"
 #include "mastering/api/retired_names.h"
@@ -866,8 +867,17 @@ SonareError sonare_mixer_flush_meters(SonareMixer* mixer) {
   return SONARE_OK;
 }
 
+void StructTraits<SonareMixerMasterMeterConfig>::init_defaults(
+    SonareMixerMasterMeterConfig* config) noexcept {
+  config->struct_size = sizeof(*config);
+  config->enabled = 1;
+  sonare_c_mixing_detail::set_meter_measurement_defaults(
+      config->measure_lufs, config->measure_true_peak, config->true_peak_oversample);
+}
+
 void sonare_mixer_master_meter_config_init(SonareMixerMasterMeterConfig* config) {
-  sonare_c_mixing_detail::initialize_master_meter_config(config);
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareMixerMasterMeterConfig>::kReleased[0]);
 }
 
 SonareError sonare_mixer_configure_master_meter(SonareMixer* mixer,
@@ -875,14 +885,8 @@ SonareError sonare_mixer_configure_master_meter(SonareMixer* mixer,
   SONARE_C_API_ENTRY;
   SONARE_C_REQUIRE_NONNULL(mixer);
   SONARE_C_TRY
-  SonareMixerMasterMeterConfig resolved{};
-  if (config == nullptr) {
-    sonare_mixer_master_meter_config_init(&resolved);
-  } else {
-    sonare_c_detail::require_struct_size(config->struct_size, sizeof(*config), "config",
-                                         "sonare_mixer_master_meter_config_init");
-    resolved = *config;
-  }
+  const SonareMixerMasterMeterConfig resolved =
+      sonare_c_detail::read_struct_or_default(config, "config");
   if (resolved.enabled == 0) {
     mixer->master_meter_active = false;
     return SONARE_OK;

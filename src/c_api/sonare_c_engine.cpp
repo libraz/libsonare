@@ -15,6 +15,7 @@
 #include "c_api/marker_input_validation.h"
 #include "c_api/metronome_c.h"
 #include "c_api/ppq_domains.h"
+#include "c_api/struct_extent.h"
 #include "engine/realtime_engine.h"
 #include "rt/command.h"
 #include "sonare_c_engine_internal.h"
@@ -724,7 +725,7 @@ SonareError sonare_engine_set_loop_from_markers(SonareEngine* engine, uint32_t s
 
 void sonare_engine_metronome_config_init(SonareEngineMetronomeConfig* config) {
   if (config == nullptr) return;
-  *config = metronome_to_c(engine::MetronomeConfig{});
+  init_prefix(config, StructTraits<SonareEngineMetronomeConfig>::kReleased[0]);
 }
 
 SonareError sonare_engine_set_metronome(SonareEngine* engine,
@@ -732,19 +733,19 @@ SonareError sonare_engine_set_metronome(SonareEngine* engine,
   SONARE_C_API_ENTRY;
   SONARE_C_REQUIRE_NONNULL(engine);
   SONARE_C_REQUIRE_NONNULL(config);
+  SonareEngineMetronomeConfig read;
   if (const SonareError err = run_validation([&] {
-        require_struct_size(config->struct_size, sizeof(SonareEngineMetronomeConfig), "config",
-                            "sonare_engine_metronome_config_init");
-        util::check::within(config->beat_gain, sonare_c_detail::kMetronomeGainDomain,
+        read = read_struct(config, "config");
+        util::check::within(read.beat_gain, sonare_c_detail::kMetronomeGainDomain,
                             "config.beat_gain");
-        util::check::within(config->accent_gain, sonare_c_detail::kMetronomeGainDomain,
+        util::check::within(read.accent_gain, sonare_c_detail::kMetronomeGainDomain,
                             "config.accent_gain");
-        if (config->click_samples != SONARE_ENGINE_METRONOME_CLICK_FROM_SEC) {
-          util::check::integer_within(config->click_samples,
+        if (read.click_samples != SONARE_ENGINE_METRONOME_CLICK_FROM_SEC) {
+          util::check::integer_within(read.click_samples,
                                       sonare_c_detail::kMetronomeClickSamplesDomain,
                                       "config.click_samples");
         }
-        util::check::within(config->click_sec, sonare_c_detail::kMetronomeClickSecDomain,
+        util::check::within(read.click_sec, sonare_c_detail::kMetronomeClickSecDomain,
                             "config.click_sec");
       });
       err != SONARE_OK) {
@@ -752,7 +753,7 @@ SonareError sonare_engine_set_metronome(SonareEngine* engine,
   }
   SONARE_C_TRY
   engine->engine.require_quiescent();
-  engine->engine.set_metronome_config(metronome_from_c(*config));
+  engine->engine.set_metronome_config(metronome_from_c(read));
   return SONARE_OK;
   SONARE_C_CATCH
 }

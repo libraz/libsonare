@@ -265,7 +265,7 @@ typedef struct {
 /// Unless page_provider is set, the engine copies the source audio during the call, so the
 /// buffers need not outlive it.
 typedef struct {
-  uint32_t struct_size;  ///< sizeof(SonareEngineClip); set by the init function.
+  uint32_t struct_size;  ///< Size of the caller's struct; set by the init function.
   uint32_t id;           ///< Clip id, unique among the published clips.
   uint32_t track_id;     ///< Id of the track lane the clip plays on.
   /// num_channels pointers to num_samples floats each; ignored when page_provider is set.

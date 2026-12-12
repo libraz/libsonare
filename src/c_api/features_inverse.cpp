@@ -132,10 +132,13 @@ SonareError sonare_vqt_to_audio(const float* magnitude, size_t input_length, int
   SONARE_C_CATCH
 }
 
+void StructTraits<SonareMelToStftOptions>::init_defaults(SonareMelToStftOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_mel_to_stft_options_init(SonareMelToStftOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMelToStftOptions>::kReleased[0]);
 }
 
 SonareError sonare_mel_to_stft(const float* mel, size_t input_length, int n_mels, int n_frames,
@@ -144,8 +147,8 @@ SonareError sonare_mel_to_stft(const float* mel, size_t input_length, int n_mels
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
   SonareMelToStftOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_mel_to_stft_options_init,
-                                              "sonare_mel_to_stft_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -167,10 +170,14 @@ SonareError sonare_mel_to_stft(const float* mel, size_t input_length, int n_mels
   SONARE_C_CATCH
 }
 
+void StructTraits<SonareMelToAudioOptions>::init_defaults(
+    SonareMelToAudioOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_mel_to_audio_options_init(SonareMelToAudioOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMelToAudioOptions>::kReleased[0]);
 }
 
 SonareError sonare_mel_to_audio(const float* mel, size_t input_length, int n_mels, int n_frames,
@@ -180,8 +187,8 @@ SonareError sonare_mel_to_audio(const float* mel, size_t input_length, int n_mel
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out, out_length);
   SonareMelToAudioOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_mel_to_audio_options_init,
-                                              "sonare_mel_to_audio_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -241,10 +248,13 @@ SonareError sonare_griffin_lim(const float* magnitude, size_t input_length, int 
   SONARE_C_CATCH
 }
 
+void StructTraits<SonareIstftOptions>::init_defaults(SonareIstftOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_istft_options_init(SonareIstftOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareIstftOptions>::kReleased[0]);
 }
 
 SonareError sonare_istft(const float* magnitude, const float* phase, int n_bins, int n_frames,
@@ -253,8 +263,8 @@ SonareError sonare_istft(const float* magnitude, const float* phase, int n_bins,
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out, out_length);
   SonareIstftOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_istft_options_init,
-                                              "sonare_istft_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -321,10 +331,13 @@ SonareError sonare_istft(const float* magnitude, const float* phase, int n_bins,
   SONARE_C_CATCH
 }
 
+void StructTraits<SonareMfccToMelOptions>::init_defaults(SonareMfccToMelOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_mfcc_to_mel_options_init(SonareMfccToMelOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMfccToMelOptions>::kReleased[0]);
 }
 
 SonareError sonare_mfcc_to_mel(const float* coefficients, size_t input_length, int n_mfcc,
@@ -333,8 +346,8 @@ SonareError sonare_mfcc_to_mel(const float* coefficients, size_t input_length, i
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
   SonareMfccToMelOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_mfcc_to_mel_options_init,
-                                              "sonare_mfcc_to_mel_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -358,10 +371,14 @@ SonareError sonare_mfcc_to_mel(const float* coefficients, size_t input_length, i
   SONARE_C_CATCH
 }
 
+void StructTraits<SonareMfccToAudioOptions>::init_defaults(
+    SonareMfccToAudioOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_mfcc_to_audio_options_init(SonareMfccToAudioOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMfccToAudioOptions>::kReleased[0]);
 }
 
 SonareError sonare_mfcc_to_audio(const float* coefficients, size_t input_length, int n_mfcc,
@@ -372,8 +389,8 @@ SonareError sonare_mfcc_to_audio(const float* coefficients, size_t input_length,
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out, out_length);
   SonareMfccToAudioOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_mfcc_to_audio_options_init,
-                                              "sonare_mfcc_to_audio_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }

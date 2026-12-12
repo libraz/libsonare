@@ -91,12 +91,15 @@ SonareError sonare_read_audio_tags(const uint8_t* data, size_t size, SonareAudio
   SONARE_C_CATCH
 }
 
-void sonare_encode_options_init(SonareEncodeOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareEncodeOptions>::init_defaults(SonareEncodeOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->format = "wav";
   options->quality = std::numeric_limits<float>::quiet_NaN();
+}
+
+void sonare_encode_options_init(SonareEncodeOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareEncodeOptions>::kReleased[0]);
 }
 
 SonareError sonare_encode_audio(const float* samples, size_t frames, int num_channels,
@@ -108,11 +111,7 @@ SonareError sonare_encode_audio(const float* samples, size_t frames, int num_cha
   SONARE_C_REQUIRE_NONNULL(out_size);
 
   SONARE_C_TRY
-  SonareEncodeOptions defaults;
-  sonare_encode_options_init(&defaults);
-  const SonareEncodeOptions& resolved = options != nullptr ? *options : defaults;
-  require_struct_size(resolved.struct_size, sizeof(SonareEncodeOptions), "options",
-                      "sonare_encode_options_init");
+  const SonareEncodeOptions resolved = read_struct_or_default(options, "options");
   if (resolved.format == nullptr) {
     sonare::util::check::refuse("options.format", "must be non-null");
   }

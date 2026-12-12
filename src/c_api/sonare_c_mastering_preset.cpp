@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "c_api/struct_extent.h"
 #include "mastering/api/chain.h"
 #include "mastering/api/presets.h"
 #include "mastering/assistant/platform_targets.h"
@@ -116,10 +117,14 @@ SonareError master_stereo(const char* preset, const float* left, const float* ri
 
 }  // namespace
 
+void StructTraits<SonareMasterAudioOptions>::init_defaults(
+    SonareMasterAudioOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_master_audio_options_init(SonareMasterAudioOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMasterAudioOptions>::kReleased[0]);
 }
 
 SonareError sonare_master_audio(const char* preset, const float* samples, size_t length,
@@ -129,8 +134,8 @@ SonareError sonare_master_audio(const char* preset, const float* samples, size_t
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
   SonareMasterAudioOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_master_audio_options_init,
-                                              "sonare_master_audio_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -146,8 +151,8 @@ SonareError sonare_master_audio_stereo(const char* preset, const float* left, co
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out);
   SonareMasterAudioOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_master_audio_options_init,
-                                              "sonare_master_audio_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }

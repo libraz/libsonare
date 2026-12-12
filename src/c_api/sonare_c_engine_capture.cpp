@@ -3,6 +3,7 @@
 #include <array>
 #include <string>
 
+#include "c_api/struct_extent.h"
 #include "engine/realtime_engine.h"
 #include "sonare_c_engine_internal.h"
 #include "sonare_c_internal.h"
@@ -35,7 +36,7 @@ static_assert(static_cast<int>(graph::Connection::Mix::Replace) == 0 &&
                   static_cast<int>(graph::Connection::Mix::Add) == 1,
               "SonareEngineGraphConnection::mix ordinals must mirror graph::Connection::Mix");
 
-std::unique_ptr<rt::ProcessorBase> make_graph_processor(const SonareEngineGraphNode& node) {
+std::unique_ptr<rt::ProcessorBase> make_graph_processor(const SonareEngineGraphNode node) {
   switch (node.type) {
     case 0:
       return std::make_unique<rt::PassProcessor>();
@@ -281,11 +282,14 @@ SonareError sonare_engine_capture_status(const SonareEngine* engine,
   return SONARE_OK;
 }
 
-void sonare_engine_graph_node_init(SonareEngineGraphNode* node) {
-  if (node == nullptr) return;
-  *node = SonareEngineGraphNode{};
+void StructTraits<SonareEngineGraphNode>::init_defaults(SonareEngineGraphNode* node) noexcept {
   node->struct_size = sizeof(SonareEngineGraphNode);
   node->num_ports = SONARE_ENGINE_GRAPH_PORTS_FROM_SPEC;
+}
+
+void sonare_engine_graph_node_init(SonareEngineGraphNode* node) {
+  if (node == nullptr) return;
+  init_prefix(node, StructTraits<SonareEngineGraphNode>::kReleased[0]);
 }
 
 SonareError sonare_engine_set_graph(SonareEngine* engine, const SonareEngineGraphSpec* spec) {
@@ -307,14 +311,17 @@ SonareError sonare_engine_set_graph(SonareEngine* engine, const SonareEngineGrap
       err != SONARE_OK) {
     return err;
   }
+  std::vector<SonareEngineGraphNode> nodes;
+  if (const SonareError err = run_validation(
+          [&] { nodes = read_struct_array(spec->nodes, spec->node_count, "spec.nodes"); });
+      err != SONARE_OK) {
+    return err;
+  }
   SONARE_C_TRY
   auto graph = std::make_unique<graph::Graph>();
-  for (size_t i = 0; i < spec->node_count; ++i) {
-    const SonareEngineGraphNode& node = spec->nodes[i];
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    const SonareEngineGraphNode node = nodes[i];
     if (const SonareError err = run_validation([&] {
-          require_struct_size(node.struct_size, sizeof(SonareEngineGraphNode),
-                              "spec.nodes[" + std::to_string(i) + "]",
-                              "sonare_engine_graph_node_init");
           if (node.num_ports != SONARE_ENGINE_GRAPH_PORTS_FROM_SPEC) {
             util::check::integer_within(node.num_ports, kEngineGraphNodePortsDomain,
                                         indexed_subject("spec.nodes", i, "num_ports").c_str());

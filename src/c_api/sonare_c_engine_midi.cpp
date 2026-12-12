@@ -15,6 +15,7 @@
 #include "c_api/midi_cc_binding_check.h"
 #include "c_api/midi_instrument_bind_error.h"
 #include "c_api/sonare_c_engine_internal.h"
+#include "c_api/struct_extent.h"
 #include "engine/realtime_engine.h"
 #include "host/midi_io.h"
 #include "midi/live_push_args.h"
@@ -182,32 +183,44 @@ void midi_event_from_c(const SonareEngineMidiEvent& src, const std::string& pref
 }  // namespace
 #endif
 
-void sonare_engine_midi_clip_schedule_init(SonareEngineMidiClipSchedule* clip) {
-  if (clip == nullptr) return;
-  *clip = SonareEngineMidiClipSchedule{};
+void StructTraits<SonareEngineMidiClipSchedule>::init_defaults(
+    SonareEngineMidiClipSchedule* clip) noexcept {
   clip->struct_size = sizeof(SonareEngineMidiClipSchedule);
   clip->length_samples = SONARE_ENGINE_MIDI_CLIP_OPEN_ENDED;
   clip->gain = 1.0f;
 }
 
-void sonare_engine_builtin_synth_config_init(SonareEngineBuiltinSynthConfig* config) {
-  if (config == nullptr) return;
+void sonare_engine_midi_clip_schedule_init(SonareEngineMidiClipSchedule* clip) {
+  if (clip == nullptr) return;
+  init_prefix(clip, StructTraits<SonareEngineMidiClipSchedule>::kReleased[0]);
+}
+
+void StructTraits<SonareEngineBuiltinSynthConfig>::init_defaults(
+    SonareEngineBuiltinSynthConfig* config) noexcept {
 #if defined(SONARE_WITH_ARRANGEMENT)
   sonare_c_detail::builtin_synth_config_init(config);
 #else
-  *config = SonareEngineBuiltinSynthConfig{};
   config->struct_size = sizeof(SonareEngineBuiltinSynthConfig);
+#endif
+}
+
+void sonare_engine_builtin_synth_config_init(SonareEngineBuiltinSynthConfig* config) {
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareEngineBuiltinSynthConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareEngineSf2InstrumentConfig>::init_defaults(
+    SonareEngineSf2InstrumentConfig* config) noexcept {
+#if defined(SONARE_WITH_ARRANGEMENT)
+  sonare_c_detail::sf2_instrument_config_init(config);
+#else
+  config->struct_size = sizeof(SonareEngineSf2InstrumentConfig);
 #endif
 }
 
 void sonare_engine_sf2_instrument_config_init(SonareEngineSf2InstrumentConfig* config) {
   if (config == nullptr) return;
-#if defined(SONARE_WITH_ARRANGEMENT)
-  sonare_c_detail::sf2_instrument_config_init(config);
-#else
-  *config = SonareEngineSf2InstrumentConfig{};
-  config->struct_size = sizeof(SonareEngineSf2InstrumentConfig);
-#endif
+  init_prefix(config, StructTraits<SonareEngineSf2InstrumentConfig>::kReleased[0]);
 }
 
 SonareError sonare_engine_set_midi_clips(SonareEngine* engine,
@@ -220,16 +233,15 @@ SonareError sonare_engine_set_midi_clips(SonareEngine* engine,
   return refuse_not_compiled_in(Feature::kArrangement, clips, clip_count);
 #else
   SONARE_C_TRY
+  const std::vector<SonareEngineMidiClipSchedule> read =
+      read_struct_array(clips, clip_count, "clips");
   std::vector<midi::MidiClipSchedule> schedules;
   schedules.reserve(clip_count);
   for (size_t i = 0; i < clip_count; ++i) {
-    const SonareEngineMidiClipSchedule& src = clips[i];
+    const SonareEngineMidiClipSchedule src = read[i];
     const std::string subject_prefix = "clips[" + std::to_string(i) + "].";
     const auto subject = [&](const char* member) { return subject_prefix + member; };
     if (const SonareError err = run_validation([&] {
-          require_struct_size(src.struct_size, sizeof(SonareEngineMidiClipSchedule),
-                              "clips[" + std::to_string(i) + "]",
-                              "sonare_engine_midi_clip_schedule_init");
           util::check::within(src.start_ppq, kPublicPpqDomain, subject("start_ppq").c_str());
           if (src.length_samples != SONARE_ENGINE_MIDI_CLIP_OPEN_ENDED) {
             util::check::integer_within(src.length_samples, kEngineClipLengthDomain,
@@ -300,21 +312,19 @@ SonareError sonare_engine_set_builtin_instrument(SonareEngine* engine, uint32_t 
 #if !defined(SONARE_WITH_ARRANGEMENT)
   return refuse_not_compiled_in(Feature::kArrangement, destination_id);
 #else
-  if (const SonareError err = run_validation([&] {
-        require_struct_size(config->struct_size, sizeof(SonareEngineBuiltinSynthConfig), "config",
-                            "sonare_engine_builtin_synth_config_init");
-      });
+  SonareEngineBuiltinSynthConfig read;
+  if (const SonareError err = run_validation([&] { read = read_struct(config, "config"); });
       err != SONARE_OK) {
     return err;
   }
-  if (!valid_builtin_waveform(config->waveform)) {
+  if (!valid_builtin_waveform(read.waveform)) {
     return run_validation([&] {
-      util::check::one_of(config->waveform, std::array<int, 4>{0, 1, 2, 3}, "config.waveform");
+      util::check::one_of(read.waveform, std::array<int, 4>{0, 1, 2, 3}, "config.waveform");
     });
   }
   SONARE_C_TRY
   auto synth = std::make_unique<sonare::midi::BuiltinSynth>(
-      sonare_c_detail::builtin_synth_config_from_c(*config, "config."));
+      sonare_c_detail::builtin_synth_config_from_c(read, "config."));
   return bind_engine_instrument(engine, destination_id, std::move(synth));
   SONARE_C_CATCH
 #endif
@@ -422,17 +432,15 @@ SonareError sonare_engine_set_sf2_instrument(SonareEngine* engine, uint32_t dest
 #if !defined(SONARE_WITH_ARRANGEMENT)
   return refuse_not_compiled_in(Feature::kArrangement, destination_id);
 #else
-  if (const SonareError err = run_validation([&] {
-        require_struct_size(config->struct_size, sizeof(SonareEngineSf2InstrumentConfig), "config",
-                            "sonare_engine_sf2_instrument_config_init");
-      });
+  SonareEngineSf2InstrumentConfig read;
+  if (const SonareError err = run_validation([&] { read = read_struct(config, "config"); });
       err != SONARE_OK) {
     return err;
   }
   // A missing SoundFont is allowed: the player's NativeSynth GM fallback is
   // the data-free floor, so live MIDI stays audible with zero data.
   SONARE_C_TRY
-  auto cfg = sonare_c_detail::sf2_player_config_from_c(*config, "config.");
+  auto cfg = sonare_c_detail::sf2_player_config_from_c(read, "config.");
   // Prepare GS insertion-effect processors on CONTROL; scheduled SysEx selects
   // and updates them at its render frame. An unknown name or an FX-less build
   // yields a null insert that is bypassed.

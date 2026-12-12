@@ -10,6 +10,7 @@
 
 #include "c_api/engine_clip_fade_reference.h"
 #include "c_api/ppq_domains.h"
+#include "c_api/struct_extent.h"
 #include "engine/realtime_engine.h"
 #include "engine/tempo_sync.h"
 #include "sonare_c_engine_internal.h"
@@ -30,7 +31,7 @@ bool rounded_nonnegative_sample(double sample, size_t* out) noexcept {
 
 /// @p target_length is the clip's resolved length: length_samples, or the rest
 /// of the source when that is 0.
-bool tempo_sync_segments_for_clip(const SonareEngineClip& clip, int64_t target_length,
+bool tempo_sync_segments_for_clip(const SonareEngineClip clip, int64_t target_length,
                                   std::vector<engine::TempoSyncWarpSegment>* out) {
   if (!out || target_length <= 0 || clip.clip_offset_samples < 0 ||
       clip.clip_offset_samples >= clip.num_samples) {
@@ -85,18 +86,15 @@ namespace {
 
 // The clip's playback length in frames, with the to-end sentinel resolved. Valid once the offset
 // is inside the source, so the subtraction cannot overflow.
-int64_t clip_playback_length(const SonareEngineClip& clip, int64_t source_samples) {
+int64_t clip_playback_length(const SonareEngineClip clip, int64_t source_samples) {
   return clip.length_samples == SONARE_ENGINE_CLIP_LENGTH_TO_END
              ? source_samples - clip.clip_offset_samples
              : clip.length_samples;
 }
 
 // Refuses a clip the schedule cannot be built from; throws a refusal naming the field.
-void check_clip(const SonareEngineClip& clip, const std::string& prefix) {
+void check_clip(const SonareEngineClip clip, const std::string& prefix) {
   const auto subject = [&](const char* member) { return prefix + member; };
-  require_struct_size(clip.struct_size, sizeof(SonareEngineClip),
-                      prefix.empty() ? std::string("clip") : prefix.substr(0, prefix.size() - 1),
-                      "sonare_engine_clip_init");
   const bool paged = clip.page_provider != nullptr;
   if (paged && !clip.page_provider->provider) {
     util::check::refuse(subject("page_provider").c_str(), "must hold a page provider");
@@ -165,7 +163,7 @@ void check_clip(const SonareEngineClip& clip, const std::string& prefix) {
 
 // Validates one public clip and builds its schedule, copying or baking its audio.
 // Nothing reaches the engine here, so a refused clip leaves the published set alone.
-SonareError build_clip_schedule(const SonareEngine& handle, const SonareEngineClip& clip,
+SonareError build_clip_schedule(const SonareEngine& handle, const SonareEngineClip clip,
                                 const std::string& prefix, engine::ClipSchedule* out) {
   if (const SonareError err = run_validation([&] { check_clip(clip, prefix); }); err != SONARE_OK) {
     return err;
@@ -257,13 +255,42 @@ SonareError build_clip_schedule(const SonareEngine& handle, const SonareEngineCl
 
 }  // namespace
 
-void sonare_engine_clip_init(SonareEngineClip* clip) {
-  if (clip == nullptr) return;
-  *clip = SonareEngineClip{};
+void StructTraits<SonareEngineClip>::init_defaults(SonareEngineClip* clip) noexcept {
   clip->struct_size = sizeof(SonareEngineClip);
   clip->length_samples = SONARE_ENGINE_CLIP_LENGTH_TO_END;
   clip->gain = 1.0f;
   clip->warp_mode = SONARE_ENGINE_WARP_MODE_OFF;
+}
+
+// Parenthesized so the header's function-like macro of the same name does not expand here.
+void(sonare_engine_clip_init)(SonareEngineClip* clip) {
+  if (clip == nullptr) return;
+  init_prefix(clip, StructTraits<SonareEngineClip>::kReleased[0]);
+}
+
+void sonare_engine_clip_init_sized(SonareEngineClip* clip, size_t size) {
+  SONARE_C_API_ENTRY;
+  SONARE_C_TRY
+  if (clip == nullptr) {
+    (void)refuse_null("clip");
+    return;
+  }
+  const bool released =
+      size <= kMaxStructSize &&
+      struct_extent_internal::is_released_size<SonareEngineClip>(static_cast<uint32_t>(size));
+  if (released || (size > sizeof(SonareEngineClip) && size <= kMaxStructSize)) {
+    init_prefix(clip, size);
+    return;
+  }
+  // A size no entry accepts leaves a struct_size of 0, which the next entry refuses.
+  if (size >= sizeof(clip->struct_size)) {
+    const uint32_t zero = 0;
+    std::memcpy(clip, &zero, sizeof zero);
+  }
+  util::check::refuse("size", "must be a released size of SonareEngineClip or above " +
+                                  std::to_string(sizeof(SonareEngineClip)) + " up to " +
+                                  std::to_string(kMaxStructSize));
+  SONARE_C_CATCH_VOID
 }
 
 SonareError sonare_engine_set_clips(SonareEngine* engine, const SonareEngineClip* clips,
@@ -272,10 +299,11 @@ SonareError sonare_engine_set_clips(SonareEngine* engine, const SonareEngineClip
   SONARE_C_REQUIRE_NONNULL(engine);
   SONARE_C_REQUIRE_NONNULL_WHEN_COUNT(clips, clip_count);
   SONARE_C_TRY
+  const std::vector<SonareEngineClip> read = read_struct_array(clips, clip_count, "clips");
   std::vector<engine::ClipSchedule> schedules(clip_count);
   for (size_t i = 0; i < clip_count; ++i) {
     const SonareError status =
-        build_clip_schedule(*engine, clips[i], "clips[" + std::to_string(i) + "].", &schedules[i]);
+        build_clip_schedule(*engine, read[i], "clips[" + std::to_string(i) + "].", &schedules[i]);
     if (status != SONARE_OK) return status;
   }
   engine->engine.require_quiescent();
@@ -289,8 +317,9 @@ SonareError sonare_engine_upsert_clip(SonareEngine* engine, const SonareEngineCl
   SONARE_C_REQUIRE_NONNULL(engine);
   SONARE_C_REQUIRE_NONNULL(clip);
   SONARE_C_TRY
+  const SonareEngineClip read = read_struct(clip, "clip");
   engine::ClipSchedule schedule{};
-  const SonareError status = build_clip_schedule(*engine, *clip, "clip.", &schedule);
+  const SonareError status = build_clip_schedule(*engine, read, "clip.", &schedule);
   if (status != SONARE_OK) return status;
   engine->engine.upsert_clip(std::move(schedule));
   return SONARE_OK;

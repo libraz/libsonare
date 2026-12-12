@@ -244,35 +244,40 @@ const char* sonare_last_error_reason(void) { return last_error_reason(); }
 
 size_t sonare_last_diagnostic_count(void) { return last_diagnostics_storage().size(); }
 
-void sonare_diagnostic_init(SonareDiagnostic* diagnostic) {
-  if (diagnostic == nullptr) return;
-  *diagnostic = SonareDiagnostic{};
+void StructTraits<SonareDiagnostic>::init_defaults(SonareDiagnostic* diagnostic) noexcept {
   diagnostic->struct_size = sizeof(SonareDiagnostic);
   diagnostic->code = "";
   diagnostic->message = "";
   diagnostic->severity = SONARE_DIAGNOSTIC_INFO;
 }
 
+void sonare_diagnostic_init(SonareDiagnostic* diagnostic) {
+  if (diagnostic == nullptr) return;
+  sonare_c_detail::init_prefix(diagnostic, StructTraits<SonareDiagnostic>::kReleased[0]);
+}
+
 SonareError sonare_last_diagnostic(size_t index, SonareDiagnostic* out) {
   const std::vector<sonare::Diagnostic>& diagnostics = last_diagnostics_storage();
-  if (out == nullptr || out->struct_size < sizeof(SonareDiagnostic) ||
-      index >= diagnostics.size()) {
+  if (out == nullptr || out_accept(out) != OutStatus::kAccepted || index >= diagnostics.size()) {
     return SONARE_ERROR_INVALID_PARAMETER;
   }
   const sonare::Diagnostic& diagnostic = diagnostics[index];
-  out->code = diagnostic.code.c_str();
-  out->message = diagnostic.message.c_str();
+  SonareDiagnostic value{};
+  value.struct_size = sizeof(SonareDiagnostic);
+  value.code = diagnostic.code.c_str();
+  value.message = diagnostic.message.c_str();
   switch (diagnostic.severity) {
     case sonare::Diagnostic::Severity::Info:
-      out->severity = SONARE_DIAGNOSTIC_INFO;
+      value.severity = SONARE_DIAGNOSTIC_INFO;
       break;
     case sonare::Diagnostic::Severity::Warning:
-      out->severity = SONARE_DIAGNOSTIC_WARNING;
+      value.severity = SONARE_DIAGNOSTIC_WARNING;
       break;
     case sonare::Diagnostic::Severity::Error:
-      out->severity = SONARE_DIAGNOSTIC_ERROR;
+      value.severity = SONARE_DIAGNOSTIC_ERROR;
       break;
   }
+  write_struct_out(out, value);
   return SONARE_OK;
 }
 

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "c_api/project_internal.h"
+#include "c_api/struct_extent.h"
 #include "c_api/synth_patch_fields.h"
 #include "util/parameter_checks.h"
 
@@ -83,10 +84,13 @@ int sonare_synth_builtin_waveform_from_name(const char* name) {
   return -1;
 }
 
+void StructTraits<SonareSynthPatch>::init_defaults(SonareSynthPatch* patch) noexcept {
+  patch->struct_size = sizeof(SonareSynthPatch);
+}
+
 void sonare_synth_patch_init(SonareSynthPatch* patch) {
   if (patch == nullptr) return;
-  *patch = SonareSynthPatch{};
-  patch->struct_size = sizeof(SonareSynthPatch);
+  sonare_c_detail::init_prefix(patch, StructTraits<SonareSynthPatch>::kReleased[0]);
 }
 
 SonareError sonare_synth_preset_patch(const char* name, SonareSynthPatch* out) {

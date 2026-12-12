@@ -187,6 +187,8 @@ def configure_engine_signatures(lib: ctypes.CDLL) -> None:
     ]
     lib.sonare_engine_clip_init.restype = None
     lib.sonare_engine_clip_init.argtypes = [ctypes.POINTER(SonareEngineClip)]
+    lib.sonare_engine_clip_init_sized.restype = None
+    lib.sonare_engine_clip_init_sized.argtypes = [ctypes.POINTER(SonareEngineClip), ctypes.c_size_t]
     lib.sonare_engine_set_clips.restype = ctypes.c_int32
     lib.sonare_engine_set_clips.argtypes = [
         ctypes.c_void_p,

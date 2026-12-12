@@ -98,10 +98,8 @@ SonareError sonare_detect_bpm(const float* samples, size_t length, int sample_ra
       });
 }
 
-void sonare_detect_key_options_init(SonareDetectKeyOptions* options) {
-  if (options == nullptr) return;
+void StructTraits<SonareDetectKeyOptions>::init_defaults(SonareDetectKeyOptions* options) noexcept {
   const KeyConfig config;
-  *options = {};
   options->struct_size = sizeof(*options);
   options->n_fft = config.n_fft;
   options->hop_length = static_cast<size_t>(config.hop_length);
@@ -112,25 +110,10 @@ void sonare_detect_key_options_init(SonareDetectKeyOptions* options) {
   options->tuning_auto = 1;
 }
 
-namespace {
-
-// The options a key entry reads: the caller's after the layout check, else the defaults.
-SonareError resolve_key_options(const SonareDetectKeyOptions* options,
-                                SonareDetectKeyOptions* defaults,
-                                const SonareDetectKeyOptions** out) {
-  if (options == nullptr) {
-    sonare_detect_key_options_init(defaults);
-    *out = defaults;
-    return SONARE_OK;
-  }
-  *out = options;
-  return run_validation([&] {
-    sonare_c_detail::require_struct_size(options->struct_size, sizeof(SonareDetectKeyOptions),
-                                         "options", "sonare_detect_key_options_init");
-  });
+void sonare_detect_key_options_init(SonareDetectKeyOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareDetectKeyOptions>::kReleased[0]);
 }
-
-}  // namespace
 
 SonareError sonare_detect_key(const float* samples, size_t length, int sample_rate,
                               const SonareDetectKeyOptions* options, SonareKey* out_key,
@@ -141,14 +124,15 @@ SonareError sonare_detect_key(const float* samples, size_t length, int sample_ra
       err != SONARE_OK) {
     return err;
   }
-  SonareDetectKeyOptions defaults;
-  const SonareDetectKeyOptions* opt = nullptr;
-  if (const SonareError err = resolve_key_options(options, &defaults, &opt); err != SONARE_OK) {
+  SonareDetectKeyOptions opt;
+  if (const SonareError err =
+          resolve_options(&opt, [&] { return read_struct_or_default(options, "options"); });
+      err != SONARE_OK) {
     return err;
   }
-  if (const SonareError err = validate_key_arguments(opt->n_fft, opt->hop_length, opt->use_hpss,
-                                                     opt->chroma_high_pass_hz, opt->modes,
-                                                     opt->mode_count, opt->profile_type);
+  if (const SonareError err =
+          validate_key_arguments(opt.n_fft, opt.hop_length, opt.use_hpss, opt.chroma_high_pass_hz,
+                                 opt.modes, opt.mode_count, opt.profile_type);
       err != SONARE_OK) {
     return err;
   }
@@ -157,10 +141,10 @@ SonareError sonare_detect_key(const float* samples, size_t length, int sample_ra
   return run_prevalidated_offline(
       samples, length, sample_rate, [&](const Audio& audio) -> SonareError {
         KeyConfig config;
-        make_key_config(opt->n_fft, opt->hop_length, opt->use_hpss, opt->loudness_weighted,
-                        opt->chroma_high_pass_hz, opt->modes, opt->mode_count, opt->profile_type,
-                        opt->genre_hint, &config);
-        config.tuning = tuning_from_c(opt->tuning_cents, opt->tuning_auto);
+        make_key_config(opt.n_fft, opt.hop_length, opt.use_hpss, opt.loudness_weighted,
+                        opt.chroma_high_pass_hz, opt.modes, opt.mode_count, opt.profile_type,
+                        opt.genre_hint, &config);
+        config.tuning = tuning_from_c(opt.tuning_cents, opt.tuning_auto);
         float used = 0.0f;
         Key key = with_c_names(kKeyOptionNames, [&] {
           return quick::detect_key(audio.data(), audio.size(), audio.sample_rate(), config, &used);
@@ -183,14 +167,15 @@ SonareError sonare_detect_key_candidates(const float* samples, size_t length, in
       err != SONARE_OK) {
     return err;
   }
-  SonareDetectKeyOptions defaults;
-  const SonareDetectKeyOptions* opt = nullptr;
-  if (const SonareError err = resolve_key_options(options, &defaults, &opt); err != SONARE_OK) {
+  SonareDetectKeyOptions opt;
+  if (const SonareError err =
+          resolve_options(&opt, [&] { return read_struct_or_default(options, "options"); });
+      err != SONARE_OK) {
     return err;
   }
-  if (const SonareError err = validate_key_arguments(opt->n_fft, opt->hop_length, opt->use_hpss,
-                                                     opt->chroma_high_pass_hz, opt->modes,
-                                                     opt->mode_count, opt->profile_type);
+  if (const SonareError err =
+          validate_key_arguments(opt.n_fft, opt.hop_length, opt.use_hpss, opt.chroma_high_pass_hz,
+                                 opt.modes, opt.mode_count, opt.profile_type);
       err != SONARE_OK) {
     return err;
   }
@@ -200,12 +185,12 @@ SonareError sonare_detect_key_candidates(const float* samples, size_t length, in
   return run_prevalidated_offline(
       samples, length, sample_rate, [&](const Audio& audio) -> SonareError {
         KeyConfig config;
-        make_key_config(opt->n_fft, opt->hop_length, opt->use_hpss, opt->loudness_weighted,
-                        opt->chroma_high_pass_hz, opt->modes, opt->mode_count, opt->profile_type,
-                        opt->genre_hint, &config);
+        make_key_config(opt.n_fft, opt.hop_length, opt.use_hpss, opt.loudness_weighted,
+                        opt.chroma_high_pass_hz, opt.modes, opt.mode_count, opt.profile_type,
+                        opt.genre_hint, &config);
         // Resolved here so the value used can be reported; measure_tuning reads the analysis rate.
         config.tuning =
-            opt->tuning_auto != 0 ? measure_tuning(audio) : tuning_from_cents(opt->tuning_cents);
+            opt.tuning_auto != 0 ? measure_tuning(audio) : tuning_from_cents(opt.tuning_cents);
 
         const auto candidates = with_c_names(kKeyOptionNames, [&] {
           return quick::detect_key_candidates(audio.data(), audio.size(), audio.sample_rate(),
@@ -278,10 +263,9 @@ SonareError sonare_detect_downbeats(const float* samples, size_t length, int sam
       });
 }
 
-void sonare_onset_detect_config_init(SonareOnsetDetectConfig* config) {
-  if (config == nullptr) return;
+void StructTraits<SonareOnsetDetectConfig>::init_defaults(
+    SonareOnsetDetectConfig* config) noexcept {
   const sonare::OnsetDetectConfig native;
-  *config = {};
   config->struct_size = sizeof(*config);
   config->n_fft = native.n_fft;
   config->hop_length = static_cast<size_t>(native.hop_length);
@@ -294,6 +278,11 @@ void sonare_onset_detect_config_init(SonareOnsetDetectConfig* config) {
   config->wait = native.wait;
   config->backtrack = native.backtrack ? 1 : 0;
   config->backtrack_range = native.backtrack_range;
+}
+
+void sonare_onset_detect_config_init(SonareOnsetDetectConfig* config) {
+  if (config == nullptr) return;
+  sonare_c_detail::init_prefix(config, StructTraits<SonareOnsetDetectConfig>::kReleased[0]);
 }
 
 SonareError sonare_detect_onsets(const float* samples, size_t length, int sample_rate,
@@ -317,12 +306,12 @@ SonareError sonare_detect_onsets(const float* samples, size_t length, int sample
   }
   // backtrack is a C byte standing in for a bool, so its range is this layer's own. A NaN
   // threshold is the adaptive path; a given one is a real minimum strength, above 0.
+  SonareOnsetDetectConfig c_config;
   if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(config->struct_size, sizeof(SonareOnsetDetectConfig),
-                                             "config", "sonare_onset_detect_config_init");
-        util::check::integer_in_range(config->backtrack, 0, 1, "config.backtrack");
-        if (!std::isnan(config->threshold)) {
-          util::check::greater_than(config->threshold, 0.0, "config.threshold");
+        c_config = read_struct(config, "config");
+        util::check::integer_in_range(c_config.backtrack, 0, 1, "config.backtrack");
+        if (!std::isnan(c_config.threshold)) {
+          util::check::greater_than(c_config.threshold, 0.0, "config.threshold");
         }
       });
       err != SONARE_OK) {
@@ -330,17 +319,17 @@ SonareError sonare_detect_onsets(const float* samples, size_t length, int sample
   }
 
   sonare::OnsetDetectConfig native;
-  native.n_fft = config->n_fft;
-  native.hop_length = core_length(config->hop_length);
-  native.threshold = std::isnan(config->threshold) ? 0.0f : config->threshold;
-  native.pre_max = config->pre_max;
-  native.post_max = config->post_max;
-  native.pre_avg = config->pre_avg;
-  native.post_avg = config->post_avg;
-  native.delta = config->delta;
-  native.wait = config->wait;
-  native.backtrack = config->backtrack != 0;
-  native.backtrack_range = config->backtrack_range;
+  native.n_fft = c_config.n_fft;
+  native.hop_length = core_length(c_config.hop_length);
+  native.threshold = std::isnan(c_config.threshold) ? 0.0f : c_config.threshold;
+  native.pre_max = c_config.pre_max;
+  native.post_max = c_config.post_max;
+  native.pre_avg = c_config.pre_avg;
+  native.post_avg = c_config.post_avg;
+  native.delta = c_config.delta;
+  native.wait = c_config.wait;
+  native.backtrack = c_config.backtrack != 0;
+  native.backtrack_range = c_config.backtrack_range;
   if (const SonareError err = run_validation([&] { validate_onset_detect_config(native); });
       err != SONARE_OK) {
     return err;
@@ -365,10 +354,9 @@ static_assert(SONARE_MAX_METER_CANDIDATE_NUMERATORS == sonare::kMaxMeterCandidat
               "The C array capacity and the core's validation limit must agree, or a list the "
               "core accepts would not fit the flat struct");
 
-void sonare_music_analyze_options_init(SonareMusicAnalyzeOptions* options) {
-  if (options == nullptr) return;
+void StructTraits<SonareMusicAnalyzeOptions>::init_defaults(
+    SonareMusicAnalyzeOptions* options) noexcept {
   const MusicAnalyzerConfig config;
-  *options = {};
   options->struct_size = sizeof(*options);
   options->n_fft = config.n_fft;
   options->hop_length = static_cast<size_t>(config.hop_length);
@@ -398,11 +386,16 @@ void sonare_music_analyze_options_init(SonareMusicAnalyzeOptions* options) {
   options->meter_candidate_numerator_count = count;
 }
 
+void sonare_music_analyze_options_init(SonareMusicAnalyzeOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMusicAnalyzeOptions>::kReleased[0]);
+}
+
 namespace {
 
 // The one mapping from the flat options struct to the core config. Field rules
 // live in validate_config, which MusicAnalyzer's constructor applies.
-MusicAnalyzerConfig music_analyzer_config_from_options(const SonareMusicAnalyzeOptions& options) {
+MusicAnalyzerConfig music_analyzer_config_from_options(SonareMusicAnalyzeOptions options) {
   MusicAnalyzerConfig config;
   config.n_fft = options.n_fft;
   config.hop_length = core_length(options.hop_length);
@@ -470,20 +463,14 @@ SonareError sonare_analyze_json(const float* samples, size_t length, int sample_
       err != SONARE_OK) {
     return err;
   }
-  SonareMusicAnalyzeOptions defaults;
-  if (options == nullptr) {
-    sonare_music_analyze_options_init(&defaults);
-    options = &defaults;
-  }
+  SonareMusicAnalyzeOptions opts;
   if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(options->struct_size,
-                                             sizeof(SonareMusicAnalyzeOptions), "options",
-                                             "sonare_music_analyze_options_init");
-        util::check::integer_in_range(
-            static_cast<long long>(options->meter_candidate_numerator_count), 0,
-            SONARE_MAX_METER_CANDIDATE_NUMERATORS, "options.meter_candidate_numerator_count");
+        opts = read_struct_or_default(options, "options");
+        util::check::integer_in_range(static_cast<long long>(opts.meter_candidate_numerator_count),
+                                      0, SONARE_MAX_METER_CANDIDATE_NUMERATORS,
+                                      "options.meter_candidate_numerator_count");
         with_c_names(kMusicAnalyzeOptionNames,
-                     [&] { validate_config(music_analyzer_config_from_options(*options)); });
+                     [&] { validate_config(music_analyzer_config_from_options(opts)); });
       });
       err != SONARE_OK) {
     return err;
@@ -492,11 +479,11 @@ SonareError sonare_analyze_json(const float* samples, size_t length, int sample_
 
   return run_prevalidated_offline(
       samples, length, sample_rate, [&](const Audio& audio) -> SonareError {
-        MusicAnalyzer analyzer(audio, music_analyzer_config_from_options(*options));
-        const SonareAnalyzeProgressCallback callback = options->progress_callback;
-        void* const user_data = options->progress_user_data;
-        const SonareCancelCallback cancel_cb = options->cancel_callback;
-        void* const cancel_user_data = options->cancel_user_data;
+        MusicAnalyzer analyzer(audio, music_analyzer_config_from_options(opts));
+        const SonareAnalyzeProgressCallback callback = opts.progress_callback;
+        void* const user_data = opts.progress_user_data;
+        const SonareCancelCallback cancel_cb = opts.cancel_callback;
+        void* const cancel_user_data = opts.cancel_user_data;
         if (callback != nullptr) {
           analyzer.set_progress_callback([callback, user_data](float progress, const char* stage) {
             callback(progress, stage, user_data);
@@ -517,10 +504,8 @@ SonareError sonare_analyze_json(const float* samples, size_t length, int sample_
       });
 }
 
-void sonare_meter_options_init(SonareMeterOptions* options) {
-  if (options == nullptr) return;
+void StructTraits<SonareMeterOptions>::init_defaults(SonareMeterOptions* options) noexcept {
   const MeterConfig config;
-  *options = {};
   options->struct_size = sizeof(*options);
   options->denominator = config.denominator;
   options->downbeat_weight = config.downbeat_weight;
@@ -535,10 +520,18 @@ void sonare_meter_options_init(SonareMeterOptions* options) {
   options->candidate_numerator_count = count;
 }
 
+void sonare_meter_options_init(SonareMeterOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMeterOptions>::kReleased[0]);
+}
+
+void StructTraits<SonareMeterBeats>::init_defaults(SonareMeterBeats* beats) noexcept {
+  beats->struct_size = sizeof(*beats);
+}
+
 void sonare_meter_beats_init(SonareMeterBeats* beats) {
   if (beats == nullptr) return;
-  *beats = {};
-  beats->struct_size = sizeof(*beats);
+  sonare_c_detail::init_prefix(beats, StructTraits<SonareMeterBeats>::kReleased[0]);
 }
 
 SonareError sonare_estimate_meter_json(const SonareMeterBeats* beats,
@@ -546,22 +539,17 @@ SonareError sonare_estimate_meter_json(const SonareMeterBeats* beats,
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out_json);
   SONARE_C_REQUIRE_NONNULL(beats);
-  if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(beats->struct_size, sizeof(SonareMeterBeats), "beats",
-                                             "sonare_meter_beats_init");
-      });
+  SonareMeterBeats c_beats;
+  if (const SonareError err = run_validation([&] { c_beats = read_struct(beats, "beats"); });
       err != SONARE_OK) {
     return err;
   }
-  if (beats->accent == nullptr && beats->beat_count != 0) {
+  if (c_beats.accent == nullptr && c_beats.beat_count != 0) {
     return sonare_c_detail::refuse_null_when_count("beats.accent", "beats.beat_count");
   }
-  SonareMeterOptions defaults;
-  sonare_meter_options_init(&defaults);
-  const SonareMeterOptions& opts = options != nullptr ? *options : defaults;
+  SonareMeterOptions opts;
   if (const SonareError err = run_validation([&] {
-        sonare_c_detail::require_struct_size(opts.struct_size, sizeof(SonareMeterOptions),
-                                             "options", "sonare_meter_options_init");
+        opts = read_struct_or_default(options, "options");
         util::check::integer_in_range(static_cast<long long>(opts.candidate_numerator_count), 0,
                                       SONARE_MAX_METER_CANDIDATE_NUMERATORS,
                                       "options.candidate_numerator_count");
@@ -577,7 +565,7 @@ SonareError sonare_estimate_meter_json(const SonareMeterBeats* beats,
       std::min(std::min(observations.accent.max_size(), observations.has_attack.max_size()),
                std::min(observations.low_frequency_energy.max_size(),
                         observations.subdivision_accent.max_size()));
-  if (beats->beat_count > max_count) {
+  if (c_beats.beat_count > max_count) {
     // Check before adding the count to any caller-owned pointer or allocating a copy.
     util::check::refuse("beats.beat_count", "must be at most " + std::to_string(max_count));
   }
@@ -591,18 +579,18 @@ SonareError sonare_estimate_meter_json(const SonareMeterBeats* beats,
   config.subdivision_weight = opts.subdivision_weight;
   config.compound_subdivision_threshold = opts.compound_subdivision_threshold;
 
-  if (beats->beat_count > 0 && beats->accent != nullptr) {
-    observations.accent.assign(beats->accent, beats->accent + beats->beat_count);
-    if (beats->has_attack != nullptr) {
-      observations.has_attack.assign(beats->has_attack, beats->has_attack + beats->beat_count);
+  if (c_beats.beat_count > 0 && c_beats.accent != nullptr) {
+    observations.accent.assign(c_beats.accent, c_beats.accent + c_beats.beat_count);
+    if (c_beats.has_attack != nullptr) {
+      observations.has_attack.assign(c_beats.has_attack, c_beats.has_attack + c_beats.beat_count);
     }
-    if (beats->low_frequency_energy != nullptr) {
-      observations.low_frequency_energy.assign(beats->low_frequency_energy,
-                                               beats->low_frequency_energy + beats->beat_count);
+    if (c_beats.low_frequency_energy != nullptr) {
+      observations.low_frequency_energy.assign(c_beats.low_frequency_energy,
+                                               c_beats.low_frequency_energy + c_beats.beat_count);
     }
-    if (beats->subdivision_accent != nullptr && beats->beat_count > 1) {
-      observations.subdivision_accent.assign(beats->subdivision_accent,
-                                             beats->subdivision_accent + (beats->beat_count - 1));
+    if (c_beats.subdivision_accent != nullptr && c_beats.beat_count > 1) {
+      observations.subdivision_accent.assign(c_beats.subdivision_accent,
+                                             c_beats.subdivision_accent + (c_beats.beat_count - 1));
     }
   }
   *out_json = copy_string(meter_result_to_json(with_c_names(kMeterOptionNames, [&] {

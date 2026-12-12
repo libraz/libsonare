@@ -145,6 +145,7 @@ inline constexpr std::string_view kTokens[] = {
     "engine_clear_track_insert_parameter_bases",
     "engine_clip_count",
     "engine_clip_init",
+    "engine_clip_init_sized",
     "engine_clip_page_prefetch_frames",
     "engine_clip_page_request_overflow_count",
     "engine_configure_scope_telemetry",

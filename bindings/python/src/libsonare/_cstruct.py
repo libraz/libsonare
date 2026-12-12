@@ -81,6 +81,9 @@ class CStruct(ctypes.Structure):
     # The C function a struct with a ``struct_size`` field starts from: it writes sizeof and
     # the defaults, so a construction seeds them before applying its own arguments.
     _c_init_: ClassVar[str | None] = None
+    # For a struct that has grown since its first release, the C function taking the size to
+    # initialize; the plain init of such a struct writes only the first released size.
+    _c_init_sized_: ClassVar[str | None] = None
 
     # Read through ``cls.__dict__`` rather than attribute lookup, so a subclass
     # builds its own table instead of inheriting its parent's.
@@ -122,14 +125,29 @@ class CStruct(ctypes.Structure):
         return names
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        init = type(self)._c_init_
+        cls = type(self)
+        init = cls._c_init_
         if init is None:
             super().__init__(*args, **kwargs)
             return
         super().__init__()
         from ._runtime import _get_lib
 
-        getattr(_get_lib(), init)(ctypes.byref(self))
+        lib = _get_lib()
+        if cls._c_init_sized_ is not None:
+            getattr(lib, cls._c_init_sized_)(ctypes.byref(self), ctypes.sizeof(cls))
+        else:
+            getattr(lib, init)(ctypes.byref(self))
+        # The library writes the size it was built with; a mirror of another size would hand
+        # every entry a layout the library does not read.
+        if self.struct_size != ctypes.sizeof(cls):
+            from ._errors import ErrorCode, SonareError
+
+            raise SonareError(
+                int(ErrorCode.ABI_MISMATCH),
+                f"libsonare ABI mismatch: {init} wrote struct_size {self.struct_size}, but this "
+                f"Python binding's {cls.__name__} is {ctypes.sizeof(cls)} bytes.",
+            )
         # Positional arguments start after struct_size, which only the init function writes.
         named = [field[0] for field in type(self)._fields_ if field[0] != "struct_size"]
         for name, value in zip(named, args, strict=False):

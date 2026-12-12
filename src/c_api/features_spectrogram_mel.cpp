@@ -25,10 +25,13 @@ MelConfig make_mel_config(int n_fft, size_t hop_length, int n_mels, float fmin, 
 // Features - Spectrogram
 // ============================================================================
 
+void StructTraits<SonareStftOptions>::init_defaults(SonareStftOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_stft_options_init(SonareStftOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareStftOptions>::kReleased[0]);
 }
 
 SonareError sonare_stft(const float* samples, size_t length, int sample_rate, int n_fft,
@@ -38,7 +41,7 @@ SonareError sonare_stft(const float* samples, size_t length, int sample_rate, in
   SONARE_C_ZERO_OUTS(out);
   SonareStftOptions resolved;
   if (const SonareError err =
-          resolve_options(options, sonare_stft_options_init, "sonare_stft_options_init", &resolved);
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -73,10 +76,14 @@ SonareError sonare_stft(const float* samples, size_t length, int sample_rate, in
 // Features - Mel
 // ============================================================================
 
+void StructTraits<SonareMelSpectrogramOptions>::init_defaults(
+    SonareMelSpectrogramOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_mel_spectrogram_options_init(SonareMelSpectrogramOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMelSpectrogramOptions>::kReleased[0]);
 }
 
 SonareError sonare_mel_spectrogram(const float* samples, size_t length, int sample_rate, int n_fft,
@@ -89,8 +96,8 @@ SonareError sonare_mel_spectrogram(const float* samples, size_t length, int samp
     *out = {};
   }
   SonareMelSpectrogramOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_mel_spectrogram_options_init,
-                                              "sonare_mel_spectrogram_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -131,11 +138,15 @@ SonareError sonare_mel_spectrogram(const float* samples, size_t length, int samp
   SONARE_C_CATCH
 }
 
-void sonare_mel_filterbank_options_init(SonareMelFilterbankOptions* options) {
-  if (options == nullptr) return;
-  *options = {};
+void StructTraits<SonareMelFilterbankOptions>::init_defaults(
+    SonareMelFilterbankOptions* options) noexcept {
   options->struct_size = sizeof(*options);
   options->norm = SONARE_MEL_NORM_SLANEY;
+}
+
+void sonare_mel_filterbank_options_init(SonareMelFilterbankOptions* options) {
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMelFilterbankOptions>::kReleased[0]);
 }
 
 SonareError sonare_mel_filterbank(int sample_rate, int n_fft, int n_mels,
@@ -144,8 +155,8 @@ SonareError sonare_mel_filterbank(int sample_rate, int n_fft, int n_mels,
   SONARE_C_API_ENTRY;
   SONARE_C_ZERO_OUTS(out, out_length, out_n_mels, out_n_bins);
   SonareMelFilterbankOptions resolved;
-  if (const SonareError err = resolve_options(options, sonare_mel_filterbank_options_init,
-                                              "sonare_mel_filterbank_options_init", &resolved);
+  if (const SonareError err =
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }
@@ -207,10 +218,13 @@ SonareError sonare_mel_frequencies(int n_mels, float fmin_hz, float fmax_hz, int
   SONARE_C_CATCH
 }
 
+void StructTraits<SonareMfccOptions>::init_defaults(SonareMfccOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+}
+
 void sonare_mfcc_options_init(SonareMfccOptions* options) {
   if (options == nullptr) return;
-  *options = {};
-  options->struct_size = sizeof(*options);
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMfccOptions>::kReleased[0]);
 }
 
 SonareError sonare_mfcc(const float* samples, size_t length, int sample_rate, int n_fft,
@@ -223,7 +237,7 @@ SonareError sonare_mfcc(const float* samples, size_t length, int sample_rate, in
   }
   SonareMfccOptions resolved;
   if (const SonareError err =
-          resolve_options(options, sonare_mfcc_options_init, "sonare_mfcc_options_init", &resolved);
+          resolve_options(&resolved, [&] { return read_struct_or_default(options, "options"); });
       err != SONARE_OK) {
     return err;
   }

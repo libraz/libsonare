@@ -5,12 +5,14 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "analysis/acoustic_analyzer.h"
 #include "c_api/mastering_input_domains.h"
+#include "c_api/struct_extent.h"
 #include "core/audio.h"
 #include "mastering/assistant/repair_session.h"
 #include "mastering/common/noise_profile.h"
@@ -36,20 +38,10 @@ using sonare_c_mastering_detail::validate_stereo_audio_params;
 
 namespace {
 
-/// Refuses a config whose struct_size was not set by its _init. Every caller runs inside
-/// check_config, which joins "config." in front of the subject.
-template <typename CConfig>
-void require_config_size(const CConfig& config, const char* init_name) {
-  if (config.struct_size >= sizeof(CConfig)) return;
-  throw sonare::SonareParameterRefusal::predicate(sonare::ErrorCode::InvalidParameter,
-                                                  "struct_size",
-                                                  std::string("must be set by ") + init_name);
-}
-
-sonare::mastering::repair::DeclickConfig to_cpp_declick_config(const SonareDeclickConfig* config) {
+sonare::mastering::repair::DeclickConfig to_cpp_declick_config(
+    const std::optional<SonareDeclickConfig>& config) {
   sonare::mastering::repair::DeclickConfig cpp;
   if (!config) return cpp;
-  require_config_size(*config, "sonare_declick_config_init");
   cpp.threshold = config->threshold;
   cpp.neighbor_ratio = config->neighbor_ratio;
   cpp.max_click_samples = config->max_click_samples;
@@ -93,10 +85,9 @@ int saturate_to_int(size_t value) {
 }
 
 sonare::mastering::repair::DenoiseClassicalConfig to_cpp_denoise_config(
-    const SonareDenoiseClassicalConfig* config) {
+    const std::optional<SonareDenoiseClassicalConfig>& config) {
   sonare::mastering::repair::DenoiseClassicalConfig cpp;
   if (!config) return cpp;
-  require_config_size(*config, "sonare_denoise_classical_config_init");
   cpp.mode = to_cpp_denoise_mode(config->mode);
   cpp.noise_estimator = to_cpp_denoise_noise_estimator(config->noise_estimator);
   cpp.n_fft = config->n_fft;
@@ -112,11 +103,10 @@ sonare::mastering::repair::DenoiseClassicalConfig to_cpp_denoise_config(
 }
 
 /// @param multichannel false for the mono entry point, which refuses link_channels.
-sonare::mastering::repair::DeclipConfig to_cpp_declip_config(const SonareDeclipConfig* config,
-                                                             bool multichannel) {
+sonare::mastering::repair::DeclipConfig to_cpp_declip_config(
+    const std::optional<SonareDeclipConfig>& config, bool multichannel) {
   sonare::mastering::repair::DeclipConfig cpp;
   if (!config) return cpp;
-  require_config_size(*config, "sonare_declip_config_init");
   cpp.clip_threshold = sonare::mastering::repair::clip_threshold_from_db(config->clip_threshold_db,
                                                                          "clip_threshold_db");
   cpp.lpc_order = config->lpc_order;
@@ -145,10 +135,9 @@ sonare::mastering::repair::DecrackleMode to_cpp_decrackle_mode(int mode) {
 }
 
 sonare::mastering::repair::DecrackleConfig to_cpp_decrackle_config(
-    const SonareDecrackleConfig* config) {
+    const std::optional<SonareDecrackleConfig>& config) {
   sonare::mastering::repair::DecrackleConfig cpp;
   if (!config) return cpp;
-  require_config_size(*config, "sonare_decrackle_config_init");
   cpp.threshold = config->threshold;
   cpp.mode = to_cpp_decrackle_mode(config->mode);
   cpp.levels = config->levels;
@@ -165,10 +154,10 @@ sonare::mastering::repair::DehumMode to_cpp_dehum_mode(int mode) {
   throw sonare::SonareException(sonare::ErrorCode::InvalidParameter, "unknown dehum mode");
 }
 
-sonare::mastering::repair::DehumConfig to_cpp_dehum_config(const SonareDehumConfig* config) {
+sonare::mastering::repair::DehumConfig to_cpp_dehum_config(
+    const std::optional<SonareDehumConfig>& config) {
   sonare::mastering::repair::DehumConfig cpp;
   if (!config) return cpp;
-  require_config_size(*config, "sonare_dehum_config_init");
   cpp.fundamental_hz = config->fundamental_hz;
   cpp.harmonics = config->harmonics;
   cpp.q = config->q;
@@ -182,10 +171,9 @@ sonare::mastering::repair::DehumConfig to_cpp_dehum_config(const SonareDehumConf
 }
 
 sonare::mastering::repair::DereverbClassicalConfig to_cpp_dereverb_config(
-    const SonareDereverbClassicalConfig* config) {
+    const std::optional<SonareDereverbClassicalConfig>& config) {
   sonare::mastering::repair::DereverbClassicalConfig cpp;
   if (!config) return cpp;
-  require_config_size(*config, "sonare_dereverb_classical_config_init");
   cpp.threshold = config->threshold;
   cpp.attenuation = config->attenuation;
   cpp.n_fft = config->n_fft;
@@ -212,10 +200,9 @@ sonare::mastering::repair::TrimSilenceMode to_cpp_trim_silence_mode(int mode) {
 }
 
 sonare::mastering::repair::TrimSilenceConfig to_cpp_trim_silence_config(
-    const SonareTrimSilenceConfig* config) {
+    const std::optional<SonareTrimSilenceConfig>& config) {
   sonare::mastering::repair::TrimSilenceConfig cpp;
   if (!config) return cpp;
-  require_config_size(*config, "sonare_trim_silence_config_init");
   cpp.threshold =
       sonare::mastering::repair::trim_threshold_from_db(config->threshold_db, "threshold_db");
   cpp.padding_samples = config->padding_samples;
@@ -364,10 +351,12 @@ SonareTrimReport to_c_trim_report(const sonare::mastering::repair::TrimReport& c
   return c;
 }
 
-/// Runs a config pre-check that throws on a refusal, naming the offending member under the C
-/// parameter "config" ("threshold" is refused as "config.threshold").
-template <typename Check>
-SonareError check_config(Check check) {
+/// Reads the config with @p read, then runs a pre-check that throws on a refusal, naming the
+/// offending member under the C parameter "config" ("threshold" is refused as
+/// "config.threshold").
+template <typename Read, typename Check>
+SonareError check_config(Read read, Check check) {
+  if (const SonareError err = run_validation(read); err != SONARE_OK) return err;
   return run_validation_under("config", check);
 }
 
@@ -380,16 +369,16 @@ void validate_cpp(const CppConfig& cpp) {
 /// Shared body of the detection entry points, which differ only in their config
 /// type and the core call they wrap. @p config_ok is the config pre-check, applied after
 /// the audio is validated, where the config sits in the signature.
-template <typename CDetection, typename Check, typename Fn>
+template <typename CDetection, typename Read, typename Check, typename Fn>
 SonareError run_detection(const char* name, const float* samples, size_t length, int sample_rate,
-                          Check config_ok, CDetection* out, Fn detect) {
+                          Read read, Check config_ok, CDetection* out, Fn detect) {
   // Cleared before any validation return, so a rejected call hands back a zero
   // detection rather than whatever the caller's stack slot held.
   SONARE_C_ZERO_OUTS(out);
 
   const SonareError err = validate_audio_params(name, samples, length, sample_rate);
   if (err != SONARE_OK) return err;
-  const SonareError config_err = check_config(config_ok);
+  const SonareError config_err = check_config(read, config_ok);
   if (config_err != SONARE_OK) return config_err;
   SONARE_C_REQUIRE_NONNULL(out);
 
@@ -425,9 +414,10 @@ SonareError require_output_planes(float* const* out_channels, size_t channel_cou
 
 /// Shared body of the channel-linked entry points, which differ only in their
 /// result type and the core call they wrap. @p process returns the C report.
-template <typename CResult, typename Check, typename Fn>
+template <typename CResult, typename Read, typename Check, typename Fn>
 SonareError run_linked(const char* name, const float* const* channels, size_t channel_count,
-                       size_t length, int sample_rate, Check config_ok, CResult* out, Fn process) {
+                       size_t length, int sample_rate, Read read, Check config_ok, CResult* out,
+                       Fn process) {
   // Cleared before any validation return, so a rejected call hands back an empty
   // result rather than whatever the caller's stack slot held.
   SONARE_C_ZERO_OUTS(out);
@@ -446,7 +436,7 @@ SonareError run_linked(const char* name, const float* const* channels, size_t ch
         validate_audio_params(channel_name.c_str(), channels[c], length, sample_rate);
     if (err != SONARE_OK) return err;
   }
-  const SonareError config_err = check_config(config_ok);
+  const SonareError config_err = check_config(read, config_ok);
   if (config_err != SONARE_OK) return config_err;
   SONARE_C_REQUIRE_NONNULL(out);
   inputs.reserve(channel_count);
@@ -501,8 +491,8 @@ SonareError run_linked(const char* name, const float* const* channels, size_t ch
 /// result type and the core call. @p process receives both channels and fills
 /// @p out; @p config_ok is the caller's config pre-check, applied after the
 /// audio is validated, where the config sits in the signature.
-template <typename CResult, typename Check, typename Fn>
-SonareError run_stereo(const char* left_name, const char* right_name, Check config_ok,
+template <typename CResult, typename Read, typename Check, typename Fn>
+SonareError run_stereo(const char* left_name, const char* right_name, Read read, Check config_ok,
                        const float* left, const float* right, size_t length, int sample_rate,
                        CResult* out, Fn process) {
   // Defined before any validation return, so a rejected call hands back an empty
@@ -512,7 +502,7 @@ SonareError run_stereo(const char* left_name, const char* right_name, Check conf
   const SonareError err =
       validate_stereo_audio_params(left_name, right_name, left, right, length, sample_rate);
   if (err != SONARE_OK) return err;
-  const SonareError config_err = check_config(config_ok);
+  const SonareError config_err = check_config(read, config_ok);
   if (config_err != SONARE_OK) return config_err;
   SONARE_C_REQUIRE_NONNULL(out);
 
@@ -526,14 +516,14 @@ SonareError run_stereo(const char* left_name, const char* right_name, Check conf
 /// Shared body of the mono repair entry points, which differ only in their
 /// result type and the core call. @p process returns the repaired audio and its
 /// C report; nothing reaches @p out until both exist.
-template <typename CResult, typename Check, typename Fn>
-SonareError run_mono(const char* name, Check config_ok, const float* samples, size_t length,
-                     int sample_rate, CResult* out, Fn process) {
+template <typename CResult, typename Read, typename Check, typename Fn>
+SonareError run_mono(const char* name, Read read, Check config_ok, const float* samples,
+                     size_t length, int sample_rate, CResult* out, Fn process) {
   SONARE_C_ZERO_OUTS(out);
 
   const SonareError err = validate_audio_params(name, samples, length, sample_rate);
   if (err != SONARE_OK) return err;
-  const SonareError config_err = check_config(config_ok);
+  const SonareError config_err = check_config(read, config_ok);
   if (config_err != SONARE_OK) return config_err;
   SONARE_C_REQUIRE_NONNULL(out);
 
@@ -578,45 +568,87 @@ void fill_stereo_channels(const StereoResult& result, CResult* out) {
 
 }  // namespace
 
+void StructTraits<SonareDeclickConfig>::init_defaults(SonareDeclickConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
+}
+
 void sonare_declick_config_init(SonareDeclickConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDeclickConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareDenoiseClassicalConfig>::init_defaults(
+    SonareDenoiseClassicalConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
 void sonare_denoise_classical_config_init(SonareDenoiseClassicalConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDenoiseClassicalConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareDeclipConfig>::init_defaults(SonareDeclipConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
 void sonare_declip_config_init(SonareDeclipConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDeclipConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareDecrackleConfig>::init_defaults(SonareDecrackleConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
 void sonare_decrackle_config_init(SonareDecrackleConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDecrackleConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareDehumConfig>::init_defaults(SonareDehumConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
 void sonare_dehum_config_init(SonareDehumConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDehumConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareDereverbClassicalConfig>::init_defaults(
+    SonareDereverbClassicalConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
 void sonare_dereverb_classical_config_init(SonareDereverbClassicalConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareDereverbClassicalConfig>::kReleased[0]);
+}
+
+void StructTraits<SonareTrimSilenceConfig>::init_defaults(
+    SonareTrimSilenceConfig* config) noexcept {
+  sonare_c_mastering_defaults::init_defaults(config);
 }
 
 void sonare_trim_silence_config_init(SonareTrimSilenceConfig* config) {
-  sonare_c_mastering_defaults::initialize(config);
+  if (config == nullptr) return;
+  init_prefix(config, StructTraits<SonareTrimSilenceConfig>::kReleased[0]);
 }
 
 SonareError sonare_mastering_repair_declick(const float* samples, size_t length, int sample_rate,
                                             const SonareDeclickConfig* config,
                                             SonareDeclickResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDeclickConfig> given;
   return run_mono(
-      "samples", [&] { validate_cpp(to_cpp_declick_config(config)); }, samples, length, sample_rate,
-      out,
+      "samples",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_declick_config(given)); }, samples, length, sample_rate, out,
       [&](const Audio& audio) {
         sonare::mastering::repair::DeclickReport report;
         Audio result =
-            sonare::mastering::repair::declick(audio, to_cpp_declick_config(config), &report);
+            sonare::mastering::repair::declick(audio, to_cpp_declick_config(given), &report);
         return std::make_pair(std::move(result), to_c_declick_report(report));
       });
 }
@@ -626,13 +658,17 @@ SonareError sonare_mastering_repair_declick_stereo(const float* left, const floa
                                                    const SonareDeclickConfig* config,
                                                    SonareDeclickStereoResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDeclickConfig> given;
   SONARE_C_TRY
   return run_stereo(
-      "left", "right", [&] { validate_cpp(to_cpp_declick_config(config)); }, left, right, length,
-      sample_rate, out,
+      "left", "right",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_declick_config(given)); }, left, right, length, sample_rate, out,
       [&](const Audio& l, const Audio& r) {
         const auto result =
-            sonare::mastering::repair::declick_stereo(l, r, to_cpp_declick_config(config));
+            sonare::mastering::repair::declick_stereo(l, r, to_cpp_declick_config(given));
         out->left_report = to_c_declick_report(result.left_report);
         out->right_report = to_c_declick_report(result.right_report);
         fill_stereo_channels(result, out);
@@ -645,12 +681,16 @@ SonareError sonare_mastering_repair_detect_clicks(const float* samples, size_t l
                                                   const SonareDeclickConfig* config,
                                                   SonareClickDetection* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDeclickConfig> given;
   return run_detection(
-      "samples", samples, length, sample_rate, [&] { validate_cpp(to_cpp_declick_config(config)); },
-      out,
+      "samples", samples, length, sample_rate,
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_declick_config(given)); }, out,
       [&] {
         return to_c_click_detection(sonare::mastering::repair::detect_clicks(
-            samples, length, sample_rate, to_cpp_declick_config(config)));
+            samples, length, sample_rate, to_cpp_declick_config(given)));
       });
 }
 
@@ -659,13 +699,17 @@ SonareError sonare_mastering_repair_denoise_classical(const float* samples, size
                                                       const SonareDenoiseClassicalConfig* config,
                                                       SonareDenoiseResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDenoiseClassicalConfig> given;
   return run_mono(
-      "samples", [&] { validate_cpp(to_cpp_denoise_config(config)); }, samples, length, sample_rate,
-      out,
+      "samples",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_denoise_config(given)); }, samples, length, sample_rate, out,
       [&](const Audio& audio) {
         sonare::mastering::repair::DenoiseReport report;
         Audio result = sonare::mastering::repair::denoise_classical(
-            audio, to_cpp_denoise_config(config), &report);
+            audio, to_cpp_denoise_config(given), &report);
         return std::make_pair(std::move(result), to_c_denoise_report(report));
       });
 }
@@ -674,15 +718,19 @@ SonareError sonare_mastering_repair_denoise_classical_stereo(
     const float* left, const float* right, size_t length, int sample_rate,
     const SonareDenoiseClassicalConfig* config, SonareDenoiseStereoResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDenoiseClassicalConfig> given;
   SONARE_C_TRY
   // Mirrors the mono entry's pre-check so the two agree on which configs they
   // reject before the core ever sees them.
   return run_stereo(
-      "left", "right", [&] { validate_cpp(to_cpp_denoise_config(config)); }, left, right, length,
-      sample_rate, out,
+      "left", "right",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_denoise_config(given)); }, left, right, length, sample_rate, out,
       [&](const Audio& l, const Audio& r) {
-        const auto result = sonare::mastering::repair::denoise_classical_stereo(
-            l, r, to_cpp_denoise_config(config));
+        const auto result =
+            sonare::mastering::repair::denoise_classical_stereo(l, r, to_cpp_denoise_config(given));
         out->report = to_c_denoise_report(result.report);
         fill_stereo_channels(result, out);
       });
@@ -693,14 +741,18 @@ SonareError sonare_mastering_repair_denoise_classical_linked(
     const float* const* channels, size_t num_channels, size_t length, int sample_rate,
     const SonareDenoiseClassicalConfig* config, SonareDenoiseLinkedResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDenoiseClassicalConfig> given;
   // Mirrors the mono and stereo entries' pre-check so the three agree on which
   // configs they reject before the core ever sees them.
   return run_linked(
       "channels", channels, num_channels, length, sample_rate,
-      [&] { validate_cpp(to_cpp_denoise_config(config)); }, out,
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_denoise_config(given)); }, out,
       [&](const Audio* const* inputs, std::vector<Audio>* produced) {
         return to_c_denoise_report(sonare::mastering::repair::denoise_classical_linked(
-            inputs, num_channels, produced, to_cpp_denoise_config(config)));
+            inputs, num_channels, produced, to_cpp_denoise_config(given)));
       });
 }
 
@@ -709,12 +761,16 @@ SonareError sonare_mastering_repair_detect_noise_floor(const float* samples, siz
                                                        const SonareDenoiseClassicalConfig* config,
                                                        SonareNoiseDetection* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDenoiseClassicalConfig> given;
   return run_detection(
-      "samples", samples, length, sample_rate, [&] { validate_cpp(to_cpp_denoise_config(config)); },
-      out,
+      "samples", samples, length, sample_rate,
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_denoise_config(given)); }, out,
       [&] {
         return to_c_noise_detection(sonare::mastering::repair::detect_noise_floor(
-            samples, length, sample_rate, to_cpp_denoise_config(config)));
+            samples, length, sample_rate, to_cpp_denoise_config(given)));
       });
 }
 
@@ -748,13 +804,17 @@ SonareError sonare_mastering_repair_declip(const float* samples, size_t length, 
                                            const SonareDeclipConfig* config,
                                            SonareDeclipResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDeclipConfig> given;
   return run_mono(
-      "samples", [&] { validate_cpp(to_cpp_declip_config(config, false)); }, samples, length,
-      sample_rate, out,
+      "samples",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_declip_config(given, false)); }, samples, length, sample_rate, out,
       [&](const Audio& audio) {
         sonare::mastering::repair::DeclipReport report;
         Audio result =
-            sonare::mastering::repair::declip(audio, to_cpp_declip_config(config, false), &report);
+            sonare::mastering::repair::declip(audio, to_cpp_declip_config(given, false), &report);
         return std::make_pair(std::move(result), to_c_declip_report(report));
       });
 }
@@ -764,13 +824,18 @@ SonareError sonare_mastering_repair_declip_stereo(const float* left, const float
                                                   const SonareDeclipConfig* config,
                                                   SonareDeclipStereoResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDeclipConfig> given;
   SONARE_C_TRY
   return run_stereo(
-      "left", "right", [&] { validate_cpp(to_cpp_declip_config(config, true)); }, left, right,
-      length, sample_rate, out,
+      "left", "right",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_declip_config(given, true)); }, left, right, length, sample_rate,
+      out,
       [&](const Audio& l, const Audio& r) {
         const auto result =
-            sonare::mastering::repair::declip_stereo(l, r, to_cpp_declip_config(config, true));
+            sonare::mastering::repair::declip_stereo(l, r, to_cpp_declip_config(given, true));
         out->left_report = to_c_declip_report(result.left_report);
         out->right_report = to_c_declip_report(result.right_report);
         fill_stereo_channels(result, out);
@@ -783,13 +848,17 @@ SonareError sonare_mastering_repair_detect_clipping(const float* samples, size_t
                                                     const SonareDeclipConfig* config,
                                                     SonareClipDetection* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDeclipConfig> given;
   return run_detection(
       "samples", samples, length, sample_rate,
       // link_channels does not reach a detection, so only its 0/1 domain is checked.
-      [&] { validate_cpp(to_cpp_declip_config(config, true)); }, out,
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_declip_config(given, true)); }, out,
       [&] {
         return to_c_clip_detection(sonare::mastering::repair::detect_clipping(
-            samples, length, sample_rate, to_cpp_declip_config(config, true)));
+            samples, length, sample_rate, to_cpp_declip_config(given, true)));
       });
 }
 
@@ -797,13 +866,17 @@ SonareError sonare_mastering_repair_decrackle(const float* samples, size_t lengt
                                               const SonareDecrackleConfig* config,
                                               SonareDecrackleResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDecrackleConfig> given;
   return run_mono(
-      "samples", [&] { validate_cpp(to_cpp_decrackle_config(config)); }, samples, length,
-      sample_rate, out,
+      "samples",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_decrackle_config(given)); }, samples, length, sample_rate, out,
       [&](const Audio& audio) {
         sonare::mastering::repair::DecrackleReport report;
         Audio result =
-            sonare::mastering::repair::decrackle(audio, to_cpp_decrackle_config(config), &report);
+            sonare::mastering::repair::decrackle(audio, to_cpp_decrackle_config(given), &report);
         return std::make_pair(std::move(result), to_c_decrackle_report(report));
       });
 }
@@ -813,13 +886,17 @@ SonareError sonare_mastering_repair_decrackle_stereo(const float* left, const fl
                                                      const SonareDecrackleConfig* config,
                                                      SonareDecrackleStereoResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDecrackleConfig> given;
   SONARE_C_TRY
   return run_stereo(
-      "left", "right", [&] { validate_cpp(to_cpp_decrackle_config(config)); }, left, right, length,
-      sample_rate, out,
+      "left", "right",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_decrackle_config(given)); }, left, right, length, sample_rate, out,
       [&](const Audio& l, const Audio& r) {
         const auto result =
-            sonare::mastering::repair::decrackle_stereo(l, r, to_cpp_decrackle_config(config));
+            sonare::mastering::repair::decrackle_stereo(l, r, to_cpp_decrackle_config(given));
         out->left_report = to_c_decrackle_report(result.left_report);
         out->right_report = to_c_decrackle_report(result.right_report);
         fill_stereo_channels(result, out);
@@ -832,25 +909,32 @@ SonareError sonare_mastering_repair_detect_crackle(const float* samples, size_t 
                                                    const SonareDecrackleConfig* config,
                                                    SonareCrackleDetection* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDecrackleConfig> given;
   return run_detection(
       "samples", samples, length, sample_rate,
-      [&] { validate_cpp(to_cpp_decrackle_config(config)); }, out,
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_decrackle_config(given)); }, out,
       [&] {
         return to_c_crackle_detection(sonare::mastering::repair::detect_crackle(
-            samples, length, sample_rate, to_cpp_decrackle_config(config)));
+            samples, length, sample_rate, to_cpp_decrackle_config(given)));
       });
 }
 
 SonareError sonare_mastering_repair_dehum(const float* samples, size_t length, int sample_rate,
                                           const SonareDehumConfig* config, SonareDehumResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDehumConfig> given;
   return run_mono(
-      "samples", [&] { validate_cpp(to_cpp_dehum_config(config)); }, samples, length, sample_rate,
-      out,
+      "samples",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_dehum_config(given)); }, samples, length, sample_rate, out,
       [&](const Audio& audio) {
         sonare::mastering::repair::DehumReport report;
-        Audio result =
-            sonare::mastering::repair::dehum(audio, to_cpp_dehum_config(config), &report);
+        Audio result = sonare::mastering::repair::dehum(audio, to_cpp_dehum_config(given), &report);
         return std::make_pair(std::move(result), to_c_dehum_report(report));
       });
 }
@@ -860,13 +944,17 @@ SonareError sonare_mastering_repair_dehum_stereo(const float* left, const float*
                                                  const SonareDehumConfig* config,
                                                  SonareDehumStereoResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDehumConfig> given;
   SONARE_C_TRY
   return run_stereo(
-      "left", "right", [&] { validate_cpp(to_cpp_dehum_config(config)); }, left, right, length,
-      sample_rate, out,
+      "left", "right",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_dehum_config(given)); }, left, right, length, sample_rate, out,
       [&](const Audio& l, const Audio& r) {
         const auto result =
-            sonare::mastering::repair::dehum_stereo(l, r, to_cpp_dehum_config(config));
+            sonare::mastering::repair::dehum_stereo(l, r, to_cpp_dehum_config(given));
         out->left_report = to_c_dehum_report(result.left_report);
         out->right_report = to_c_dehum_report(result.right_report);
         fill_stereo_channels(result, out);
@@ -878,12 +966,16 @@ SonareError sonare_mastering_repair_detect_hum(const float* samples, size_t leng
                                                const SonareDehumConfig* config,
                                                SonareHumDetection* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDehumConfig> given;
   return run_detection(
-      "samples", samples, length, sample_rate, [&] { validate_cpp(to_cpp_dehum_config(config)); },
-      out,
+      "samples", samples, length, sample_rate,
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_dehum_config(given)); }, out,
       [&] {
         return to_c_hum_detection(sonare::mastering::repair::detect_hum(
-            samples, length, sample_rate, to_cpp_dehum_config(config)));
+            samples, length, sample_rate, to_cpp_dehum_config(given)));
       });
 }
 
@@ -892,13 +984,17 @@ SonareError sonare_mastering_repair_dereverb_classical(const float* samples, siz
                                                        const SonareDereverbClassicalConfig* config,
                                                        SonareDereverbResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDereverbClassicalConfig> given;
   return run_mono(
-      "samples", [&] { validate_cpp(to_cpp_dereverb_config(config)); }, samples, length,
-      sample_rate, out,
+      "samples",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_dereverb_config(given)); }, samples, length, sample_rate, out,
       [&](const Audio& audio) {
         sonare::mastering::repair::DereverbReport report;
         Audio result = sonare::mastering::repair::dereverb_classical(
-            audio, to_cpp_dereverb_config(config), &report);
+            audio, to_cpp_dereverb_config(given), &report);
         return std::make_pair(std::move(result), to_c_dereverb_report(report));
       });
 }
@@ -907,15 +1003,19 @@ SonareError sonare_mastering_repair_dereverb_classical_stereo(
     const float* left, const float* right, size_t length, int sample_rate,
     const SonareDereverbClassicalConfig* config, SonareDereverbStereoResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDereverbClassicalConfig> given;
   SONARE_C_TRY
   // Mirrors the mono entry's pre-check, which bounds hop_length by n_fft where
   // the denoise pair only requires it positive.
   return run_stereo(
-      "left", "right", [&] { validate_cpp(to_cpp_dereverb_config(config)); }, left, right, length,
-      sample_rate, out,
+      "left", "right",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_dereverb_config(given)); }, left, right, length, sample_rate, out,
       [&](const Audio& l, const Audio& r) {
         const auto result = sonare::mastering::repair::dereverb_classical_stereo(
-            l, r, to_cpp_dereverb_config(config));
+            l, r, to_cpp_dereverb_config(given));
         out->report = to_c_dereverb_report(result.report);
         fill_stereo_channels(result, out);
       });
@@ -926,14 +1026,18 @@ SonareError sonare_mastering_repair_dereverb_classical_linked(
     const float* const* channels, size_t num_channels, size_t length, int sample_rate,
     const SonareDereverbClassicalConfig* config, SonareDereverbLinkedResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDereverbClassicalConfig> given;
   // Mirrors the mono and stereo entries' pre-check so the three agree on which
   // configs they reject before the core ever sees them.
   return run_linked(
       "channels", channels, num_channels, length, sample_rate,
-      [&] { validate_cpp(to_cpp_dereverb_config(config)); }, out,
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_dereverb_config(given)); }, out,
       [&](const Audio* const* inputs, std::vector<Audio>* produced) {
         return to_c_dereverb_report(sonare::mastering::repair::dereverb_classical_linked(
-            inputs, num_channels, produced, to_cpp_dereverb_config(config)));
+            inputs, num_channels, produced, to_cpp_dereverb_config(given)));
       });
 }
 
@@ -942,12 +1046,16 @@ SonareError sonare_mastering_repair_detect_reverb(const float* samples, size_t l
                                                   const SonareDereverbClassicalConfig* config,
                                                   SonareReverbDetection* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareDereverbClassicalConfig> given;
   return run_detection(
       "samples", samples, length, sample_rate,
-      [&] { validate_cpp(to_cpp_dereverb_config(config)); }, out,
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_dereverb_config(given)); }, out,
       [&] {
         return to_c_reverb_detection(sonare::mastering::repair::detect_reverb(
-            samples, length, sample_rate, to_cpp_dereverb_config(config)));
+            samples, length, sample_rate, to_cpp_dereverb_config(given)));
       });
 }
 
@@ -956,13 +1064,17 @@ SonareError sonare_mastering_repair_trim_silence(const float* samples, size_t le
                                                  const SonareTrimSilenceConfig* config,
                                                  SonareTrimSilenceResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareTrimSilenceConfig> given;
   return run_mono(
-      "samples", [&] { validate_cpp(to_cpp_trim_silence_config(config)); }, samples, length,
-      sample_rate, out,
+      "samples",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_trim_silence_config(given)); }, samples, length, sample_rate, out,
       [&](const Audio& audio) {
         sonare::mastering::repair::TrimReport report;
         Audio result = sonare::mastering::repair::trim_silence(
-            audio, to_cpp_trim_silence_config(config), &report);
+            audio, to_cpp_trim_silence_config(given), &report);
         return std::make_pair(std::move(result), to_c_trim_report(report));
       });
 }
@@ -972,13 +1084,18 @@ SonareError sonare_mastering_repair_trim_silence_stereo(const float* left, const
                                                         const SonareTrimSilenceConfig* config,
                                                         SonareTrimSilenceStereoResult* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareTrimSilenceConfig> given;
   SONARE_C_TRY
   return run_stereo(
-      "left", "right", [&] { validate_cpp(to_cpp_trim_silence_config(config)); }, left, right,
-      length, sample_rate, out,
+      "left", "right",
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_trim_silence_config(given)); }, left, right, length, sample_rate,
+      out,
       [&](const Audio& l, const Audio& r) {
-        const auto result = sonare::mastering::repair::trim_silence_stereo(
-            l, r, to_cpp_trim_silence_config(config));
+        const auto result =
+            sonare::mastering::repair::trim_silence_stereo(l, r, to_cpp_trim_silence_config(given));
         out->report = to_c_trim_report(result.report);
         out->left_range = to_c_trim_range(result.left_range);
         out->right_range = to_c_trim_range(result.right_range);
@@ -995,12 +1112,16 @@ SonareError sonare_mastering_repair_detect_trim_range(const float* samples, size
                                                       const SonareTrimSilenceConfig* config,
                                                       SonareTrimRange* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareTrimSilenceConfig> given;
   return run_detection(
       "samples", samples, length, sample_rate,
-      [&] { validate_cpp(to_cpp_trim_silence_config(config)); }, out,
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_trim_silence_config(given)); }, out,
       [&] {
         return to_c_trim_range(sonare::mastering::repair::detect_trim_range(
-            samples, length, sample_rate, to_cpp_trim_silence_config(config)));
+            samples, length, sample_rate, to_cpp_trim_silence_config(given)));
       });
 }
 
@@ -1009,19 +1130,24 @@ SonareError sonare_mastering_repair_detect_trim_range_stereo(const float* left, 
                                                              const SonareTrimSilenceConfig* config,
                                                              SonareTrimRange* out) {
   SONARE_C_API_ENTRY;
+  std::optional<SonareTrimSilenceConfig> given;
   // Cleared before any validation return, so a rejected call hands back a zero
   // range rather than whatever the caller's stack slot held.
   SONARE_C_ZERO_OUTS(out);
 
   SonareError err = validate_stereo_audio_params("left", "right", left, right, length, sample_rate);
   if (err != SONARE_OK) return err;
-  err = check_config([&] { validate_cpp(to_cpp_trim_silence_config(config)); });
+  err = check_config(
+      [&] {
+        if (config != nullptr) given = read_struct(config, "config");
+      },
+      [&] { validate_cpp(to_cpp_trim_silence_config(given)); });
   if (err != SONARE_OK) return err;
   SONARE_C_REQUIRE_NONNULL(out);
 
   SONARE_C_TRY
   *out = to_c_trim_range(sonare::mastering::repair::detect_trim_range_stereo(
-      left, right, length, sample_rate, to_cpp_trim_silence_config(config)));
+      left, right, length, sample_rate, to_cpp_trim_silence_config(given)));
   return SONARE_OK;
   SONARE_C_CATCH
 }
@@ -1038,9 +1164,8 @@ SonareError sonare_mastering_repair_dereverb_apply_room_estimate(
   }
   // Round-trips through the C++ config so the mapping lives in one place; only
   // the two fields a measurement determines are written back.
-  require_struct_size(config->struct_size, sizeof(SonareDereverbClassicalConfig), "config",
-                      "sonare_dereverb_classical_config_init");
-  sonare::mastering::repair::DereverbClassicalConfig cpp = to_cpp_dereverb_config(config);
+  const SonareDereverbClassicalConfig given = read_struct(config, "config");
+  sonare::mastering::repair::DereverbClassicalConfig cpp = to_cpp_dereverb_config(given);
   sonare::mastering::repair::apply_room_measurement(cpp, sonare::mid_frequency_rt60(bands),
                                                     estimate->volume);
   config->t60_sec = cpp.t60_sec;

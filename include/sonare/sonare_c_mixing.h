@@ -508,7 +508,8 @@ void sonare_mixer_master_meter_config_init(SonareMixerMasterMeterConfig* config)
 ///   again with the same measurement settings reuses the meter without allocating. Disabling keeps
 ///   the last reading readable. NULL @p config selects the defaults (enabled). Not to be called
 ///   concurrently with a process call or a read.
-/// @return SONARE_ERROR_INVALID_PARAMETER for a NULL mixer, a struct_size below sizeof, or
+/// @return SONARE_ERROR_INVALID_PARAMETER for a NULL mixer, a struct_size the init function did not
+///   set, or
 ///   true_peak_oversample outside {4, 8} while enabled; the meter is then unchanged.
 SonareError sonare_mixer_configure_master_meter(SonareMixer* mixer,
                                                 const SonareMixerMasterMeterConfig* config);

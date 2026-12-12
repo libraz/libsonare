@@ -4,6 +4,7 @@
 #include "c_api/mixing_input_domains.h"
 #include "c_api/mixing_internal.h"
 #include "c_api/mixing_meter_defaults.h"
+#include "c_api/struct_extent.h"
 #include "mixing/alignment_delay.h"
 #include "mixing/api/scene.h"
 #include "mixing/meter.h"
@@ -83,8 +84,17 @@ SonareError sonare_mixer_create(int sample_rate, int max_block_size, SonareMixer
   SONARE_C_CATCH
 }
 
+void StructTraits<SonareMixerAddStripOptions>::init_defaults(
+    SonareMixerAddStripOptions* options) noexcept {
+  options->struct_size = sizeof(*options);
+  options->enable_metering = 1;
+  sonare_c_mixing_detail::set_meter_measurement_defaults(
+      options->measure_lufs, options->measure_true_peak, options->true_peak_oversample);
+}
+
 void sonare_mixer_add_strip_options_init(SonareMixerAddStripOptions* options) {
-  sonare_c_mixing_detail::initialize_strip_meter_options(options);
+  if (options == nullptr) return;
+  sonare_c_detail::init_prefix(options, StructTraits<SonareMixerAddStripOptions>::kReleased[0]);
 }
 
 SonareStrip* sonare_mixer_add_strip(SonareMixer* mixer, const char* id,
@@ -98,10 +108,10 @@ SonareStrip* sonare_mixer_add_strip(SonareMixer* mixer, const char* id,
     sonare_c_detail::refuse_null("id");
     return nullptr;
   }
-  SonareMixerAddStripOptions resolved{};
-  if (sonare_c_detail::resolve_options(options, sonare_mixer_add_strip_options_init,
-                                       "sonare_mixer_add_strip_options_init",
-                                       &resolved) != SONARE_OK) {
+  SonareMixerAddStripOptions resolved;
+  if (sonare_c_detail::resolve_options(&resolved, [&] {
+        return sonare_c_detail::read_struct_or_default(options, "options");
+      }) != SONARE_OK) {
     return nullptr;
   }
   const SonareError meter_config_err = sonare_c_detail::run_validation([&] {

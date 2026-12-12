@@ -382,6 +382,7 @@ class SonareEngineClip(CStruct):
     """Maps to SonareEngineClip in sonare_c.h."""
 
     _c_init_ = "sonare_engine_clip_init"
+    _c_init_sized_ = "sonare_engine_clip_init_sized"
 
     _fields_ = [
         ("struct_size", ctypes.c_uint32),
