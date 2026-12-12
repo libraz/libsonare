@@ -280,14 +280,14 @@ TEST_CASE("ID3 COMM keeps content descriptors apart and TCON resolves genre refe
   CHECK(genre_of("Electronic") == "Electronic");
 }
 
-TEST_CASE("audio tag reading refuses an empty buffer as an argument", "[core][audio_tags]") {
+TEST_CASE("audio tag reading reports an empty buffer as an unsupported format",
+          "[core][audio_tags]") {
   const Bytes empty;
   try {
     (void)sonare::read_audio_tags(empty.data(), empty.size());
     FAIL("Empty input was accepted");
-  } catch (const sonare::SonareParameterRefusal& error) {
-    CHECK(error.code() == sonare::ErrorCode::InvalidParameter);
-    CHECK(error.subjects() == std::vector<std::string>{"data"});
+  } catch (const sonare::SonareException& error) {
+    CHECK(error.code() == sonare::ErrorCode::InvalidFormat);
   }
 }
 

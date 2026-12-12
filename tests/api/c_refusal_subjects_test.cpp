@@ -1848,7 +1848,7 @@ TEST_CASE("sonare_segment_cross_similarity refuses an x_cols past the work size 
   SonareSegmentMatrix out{};
   check_refused(sonare_segment_cross_similarity(features.data(), 1, 46341, features.data(), 1,
                                                 46341, 0, "cosine", "connectivity", &out),
-                element_limit("x_cols", "the similarity matrix"));
+                element_limit("x_cols", "the similarity matrix", "2147483647"));
 }
 
 TEST_CASE("sonare_frame_signal refuses a hop_length past the work size limit",

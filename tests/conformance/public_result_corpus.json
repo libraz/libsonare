@@ -6903,9 +6903,9 @@
           "isBlind": true,
           "rt60": 0.4182111918926239,
           "rt60Bands": [
-            0.40383285284042358,
-            0.51239925622940063,
-            0.40998688340187073,
+            0.40383130311965942,
+            0.51239985227584839,
+            0.40998682379722595,
             0.56257778406143188,
             0.33483985066413879,
             0.47313576936721802
@@ -6926,7 +6926,7 @@
         "result": {
           "confidence": 1,
           "isBlind": true,
-          "rt60": 0.2970105707645416,
+          "rt60": 0.29701057076454163,
           "rt60Bands": [
             "NaN",
             "NaN",
@@ -727291,11 +727291,6 @@
         "entry": "sonare_chord_functional_analysis",
         "fixture": "tone",
         "id": "chord_functional_analysis_tone_slow",
-        "slow": true,
-        "surfaces": [
-          "c",
-          "python"
-        ],
         "result": [
           {
             "bass": 5,
@@ -727308,16 +727303,17 @@
             "root": 5,
             "startSec": 0
           }
+        ],
+        "slow": true,
+        "surfaces": [
+          "c",
+          "python"
         ]
       },
       {
         "entry": "sonare_chord_functions",
         "fixture": "empty",
         "id": "chord_functions_c_major",
-        "surfaces": [
-          "c",
-          "python"
-        ],
         "result": [
           {
             "bass": 0,
@@ -727385,6 +727381,10 @@
             "root": 0,
             "startSec": 2.5
           }
+        ],
+        "surfaces": [
+          "c",
+          "python"
         ]
       },
       {
@@ -964748,6 +964748,20 @@
       "live_midi_sources": {
         "category": "device_or_file",
         "reason": "Result depends on the build, operating system, last failure or available host devices.",
+        "surfaces": [
+          "c"
+        ]
+      },
+      "mastering": {
+        "category": "alias",
+        "reason": "Earlier spelling of mastering_normalize_loudness, which carries the case; it forwards without changing the result.",
+        "surfaces": [
+          "python"
+        ]
+      },
+      "mastering_process": {
+        "category": "alias",
+        "reason": "Earlier spelling of mastering_normalize_loudness, which carries the case; it forwards without changing the result.",
         "surfaces": [
           "c"
         ]

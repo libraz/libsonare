@@ -146,7 +146,8 @@ Value enum_token(Enum value) {
   }
   return Value(std::string(name));
 }
-uint32_t midi_word_or(const Value& obj, const std::string& path, const char* key);
+uint32_t midi_word_or_warn(const Value& obj, const std::string& path, const char* key,
+                           uint32_t clip_id, BoundedDiagnostics* diagnostics);
 // Container readers: NULL when absent, InvalidFormat when present with the wrong type.
 const Array* array_at(const Value& obj, const std::string& path, const char* key);
 const Value* object_value_at(const Value& obj, const std::string& path, const char* key);

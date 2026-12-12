@@ -634,22 +634,30 @@ TEST_CASE("Transport snapshot classifies a seeked bar start in that bar at off-g
   }
 }
 
-TEST_CASE("Transport::set_loop keeps the bounds of a disabled loop", "[transport]") {
+TEST_CASE("Transport::set_loop zeroes the bounds of a loop with no positive length",
+          "[transport]") {
   sonare::transport::TempoMap map;
   map.prepare(48000.0);
   sonare::transport::Transport transport;
   transport.prepare(48000.0, &map);
 
-  transport.set_loop(8.0, 4.0, false);
+  transport.set_loop(4.0, 8.0, false);
   auto state = transport.snapshot();
   REQUIRE_FALSE(state.looping);
-  REQUIRE(state.loop_start_ppq == 8.0);
-  REQUIRE(state.loop_end_ppq == 4.0);
-
-  transport.set_loop(4.0, 4.0, false);
-  state = transport.snapshot();
   REQUIRE(state.loop_start_ppq == 4.0);
-  REQUIRE(state.loop_end_ppq == 4.0);
+  REQUIRE(state.loop_end_ppq == 8.0);
+
+  transport.set_loop(8.0, 4.0, false);
+  state = transport.snapshot();
+  REQUIRE_FALSE(state.looping);
+  REQUIRE(state.loop_start_ppq == 0.0);
+  REQUIRE(state.loop_end_ppq == 0.0);
+
+  transport.set_loop(4.0, 4.0, true);
+  state = transport.snapshot();
+  REQUIRE_FALSE(state.looping);
+  REQUIRE(state.loop_start_ppq == 0.0);
+  REQUIRE(state.loop_end_ppq == 0.0);
 }
 
 TEST_CASE("TempoMap bar queries stay exact with a very large time-signature list", "[transport]") {

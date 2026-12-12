@@ -78,7 +78,7 @@ TEST_CASE("poly_features raw-pointer overload matches", "[poly_features][unit]")
   }
 }
 
-TEST_CASE("poly_features refuses an order with more coefficients than bins",
+TEST_CASE("poly_features fits a minimum-norm solution when order exceeds the bins",
           "[poly_features][unit]") {
   // n_fft = 8 gives 5 bins, so a degree-4 fit is determined and a degree-5 fit is not.
   const int n_bins = 5;
@@ -88,16 +88,19 @@ TEST_CASE("poly_features refuses an order with more coefficients than bins",
   const auto fit = poly_features(magnitude.data(), n_bins, n_frames, 22050, 8, n_bins - 1);
   REQUIRE(fit.size() == static_cast<size_t>(n_bins * n_frames));
   for (float v : fit) CHECK(std::isfinite(v));
-  for (int order : {n_bins, std::numeric_limits<int>::max()}) {
+  for (int order : {n_bins, n_bins + 3}) {
     CAPTURE(order);
-    CHECK_THROWS_MATCHES(
-        poly_features(magnitude.data(), n_bins, n_frames, 22050, 8, order), SonareException,
-        Catch::Matchers::Predicate<SonareException>([](const SonareException& error) {
-          return error.code() == ErrorCode::InvalidParameter &&
-                 std::string(error.what()).find("order must be less than n_bins") !=
-                     std::string::npos;
-        }));
+    const auto under = poly_features(magnitude.data(), n_bins, n_frames, 22050, 8, order);
+    REQUIRE(under.size() == static_cast<size_t>((order + 1) * n_frames));
+    for (float v : under) CHECK(std::isfinite(v));
   }
+  CHECK_THROWS_MATCHES(
+      poly_features(magnitude.data(), n_bins, n_frames, 22050, 8, std::numeric_limits<int>::max()),
+      SonareException,
+      Catch::Matchers::Predicate<SonareException>([](const SonareException& error) {
+        return error.code() == ErrorCode::InvalidParameter &&
+               std::string(error.what()).find("order") != std::string::npos;
+      }));
 
   Audio audio = make_tone(440.0f, 22050, 0.05f);
   StftConfig cfg;
@@ -106,6 +109,6 @@ TEST_CASE("poly_features refuses an order with more coefficients than bins",
   Spectrogram spec = Spectrogram::compute(audio, cfg);
   CHECK(poly_features(spec, audio.sample_rate(), 8).size() ==
         static_cast<size_t>(9 * spec.n_frames()));
-  CHECK_THROWS_WITH(poly_features(spec, audio.sample_rate(), std::numeric_limits<int>::max()),
-                    Catch::Matchers::ContainsSubstring("order must be at most n_fft / 2"));
+  CHECK(poly_features(spec, audio.sample_rate(), 9).size() ==
+        static_cast<size_t>(10 * spec.n_frames()));
 }

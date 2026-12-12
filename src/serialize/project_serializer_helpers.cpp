@@ -167,21 +167,31 @@ bool bool_or(const Value& obj, const std::string& path, const char* key, bool fa
   return v->as_bool();
 }
 
-// Reads a UMP data word (full uint32_t range). An absent field is 0; a value outside the uint32_t
-// range is refused like any other field outside its domain, never clamped.
-uint32_t midi_word_or(const Value& obj, const std::string& path, const char* key) {
+// Reads a UMP data word (full uint32_t range). A present-but-out-of-range value (negative,
+// non-finite, or above the uint32_t maximum) is clamped to 0 / 0xFFFFFFFF and recorded as a
+// warning. An absent field is a silent 0; a present but non-numeric one is refused.
+uint32_t midi_word_or_warn(const Value& obj, const std::string& path, const char* key,
+                           uint32_t clip_id, BoundedDiagnostics* diagnostics) {
   const auto* v = obj.find(key);
   if (!v) return 0;
   const std::string at = schema::child_path(path, key);
   if (!v->is_number()) {
     throw SonareException(ErrorCode::InvalidFormat, schema::must_be(at, schema::Kind::Number));
   }
+  const double d = v->as_number();
+  constexpr double kMaxWord = 4294967295.0;  // 2^32 - 1
+  if (!std::isfinite(d) || d < 0.0 || d > kMaxWord) {
+    const uint32_t clamped = (!std::isfinite(d) || d < 0.0) ? 0u : static_cast<uint32_t>(kMaxWord);
+    diagnostics->warn("midi_word_out_of_range", "MIDI event field \"" + std::string(key) +
+                                                    "\" on clip " + std::to_string(clip_id) +
+                                                    " is out of range; clamped to " +
+                                                    std::to_string(clamped));
+    return clamped;
+  }
   uint32_t converted = 0;
-  if (!numeric::checked_integral_cast(v->as_number(), &converted)) {
-    throw SonareException(
-        ErrorCode::InvalidFormat,
-        schema::refusal(at, schema::integer_range_predicate(
-                                0, static_cast<double>(std::numeric_limits<uint32_t>::max()))));
+  if (!numeric::checked_integral_cast(d, &converted)) {
+    throw SonareException(ErrorCode::InvalidFormat,
+                          schema::refusal(at, schema::integer_range_predicate(0, kMaxWord)));
   }
   return converted;
 }

@@ -20,7 +20,6 @@
 #include "mixing/downmix.h"
 #include "util/exception.h"
 #include "util/numeric_validation.h"
-#include "util/parameter_checks.h"
 #include "util/resource_limits.h"
 
 // FFmpeg headers expose a classic C API. Their public macros and inline helpers
@@ -820,16 +819,14 @@ struct FFmpegEncodeFormat {
   const char* encoder_name;
   const char* muxer_name;
   int max_channels;
-  /// True when only the channel counts the library models a layout for (1, 2, 6, 8) are exact.
-  bool modelled_layouts_only;
 };
 
 constexpr std::array<FFmpegEncodeFormat, 5> kFFmpegEncodeFormats = {{
-    {"flac", "flac", "flac", 8, false},
-    {"mp3", "libmp3lame", "mp3", 2, false},
-    {"ogg", "libvorbis", "ogg", 0, false},
-    {"opus", "libopus", "ogg", 8, true},
-    {"m4a", "aac", "mp4", 8, true},
+    {"flac", "flac", "flac", 8},
+    {"mp3", "libmp3lame", "mp3", 2},
+    {"ogg", "libvorbis", "ogg", 0},
+    {"opus", "libopus", "ogg", 8},
+    {"m4a", "aac", "mp4", 8},
 }};
 
 const FFmpegEncodeFormat* find_ffmpeg_encode_format(std::string_view token) {
@@ -1056,10 +1053,6 @@ std::vector<uint8_t> encode_audio_ffmpeg(const float* planar, size_t frames, int
     throw SonareParameterRefusal::predicate(
         ErrorCode::InvalidParameter, "num_channels",
         "must be at most " + std::to_string(spec->max_channels) + " for this format");
-  }
-  if (spec->modelled_layouts_only) {
-    // The layouts the encoder's channel mapping models; anything else would be mislabelled.
-    util::check::one_of(num_channels, std::array<int, 4>{1, 2, 6, 8}, "num_channels");
   }
   ChannelLayoutGuard input_layout;
   av_channel_layout_default(&input_layout.layout, num_channels);

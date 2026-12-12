@@ -44,7 +44,7 @@ inline constexpr util::check::NumericDomain kPathEnhanceFilterCountDomain =
 /// @return Row-major matrix. Shape is [X_cols x Y_cols] for connectivity mode
 ///         and [Y_cols x X_cols] for affinity mode (matching librosa).
 /// @throw sonare::SonareException (InvalidParameter) naming @p X_cols when the similarity
-///        matrix would pass resource::kMaxOfflineAudioSamples elements.
+///        matrix would pass 2147483647 elements.
 std::vector<float> cross_similarity(const float* X, int X_rows, int X_cols, const float* Y,
                                     int Y_rows, int Y_cols, int k = 0,
                                     const std::string& metric = "cosine",
@@ -55,7 +55,7 @@ std::vector<float> cross_similarity(const float* X, int X_rows, int X_cols, cons
 /// returned matrix is symmetrised. `width` excludes the |i - j| < width band
 /// from neighbours (matches librosa). Mode "affinity" applies librosa's
 /// Gaussian kernel `exp(-d / bandwidth)`. @p metric is "cosine" or "euclidean", and a @p cols
-/// whose cols x cols matrix would pass resource::kMaxOfflineAudioSamples elements is refused.
+/// whose cols x cols matrix would pass 2147483647 elements is refused.
 std::vector<float> recurrence_matrix(const float* data, int rows, int cols, int k = 0,
                                      int width = 1, bool sym = false,
                                      const std::string& metric = "euclidean",
@@ -109,12 +109,12 @@ std::vector<int> agglomerative(const float* data, int rows, int cols, int k,
 /// @brief Enhances diagonals in a recurrence matrix via Gaussian smoothing
 ///        along the diagonal direction.
 /// @details The result is the cellwise maximum over @p n_filters sheared diagonal filters; a
-///          non-finite cell is carried, and a cell any filter reads NaN from is NaN.
+///          non-finite cell is carried, and a cell any filter reads NaN from is NaN. A @p win
+///          past `2 * n - 1` is taken as given; its outer taps never land inside the matrix.
 /// @return Row-major [n x n] enhanced matrix.
-/// @throw sonare::SonareException (InvalidParameter) for a @p win above `2 * n - 1`, past
-///        which a tap can no longer land inside the matrix, an @p n whose `n * n` matrix passes
-///        resource::kMaxOfflineAudioSamples, or an @p n_filters outside
-///        @ref kPathEnhanceFilterCountDomain.
+/// @throw sonare::SonareException (InvalidParameter) for a @p win above
+///        resource::kMaxOfflineAudioSamples, an @p n whose `n * n` matrix passes 2147483647
+///        elements, or an @p n_filters outside @ref kPathEnhanceFilterCountDomain.
 std::vector<float> path_enhance(const float* rec, int n, int win, int max_ratio = 2,
                                 int min_ratio = 0, int n_filters = 7);
 

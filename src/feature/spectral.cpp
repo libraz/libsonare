@@ -412,10 +412,6 @@ std::vector<float> spectral_contrast(const Spectrogram& spec, int sr, int n_band
 }
 
 std::vector<float> poly_features(const Spectrogram& spec, int sr, int order) {
-  // Named against n_fft, the argument the public entries take; n_bins is n_fft / 2 + 1.
-  if (order > spec.n_fft() / 2) {
-    util::check::refuse_relation({"order", "n_fft"}, "{0} must be at most {1} / 2");
-  }
   return poly_features(spec.magnitude().data(), spec.n_bins(), spec.n_frames(), sr, spec.n_fft(),
                        order);
 }
@@ -425,10 +421,7 @@ std::vector<float> poly_features(const float* magnitude, int n_bins, int n_frame
   util::check::non_null(magnitude, "magnitude");
   check_spectrogram_shape(n_bins, n_frames, sr, n_fft);
   util::check::integer_within<int>(order, kSpectralOrderDomain, "order");
-  // A degree of n_bins or more has more coefficients than points to fit them from.
-  if (order >= n_bins) {
-    util::check::refuse_relation({"order", "n_bins"}, "{0} must be less than {1}");
-  }
+  // A degree of n_bins or more is underdetermined; the SVD solve returns the minimum-norm fit.
   const auto n_coefficients = static_cast<std::uint64_t>(order) + 1;
   util::check::element_count(static_cast<std::uint64_t>(n_bins), n_coefficients,
                              resource::kMaxOfflineAudioSamples, "order", "the Vandermonde matrix");

@@ -11,7 +11,7 @@ namespace sonare::rt {
 /// Increment when Command, telemetry, or SharedArrayBuffer record layouts change, or a struct or
 /// signature in sonare_c_engine.h / sonare_c_types_engine.h. Bindings compare this value at
 /// startup before connecting to the realtime engine.
-inline constexpr uint32_t kEngineAbiVersion = 5;
+inline constexpr uint32_t kEngineAbiVersion = 4;
 
 // The enum below is split into two disjoint groups, marked inline:
 //

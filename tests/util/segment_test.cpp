@@ -318,30 +318,31 @@ TEST_CASE("segment similarity refuses a metric it does not compute", "[util][seg
   }
 }
 
-TEST_CASE("segment similarity matrices are bounded by the offline sample cap", "[util][segment]") {
-  // 46340^2 fits an int but passes the cap, so it is refused before any read of the dummy.
+TEST_CASE("segment similarity matrices are bounded by the int index range", "[util][segment]") {
+  // 46341^2 and 32768 x 65536 pass INT_MAX, so each is refused before any read of the dummy.
   float dummy = 0.0f;
-  const std::string refusal = "within 500000000 elements";
+  const std::string refusal = "within 2147483647 elements";
   CHECK(refused_naming(
-      [&] { cross_similarity(&dummy, 1, 46340, &dummy, 1, 46340, 0, "cosine", "connectivity"); },
+      [&] { cross_similarity(&dummy, 1, 46341, &dummy, 1, 46341, 0, "cosine", "connectivity"); },
       "x_cols must keep the similarity matrix " + refusal));
   CHECK(refused_naming(
-      [&] { recurrence_matrix(&dummy, 1, 46340, 0, 1, false, "cosine", "affinity"); },
+      [&] { recurrence_matrix(&dummy, 1, 46341, 0, 1, false, "cosine", "affinity"); },
       "cols must keep the recurrence matrix " + refusal));
-  CHECK(refused_naming([&] { recurrence_to_lag(&dummy, 20000, true); },
+  CHECK(refused_naming([&] { recurrence_to_lag(&dummy, 32768, true); },
                        "n must keep the lag matrix " + refusal));
 }
 
-TEST_CASE("path_enhance refuses a window no tap of which can reach past the matrix",
-          "[util][segment]") {
+TEST_CASE("path_enhance takes the window as given", "[util][segment]") {
   const std::vector<float> one{1.0f};
   CHECK(path_enhance(one.data(), 1, 1).size() == 1);
-  CHECK(refused_naming([&] { path_enhance(one.data(), 1, 2); }, "win must be at most 2 * n - 1"));
+  CHECK(path_enhance(one.data(), 1, 2).size() == 1);
   const std::vector<float> rec(9, 1.0f);
   CHECK(path_enhance(rec.data(), 3, 5).size() == 9);
-  CHECK(refused_naming([&] { path_enhance(rec.data(), 3, 6); }, "win must be at most 2 * n - 1"));
+  CHECK(path_enhance(rec.data(), 3, 6).size() == 9);
+  CHECK(path_enhance(rec.data(), 3, 101).size() == 9);
+  // Only the resource ceiling bounds the window, so no multi-gigabyte kernel is allocated.
   CHECK(refused_naming([&] { path_enhance(rec.data(), 3, std::numeric_limits<int>::max()); },
-                       "win must be at most 2 * n - 1"));
+                       "win must be at most 500000000"));
   // The filter count is bounded by the distinct kernels a window can rasterise, not by n.
   const std::vector<float> rec16(256, 0.5f);
   CHECK(path_enhance(rec16.data(), 16, 3, 2, 0, resource::kMaxPathEnhanceFilters).size() == 256);

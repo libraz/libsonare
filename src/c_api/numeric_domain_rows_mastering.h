@@ -307,7 +307,7 @@ inline const NumericDomainRow kMasteringDomainRows[] = {
     {"segment_path_enhance", "min_ratio", kPathEnhanceMinRatioDomain, nullptr},
     {"segment_path_enhance", "n", kSegmentMatrixExtentDomain, nullptr},
     {"segment_path_enhance", "n_filters", kPathEnhanceFilterCountDomain, nullptr},
-    {"segment_path_enhance", "win", kPathEnhanceWindowDomain, "at_most_twice_n_minus_one"},
+    {"segment_path_enhance", "win", kPathEnhanceWindowDomain, nullptr},
     {"segment_recurrence_matrix", "cols", kSegmentMatrixExtentDomain, nullptr},
     {"segment_recurrence_matrix", "k", kSegmentNeighbourCountDomain, nullptr},
     {"segment_recurrence_matrix", "rows", kSegmentMatrixExtentDomain, nullptr},

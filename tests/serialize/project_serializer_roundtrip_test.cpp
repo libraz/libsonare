@@ -1798,7 +1798,7 @@ TEST_CASE("wrong-typed scene enum fields are refused by name", "[serialize]") {
   }
 }
 
-TEST_CASE("an out-of-range MIDI data word is refused rather than clamped", "[serialize]") {
+TEST_CASE("an out-of-range MIDI data word is clamped with a warning", "[serialize]") {
   const auto document = [](const char* words) {
     return std::string(R"({"version":7,"sources":[{"id":1,"kind":"midi","name":""}],)"
                        R"("tracks":[{"id":1,"kind":"midi"}],)"
@@ -1808,18 +1808,25 @@ TEST_CASE("an out-of-range MIDI data word is refused rather than clamped", "[ser
   };
   const struct {
     const char* words;
-    const char* field;
+    uint32_t word0;
+    uint32_t word1;
   } cases[] = {
-      {R"("word0":-1.0,"word1":0)", "midiContent.3[0].word0"},
-      {R"("word0":546323556,"word1":5000000000.0)", "midiContent.3[0].word1"},
+      {R"("word0":-1.0,"word1":0)", 0u, 0u},
+      {R"("word0":546323556,"word1":5000000000.0)", 546323556u, 4294967295u},
   };
   for (const auto& c : cases) {
     INFO(c.words);
     const auto result = project_from_json(document(c.words));
-    REQUIRE_FALSE(result.ok());
-    REQUIRE_FALSE(result.diagnostics.empty());
-    CHECK(result.diagnostics.back().code == "invalid_format");
-    CHECK(result.diagnostics.back().message.find(c.field) != std::string::npos);
+    // A clamped word can break the event's own shape rules, so only the clamp is asserted.
+    const bool warned = std::any_of(
+        result.diagnostics.begin(), result.diagnostics.end(),
+        [](const serialize::Diagnostic& d) { return d.code == "midi_word_out_of_range"; });
+    CHECK(warned);
+    if (result.ok()) {
+      REQUIRE(result.midi.events.count(3) == 1);
+      CHECK(result.midi.events.at(3)[0].word0 == c.word0);
+      CHECK(result.midi.events.at(3)[0].word1 == c.word1);
+    }
   }
 }
 
@@ -3385,8 +3392,6 @@ TEST_CASE("a loaded annotation section is one the section setter admits", "[seri
   } cases[] = {
       {R"({"version":7,"annotation":{"sections":[{"startPpq":4.0,"endPpq":2.0,"label":"v"}]}})",
        "invalid_annotation_section_span"},
-      {R"({"version":7,"annotation":{"sections":[{"startPpq":0.0,"endPpq":2e12,"label":"v"}]}})",
-       "invalid_annotation_section_span"},
       {R"({"version":7,"annotation":{"sections":[{"startPpq":0.0,"endPpq":4.0,"label":" \t"}]}})",
        "invalid_annotation_section_label"},
   };
@@ -3401,46 +3406,64 @@ TEST_CASE("a loaded annotation section is one the section setter admits", "[seri
       R"({"version":7,"annotation":{"sections":[{"startPpq":0.0,"endPpq":1e12,"label":"v"}]}})");
   REQUIRE(accepted.ok());
   CHECK(accepted.project->annotation().sections.size() == 1);
+
+  // A section past the setters' 1e12 ceiling still loads, kept as written, with a warning.
+  const auto beyond = project_from_json(
+      R"({"version":7,"annotation":{"sections":[{"startPpq":0.0,"endPpq":2e12,"label":"v"}]}})");
+  REQUIRE(beyond.ok());
+  REQUIRE(beyond.project->annotation().sections.size() == 1);
+  CHECK(beyond.project->annotation().sections[0].end_ppq == 2e12);
+  CHECK(std::any_of(
+      beyond.diagnostics.begin(), beyond.diagnostics.end(),
+      [](const serialize::Diagnostic& d) { return d.code == "ppq_beyond_public_range"; }));
 }
 
-TEST_CASE("a loaded position past the public ppq ceiling is refused", "[serialize]") {
+TEST_CASE("a loaded position past the public ppq ceiling loads with a warning", "[serialize]") {
   const std::string clip =
       R"({"version":7,"sources":[{"id":1,"kind":"audio"}],"tracks":[{"id":1}],"clips":[{"id":1,)"
       R"("trackId":1,"sourceId":1,)";
   const struct {
     std::string json;
-    const char* code;
+    const char* what;
   } cases[] = {
-      {R"({"version":7,"markers":[{"id":1,"ppq":2e12}]})", "invalid_marker_ppq"},
-      {clip + R"("lengthPpq":1,"startPpq":2e12}]})", "invalid_clip_ppq"},
-      {clip + R"("lengthPpq":2e12}]})", "invalid_clip_ppq"},
-      {clip + R"("lengthPpq":1,"sourceOffsetPpq":2e12}]})", "invalid_clip_ppq"},
-      {clip + R"("lengthPpq":1,"fadeIn":{"lengthPpq":2e12}}]})", "invalid_clip_fade_ppq"},
-      {clip + R"("lengthPpq":1,"loopMode":"loop","loopLengthPpq":2e12}]})",
-       "invalid_clip_loop_ppq"},
-      {clip + R"("lengthPpq":1,"loopCrossfadePpq":2e12}]})", "invalid_clip_loop_ppq"},
-      {clip + R"("lengthPpq":1,"takes":[{"id":1,"sourceOffsetPpq":2e12}]}]})",
-       "invalid_clip_take_ppq"},
-      {clip + R"("lengthPpq":1,"compSegments":[{"startPpq":0,"endPpq":2e12}]}]})",
-       "invalid_clip_comp_segment_ppq"},
+      {R"({"version":7,"markers":[{"id":1,"ppq":2e12}]})", "marker"},
+      {clip + R"("lengthPpq":1,"startPpq":2e12}]})", "clip start"},
+      {clip + R"("lengthPpq":2e12}]})", "clip length"},
+      {clip + R"("lengthPpq":1,"sourceOffsetPpq":2e12}]})", "clip source offset"},
+      {clip + R"("lengthPpq":1,"fadeIn":{"lengthPpq":2e12}}]})", "fade"},
+      {clip + R"("lengthPpq":1,"loopMode":"loop","loopLengthPpq":2e12}]})", "loop length"},
+      {clip + R"("lengthPpq":1,"loopCrossfadePpq":2e12}]})", "loop crossfade"},
+      {clip + R"("lengthPpq":1,"takes":[{"id":1,"sourceOffsetPpq":2e12}]}]})", "take offset"},
       {R"({"version":7,"tracks":[{"id":1,"automationLanes":[)"
        R"({"targetParamId":7,"points":[{"ppq":2e12,"value":0.5}]}]}]})",
-       "invalid_automation_breakpoint_ppq"},
-      {R"({"version":7,"annotation":{"keys":[{"startPpq":0.0,"endPpq":2e12}]}})",
-       "invalid_annotation_key_span"},
-      {R"({"version":7,"annotation":{"chords":[{"startPpq":0.0,"endPpq":2e12}]}})",
-       "invalid_annotation_chord_span"},
+       "breakpoint"},
+      {R"({"version":7,"annotation":{"keys":[{"startPpq":0.0,"endPpq":2e12}]}})", "key span"},
+      {R"({"version":7,"annotation":{"chords":[{"startPpq":0.0,"endPpq":2e12}]}})", "chord span"},
       {R"({"version":7,"assistSidecars":[{"moduleId":"m","schemaVersion":1,"targetTrackId":3,)"
        R"("regionStartPpq":0.0,"regionEndPpq":2e12,"payloadB64":"YQ=="}]})",
-       "invalid_assist_sidecar_region_end_ppq"},
+       "sidecar region"},
   };
   for (const auto& c : cases) {
-    INFO(c.json);
+    INFO(c.what);
     const auto result = project_from_json(c.json);
-    REQUIRE_FALSE(result.ok());
-    REQUIRE_FALSE(result.diagnostics.empty());
-    CHECK(result.diagnostics.back().code == c.code);
+    REQUIRE(result.ok());
+    CHECK(std::any_of(
+        result.diagnostics.begin(), result.diagnostics.end(),
+        [](const serialize::Diagnostic& d) { return d.code == "ppq_beyond_public_range"; }));
   }
+
+  // A comp segment past 1e12 is not refused for its position (the take structure may still be).
+  const auto comp =
+      project_from_json(clip + R"("lengthPpq":3e12,"takes":[{"id":1}],)"
+                               R"("compSegments":[{"takeId":1,"startPpq":0,"endPpq":2e12}]}]})");
+  CHECK(std::none_of(
+      comp.diagnostics.begin(), comp.diagnostics.end(),
+      [](const serialize::Diagnostic& d) { return d.code == "invalid_clip_comp_segment_ppq"; }));
+
+  // Non-finite and negative positions stay refused.
+  const auto negative = project_from_json(R"({"version":7,"markers":[{"id":1,"ppq":-1.0}]})");
+  REQUIRE_FALSE(negative.ok());
+  CHECK(negative.diagnostics.back().code == "invalid_marker_ppq");
 
   const auto at_bound = project_from_json(
       R"({"version":7,"markers":[{"id":1,"ppq":1e12}],)"

@@ -6333,7 +6333,7 @@
       "hi": 2147483647,
       "lo_included": true,
       "hi_included": true,
-      "stricter": "at_most_half_n_fft",
+      "stricter": null,
       "sentinel": null
     },
     {
@@ -8489,7 +8489,7 @@
       "hi": 2147483647,
       "lo_included": true,
       "hi_included": true,
-      "stricter": "at_most_twice_n_minus_one",
+      "stricter": null,
       "sentinel": null
     },
     {

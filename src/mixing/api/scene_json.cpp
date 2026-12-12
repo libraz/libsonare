@@ -363,12 +363,7 @@ StripEq eq_from_value(const JsonValue& object, const std::string& path) {
 }
 
 Strip strip_from_value(const JsonValue& object, const std::string& path) {
-  // The writer never emits sourceLayout, but a document may still spell its stereo default.
-  static const KeySet kKnown = [] {
-    KeySet keys = known_keys("strips[]");
-    keys.insert("sourceLayout");
-    return keys;
-  }();
+  static const KeySet kKnown = known_keys("strips[]");
   static const KeySet kKnownSurround = known_keys("strips[].surroundPan");
   static const KeySet kKnownMetering = known_keys("strips[].metering");
   Strip strip;
@@ -404,11 +399,6 @@ Strip strip_from_value(const JsonValue& object, const std::string& path) {
               schema::integer_range_predicate(0, kMaxAlignmentDelaySamples));
   }
   strip.source_layout = channel_layout_or(object, path, "sourceLayout", strip.source_layout);
-  // Every mixer, offline and realtime, mixes a strip from a stereo source.
-  if (strip.source_layout != ChannelLayout::Stereo) {
-    refuse_at(schema::child_path(path, "sourceLayout"),
-              "must not be mono or 5.1 or 7.1: a strip mixes a stereo source");
-  }
   if (const auto* sp = object.find("surroundPan")) {
     const std::string surround_path = schema::child_path(path, "surroundPan");
     if (!sp->is_object()) refuse_kind(surround_path, schema::Kind::Object);
@@ -672,6 +662,11 @@ JsonValue strip_to_value(const Strip& strip) {
   util::json::put(object, "polarityInvertRight", strip.polarity_invert_right);
   util::json::put(object, "panLaw", to_string(static_cast<PanLaw>(strip.pan_law)));
   util::json::put(object, "channelDelaySamples", strip.channel_delay_samples);
+  // Omit when stereo (the default) so existing stereo scenes serialize
+  // byte-identically; only surround sources carry the field.
+  if (strip.source_layout != ChannelLayout::Stereo) {
+    util::json::put(object, "sourceLayout", channel_layout_to_string(strip.source_layout));
+  }
   // Omit at the centered point-source default so existing scenes are unchanged;
   // only a moved surround pan carries the object.
   const SurroundPan& sp = strip.surround_pan;
@@ -817,6 +812,7 @@ const std::vector<std::string>& scene_schema_paths() {
       "strips[].polarityInvertRight",
       "strips[].panLaw",
       "strips[].channelDelaySamples",
+      "strips[].sourceLayout",
       "strips[].surroundPan",
       "strips[].surroundPan.azimuth",
       "strips[].surroundPan.divergence",

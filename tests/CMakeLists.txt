@@ -238,6 +238,13 @@ add_executable(sonare_tests
   api/sonare_c_engine_core_refusal_test.cpp
   api/sonare_c_engine_mixing_refusal_test.cpp
   api/sonare_c_engine_render_midi_refusal_test.cpp
+  api/struct_extent_test.cpp
+  api/struct_extent_engine_test.cpp
+  api/struct_extent_core_test.cpp
+  api/v20_compat_c_mastering_test.cpp
+  api/v20_compat_core_feature_test.cpp
+  api/v20_compat_c_engine_test.cpp
+  api/v20_compat_c_other_test.cpp
   api/sonare_c_daw_refusal_test.cpp
   api/sonare_c_mixing_features_test.cpp
   api/sonare_c_features_extra_test.cpp
@@ -466,6 +473,11 @@ endif()
 if(BUILD_MASTERING AND BUILD_MIXING)
   target_sources(sonare_tests PRIVATE mastering/multiband_saturation_config_alloc_test.cpp
                                       mastering/memory_bound_test.cpp)
+endif()
+
+# Reads scenes, projects and insert parameters through their internal loaders.
+if(BUILD_ARRANGEMENT AND BUILD_MASTERING AND BUILD_MIXING)
+  target_sources(sonare_tests PRIVATE api/v20_compat_core_doc_test.cpp)
 endif()
 
 if(BUILD_MIXING)
@@ -814,6 +826,7 @@ if(BUILD_ARRANGEMENT)
     api/project_readers_test.cpp
     api/project_tempo_test.cpp
     api/project_writers_test.cpp
+    api/struct_extent_project_test.cpp
     midi/offline_tail_test.cpp
     mir/auto_tempo_meter_test.cpp
     mir/auto_tempo_phase_test.cpp

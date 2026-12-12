@@ -268,7 +268,7 @@ TEST_CASE("vocal C state restores exact source and reports digest mismatch", "[v
   f.samples[0] = -0.0f;
   restored = reinterpret_cast<SonareVocalSession*>(static_cast<uintptr_t>(1));
   CHECK(sonare_vocal_session_restore(f.samples.data(), 3200, 1, 16000, state.data, state.size,
-                                     nullptr, &restored) == SONARE_ERROR_INVALID_PARAMETER);
+                                     nullptr, &restored) == SONARE_ERROR_INVALID_STATE);
   CHECK(restored == nullptr);
   SonareVocalErrorDetail detail;
   sonare_vocal_error_detail_init(&detail);

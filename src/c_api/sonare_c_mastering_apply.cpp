@@ -122,6 +122,12 @@ SonareError sonare_mastering_normalize_loudness(const float* samples, size_t len
       });
 }
 
+SonareError sonare_mastering_process(const float* samples, size_t length, int sample_rate,
+                                     const SonareMasteringConfig* config,
+                                     SonareMasteringResult* out) {
+  return sonare_mastering_normalize_loudness(samples, length, sample_rate, config, out);
+}
+
 SonareError sonare_mastering_apply_processor(const char* processor, const float* samples,
                                              size_t length, int sample_rate,
                                              const SonareMasteringParam* params, size_t param_count,

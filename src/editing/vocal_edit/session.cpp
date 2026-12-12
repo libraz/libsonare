@@ -414,9 +414,8 @@ VocalEditSession VocalEditSession::restore(Audio source, const std::vector<uint8
   const bool source_matches = descriptor.sample_rate == persisted.source.sample_rate &&
                               descriptor.sample_count == persisted.source.sample_count &&
                               descriptor.digest == persisted.source.digest;
-  // The supplied audio is an argument checked against the document, not session state.
   if (!source_matches) {
-    throw VocalEditException(VocalReason::kSourceMismatch, ErrorCode::InvalidParameter,
+    throw VocalEditException(VocalReason::kSourceMismatch,
                              "state source does not match supplied audio", "source",
                              util::sha256_digest_hex(persisted.source.digest),
                              util::sha256_digest_hex(descriptor.digest));

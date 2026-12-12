@@ -161,12 +161,12 @@ void Transport::set_loop(double start_ppq, double end_ppq, bool enabled) noexcep
   // Reject non-finite bounds so NaN/Inf loop points never reach the audio
   // thread (a NaN end would also silently disable the loop while leaving the
   // raw NaN published).
-  if (!std::isfinite(start_ppq) || !std::isfinite(end_ppq)) {
+  const bool valid = std::isfinite(start_ppq) && std::isfinite(end_ppq) && end_ppq > start_ppq;
+  if (!valid) {
     loop_state_.store({0.0, 0.0, false});
     return;
   }
-  // A disabled loop keeps its bounds; an enabled one needs a positive length.
-  loop_state_.store({start_ppq, end_ppq, enabled && end_ppq > start_ppq});
+  loop_state_.store({start_ppq, end_ppq, enabled});
 }
 
 bool Transport::seek_marker(uint32_t marker_id, const MarkerMap& markers) noexcept {

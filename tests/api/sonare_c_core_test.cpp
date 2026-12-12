@@ -552,7 +552,7 @@ TEST_CASE("sonare_audio_file_num_channels reports source channels", "[c_api][aud
 }
 
 #if !defined(SONARE_WITH_FFMPEG)
-TEST_CASE("file probes and loads refuse one input with one class and subject",
+TEST_CASE("file loads refuse one input alike and the channel probe reports InvalidFormat",
           "[c_api][audio_io][audio_io_refusal_parity]") {
   const std::string flac_path = "test_c_api_uncompiled_format.flac";
   const std::string unknown_path = "test_c_api_unknown_format.bin";
@@ -581,11 +581,12 @@ TEST_CASE("file probes and loads refuse one input with one class and subject",
     const auto probed = refusal(sonare_audio_file_num_channels(path.c_str(), &channels));
     CHECK(channels == 0);
     CHECK(selected == downmix);
-    CHECK(probed.first == downmix.first);
+    // Without a decoder the probe cannot count channels, whether or not the format is recognised.
+    CHECK(probed.first == SONARE_ERROR_INVALID_FORMAT);
+    CHECK(probed.second == "audio file channel count could not be determined");
     if (path == flac_path) {
       CHECK(downmix.first == SONARE_ERROR_NOT_SUPPORTED);
       CHECK(downmix.second.find("path ") == 0);
-      CHECK(probed.second == downmix.second);
     } else {
       CHECK(downmix.first == SONARE_ERROR_INVALID_FORMAT);
     }

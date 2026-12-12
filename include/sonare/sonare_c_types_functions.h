@@ -204,10 +204,8 @@ SonareError sonare_audio_from_file(const char* path, const SonareAudioFileOption
 ///          returns @c SONARE_ERROR_FILE_NOT_FOUND. A path naming a directory, a read
 ///          failure after opening, a malformed recognized file or a decoder/probe
 ///          failure returns @c SONARE_ERROR_DECODE_FAILED.
-///          Without an FFmpeg decoder, a recognised format this build cannot decode
-///          (FLAC, OGG, M4A) returns @c SONARE_ERROR_NOT_SUPPORTED as the loaders do,
-///          and an unknown format returns @c SONARE_ERROR_INVALID_FORMAT; with FFmpeg
-///          enabled, failures
+///          An unknown or unsupported format returns @c SONARE_ERROR_INVALID_FORMAT
+///          when no FFmpeg decoder is enabled; with FFmpeg enabled, failures
 ///          while probing that format return @c SONARE_ERROR_DECODE_FAILED.
 SonareError sonare_audio_file_num_channels(const char* path, int* out_channels);
 #endif

@@ -249,10 +249,7 @@ TEST_CASE("the parameter info lists every key construction reads", "[mastering][
       listed.insert(field(parameter, "name").as_string());
     }
     for (const std::string& key : insert_param_names(name)) {
-      // A key the realtime build refuses as unsupported belongs to the offline form alone.
-      if (listed.count(key) == 0 && !realtime_refuses_as_unsupported(name, key)) {
-        missing.push_back(name + " " + key);
-      }
+      if (listed.count(key) == 0) missing.push_back(name + " " + key);
     }
   }
   INFO(missing.size() << " construction keys missing; first: "
@@ -2383,8 +2380,8 @@ TEST_CASE("offlineParams appear exactly where the offline form declares another 
     carrying.insert(id);
     CHECK(json::dump(*listed) == json::dump(json::Value(offline)));
   }
-  CHECK(carrying == std::set<std::string>{"repair.decrackle", "repair.denoiseClassical",
-                                          "repair.dereverbClassical", "saturation.ampSim"});
+  CHECK(carrying ==
+        std::set<std::string>{"repair.decrackle", "repair.denoiseClassical", "saturation.ampSim"});
 }
 
 TEST_CASE("each form of a dual-form processor takes the set the catalog declares for it",
@@ -2916,10 +2913,9 @@ TEST_CASE("a dependency relation decides the bound value itself as its name says
   CHECK(defects.empty());
 }
 
-TEST_CASE("a realtime insert lists no key its realtime build refuses as unsupported",
+TEST_CASE("a realtime insert lists a key whose true its realtime build refuses as unsupported",
           "[mastering][catalog]") {
   namespace detail = sonare::mastering::api::detail;
-  const json::Value catalog = json::parse_strict(sonare::mastering::api::processor_catalog_json());
   std::vector<std::string> unsupported;
   for (const std::string& name : insert_factory_names()) {
     detail::ParamMap declared;
@@ -2930,15 +2926,9 @@ TEST_CASE("a realtime insert lists no key its realtime build refuses as unsuppor
       }
       INFO(name << " " << key);
       unsupported.push_back(name + "." + key);
-      CHECK(find_param(param_info(name), key) == nullptr);
+      CHECK(find_param(param_info(name), key) != nullptr);
       const std::vector<std::string> names = insert_param_names(name);
       CHECK(std::find(names.begin(), names.end(), key) != names.end());
-      const json::Value* offline = nullptr;
-      for (const json::Value& entry : catalog.as_array()) {
-        if (field(entry, "id").as_string() == name) offline = entry.find("offlineParams");
-      }
-      REQUIRE(offline != nullptr);
-      CHECK(find_param(offline->as_array(), key) != nullptr);
     }
   }
   CHECK(std::find(unsupported.begin(), unsupported.end(), "repair.dereverbClassical.wpeEnabled") !=

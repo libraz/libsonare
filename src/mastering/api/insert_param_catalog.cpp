@@ -1313,20 +1313,6 @@ void append_construction_entries(std::string& out, const std::string& name, cons
   }
 }
 
-// Whether a realtime build at the probe rate refuses @p key set to true as unsupported; the
-// realtime descriptor leaves such a key to the offline form.
-bool realtime_refuses_as_unsupported(const std::string& name, const std::string& key) {
-  try {
-    auto processor = build_insert(name, probe_map(name, key, 1.0), nullptr, kInsertProbeSampleRate);
-    if (processor != nullptr) processor->prepare(kInsertProbeSampleRate, kInsertProbeBlockSize, 1);
-    return false;
-  } catch (const SonareException& e) {
-    return e.code() == ErrorCode::NotSupported;
-  } catch (...) {
-    return false;
-  }
-}
-
 std::string build_insert_param_info_json(const std::string& name, double sample_rate,
                                          bool share_indexed_verdicts = true) {
   // Build a throwaway processor (like insert_param_names). Its descriptor table
@@ -1342,14 +1328,8 @@ std::string build_insert_param_info_json(const std::string& name, double sample_
   if (processor == nullptr) return "[]";
   std::optional<ScopedSharedProbeVerdicts> shared_verdicts;
   if (share_indexed_verdicts) shared_verdicts.emplace();
-  // Keys already measured, and each boolean whose true a realtime build refuses: that key is
-  // the offline form's alone.
+  // Keys already measured.
   std::unordered_set<std::string> seen;
-  for (const auto& [key, kind] : params.probed_kinds()) {
-    if (kind == ParamKind::Boolean && realtime_refuses_as_unsupported(name, key)) {
-      seen.insert(key);
-    }
-  }
   std::vector<MeasuredParam> entries;
   for (const auto& descriptor : processor->parameter_descriptors()) {
     if (!seen.insert(descriptor.key).second) continue;

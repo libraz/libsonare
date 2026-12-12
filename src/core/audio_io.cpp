@@ -931,8 +931,6 @@ int audio_channel_count(const std::string& path, const AudioLoadOptions& options
 #ifdef SONARE_WITH_FFMPEG
       return probe_channels_ffmpeg(data.data(), data.size());
 #else
-      // A recognised format this build cannot decode is refused as the loaders refuse it.
-      refuse_optional_audio_format(data.data(), data.size(), "path");
       return 0;
 #endif
   }

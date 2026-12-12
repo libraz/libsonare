@@ -501,6 +501,7 @@ inline constexpr std::string_view kTokens[] = {
     "mastering_preset_from_name",
     "mastering_preset_names",
     "mastering_preset_params_json",
+    "mastering_process",
     "mastering_processor_catalog",
     "mastering_processor_names",
     "mastering_repair_analyze",

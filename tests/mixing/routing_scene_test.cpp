@@ -412,8 +412,7 @@ TEST_CASE("Scene-loaded mixer exposes strip meter and goniometer snapshots", "[m
   sonare_mixer_destroy(mixer);
 }
 
-TEST_CASE("Scene bus layout round-trips and a strip source is stereo only", "[mixing][routing]") {
-  using Catch::Matchers::ContainsSubstring;
+TEST_CASE("Scene bus layout and strip source layout round-trip", "[mixing][routing]") {
   using sonare::ChannelLayout;
 
   sonare::mixing::api::Scene scene;
@@ -438,12 +437,18 @@ TEST_CASE("Scene bus layout round-trips and a strip source is stereo only", "[mi
   const auto stereo = sonare::mixing::api::scene_from_json(
       R"({"version":2,"strips":[{"id":"a","sourceLayout":"stereo"}]})");
   REQUIRE(stereo.strips[0].source_layout == ChannelLayout::Stereo);
-  for (const char* layout : {"mono", "5.1", "7.1"}) {
+  const std::pair<const char*, ChannelLayout> layouts[] = {{"mono", ChannelLayout::Mono},
+                                                           {"5.1", ChannelLayout::FivePointOne},
+                                                           {"7.1", ChannelLayout::SevenPointOne}};
+  for (const auto& [layout, expected] : layouts) {
     CAPTURE(layout);
     const std::string document =
         std::string(R"({"version":2,"strips":[{"id":"a","sourceLayout":")") + layout + "\"}]}";
-    REQUIRE_THROWS_WITH(sonare::mixing::api::scene_from_json(document),
-                        ContainsSubstring("strips[0].sourceLayout must not be mono or 5.1 or 7.1"));
+    const auto parsed = sonare::mixing::api::scene_from_json(document);
+    REQUIRE(parsed.strips[0].source_layout == expected);
+    const auto again =
+        sonare::mixing::api::scene_from_json(sonare::mixing::api::scene_to_json(parsed));
+    REQUIRE(again.strips[0].source_layout == expected);
   }
 }
 
@@ -1387,6 +1392,7 @@ TEST_CASE("Scene writer output loads without an unknown key", "[mixing][routing]
       "width": 0.8, "muted": true, "soloed": true, "soloSafe": true, "panMode": "stereoPan",
       "dualPanLeft": -0.5, "dualPanRight": 0.5, "polarityInvertLeft": true,
       "polarityInvertRight": true, "panLaw": "const4.5Db", "channelDelaySamples": 3,
+      "sourceLayout": "5.1",
       "surroundPan": {"azimuth": 30, "divergence": 0.2, "lfe": 0.1},
       "metering": {"enabled": false, "lufs": false, "truePeak": false,
                    "truePeakOversample": 8},

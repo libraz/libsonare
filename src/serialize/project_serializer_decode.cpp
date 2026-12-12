@@ -782,16 +782,66 @@ mixing::api::Scene scene_from_value(const Value& v) {
 
 namespace {
 
-// Positions the C ABI setters admit, [0, kMaxPublicPpq]; NaN fails both comparisons. Every PPQ
-// field of a loaded document is checked through this one predicate or valid_length_ppq.
-bool valid_position_ppq(double ppq) noexcept { return transport::valid_public_ppq(ppq); }
+// A loaded position is finite and non-negative; a value past kMaxPublicPpq loads with a warning
+// because only the setters, not a document an earlier split or trim wrote, are held to it.
+bool valid_position_ppq(double ppq) noexcept { return std::isfinite(ppq) && ppq >= 0.0; }
 
-// Durations the C ABI setters admit: (0, kMaxPublicPpq].
-bool valid_length_ppq(double ppq) noexcept { return ppq > 0.0 && valid_position_ppq(ppq); }
+// A loaded duration is finite and strictly positive.
+bool valid_length_ppq(double ppq) noexcept { return std::isfinite(ppq) && ppq > 0.0; }
 
-// Annotation spans the C ABI setters admit: both ends positions, the end after the start.
+// Annotation spans: finite non-negative start, finite end after it.
 bool valid_annotation_span(double start, double end) noexcept {
-  return valid_position_ppq(start) && valid_position_ppq(end) && end > start;
+  return valid_position_ppq(start) && std::isfinite(end) && end > start;
+}
+
+// Reports once every loaded PPQ field that lies past the range the setters accept.
+void warn_beyond_public_ppq(const arrangement::Project& project, BoundedDiagnostics* diagnostics) {
+  if (diagnostics == nullptr) return;
+  size_t beyond = 0;
+  const auto count = [&beyond](double ppq) {
+    if (ppq > transport::kMaxPublicPpq) ++beyond;
+  };
+  for (const arrangement::ProjectMarker& m : project.markers()) count(m.ppq);
+  for (const arrangement::KeySegment& k : project.annotation().keys) {
+    count(k.start_ppq);
+    count(k.end_ppq);
+  }
+  for (const arrangement::SectionSegment& s : project.annotation().sections) {
+    count(s.start_ppq);
+    count(s.end_ppq);
+  }
+  for (const arrangement::ChordSymbol& c : project.annotation().chords) {
+    count(c.start_ppq);
+    count(c.end_ppq);
+  }
+  for (const arrangement::EditClip& c : project.clips()) {
+    count(c.start_ppq);
+    count(c.length_ppq);
+    count(c.source_offset_ppq);
+    count(c.fade_in.length_ppq);
+    count(c.fade_out.length_ppq);
+    count(c.loop_length_ppq);
+    count(c.loop_crossfade_ppq);
+    for (const arrangement::ClipTake& take : c.takes) count(take.source_offset_ppq);
+    for (const arrangement::ClipCompSegment& seg : c.comp_segments) {
+      count(seg.start_ppq);
+      count(seg.end_ppq);
+    }
+  }
+  for (const arrangement::Track& track : project.tracks()) {
+    for (const automation::AutomationLane& lane : track.automation_lanes) {
+      for (const automation::Breakpoint& point : lane.points()) count(point.ppq);
+    }
+  }
+  for (const arrangement::AssistSidecar& sidecar : project.assist_sidecars()) {
+    count(sidecar.region_start_ppq);
+    count(sidecar.region_end_ppq);
+  }
+  if (beyond == 0) return;
+  diagnostics->warn("ppq_beyond_public_range",
+                    std::to_string(beyond) +
+                        " position or length field(s) lie beyond 1e12 PPQ, which the edit setters "
+                        "do not accept; the values are kept");
 }
 
 // Whether @p clip_id names a clip whose source is MIDI, the only clip the MIDI event setters reach.
@@ -876,10 +926,9 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     clamp_negative_gain(&clip.gain, "clip", clip.id, diagnostics);
   }
 
-  // ---- Positions lie in [0, kMaxPublicPpq] ---------------------------------
-  // Document positions share the public setters' PPQ bounds.
+  // ---- Positions are finite and non-negative -------------------------------
   for (const transport::TempoSegment& s : project->tempo_segments()) {
-    if (!(s.start_ppq >= 0.0)) {
+    if (!valid_position_ppq(s.start_ppq)) {
       return InvariantViolation{"invalid_tempo_start_ppq",
                                 "tempo segment startPpq must be finite and non-negative"};
     }
@@ -889,7 +938,7 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     }
   }
   for (const transport::TimeSignatureSegment& s : project->time_signatures()) {
-    if (!(s.start_ppq >= 0.0)) {
+    if (!valid_position_ppq(s.start_ppq)) {
       return InvariantViolation{"invalid_time_signature_start_ppq",
                                 "time signature segment startPpq must be finite and non-negative"};
     }
@@ -903,7 +952,7 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
   for (const arrangement::ProjectMarker& m : project->markers()) {
     if (!valid_position_ppq(m.ppq)) {
       return InvariantViolation{"invalid_marker_ppq", "marker " + std::to_string(m.id) +
-                                                          " ppq must be finite and in [0, 1e12]"};
+                                                          " ppq must be finite and non-negative"};
     }
     if (!valid_entity_id(m.id)) {
       return InvariantViolation{
@@ -913,21 +962,21 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
   }
 
   // ---- Annotation spans ----------------------------------------------------
-  // The annotation setters admit a span whose ends lie in [0, 1e12] with the end after the
-  // start, a section label that is not blank, and at most kMaxChordExtensions extensions per
-  // chord. Clamping would move or truncate musical content, so a violation is fatal.
+  // The annotation setters admit a span from a non-negative start to an end after it, a section
+  // label that is not blank, and at most kMaxChordExtensions extensions per chord. Clamping would
+  // move or truncate musical content, so a violation is fatal.
   for (const arrangement::KeySegment& key : project->annotation().keys) {
     if (!valid_annotation_span(key.start_ppq, key.end_ppq)) {
       return InvariantViolation{"invalid_annotation_key_span",
-                                "annotation key segment must have startPpq and endPpq in "
-                                "[0, 1e12] with endPpq after startPpq"};
+                                "annotation key segment must have a finite non-negative "
+                                "startPpq and an endPpq after it"};
     }
   }
   for (const arrangement::SectionSegment& section : project->annotation().sections) {
     if (!valid_annotation_span(section.start_ppq, section.end_ppq)) {
       return InvariantViolation{"invalid_annotation_section_span",
-                                "annotation section must have startPpq and endPpq in "
-                                "[0, 1e12] with endPpq after startPpq"};
+                                "annotation section must have a finite non-negative "
+                                "startPpq and an endPpq after it"};
     }
     if (std::all_of(section.label.begin(), section.label.end(),
                     [](unsigned char ch) { return std::isspace(ch) != 0; })) {
@@ -938,8 +987,8 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
   for (const arrangement::ChordSymbol& chord : project->annotation().chords) {
     if (!valid_annotation_span(chord.start_ppq, chord.end_ppq)) {
       return InvariantViolation{"invalid_annotation_chord_span",
-                                "annotation chord must have startPpq and endPpq in [0, 1e12] "
-                                "with endPpq after startPpq"};
+                                "annotation chord must have a finite non-negative startPpq "
+                                "and an endPpq after it"};
     }
     if (chord.extensions.size() > arrangement::kMaxChordExtensions) {
       return InvariantViolation{"invalid_annotation_chord_extensions",
@@ -963,8 +1012,8 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
         !valid_position_ppq(c.source_offset_ppq)) {
       return InvariantViolation{"invalid_clip_ppq",
                                 label +
-                                    "must have startPpq and sourceOffsetPpq in [0, 1e12] and "
-                                    "lengthPpq in (0, 1e12]"};
+                                    "must have a finite non-negative startPpq and "
+                                    "sourceOffsetPpq and a finite positive lengthPpq"};
     }
     if (c.source_offset_seconds.has_value() &&
         !(std::isfinite(*c.source_offset_seconds) && *c.source_offset_seconds >= 0.0)) {
@@ -973,7 +1022,7 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     }
     if (!valid_position_ppq(c.fade_in.length_ppq) || !valid_position_ppq(c.fade_out.length_ppq)) {
       return InvariantViolation{"invalid_clip_fade_ppq",
-                                label + "fade lengths must be in [0, 1e12]"};
+                                label + "fade lengths must be finite and non-negative"};
     }
     // Loop length is finite; under LOOP it is non-negative and 0 loops the whole clip.
     if (!std::isfinite(c.loop_length_ppq) ||
@@ -981,8 +1030,8 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
         !valid_position_ppq(c.loop_crossfade_ppq)) {
       return InvariantViolation{"invalid_clip_loop_ppq",
                                 label +
-                                    "loopLengthPpq must be finite (and in [0, 1e12] when "
-                                    "looping) and loopCrossfadePpq in [0, 1e12]"};
+                                    "loopLengthPpq must be finite (and non-negative when "
+                                    "looping) and loopCrossfadePpq finite and non-negative"};
     }
     if (c.loop_anchor.has_value() &&
         !(std::isfinite(c.loop_anchor->period_seconds) && c.loop_anchor->period_seconds > 0.0 &&
@@ -997,9 +1046,9 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
                                   label + "carries a take with the reserved id 0"};
       }
       if (!valid_position_ppq(take.source_offset_ppq)) {
-        return InvariantViolation{
-            "invalid_clip_take_ppq",
-            label + "take " + std::to_string(take.id) + " sourceOffsetPpq must be in [0, 1e12]"};
+        return InvariantViolation{"invalid_clip_take_ppq",
+                                  label + "take " + std::to_string(take.id) +
+                                      " sourceOffsetPpq must be finite and non-negative"};
       }
       if (take.source_offset_seconds.has_value() &&
           !(std::isfinite(*take.source_offset_seconds) && *take.source_offset_seconds >= 0.0)) {
@@ -1020,7 +1069,7 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
           !(segment.end_ppq > segment.start_ppq)) {
         return InvariantViolation{
             "invalid_clip_comp_segment_ppq",
-            label + "comp segment bounds must satisfy 0 <= startPpq < endPpq <= 1e12"};
+            label + "comp segment bounds must be finite with 0 <= startPpq < endPpq"};
       }
     }
     if (!arrangement::detail::valid_comp_segments(c.takes, c.comp_segments, c.length_ppq) ||
@@ -1052,10 +1101,11 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     for (const automation::AutomationLane& lane : track.automation_lanes) {
       for (const automation::Breakpoint& point : lane.points()) {
         if (!valid_position_ppq(point.ppq)) {
-          return InvariantViolation{"invalid_automation_breakpoint_ppq",
-                                    "track " + std::to_string(track.id) + " automation lane " +
-                                        std::to_string(lane.target_param_id()) +
-                                        " carries a breakpoint whose ppq is not in [0, 1e12]"};
+          return InvariantViolation{
+              "invalid_automation_breakpoint_ppq",
+              "track " + std::to_string(track.id) + " automation lane " +
+                  std::to_string(lane.target_param_id()) +
+                  " carries a breakpoint whose ppq is not finite and non-negative"};
         }
       }
     }
@@ -1245,8 +1295,8 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
   }
 
   // ---- Assist sidecar field invariants -------------------------------------
-  // SetAssistSidecar requires a namespaced, C-string-safe module id and PPQ
-  // bounds in [0, 1e12]. The model deliberately permits end <= start: the
+  // SetAssistSidecar requires a namespaced, C-string-safe module id and finite
+  // non-negative PPQ bounds. The model deliberately permits end <= start: the
   // edit API treats that pair as an unset region, so validation must not turn
   // that documented representation into a rejection. Validate every entry
   // before deduplicating so malformed shadowed entries cannot disappear behind
@@ -1259,11 +1309,11 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
     }
     if (!valid_position_ppq(sidecar.region_start_ppq)) {
       return InvariantViolation{"invalid_assist_sidecar_region_start_ppq",
-                                "assist sidecar regionStartPpq must be in [0, 1e12]"};
+                                "assist sidecar regionStartPpq must be finite and non-negative"};
     }
     if (!valid_position_ppq(sidecar.region_end_ppq)) {
       return InvariantViolation{"invalid_assist_sidecar_region_end_ppq",
-                                "assist sidecar regionEndPpq must be in [0, 1e12]"};
+                                "assist sidecar regionEndPpq must be finite and non-negative"};
     }
   }
 
@@ -1291,6 +1341,7 @@ std::optional<InvariantViolation> enforce_edit_api_invariants(arrangement::Proje
   }
   sidecars = std::move(kept_sidecars);
 
+  warn_beyond_public_ppq(*project, diagnostics);
   return std::nullopt;
 }
 

@@ -17,7 +17,6 @@
 #include "core/audio_tags_id3.h"
 #include "dr_wav.h"
 #include "util/exception.h"
-#include "util/parameter_checks.h"
 
 #ifdef SONARE_WITH_FFMPEG
 #include "core/audio_io_ffmpeg.h"
@@ -434,9 +433,8 @@ std::string_view sniff_optional_audio_format(const uint8_t* data, size_t size) n
 }
 
 AudioTags read_audio_tags(const uint8_t* data, size_t size) {
-  if (data == nullptr || size == 0) {
-    util::check::refuse("data", util::refusal::kNonEmptyPredicate);
-  }
+  SONARE_CHECK_MSG(data != nullptr && size != 0, ErrorCode::InvalidFormat,
+                   "Unsupported audio format");
   switch (detect_format(data, size)) {
     case AudioFormat::WAV:
       return read_wav_tags(data, size);

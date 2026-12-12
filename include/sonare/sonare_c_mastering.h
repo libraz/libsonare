@@ -253,6 +253,11 @@ SonareError sonare_mastering_normalize_loudness(const float* samples, size_t len
                                                 int sample_rate,
                                                 const SonareMasteringConfig* config,
                                                 SonareMasteringResult* out);
+/// @brief The earlier spelling of @ref sonare_mastering_normalize_loudness; same arguments and
+/// result.
+SonareError sonare_mastering_process(const float* samples, size_t length, int sample_rate,
+                                     const SonareMasteringConfig* config,
+                                     SonareMasteringResult* out);
 /// @details @ref SonareMasteringResult::non_finite_substitution_count here:
 ///   whether this can be non-zero depends on which processor was named. One
 ///   that does not substitute reports zero because it has nothing to replace
