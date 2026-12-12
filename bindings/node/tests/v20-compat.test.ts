@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXPECTED_ABI_VERSION } from '../src/abi_version.js';
 import {
+  chordSymbolFromAnalysis,
   decomposeNotePitch,
   RealtimeEngine,
   RealtimeVoiceChanger,
@@ -135,5 +136,13 @@ describe('StreamAnalyzer.sampleRate', () => {
     const analyzer = new StreamAnalyzer({ sampleRate: 44100 });
     analyzer.destroy();
     expect(analyzer.sampleRate).toBe(44100);
+  });
+});
+
+describe('chordSymbolFromAnalysis pitch classes', () => {
+  it('takes a root and bass given by name as well as by ordinal', () => {
+    const byName = chordSymbolFromAnalysis({ root: 'D', bass: 'F#', quality: 'major' } as never);
+    const byOrdinal = chordSymbolFromAnalysis({ root: 2, bass: 6, quality: 'major' } as never);
+    expect(byName).toEqual(byOrdinal);
   });
 });

@@ -649,12 +649,23 @@ const char* PitchClassNameLocal(Napi::Env env, SonarePitchClass pc) {
   return names[idx];
 }
 
-// Resolves a pitch class given as an integer ordinal in [0, 11].
+// Resolves a pitch class given as an integer ordinal in [0, 11] or as its name ("C", "C#", ...,
+// "B").
 SonarePitchClass PitchClassFromValue(const Napi::Value& value, const char* what) {
   const Napi::Env env = value.Env();
   const std::string predicate = std::string(what) + " must be an integer in [0, 11]";
+  if (value.IsString()) {
+    const std::string name = node_narrow_string(env, value, what);
+    for (int pc = SONARE_PITCH_C; pc <= SONARE_PITCH_B; ++pc) {
+      if (name == PitchClassNameLocal(env, static_cast<SonarePitchClass>(pc))) {
+        return static_cast<SonarePitchClass>(pc);
+      }
+    }
+    throw Napi::RangeError::New(env,
+                                std::string(what) + " is not a pitch class name: '" + name + "'");
+  }
   if (!value.IsNumber()) {
-    throw Napi::TypeError::New(env, std::string(what) + " must be an integer");
+    throw Napi::TypeError::New(env, std::string(what) + " must be a pitch class name or number");
   }
   const double number = value.As<Napi::Number>().DoubleValue();
   if (!std::isfinite(number) || std::trunc(number) != number || number < SONARE_PITCH_C ||

@@ -126,10 +126,16 @@ describe('chordSymbolFromAnalysis', () => {
     }
   });
 
-  it('refuses a pitch class that is not an integer in [0, 11], names included', () => {
-    for (const bad of ['C', 'D', null, true]) {
+  it('takes a pitch class as an integer in [0, 11] or as its name', () => {
+    expect(chordSymbolFromAnalysis(chord('major', 'D', 'F#'))).toEqual(
+      chordSymbolFromAnalysis(chord('major', 2, 6)),
+    );
+    expect(() => chordSymbolFromAnalysis(chord('major', 'H'))).toThrowError(
+      new RangeError("chordSymbolFromAnalysis: chord.root is not a pitch class name: 'H'"),
+    );
+    for (const bad of [null, true]) {
       expect(() => chordSymbolFromAnalysis(chord('major', bad))).toThrowError(
-        new TypeError('chordSymbolFromAnalysis: chord.root must be an integer'),
+        new TypeError('chordSymbolFromAnalysis: chord.root must be a pitch class name or number'),
       );
     }
     for (const bad of [12, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
@@ -137,8 +143,8 @@ describe('chordSymbolFromAnalysis', () => {
         new RangeError('chordSymbolFromAnalysis: chord.root must be an integer in [0, 11]'),
       );
     }
-    expect(() => chordSymbolFromAnalysis(chord('major', 0, 'E'))).toThrowError(
-      new TypeError('chordSymbolFromAnalysis: chord.bass must be an integer'),
+    expect(() => chordSymbolFromAnalysis(chord('major', 0, false))).toThrowError(
+      new TypeError('chordSymbolFromAnalysis: chord.bass must be a pitch class name or number'),
     );
   });
 
