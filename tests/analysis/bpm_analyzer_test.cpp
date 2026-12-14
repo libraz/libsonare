@@ -3,6 +3,7 @@
 
 #include "analysis/bpm_analyzer.h"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
@@ -604,4 +605,131 @@ TEST_CASE("BpmAnalyzer reports no tempo for silence", "[bpm_analyzer]") {
   const float bpm = detect_bpm(click);
   CHECK(std::isfinite(bpm));
   CHECK(bpm > 0.0f);
+}
+
+namespace {
+
+/// @brief A 12 s click on every beat at 0.9 with an optional click halfway between beats.
+/// @details The click is a 6 ms decaying blend of 1.3, 2.7 and 4.1 kHz partials; @p gain scales the
+///          whole signal.
+Audio make_offbeat_click(float bpm, float offbeat, int sr, float gain = 1.0f,
+                         float duration = 12.0f) {
+  const auto n_samples = static_cast<size_t>(std::lround(duration * static_cast<float>(sr)));
+  const auto click_length = static_cast<size_t>(std::lround(0.006 * sr));
+  std::vector<float> click(click_length);
+  float peak = 0.0f;
+  for (size_t i = 0; i < click_length; ++i) {
+    const double t = static_cast<double>(i) / sr;
+    const double phase = constants::kTwoPiD * t;
+    click[i] = static_cast<float>(std::exp(-650.0 * t) *
+                                  (std::sin(1300.0 * phase) + 0.55 * std::sin(2700.0 * phase) +
+                                   0.25 * std::sin(4100.0 * phase)));
+    peak = std::max(peak, std::abs(click[i]));
+  }
+  std::vector<float> samples(n_samples, 0.0f);
+  const auto add_click = [&](double at, float amplitude) {
+    const auto start = static_cast<size_t>(std::lround(at * sr));
+    for (size_t i = 0; i < click_length && start + i < n_samples; ++i) {
+      samples[start + i] += gain * amplitude * click[i] / peak;
+    }
+  };
+  const double interval = 60.0 / bpm;
+  for (double onset = 0.35; onset < duration - 0.006; onset += interval) {
+    add_click(onset, 0.9f);
+    if (offbeat > 0.0f && onset + 0.5 * interval < duration - 0.006) {
+      add_click(onset + 0.5 * interval, offbeat);
+    }
+  }
+  return Audio::from_vector(std::move(samples), sr);
+}
+
+}  // namespace
+
+TEST_CASE("A barely audible off-beat does not double the tempo", "[bpm_analyzer]") {
+  // The half-beat peak of a -59 dB off-beat carries almost none of the beat's strength.
+  for (int sr : {44100, 48000}) {
+    const float bpm = detect_bpm(make_offbeat_click(80.0f, 0.001f, sr));
+    CAPTURE(sr, bpm);
+    CHECK_THAT(bpm, WithinRel(80.0f, 0.04f));
+  }
+}
+
+TEST_CASE("A weak off-beat leaves the beat tempo at tempos the guard was not fitted on",
+          "[bpm_analyzer]") {
+  for (int sr : {44100, 48000}) {
+    for (float tempo : {72.0f, 78.0f, 79.0f, 82.0f, 85.0f, 89.0f, 92.0f}) {
+      for (float offbeat : {0.0007f, 0.001f, 0.0015f}) {
+        const float bpm = detect_bpm(make_offbeat_click(tempo, offbeat, sr));
+        CAPTURE(sr, tempo, offbeat, bpm);
+        CHECK_THAT(bpm, WithinRel(tempo, 0.04f));
+      }
+    }
+  }
+}
+
+TEST_CASE("A supported off-beat still doubles the tempo", "[bpm_analyzer]") {
+  // Controls for the guard being too strong: each off-beat here is real evidence of the double.
+  for (int sr : {44100, 48000}) {
+    for (float offbeat : {0.003f, 0.25f, 0.9f}) {
+      const float bpm = detect_bpm(make_offbeat_click(80.0f, offbeat, sr));
+      CAPTURE(sr, offbeat, bpm);
+      CHECK_THAT(bpm, WithinRel(160.0f, 0.04f));
+    }
+  }
+}
+
+TEST_CASE("A weak off-beat reads the same tempo at every input gain", "[bpm_analyzer]") {
+  for (int sr : {44100, 48000}) {
+    const float reference = detect_bpm(make_offbeat_click(80.0f, 0.001f, sr));
+    for (float gain : {0.1f, 0.01f}) {
+      const float bpm = detect_bpm(make_offbeat_click(80.0f, 0.001f, sr, gain));
+      CAPTURE(sr, gain, reference, bpm);
+      CHECK_THAT(bpm, WithinRel(reference, 0.04f));
+    }
+  }
+}
+
+TEST_CASE("The beat grid follows the guarded tempo on a weak off-beat",
+          "[bpm_analyzer][music_analyzer]") {
+  for (int sr : {44100, 48000}) {
+    MusicAnalyzer analyzer(make_offbeat_click(80.0f, 0.001f, sr));
+    std::vector<float> beats = analyzer.beat_times();
+    REQUIRE(beats.size() >= 3u);
+    std::vector<float> intervals;
+    for (size_t i = 1; i < beats.size(); ++i) intervals.push_back(beats[i] - beats[i - 1]);
+    std::nth_element(intervals.begin(), intervals.begin() + intervals.size() / 2, intervals.end());
+    const float median = intervals[intervals.size() / 2];
+    CAPTURE(sr, median, beats.size());
+    CHECK_THAT(median, WithinRel(0.75f, 0.04f));
+  }
+}
+
+TEST_CASE("A 76 BPM click with a weak off-beat", "[bpm_analyzer]") {
+  // Below the common band: the guard holds the representative, and nothing promotes it.
+  for (int sr : {44100, 48000}) {
+    const float bpm = detect_bpm(make_offbeat_click(76.0f, 0.001f, sr));
+    CAPTURE(sr, bpm);
+    CHECK_THAT(bpm, WithinRel(76.0f, 0.04f));
+  }
+}
+
+TEST_CASE("A barely supported common-band tempo does not displace a slower beat",
+          "[bpm_analyzer]") {
+  // A 78 BPM beat with the 1-vote peaks a -63 dB off-beat leaves; 148.36 sits 5.3% off the
+  // octave, outside the beat's family.
+  const std::vector<BpmHistogramBin> candidates = {{78.12f, 55}, {148.36f, 1}, {164.61f, 1}};
+  const BeatTempoChoice choice =
+      choose_beat_tempo(candidates.data(), candidates.size(), nullptr, 0);
+  CHECK_THAT(choice.bpm, WithinAbs(78.12f, 0.01f));
+}
+
+TEST_CASE("A supported common-band tempo is still preferred over a stronger slow one",
+          "[bpm_analyzer]") {
+  // The preferred band is a prior, not a vote count: with both supported, the band wins.
+  const std::vector<BpmHistogramBin> unrelated = {{70.0f, 50}, {101.0f, 20}};
+  CHECK_THAT(choose_beat_tempo(unrelated.data(), unrelated.size(), nullptr, 0).bpm,
+             WithinAbs(101.0f, 0.01f));
+  const std::vector<BpmHistogramBin> octave = {{70.0f, 50}, {140.0f, 20}};
+  CHECK_THAT(choose_beat_tempo(octave.data(), octave.size(), nullptr, 0).bpm,
+             WithinAbs(140.0f, 0.01f));
 }

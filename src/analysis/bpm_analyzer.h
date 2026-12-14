@@ -82,6 +82,11 @@ constexpr float kBinWidth = 0.5f;
 /// @brief Tolerance for harmonic ratio matching (5%).
 constexpr float kHarmonicTolerance = 0.05f;
 
+/// @brief Least support, as a share of the strongest candidate's, a tempo needs to override it as
+/// an octave correction or to confine the choice to the preferred band. Weak off-beat doubles
+/// measured at or below 0.17, supported doubles from 0.27 and real music from 0.57.
+constexpr float kMinCandidateSupport = 0.2f;
+
 /// @brief Number of top histogram bins to consider for clustering.
 constexpr int kTopBins = 10;
 
@@ -195,7 +200,9 @@ struct BeatTempoChoice {
 ///          (tempi a power of two apart). A 2/3 or 3/2 relative is chosen only as the better
 ///          supported beat, never for out-voting the beat at its own tempo alone.
 /// @param preferred_min,preferred_max The band candidates are preferred from: the common musical
-///        range for a default search, the caller's range for a constrained one.
+///        range for a default search, the caller's range for a constrained one. The band is
+///        preferred only when a candidate in it holds bpm_constants::kMinCandidateSupport
+///        of the strongest candidate's votes.
 BeatTempoChoice choose_beat_tempo(const BpmHistogramBin* candidates, size_t n_candidates,
                                   const BpmHistogramBin* evidence, size_t n_evidence,
                                   float preferred_min = bpm_constants::kCommonBpmMin,
@@ -217,7 +224,9 @@ std::pair<float, float> smart_choice(const HarmonicClusterMap& clusters, int tot
 
 /// @brief Applies 3-peak octave correction to tempo candidates.
 /// @details If a half/double-related pair exists among the strongest candidates,
-///          returns the middle octave in the configured range.
+///          returns the middle octave in the configured range. A correction whose target has
+///          less than bpm_constants::kMinCandidateSupport of the strongest candidate's
+///          confidence is not adopted.
 /// @param candidates Tempo candidates sorted by confidence descending
 /// @param bpm_min Minimum allowed BPM
 /// @param bpm_max Maximum allowed BPM

@@ -132,9 +132,18 @@ BeatTempoChoice choose_beat_tempo(const BpmHistogramBin* candidates, size_t n_ca
            std::max(votes_near(2.0f * c), votes_near(3.0f * c));
   };
 
+  // Only a supported candidate confines the anchor to the preferred band; votes stand in for
+  // strength here, as they are all a histogram bin carries.
+  int strongest_votes = 0;
+  for (size_t i = 0; i < n_candidates; ++i) {
+    strongest_votes = std::max(strongest_votes, candidates[i].votes);
+  }
+  const float min_support =
+      bpm_constants::kMinCandidateSupport * static_cast<float>(strongest_votes);
   bool any_common = false;
   for (size_t i = 0; i < n_candidates; ++i) {
-    any_common = any_common || in_common_range(candidates[i].bpm_center);
+    any_common = any_common || (in_common_range(candidates[i].bpm_center) &&
+                                static_cast<float>(candidates[i].votes) >= min_support);
   }
   BeatTempoChoice choice;
   int best_support = 0;
@@ -260,6 +269,19 @@ float three_peak_octave_correction(const std::vector<BpmCandidate>& candidates, 
                   [](float a, float b) { return std::abs(a - b) / std::max(a, b) <= 0.01f; }),
       tempos.end());
 
+  // A correction's target must carry a share of the strongest candidate's strength.
+  const float min_support =
+      bpm_constants::kMinCandidateSupport * std::max(0.0f, candidates.front().confidence);
+  const auto supported = [&](float target) {
+    float support = 0.0f;
+    for (int i = 0; i < n; ++i) {
+      if (std::abs(candidates[i].bpm - target) / target <= tolerance) {
+        support = std::max(support, candidates[i].confidence);
+      }
+    }
+    return support >= min_support;
+  };
+
   for (float low : tempos) {
     const float mid = low * 2.0f;
     const float high = low * 4.0f;
@@ -267,7 +289,7 @@ float three_peak_octave_correction(const std::vector<BpmCandidate>& candidates, 
       return std::any_of(tempos.begin(), tempos.end(),
                          [&](float bpm) { return std::abs(bpm - target) / target <= tolerance; });
     };
-    if (mid >= bpm_min && mid <= bpm_max && has_close(mid) && has_close(high)) {
+    if (mid >= bpm_min && mid <= bpm_max && has_close(mid) && has_close(high) && supported(mid)) {
       return mid;
     }
   }
@@ -281,10 +303,13 @@ float three_peak_octave_correction(const std::vector<BpmCandidate>& candidates, 
       if (low <= 0.0f) continue;
       const float ratio = high / low;
       if (std::abs(ratio - 2.0f) / 2.0f <= tolerance) {
-        if (high >= bpm_constants::kCommonBpmMin && high <= bpm_constants::kCommonBpmMax)
-          return high;
-        if (low >= bpm_constants::kCommonBpmMin && low <= bpm_constants::kCommonBpmMax) return low;
-        return std::clamp(high, bpm_min, bpm_max);
+        float target = std::clamp(high, bpm_min, bpm_max);
+        if (high >= bpm_constants::kCommonBpmMin && high <= bpm_constants::kCommonBpmMax) {
+          target = high;
+        } else if (low >= bpm_constants::kCommonBpmMin && low <= bpm_constants::kCommonBpmMax) {
+          target = low;
+        }
+        if (supported(target)) return target;
       }
     }
   }

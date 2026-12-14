@@ -2356,3 +2356,24 @@ TEST_CASE("StreamAnalyzer refuses a geometry relation by naming both members", "
   inverted_band.fmax = 1000.0f;
   REQUIRE_THROWS_WITH(StreamAnalyzer(inverted_band), "fmax must be 0 or greater than fmin");
 }
+
+TEST_CASE("Streaming tempo keeps a slow beat over a barely supported common-band peak",
+          "[streaming][bpm]") {
+  // A 78 BPM beat and the near-zero bump a -63 dB off-beat leaves near 148.5 BPM, off the octave.
+  constexpr int kSr = 22050;
+  constexpr int kHop = 512;
+  std::vector<float> autocorr(80, -0.01f);
+  autocorr[0] = 1.0f;
+  const auto peak = [&](int lag, float left, float center, float right) {
+    autocorr[static_cast<size_t>(lag - 1)] = left;
+    autocorr[static_cast<size_t>(lag)] = center;
+    autocorr[static_cast<size_t>(lag + 1)] = right;
+  };
+  peak(33, 0.50f, 0.56f, 0.50f);
+  peak(66, 0.45f, 0.50f, 0.45f);
+  peak(17, 0.0025f, 0.004f, 0.0038f);
+  const streaming_detail::TempoEstimate estimate =
+      streaming_detail::find_best_tempo(autocorr, kSr, kHop, 60.0f, 200.0f);
+  CAPTURE(estimate.bpm, estimate.confidence);
+  CHECK_THAT(estimate.bpm, Catch::Matchers::WithinRel(78.3f, 0.02f));
+}
