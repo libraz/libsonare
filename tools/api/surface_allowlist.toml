@@ -569,27 +569,6 @@ reason = "Python takes and returns one vocal range record; the returned/input sp
 # Released shapes: kept for compatibility, removed with the next major release.
 
 [[allow]]
-check = "no-deprecated-alias"
-surface = "c"
-name = "sonare_mastering_process"
-category = "released-shape"
-reason = "The v2.0.0 spelling of sonare_mastering_normalize_loudness, kept as a forwarding export."
-
-[[allow]]
-check = "no-deprecated-alias"
-surface = "python"
-name = "mastering"
-category = "released-shape"
-reason = "The v2.0.0 spelling of mastering_normalize_loudness, kept as an alias."
-
-[[allow]]
-check = "no-deprecated-alias"
-surface = "python"
-name = "Audio.mastering"
-category = "released-shape"
-reason = "The v2.0.0 spelling of mastering_normalize_loudness, kept as an alias."
-
-[[allow]]
 check = "no-positional-bools:positional-optional"
 surface = "python"
 name = "Audio.analyze_bpm"
