@@ -669,19 +669,15 @@ TEST_CASE("A weak off-beat leaves the beat tempo at tempos the guard was not fit
 
 TEST_CASE("A supported off-beat still doubles the tempo", "[bpm_analyzer]") {
   // Controls for the guard being too strong: each off-beat here is real evidence of the double.
-  // 0.003 reaches 160 only through the octave correction; 0.25 and 0.9 are already the strongest
-  // candidate there and do not exercise the guard.
+  // 0.003 and 0.05 reach 160 only through the octave correction; 0.25 and 0.9 are already the
+  // strongest candidate there and do not exercise the guard.
   for (int sr : {44100, 48000}) {
-    for (float offbeat : {0.003f, 0.25f, 0.9f}) {
+    for (float offbeat : {0.003f, 0.05f, 0.25f, 0.9f}) {
       const float bpm = detect_bpm(make_offbeat_click(80.0f, offbeat, sr));
       CAPTURE(sr, offbeat, bpm);
       CHECK_THAT(bpm, WithinRel(160.0f, 0.04f));
     }
   }
-  // A second correction-only cell; at 44.1 kHz the strongest candidate is already the double here.
-  const float bpm = detect_bpm(make_offbeat_click(80.0f, 0.05f, 48000));
-  CAPTURE(bpm);
-  CHECK_THAT(bpm, WithinRel(160.0f, 0.04f));
 }
 
 TEST_CASE("A weak off-beat reads the same tempo at every input gain", "[bpm_analyzer]") {
@@ -738,4 +734,39 @@ TEST_CASE("A supported common-band tempo is still preferred over a stronger slow
   const std::vector<BpmHistogramBin> octave = {{70.0f, 50}, {140.0f, 20}};
   CHECK_THAT(choose_beat_tempo(octave.data(), octave.size(), nullptr, 0).bpm,
              WithinAbs(140.0f, 0.01f));
+}
+
+TEST_CASE("A tempo read at the edge of the common band counts as inside it", "[bpm_analyzer]") {
+  // 180 BPM refines to 179.34 at 44.1 kHz and just above 180 at 48 kHz, where it was halved.
+  for (int sr : {44100, 48000}) {
+    const float bpm = detect_bpm(make_offbeat_click(180.0f, 0.05f, sr));
+    CAPTURE(sr, bpm);
+    CHECK_THAT(bpm, WithinRel(180.0f, 0.02f));
+  }
+  // The representative alone, as the 44.1 kHz reading of 80 BPM leaves it: a supported double no
+  // longer displaces a beat refined just under the edge, nor a half one just over it.
+  const std::vector<BpmHistogramBin> under = {{79.75f, 100}, {160.0f, 30}};
+  CHECK_THAT(choose_beat_tempo(under.data(), under.size(), nullptr, 0).bpm,
+             WithinAbs(79.75f, 0.01f));
+  const std::vector<BpmHistogramBin> over = {{180.25f, 100}, {90.0f, 30}};
+  CHECK_THAT(choose_beat_tempo(over.data(), over.size(), nullptr, 0).bpm,
+             WithinAbs(180.25f, 0.01f));
+}
+
+TEST_CASE("Tempos clearly outside the common band still move into it", "[bpm_analyzer]") {
+  // Controls for the band margin being too wide: beyond about 1% of an edge the octave moves. The
+  // upper edge sits near 181.8, and a reading within the estimator's resolution of it can fall
+  // either side.
+  for (int sr : {44100, 48000}) {
+    for (float tempo : {184.0f, 186.0f}) {
+      const float bpm = detect_bpm(make_offbeat_click(tempo, 0.05f, sr));
+      CAPTURE(sr, tempo, bpm);
+      CHECK_THAT(bpm, WithinRel(0.5f * tempo, 0.02f));
+    }
+    for (float tempo : {76.0f, 78.0f}) {
+      const float bpm = detect_bpm(make_offbeat_click(tempo, 0.05f, sr));
+      CAPTURE(sr, tempo, bpm);
+      CHECK_THAT(bpm, WithinRel(2.0f * tempo, 0.02f));
+    }
+  }
 }

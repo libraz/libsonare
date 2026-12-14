@@ -11,6 +11,19 @@
 #include "util/math_utils.h"
 
 namespace sonare {
+
+namespace {
+
+/// @brief Whether @p bpm lies in [@p min_bpm, @p max_bpm] widened by
+/// bpm_constants::kBandEdgeTolerance; the hard edge moves to about 79.2 / 181.8 for the common
+/// band rather than vanishing.
+bool in_common_band(float bpm, float min_bpm = bpm_constants::kCommonBpmMin,
+                    float max_bpm = bpm_constants::kCommonBpmMax) {
+  return bpm >= min_bpm * (1.0f - bpm_constants::kBandEdgeTolerance) &&
+         bpm <= max_bpm * (1.0f + bpm_constants::kBandEdgeTolerance);
+}
+
+}  // namespace
 namespace detail {
 
 [[gnu::noinline]] void sort_bpm_histogram_by_votes(BpmHistogramBin* bins, std::size_t count) {
@@ -100,7 +113,7 @@ BeatTempoChoice choose_beat_tempo(const BpmHistogramBin* candidates, size_t n_ca
   constexpr float kAcceptableBpmMin = bpm_constants::kDefaultBpmMin;
   constexpr float kAcceptableBpmMax = bpm_constants::kDefaultBpmMax;
   const auto in_common_range = [&](float bpm) {
-    return bpm >= preferred_min && bpm <= preferred_max;
+    return in_common_band(bpm, preferred_min, preferred_max);
   };
   const auto in_acceptable_range = [&](float bpm) {
     return bpm >= kAcceptableBpmMin && bpm <= kAcceptableBpmMax;
@@ -304,9 +317,9 @@ float three_peak_octave_correction(const std::vector<BpmCandidate>& candidates, 
       const float ratio = high / low;
       if (std::abs(ratio - 2.0f) / 2.0f <= tolerance) {
         float target = std::clamp(high, bpm_min, bpm_max);
-        if (high >= bpm_constants::kCommonBpmMin && high <= bpm_constants::kCommonBpmMax) {
+        if (in_common_band(high)) {
           target = high;
-        } else if (low >= bpm_constants::kCommonBpmMin && low <= bpm_constants::kCommonBpmMax) {
+        } else if (in_common_band(low)) {
           target = low;
         }
         if (supported(target)) return target;
@@ -631,14 +644,13 @@ void BpmAnalyzer::analyze(const std::vector<float>& onset_strength, int sr, int 
     const bool octave_related = std::abs(correction_ratio - 0.5f) <= 0.04f ||
                                 std::abs(correction_ratio - 1.0f) <= 0.04f ||
                                 std::abs(correction_ratio - 2.0f) <= 0.08f;
-    const bool corrected_common =
-        corrected >= bpm_constants::kCommonBpmMin && corrected <= bpm_constants::kCommonBpmMax;
-    const bool correction_downshifts_common = corrected_common && correction_ratio < 0.75f &&
-                                              rep_bpm >= bpm_constants::kCommonBpmMin &&
-                                              rep_bpm <= bpm_constants::kCommonBpmMax;
+    const bool corrected_common = in_common_band(corrected);
+    const bool correction_downshifts_common =
+        corrected_common && correction_ratio < 0.75f && in_common_band(rep_bpm);
     bpm_ =
         (corrected_common && octave_related && !correction_downshifts_common) ? corrected : rep_bpm;
-    if (bpm_ < bpm_constants::kCommonBpmMin && bpm_ > 0.0f && !top_bins.empty()) {
+    if (bpm_ < bpm_constants::kCommonBpmMin && !in_common_band(bpm_) && bpm_ > 0.0f &&
+        !top_bins.empty()) {
       const float strongest_peak = top_bins.front().bpm_center;
       // Only promote the strongest common-range bin when it is octave/harmonic
       // related to the detected tempo, matching the relationship gate used by the
@@ -649,8 +661,7 @@ void BpmAnalyzer::analyze(const std::vector<float>& onset_strength, int sr, int 
       const bool peak_octave_related = std::abs(peak_ratio - 0.5f) <= 0.04f ||
                                        std::abs(peak_ratio - 1.0f) <= 0.04f ||
                                        std::abs(peak_ratio - 2.0f) <= 0.08f;
-      if (strongest_peak >= bpm_constants::kCommonBpmMin &&
-          strongest_peak <= bpm_constants::kCommonBpmMax && peak_octave_related) {
+      if (in_common_band(strongest_peak) && peak_octave_related) {
         bpm_ = strongest_peak;
       }
     }

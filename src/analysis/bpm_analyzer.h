@@ -100,6 +100,11 @@ constexpr std::array<float, 9> kHarmonicRatios = {0.5f, 2.0f / 3.0f, 0.75f, 1.0f
 constexpr float kCommonBpmMin = 80.0f;
 constexpr float kCommonBpmMax = 180.0f;
 
+/// @brief Relative margin within which a tempo counts as inside a preferred band. The refined peak
+/// of a click track at 80, 176 and 180 BPM measured at most 0.4% off at 44.1 and 48 kHz; the margin
+/// sits above that so a reading the estimator cannot tell from an edge is treated as inside.
+constexpr float kBandEdgeTolerance = 0.01f;
+
 /// @brief The default search range; any other range is the caller's constraint.
 constexpr float kDefaultBpmMin = 60.0f;
 constexpr float kDefaultBpmMax = 200.0f;
@@ -202,7 +207,8 @@ struct BeatTempoChoice {
 /// @param preferred_min,preferred_max The band candidates are preferred from: the common musical
 ///        range for a default search, the caller's range for a constrained one. The band is
 ///        preferred only when a candidate in it holds bpm_constants::kMinCandidateSupport
-///        of the strongest candidate's votes.
+///        of the strongest candidate's votes; both edges are widened by
+///        bpm_constants::kBandEdgeTolerance.
 BeatTempoChoice choose_beat_tempo(const BpmHistogramBin* candidates, size_t n_candidates,
                                   const BpmHistogramBin* evidence, size_t n_evidence,
                                   float preferred_min = bpm_constants::kCommonBpmMin,
