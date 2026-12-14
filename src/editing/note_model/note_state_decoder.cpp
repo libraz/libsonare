@@ -518,10 +518,10 @@ std::vector<int> narrow_valley_frames(const Audio& audio, const pitch_editor::F0
   return out;
 }
 
-std::vector<int> onset_frames_for_track(const Audio& audio, const pitch_editor::F0Track& track) {
+std::vector<int> onset_frames_for_track(const detail::MonophonicOnsetEvidence& evidence,
+                                        const pitch_editor::F0Track& track) {
   SONARE_CHECK_MSG(track.frame_rate() > 0.0f, ErrorCode::InvalidParameter,
                    "track needs a frame cadence");
-  const detail::MonophonicOnsetEvidence evidence = detail::monophonic_onset_evidence(audio);
   std::vector<int> frames;
   if (!evidence.available) return frames;
   const double frame_sec = 1.0 / static_cast<double>(track.frame_rate());

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "core/audio.h"
+#include "editing/note_model/monophonic_onset_evidence.h"
 #include "editing/pitch_editor/f0_provider.h"
 
 namespace sonare::editing::note_model {
@@ -75,10 +76,11 @@ std::vector<float> frame_rms_for_track(const Audio& audio, const pitch_editor::F
 ///        audio with no sample rate.
 std::vector<int> narrow_valley_frames(const Audio& audio, const pitch_editor::F0Track& track);
 
-/// @brief Track frames of the spectral onsets of @p audio.
+/// @brief Track frames of the spectral onsets in @p evidence.
 /// @details The monophonic onset detector's 200 fps frames, each mapped to the nearest track
-///          frame (half to even). Empty when the detector cannot run on @p audio.
+///          frame (half to even). Empty when the detector could not run.
 /// @throw sonare::SonareException (InvalidParameter) on a track with no frame cadence.
-std::vector<int> onset_frames_for_track(const Audio& audio, const pitch_editor::F0Track& track);
+std::vector<int> onset_frames_for_track(const detail::MonophonicOnsetEvidence& evidence,
+                                        const pitch_editor::F0Track& track);
 
 }  // namespace sonare::editing::note_model

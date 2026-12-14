@@ -167,7 +167,8 @@ int main(int argc, char** argv) {
     const std::vector<int> valleys = editing::note_model::narrow_valley_frames(audio, detected);
     std::cout << "]},\"valley_frames\":[";
     for (size_t i = 0; i < valleys.size(); ++i) std::cout << (i ? "," : "") << valleys[i];
-    const std::vector<int> onsets = editing::note_model::onset_frames_for_track(audio, detected);
+    const std::vector<int> onsets = editing::note_model::onset_frames_for_track(
+        editing::note_model::detail::monophonic_onset_evidence(audio), detected);
     std::cout << "],\"onset_track_frames\":[";
     for (size_t i = 0; i < onsets.size(); ++i) std::cout << (i ? "," : "") << onsets[i];
     // The decoder over exactly the exported inputs, at the singing model's resolved values

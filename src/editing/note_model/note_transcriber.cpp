@@ -15,6 +15,7 @@
 #include "editing/note_model/monophonic_onset_evidence.h"
 #include "editing/note_model/note_extractor.h"
 #include "editing/note_model/note_state_decoder.h"
+#include "editing/note_model/same_pitch_split.h"
 #include "editing/pitch_editor/f0_provider.h"
 #include "editing/pitch_editor/note_segmenter.h"
 #include "editing/polyphony/f0_salience.h"
@@ -405,10 +406,9 @@ bool onset_supports_boundary(const std::vector<int>& onset_frames, int boundary_
   return false;
 }
 
-std::vector<NoteObject> reconcile_monophonic_boundaries(const Audio& audio,
-                                                        const pitch_editor::F0Track& track,
-                                                        const NoteExtractorConfig& extractor,
-                                                        std::vector<NoteObject> notes) {
+std::vector<NoteObject> reconcile_monophonic_boundaries(
+    const Audio& audio, const pitch_editor::F0Track& track, const NoteExtractorConfig& extractor,
+    const detail::MonophonicOnsetEvidence& evidence, std::vector<NoteObject> notes) {
   if (notes.size() < 2 || track.n_frames() <= 0 || track.hop_length <= 0 ||
       track.sample_rate <= 0) {
     return notes;
@@ -423,10 +423,7 @@ std::vector<NoteObject> reconcile_monophonic_boundaries(const Audio& audio,
       has_compatible_boundary = true;
     }
   }
-  if (!has_compatible_boundary) return notes;
-
-  const detail::MonophonicOnsetEvidence evidence = detail::monophonic_onset_evidence(audio);
-  if (!evidence.available) return notes;
+  if (!has_compatible_boundary || !evidence.available) return notes;
   for (size_t i = 1; i < notes.size(); ++i) {
     if (merge_candidate[i] &&
         onset_supports_boundary(evidence.frames, notes[i].frame_start, track)) {
@@ -755,22 +752,24 @@ NoteExtractorConfig monophonic_extractor_config(const TranscribeConfig& config) 
 
 std::vector<NoteObject> segment_notes_from_track(const Audio& audio,
                                                  const pitch_editor::F0Track& track,
-                                                 const TranscribeConfig& config, int frame_length) {
-  const NoteExtractorConfig extractor = monophonic_extractor_config(config);
+                                                 const NoteExtractorConfig& extractor,
+                                                 const detail::MonophonicOnsetEvidence& evidence,
+                                                 int frame_length) {
   std::vector<NoteObject> notes = extract_notes(audio, track, extractor);
-  notes = reconcile_monophonic_boundaries(audio, track, extractor, std::move(notes));
+  notes = reconcile_monophonic_boundaries(audio, track, extractor, evidence, std::move(notes));
   return split_monophonic_reattacks(audio, track, extractor, frame_length, std::move(notes));
 }
 
 std::vector<NoteObject> decode_notes_from_track(const Audio& audio,
                                                 const pitch_editor::F0Track& track,
-                                                const TranscribeConfig& config) {
-  const NoteExtractorConfig extractor = monophonic_extractor_config(config);
+                                                const TranscribeConfig& config,
+                                                const NoteExtractorConfig& extractor,
+                                                const detail::MonophonicOnsetEvidence& evidence) {
   NoteDecoderInput input;
   input.track = &track;
   input.frame_rms = frame_rms_for_track(audio, track);
   input.valley_frames = narrow_valley_frames(audio, track);
-  input.onset_frames = onset_frames_for_track(audio, track);
+  input.onset_frames = onset_frames_for_track(evidence, track);
   const std::vector<DecodedSpan> spans =
       decode_note_states(input, config.fmin, config.fmax, config.reference_hz,
                          config.segmentation_threshold_cents, config.min_note_ms);
@@ -788,17 +787,31 @@ std::vector<NoteObject> decode_notes_from_track(const Audio& audio,
   return notes;
 }
 
-std::vector<NoteObject> monophonic_notes_from_track(const Audio& audio,
-                                                    const pitch_editor::F0Track& track,
-                                                    const TranscribeConfig& config,
-                                                    int frame_length) {
-  if (config.monophonic_model == MonophonicModel::kSinging) {
-    return decode_notes_from_track(audio, track, config);
-  }
-  return segment_notes_from_track(audio, track, config, frame_length);
+/// Notes that were never split: each is its own source.
+detail::SplitNotes unsplit(std::vector<NoteObject> notes) {
+  detail::SplitNotes result;
+  result.source.resize(notes.size());
+  for (size_t i = 0; i < notes.size(); ++i) result.source[i] = i;
+  result.notes = std::move(notes);
+  return result;
 }
 
-std::vector<NoteObject> monophonic_notes(const Audio& audio, const TranscribeConfig& config) {
+/// Both monophonic models; the segmenter's notes then take the same-pitch
+/// re-attack split. The onset evidence is computed once and read by every stage.
+detail::SplitNotes monophonic_notes_from_track(const Audio& audio,
+                                               const pitch_editor::F0Track& track,
+                                               const TranscribeConfig& config, int frame_length) {
+  const NoteExtractorConfig extractor = monophonic_extractor_config(config);
+  const detail::MonophonicOnsetEvidence evidence = detail::monophonic_onset_evidence(audio);
+  if (config.monophonic_model == MonophonicModel::kSinging) {
+    return unsplit(decode_notes_from_track(audio, track, config, extractor, evidence));
+  }
+  return detail::split_same_pitch_reattacks(
+      audio, track, extractor, evidence,
+      segment_notes_from_track(audio, track, extractor, evidence, frame_length));
+}
+
+detail::SplitNotes monophonic_notes(const Audio& audio, const TranscribeConfig& config) {
   PitchConfig pitch_config = pitch_editor::default_editing_pitch_config(audio.sample_rate());
   pitch_config.fmin = config.fmin;
   pitch_config.fmax = config.fmax;
@@ -882,35 +895,42 @@ float note_gate_db(std::vector<float> levels_db) noexcept {
 }
 
 /// Maps measured regions to MIDI notes and velocities, dropping those under the
-/// take-relative level gate.
-std::vector<TranscribedNote> finalize_notes(const std::vector<NoteObject>& measured,
+/// take-relative level gate. The gate judges each source note once, at the peak
+/// of the regions split from it, so a split never drops what it was cut from.
+std::vector<TranscribedNote> finalize_notes(const detail::SplitNotes& measured,
                                             const TranscribeConfig& resolved) {
   struct Candidate {
     const NoteObject* note;
+    size_t source;
     int midi_note;
     float peak;
   };
   std::vector<Candidate> candidates;
-  candidates.reserve(measured.size());
-  for (const NoteObject& note : measured) {
+  candidates.reserve(measured.notes.size());
+  std::vector<float> source_peak(measured.notes.size(), -1.0f);
+  for (size_t i = 0; i < measured.notes.size(); ++i) {
+    const NoteObject& note = measured.notes[i];
     if (note.offset_sample <= note.onset_sample) continue;
     const int midi_note = midi_note_for_hz(note.median_hz, resolved.reference_hz);
     if (midi_note < 0) continue;
-    candidates.push_back({&note, midi_note, peak_rms(note)});
+    const size_t source = measured.source[i];
+    const float peak = peak_rms(note);
+    candidates.push_back({&note, source, midi_note, peak});
+    source_peak[source] = std::max(source_peak[source], peak);
   }
 
   // The gate is relative to the take, so a quiet recording keeps its notes while a
   // decay tail or a ghost ridge far under the take's own notes does not arrive.
   std::vector<float> levels_db;
-  levels_db.reserve(candidates.size());
-  for (const Candidate& candidate : candidates) levels_db.push_back(level_db(candidate.peak));
+  for (const float peak : source_peak) {
+    if (peak >= 0.0f) levels_db.push_back(level_db(peak));
+  }
   const float gate_db = note_gate_db(levels_db);
 
   std::vector<TranscribedNote> notes;
   notes.reserve(candidates.size());
-  for (size_t i = 0; i < candidates.size(); ++i) {
-    if (levels_db[i] < gate_db) continue;
-    const Candidate& candidate = candidates[i];
+  for (const Candidate& candidate : candidates) {
+    if (level_db(source_peak[candidate.source]) < gate_db) continue;
     const uint8_t velocity =
         resolved.fixed_velocity != 0
             ? static_cast<uint8_t>(resolved.fixed_velocity)
@@ -936,7 +956,7 @@ std::vector<TranscribedNote> transcribe_notes(const Audio& audio, const Transcri
   // the C-ABI entry, which is compiled either way.
   const TranscribeConfig resolved = validate_and_resolve(audio, config);
   return finalize_notes(resolved.source == TranscribeSource::kPolyphonic
-                            ? polyphonic_notes(audio, resolved)
+                            ? unsplit(polyphonic_notes(audio, resolved))
                             : monophonic_notes(audio, resolved),
                         resolved);
 }

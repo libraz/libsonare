@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -1976,4 +1977,489 @@ TEST_CASE("monophonic onset reconciliation exports the audit notes",
     ++exported_tracks;
   }
   REQUIRE(exported_tracks == 28);
+}
+
+// --- Same-pitch re-attacks ------------------------------------------------
+
+namespace {
+
+/// The two input rates every same-pitch case runs at; the decisions must agree.
+constexpr int kSplitRates[] = {44100, 48000};
+/// The split runs on the segmenter's notes only; the singing decoder keeps its own.
+constexpr MonophonicModel kSplitModels[] = {MonophonicModel::kSegments};
+
+struct ExpectedNote {
+  double onset_sec;
+  double offset_sec;
+};
+
+struct Take {
+  std::vector<float> samples;
+  int sample_rate = 0;
+  std::vector<ExpectedNote> expected;
+
+  sonare::Audio audio() const {
+    return sonare::Audio::from_buffer(samples.data(), samples.size(), sample_rate);
+  }
+};
+
+TranscribeConfig model_config(MonophonicModel model) {
+  TranscribeConfig config;
+  config.monophonic_model = model;
+  return config;
+}
+
+const char* model_name(MonophonicModel model) {
+  return model == MonophonicModel::kSinging ? "singing" : "segments";
+}
+
+double seconds_of(int64_t sample, int sample_rate) {
+  return static_cast<double>(sample) / sample_rate;
+}
+
+std::string describe(const std::vector<TranscribedNote>& notes, int sample_rate) {
+  std::string text;
+  for (const TranscribedNote& note : notes) {
+    text += "[" + std::to_string(seconds_of(note.onset_sample, sample_rate)) + "," +
+            std::to_string(seconds_of(note.offset_sample, sample_rate)) + "," +
+            std::to_string(static_cast<int>(note.note)) + "]";
+  }
+  return text;
+}
+
+/// One held tone from 0.2 s to 0.2 s before the end of @p total seconds whose
+/// level, harmonic balance or both cross-fade at the midpoint over @p seconds,
+/// with the phase continuous: an expression change, not an attack.
+Take swell_tone(int sample_rate, int midi_note, double seconds, bool volume, bool color,
+                double total = 2.0) {
+  Take take;
+  take.sample_rate = sample_rate;
+  take.expected = {{0.2, total - 0.2}};
+  const int64_t count = std::llround(total * sample_rate);
+  take.samples.resize(static_cast<size_t>(count));
+  const double hz = hz_for_midi(midi_note);
+  for (int64_t i = 0; i < count; ++i) {
+    const double t = static_cast<double>(i) / sample_rate;
+    const double fade = std::clamp(std::min(t - 0.2, total - 0.2 - t) / 0.01, 0.0, 1.0);
+    const double w = 0.5 - 0.5 * std::cos(sonare::constants::kPiD *
+                                          std::clamp((t - total / 2.0) / seconds + 0.5, 0.0, 1.0));
+    const double mix = color ? w : 0.0;
+    const double gain = volume ? 0.25 + 0.75 * w : 1.0;
+    const double second = 0.15 + 0.75 * mix;
+    const double phase = sonare::constants::kTwoPiD * hz * t;
+    const double wave =
+        std::sin(phase) + second * std::sin(2.0 * phase) + 0.1 * std::sin(3.0 * phase);
+    take.samples[static_cast<size_t>(i)] =
+        static_cast<float>(0.4 * gain * fade * wave / std::sqrt(1.01 + second * second));
+  }
+  return take;
+}
+
+/// A tone held from 0.2 s to 0.2 s before the end of @p total seconds,
+/// optionally with 5 Hz, 35-cent vibrato, or four 320 ms strikes 400 ms apart
+/// (80 ms rests), on a three-harmonic timbre.
+Take struck_or_held(int sample_rate, int midi_note, bool struck, bool vibrato, double total = 2.0) {
+  constexpr double kStarts[] = {0.2, 0.6, 1.0, 1.4};
+  Take take;
+  take.sample_rate = sample_rate;
+  const int64_t count = std::llround((struck ? 2.0 : total) * sample_rate);
+  take.samples.resize(static_cast<size_t>(count));
+  const double hz = hz_for_midi(midi_note);
+  if (struck) {
+    for (const double start : kStarts) take.expected.push_back({start, start + 0.32});
+  } else {
+    take.expected = {{0.2, total - 0.2}};
+  }
+  double phase = 0.0;
+  for (int64_t i = 0; i < count; ++i) {
+    const double t = static_cast<double>(i) / sample_rate;
+    double envelope = 0.0;
+    for (const ExpectedNote& note : take.expected) {
+      envelope += std::clamp(std::min(t - note.onset_sec, note.offset_sec - t) / 0.008, 0.0, 1.0);
+    }
+    const double frequency =
+        vibrato ? hz * std::exp2(35.0 * std::sin(sonare::constants::kTwoPiD * 5.0 * t) / 1200.0)
+                : hz;
+    phase += sonare::constants::kTwoPiD * frequency / sample_rate;
+    constexpr double kH2 = 0.32;
+    constexpr double kH3 = 0.16;
+    const double wave = std::sin(phase) + kH2 * std::sin(2.0 * phase) + kH3 * std::sin(3.0 * phase);
+    take.samples[static_cast<size_t>(i)] =
+        static_cast<float>(0.36 * envelope * wave / std::sqrt(1.0 + kH2 * kH2 + kH3 * kH3));
+  }
+  return take;
+}
+
+enum class Envelope { kSteady, kExpShort, kExpLong };
+
+/// Up to five strikes of one pitch 310, 480, 360 and 520 ms apart, each
+/// released @p rest_ms before the next starts, with the release decaying into
+/// the rest; the last strike lasts 400 ms.
+Take rested_strikes(int sample_rate, int midi_note, Envelope envelope, int rest_ms,
+                    size_t strikes = 5) {
+  constexpr double kIntervals[] = {0.31, 0.48, 0.36, 0.52};
+  constexpr double kLastDuration = 0.40;
+  constexpr double kScale = 0.22;
+  double release = 0.035;
+  double decay = 0.0;
+  std::vector<double> harmonics{1.0, 0.34, 0.18, 0.09, 0.04};
+  if (envelope == Envelope::kExpShort) {
+    release = 0.04;
+    decay = 0.32;
+    harmonics = {1.0, 0.15, 0.09, 0.05, 0.025};
+  } else if (envelope == Envelope::kExpLong) {
+    release = 0.20;
+    decay = 0.90;
+    harmonics = {1.0, 0.54, 0.25, 0.13, 0.07};
+  }
+  Take take;
+  take.sample_rate = sample_rate;
+  double start = 0.2;
+  for (size_t i = 0; i + 1 < strikes; ++i) {
+    take.expected.push_back({start, start + kIntervals[i] - rest_ms / 1000.0});
+    start += kIntervals[i];
+  }
+  take.expected.push_back({start, start + kLastDuration});
+  const double total = take.expected.back().offset_sec + std::max(0.25, 8.0 * release) + 0.15;
+  const int64_t count = std::llround(total * sample_rate);
+  take.samples.assign(static_cast<size_t>(count), 0.0f);
+  const double hz = hz_for_midi(midi_note);
+  const auto body = [&](double elapsed) {
+    const double attack = std::clamp(1.0 - std::exp(-std::max(elapsed, 0.0) / 0.007), 0.0, 1.0);
+    return attack * (decay > 0.0 ? std::exp(-std::max(elapsed, 0.0) / decay) : 1.0);
+  };
+  for (const ExpectedNote& note : take.expected) {
+    const double duration = note.offset_sec - note.onset_sec;
+    const double release_level = body(duration);
+    for (int64_t i = 0; i < count; ++i) {
+      const double t = static_cast<double>(i) / sample_rate;
+      const double elapsed = t - note.onset_sec;
+      if (elapsed < 0.0 || t > note.offset_sec + 8.0 * release) continue;
+      const double level = t <= note.offset_sec
+                               ? body(elapsed)
+                               : release_level * std::exp(-(t - note.offset_sec) / release);
+      const double phase = sonare::constants::kTwoPiD * hz * elapsed;
+      double tone = 0.0;
+      for (size_t h = 0; h < harmonics.size(); ++h) {
+        tone += harmonics[h] * std::sin(static_cast<double>(h + 1) * phase);
+      }
+      take.samples[static_cast<size_t>(i)] += static_cast<float>(kScale * level * tone);
+    }
+  }
+  return take;
+}
+
+/// A loud strike decaying onto a quiet sustain 56 dB down and, at 0.9 s, a
+/// re-strike of the same pitch 40 dB under the strike: the re-strike alone sits
+/// below the level gate, while the note it is split from is kept. The strike is
+/// near full scale because the onset evidence has an absolute level floor.
+Take quiet_restrike(int sample_rate) {
+  constexpr double kLoud = 0.6;
+  const double floor = std::pow(10.0, -56.0 / 20.0);
+  const double restrike = std::pow(10.0, -40.0 / 20.0);
+  Take take;
+  take.sample_rate = sample_rate;
+  take.expected = {{0.2, 0.9}, {0.9, 1.6}};
+  const int64_t count = std::llround(1.8 * sample_rate);
+  take.samples.assign(static_cast<size_t>(count), 0.0f);
+  const double hz = hz_for_midi(57);
+  double phase = 0.0;
+  for (int64_t i = 0; i < count; ++i) {
+    const double t = static_cast<double>(i) / sample_rate;
+    phase += sonare::constants::kTwoPiD * hz / sample_rate;
+    if (t < 0.2 || t >= 1.6) continue;
+    const double edge = std::min({1.0, (t - 0.2) / 0.004, (1.6 - t) / 0.008});
+    double level = std::max(std::exp(-(t - 0.2) / 0.12), floor);
+    if (t >= 0.9) level += restrike * std::min(1.0, (t - 0.9) / 0.004) * std::exp(-(t - 0.9) / 0.5);
+    double wave = 0.0;
+    for (int harmonic = 1; harmonic <= 4; ++harmonic) wave += std::sin(harmonic * phase) / harmonic;
+    take.samples[static_cast<size_t>(i)] = static_cast<float>(kLoud * edge * level * wave);
+  }
+  return take;
+}
+
+/// Transcribes @p take at each split rate and requires the rates to agree on
+/// the note numbers and, within 15 ms, on every onset and offset.
+std::vector<TranscribedNote> transcribe_at_rates(const std::function<Take(int)>& make,
+                                                 const TranscribeConfig& config, Take* first_take) {
+  std::vector<TranscribedNote> first;
+  int first_rate = 0;
+  for (const int rate : kSplitRates) {
+    const Take take = make(rate);
+    const std::vector<TranscribedNote> notes = transcribe_notes(take.audio(), config);
+    if (first_rate == 0) {
+      first = notes;
+      first_rate = rate;
+      if (first_take != nullptr) *first_take = take;
+      continue;
+    }
+    INFO("at " << first_rate << " Hz: " << describe(first, first_rate));
+    INFO("at " << rate << " Hz: " << describe(notes, rate));
+    REQUIRE(notes.size() == first.size());
+    for (size_t i = 0; i < notes.size(); ++i) {
+      CHECK(notes[i].note == first[i].note);
+      CHECK(std::abs(seconds_of(notes[i].onset_sample, rate) -
+                     seconds_of(first[i].onset_sample, first_rate)) <= 0.015);
+      CHECK(std::abs(seconds_of(notes[i].offset_sample, rate) -
+                     seconds_of(first[i].offset_sample, first_rate)) <= 0.015);
+    }
+  }
+  return first;
+}
+
+}  // namespace
+
+namespace {
+
+/// A held tone whose level falls to 40% over 30 ms at 0.8 s, rests there for
+/// 80 ms and returns within 5 ms to @p recovery times that level.
+Take dip_and_recover(int sample_rate, double recovery) {
+  Take take;
+  take.sample_rate = sample_rate;
+  take.expected = {{0.2, 1.8}};
+  const int64_t count = 2 * static_cast<int64_t>(sample_rate);
+  take.samples.assign(static_cast<size_t>(count), 0.0f);
+  const double hz = hz_for_midi(57);
+  for (int64_t i = 0; i < count; ++i) {
+    const double t = static_cast<double>(i) / sample_rate;
+    if (t < 0.2 || t >= 1.8) continue;
+    const double edge = std::min({1.0, (t - 0.2) / 0.004, (1.8 - t) / 0.008});
+    double level = 1.0;
+    if (t >= 0.915) {
+      level = 0.4 * recovery;
+    } else if (t >= 0.91) {
+      level = 0.4 + 0.4 * (recovery - 1.0) * (t - 0.91) / 0.005;
+    } else if (t >= 0.83) {
+      level = 0.4;
+    } else if (t >= 0.8) {
+      level = 1.0 - 0.6 * (t - 0.8) / 0.03;
+    }
+    const double phase = sonare::constants::kTwoPiD * hz * t;
+    double wave = 0.0;
+    for (int harmonic = 1; harmonic <= 10; ++harmonic)
+      wave += std::sin(harmonic * phase) / harmonic;
+    take.samples[static_cast<size_t>(i)] = static_cast<float>(0.3 * edge * level * wave);
+  }
+  return take;
+}
+
+/// One strike held 1.6 s under a 0.9 s exponential decay, then released.
+Take decaying_hold(int sample_rate, int midi_note) {
+  Take take = rested_strikes(sample_rate, midi_note, Envelope::kExpLong, 0, 1);
+  return take;
+}
+
+Take tremolo_take(int sample_rate, int midi_note, double rate_hz, double depth,
+                  double vibrato_cents) {
+  const sonare::Audio audio =
+      modulated_harmonic_tone(sample_rate, midi_note, rate_hz, depth, 5.0, vibrato_cents);
+  Take take;
+  take.sample_rate = sample_rate;
+  take.samples.assign(audio.data(), audio.data() + audio.size());
+  return take;
+}
+
+void require_swells_hold(std::initializer_list<int> midi_notes, std::initializer_list<double> spans,
+                         double total) {
+  for (const MonophonicModel model : kSplitModels) {
+    for (const int midi_note : midi_notes) {
+      for (const double seconds : spans) {
+        for (const std::pair<bool, bool> kind :
+             {std::pair{true, false}, std::pair{false, true}, std::pair{true, true}}) {
+          const bool volume = kind.first;
+          const bool color = kind.second;
+          INFO(model_name(model) << ", MIDI " << midi_note << ", " << seconds << " s swell, volume "
+                                 << volume << ", colour " << color);
+          const std::vector<TranscribedNote> notes = transcribe_at_rates(
+              [&](int rate) { return swell_tone(rate, midi_note, seconds, volume, color, total); },
+              model_config(model), nullptr);
+          INFO("notes " << describe(notes, kSplitRates[0]));
+          CHECK(notes.size() == 1);
+        }
+      }
+    }
+  }
+}
+
+void require_holds_hold(std::initializer_list<int> midi_notes, double total) {
+  for (const MonophonicModel model : kSplitModels) {
+    for (const int midi_note : midi_notes) {
+      for (const bool vibrato : {false, true}) {
+        INFO(model_name(model) << ", MIDI " << midi_note << ", vibrato " << vibrato);
+        const std::vector<TranscribedNote> notes = transcribe_at_rates(
+            [&](int rate) { return struck_or_held(rate, midi_note, false, vibrato, total); },
+            model_config(model), nullptr);
+        INFO("notes " << describe(notes, kSplitRates[0]));
+        CHECK(notes.size() == 1);
+      }
+    }
+  }
+}
+
+void require_tremolo_holds(int midi_note, double rate_hz, double depth, double vibrato_cents) {
+  for (const MonophonicModel model : kSplitModels) {
+    INFO(model_name(model) << ", MIDI " << midi_note << ", tremolo " << rate_hz << " Hz to "
+                           << 1.0 - depth << " of the crest, vibrato " << vibrato_cents
+                           << " cents");
+    const std::vector<TranscribedNote> notes = transcribe_at_rates(
+        [&](int rate) { return tremolo_take(rate, midi_note, rate_hz, depth, vibrato_cents); },
+        model_config(model), nullptr);
+    INFO("notes " << describe(notes, kSplitRates[0]));
+    CHECK(notes.size() == 1);
+  }
+}
+
+void require_strikes_split(std::initializer_list<int> midi_notes) {
+  for (const MonophonicModel model : kSplitModels) {
+    for (const int midi_note : midi_notes) {
+      INFO(model_name(model) << ", MIDI " << midi_note);
+      Take take;
+      const std::vector<TranscribedNote> notes = transcribe_at_rates(
+          [&](int rate) { return struck_or_held(rate, midi_note, true, false); },
+          model_config(model), &take);
+      INFO("notes " << describe(notes, take.sample_rate));
+      REQUIRE(notes.size() == take.expected.size());
+      for (size_t i = 0; i < notes.size(); ++i) {
+        CHECK(notes[i].note == midi_note);
+        CHECK(std::abs(seconds_of(notes[i].onset_sample, take.sample_rate) -
+                       take.expected[i].onset_sec) <= 0.050);
+      }
+    }
+  }
+}
+
+void require_rests_follow_dips(std::initializer_list<int> midi_notes, size_t strikes) {
+  for (const MonophonicModel model : kSplitModels) {
+    for (const int midi_note : midi_notes) {
+      INFO(model_name(model) << ", MIDI " << midi_note);
+      {
+        // A decaying strike re-struck with no rest: the decay is no rest.
+        Take take;
+        const std::vector<TranscribedNote> notes = transcribe_at_rates(
+            [&](int rate) {
+              return rested_strikes(rate, midi_note, Envelope::kExpShort, 0, strikes);
+            },
+            model_config(model), &take);
+        INFO("decay 0.32 s, notes " << describe(notes, take.sample_rate));
+        REQUIRE(notes.size() == take.expected.size());
+        for (size_t i = 0; i + 1 < notes.size(); ++i) {
+          CHECK(notes[i].offset_sample >= notes[i + 1].onset_sample);
+        }
+      }
+      // A held strike released 150 ms before the next: the rest is found.
+      Take take;
+      const std::vector<TranscribedNote> notes = transcribe_at_rates(
+          [&](int rate) {
+            return rested_strikes(rate, midi_note, Envelope::kSteady, 150, strikes);
+          },
+          model_config(model), &take);
+      INFO("steady with 150 ms rests, notes " << describe(notes, take.sample_rate));
+      REQUIRE(notes.size() == take.expected.size());
+      for (size_t i = 0; i + 1 < notes.size(); ++i) {
+        const ExpectedNote& truth = take.expected[i];
+        const double tolerance = std::max(0.050, 0.2 * (truth.offset_sec - truth.onset_sec));
+        INFO("note " << i);
+        CHECK(std::abs(seconds_of(notes[i].offset_sample, take.sample_rate) - truth.offset_sec) <=
+              tolerance);
+      }
+    }
+  }
+}
+
+}  // namespace
+
+TEST_CASE("an expression swell on one held tone stays one note", "[note_transcriber][same_pitch]") {
+  require_swells_hold({62}, {0.02}, 1.2);
+}
+
+TEST_CASE("expression swells across pitches and lengths stay one note",
+          "[.][slow][note_transcriber][same_pitch]") {
+  require_swells_hold({55, 62, 67}, {0.02, 0.08, 0.24}, 2.0);
+}
+
+TEST_CASE("a steady and a vibrato hold stay one note", "[note_transcriber][same_pitch]") {
+  require_holds_hold({64}, 1.2);
+}
+
+TEST_CASE("deep tremolo above the low band stays one note", "[note_transcriber][same_pitch]") {
+  require_tremolo_holds(79, 8.0, 0.95, 0.0);
+}
+
+TEST_CASE("steady, vibrato and tremolo holds across pitches stay one note",
+          "[.][slow][note_transcriber][same_pitch]") {
+  require_holds_hold({57, 64, 69}, 2.0);
+  // The trough falls to 50% and 20% of the crest, with and without vibrato.
+  for (const int midi_note : {48, 60, 72}) {
+    for (const double rate_hz : {6.0, 8.0}) {
+      for (const double depth : {0.5, 0.8}) {
+        for (const double vibrato_cents : {0.0, 35.0}) {
+          require_tremolo_holds(midi_note, rate_hz, depth, vibrato_cents);
+        }
+      }
+    }
+  }
+  // Below and above the 650 Hz band the phase is read in.
+  for (const int midi_note : {69, 79}) {
+    for (const double rate_hz : {4.0, 6.0, 8.0, 12.0}) {
+      for (const double depth : {0.5, 0.8, 0.95})
+        require_tremolo_holds(midi_note, rate_hz, depth, 0.0);
+    }
+  }
+}
+
+TEST_CASE("a dip that recovers by less than 3 dB is not a re-attack",
+          "[note_transcriber][same_pitch]") {
+  for (const MonophonicModel model : kSplitModels) {
+    INFO(model_name(model));
+    const std::vector<TranscribedNote> notes = transcribe_at_rates(
+        [](int rate) { return dip_and_recover(rate, 1.3); }, model_config(model), nullptr);
+    INFO("notes " << describe(notes, kSplitRates[0]));
+    CHECK(notes.size() == 1);
+  }
+}
+
+TEST_CASE("four strikes of one pitch with 80 ms rests are four notes",
+          "[note_transcriber][same_pitch]") {
+  require_strikes_split({64});
+}
+
+TEST_CASE("struck pitches with 80 ms rests split at every strike",
+          "[.][slow][note_transcriber][same_pitch]") {
+  require_strikes_split({57, 64, 69});
+}
+
+TEST_CASE("the rest before a re-attack opens only where the level dips",
+          "[note_transcriber][same_pitch]") {
+  require_rests_follow_dips({64}, 3);
+}
+
+TEST_CASE("rests before re-attacks across pitches open only where the level dips",
+          "[.][slow][note_transcriber][same_pitch]") {
+  require_rests_follow_dips({57, 64, 69}, 5);
+}
+
+TEST_CASE("a long exponential decay is neither split nor cut short",
+          "[note_transcriber][same_pitch]") {
+  for (const MonophonicModel model : kSplitModels) {
+    INFO(model_name(model));
+    Take take;
+    const std::vector<TranscribedNote> notes = transcribe_at_rates(
+        [](int rate) { return decaying_hold(rate, 64); }, model_config(model), &take);
+    INFO("notes " << describe(notes, take.sample_rate));
+    REQUIRE(notes.size() == 1);
+    CHECK(seconds_of(notes[0].offset_sample, take.sample_rate) >=
+          take.expected[0].offset_sec - 0.050);
+  }
+}
+
+TEST_CASE("a quiet re-strike split from a kept note is kept", "[note_transcriber][same_pitch]") {
+  Take take;
+  const std::vector<TranscribedNote> notes =
+      transcribe_at_rates(quiet_restrike, model_config(MonophonicModel::kSegments), &take);
+  INFO("notes " << describe(notes, take.sample_rate));
+  REQUIRE(notes.size() == 2);
+  CHECK(notes[0].note == 57);
+  CHECK(notes[1].note == 57);
+  CHECK(std::abs(seconds_of(notes[1].onset_sample, take.sample_rate) - 0.9) <= 0.050);
+  CHECK(notes[1].velocity < notes[0].velocity);
 }
