@@ -265,36 +265,6 @@ TEST_CASE(
   CHECK(sonare_c_detail::read_struct_or_default(&image, "opts").a == 41);
 }
 
-TEST_CASE("try_read_struct judges as read_struct does without throwing", "[struct_extent]") {
-  static_assert(noexcept(sonare_c_detail::try_read_struct<ExtentV3>(nullptr, nullptr)),
-                "try_read_struct must not throw");
-  const ExtentV3 image = caller_image();
-  ExtentV3 out;
-  std::memset(&out, 0, sizeof out);
-
-  auto min_region = exact_region(image, kMin);
-  CHECK(sonare_c_detail::try_read_struct(as_v3(min_region.get()), &out) == SONARE_OK);
-  CHECK(out.a == 41);
-  CHECK(out.c == 7);
-
-  CHECK(sonare_c_detail::try_read_struct(&image, &out) == SONARE_OK);
-  CHECK(out.c == 99);
-
-  const Oversized zero_excess(kS + 8);
-  CHECK(sonare_c_detail::try_read_struct(zero_excess.get(), &out) == SONARE_OK);
-
-  out.a = -1;
-  Oversized nonzero_excess(kS + 8);
-  nonzero_excess.bytes[kS + 3] = 0x10;
-  CHECK(sonare_c_detail::try_read_struct(nonzero_excess.get(), &out) == SONARE_ERROR_NOT_SUPPORTED);
-  auto zero_region = exact_region(image, 0);
-  CHECK(sonare_c_detail::try_read_struct(as_v3(zero_region.get()), &out) ==
-        SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(sonare_c_detail::try_read_struct<ExtentV3>(nullptr, &out) ==
-        SONARE_ERROR_INVALID_PARAMETER);
-  CHECK(out.a == -1);
-}
-
 TEST_CASE("read_struct_array with count 0 reads nothing", "[struct_extent]") {
   CHECK(sonare_c_detail::read_struct_array<ExtentV3>(nullptr, 0, "items").empty());
   auto zero_region = exact_region(caller_image(), 0);

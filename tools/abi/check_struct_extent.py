@@ -1,8 +1,8 @@
 """Fail when a growable C struct is read anywhere but through the struct_extent helpers.
 
 A growable struct (``tools/abi/struct-sizes.json``) can arrive at any released size,
-so its bytes may only be read by ``read_struct``, ``read_struct_or_default``,
-``read_struct_array`` or ``try_read_struct``, which return a normalized value.
+so its bytes may only be read by ``read_struct``, ``read_struct_or_default``
+or ``read_struct_array``, which return a normalized value.
 
 In ``src/c_api``, the library side:
 
@@ -41,7 +41,7 @@ TREES = ("src/c_api", "src/wasm", "bindings/node/src/addon")
 OUTPUT_TREES = ("src/wasm", "bindings/node/src/addon")
 SUFFIXES = {".h", ".hpp", ".cpp", ".cc", ".inc"}
 EXCLUDED = {"src/c_api/struct_extent.h", "src/c_api/struct_sizes.inc"}
-HELPERS = ("read_struct", "read_struct_or_default", "read_struct_array", "try_read_struct")
+HELPERS = ("read_struct", "read_struct_or_default", "read_struct_array")
 RETIRED = ("require_struct_size", "struct_size_accepted", "require_header", "check_header")
 _NOT_FUNCTIONS = {
     "if", "for", "while", "switch", "catch", "return", "sizeof", "alignof", "decltype",

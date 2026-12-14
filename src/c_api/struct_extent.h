@@ -174,18 +174,6 @@ std::vector<T> read_struct_array(const T* in, size_t count, const std::string& s
   return out;
 }
 
-/// @brief read_struct for a realtime entry: no throw, no allocation. @p out is written only on
-///        SONARE_OK; NULL @p in is SONARE_ERROR_INVALID_PARAMETER.
-template <class T>
-SonareError try_read_struct(const T* in, T* out) noexcept {
-  namespace sx = struct_extent_internal;
-  if (in == nullptr) return SONARE_ERROR_INVALID_PARAMETER;
-  const sx::Verdict verdict = sx::judge<T>(in);
-  if (verdict.code != SONARE_OK) return verdict.code;
-  *out = sx::normalized<T>(in, verdict.copy_bytes);
-  return SONARE_OK;
-}
-
 /// @brief Accepts a struct embedded by value only at exactly sizeof(T); bytes past it belong to
 ///        the enclosing struct and are never read.
 /// @throws sonare::SonareParameterRefusal InvalidParameter "<subject>.struct_size".
