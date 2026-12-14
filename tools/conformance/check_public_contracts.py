@@ -183,9 +183,11 @@ def main() -> int:
         token = {1: "INT16", 2: "UINT8"}.get(legacy)
         if token is None or f"SONARE_STREAM_OUTPUT_{token} = {legacy}" not in c_header:
             errors.append(f"C legacy output format {legacy} declaration drifted")
-    # The only accepted output format is Float32: a one_of over that single member.
+    # The only accepted output format is Float32: a one_of over that single member, refused under
+    # config.output_format whatever the local copy of the caller's config is named.
     only_float32 = re.search(
-        r"one_of\(\s*config->output_format,\s*std::array<int,\s*1>\{SONARE_STREAM_OUTPUT_FLOAT32\}",
+        r"one_of\(\s*\w+(?:->|\.)output_format,\s*std::array<int,\s*1>\{SONARE_STREAM_OUTPUT_FLOAT32\},"
+        r"\s*\"config\.output_format\"\)",
         c_impl,
     )
     if only_float32 is None:
