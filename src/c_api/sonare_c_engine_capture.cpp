@@ -309,13 +309,9 @@ SonareError sonare_engine_set_graph(SonareEngine* engine, const SonareEngineGrap
       err != SONARE_OK) {
     return err;
   }
-  std::vector<SonareEngineGraphNode> nodes;
-  if (const SonareError err = run_validation(
-          [&] { nodes = read_struct_array(spec->nodes, spec->node_count, "spec.nodes"); });
-      err != SONARE_OK) {
-    return err;
-  }
   SONARE_C_TRY
+  const std::vector<SonareEngineGraphNode> nodes =
+      read_struct_array(spec->nodes, spec->node_count, "spec.nodes");
   auto graph = std::make_unique<graph::Graph>();
   for (size_t i = 0; i < nodes.size(); ++i) {
     const SonareEngineGraphNode node = nodes[i];
