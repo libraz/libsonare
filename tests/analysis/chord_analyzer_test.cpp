@@ -4,6 +4,7 @@
 #include "analysis/chord_analyzer.h"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "analysis/beat_analyzer.h"
+#include "analysis/music_analyzer.h"
 #include "core/resample.h"
 #include "support/rate_material.h"
 #include "util/constants.h"
@@ -1275,4 +1277,75 @@ TEST_CASE("ChordAnalyzer refuses an n_fft of 0 even where the call leaves it unr
   REQUIRE_THROWS_WITH(
       ChordAnalyzer(audio, config),
       Catch::Matchers::ContainsSubstring("n_fft must be an even integer in [2, 524288]"));
+}
+
+namespace {
+
+/// @brief A 16-beat progression of six-partial triads with a click on every beat.
+/// @param span Beats per chord
+/// @param shift Change position relative to the beat, in beats (-0.5 is half a beat early)
+Audio make_progression(const std::vector<std::array<int, 3>>& chords, float tempo, int span,
+                       float shift, int sr) {
+  constexpr int kBeats = 16;
+  const double beat = 60.0 / tempo;
+  const auto n_samples = static_cast<size_t>(std::lround(kBeats * beat * sr));
+  std::vector<double> bounds = {0.0};
+  for (int change = 1; change * span < kBeats; ++change) {
+    bounds.push_back((change * span + shift) * beat);
+  }
+  bounds.push_back(kBeats * beat);
+
+  std::vector<double> signal(n_samples, 0.0);
+  constexpr double kRampSec = 0.04;
+  for (size_t segment = 0; segment + 1 < bounds.size(); ++segment) {
+    const std::array<int, 3>& notes = chords[segment % chords.size()];
+    const auto first = static_cast<size_t>(std::max(0.0, bounds[segment] * sr));
+    const auto last = std::min(n_samples, static_cast<size_t>(bounds[segment + 1] * sr) + 1);
+    for (size_t i = first; i < last; ++i) {
+      const double t = static_cast<double>(i) / sr;
+      const double env =
+          std::clamp(std::min(t - bounds[segment], bounds[segment + 1] - t) / kRampSec, 0.0, 1.0);
+      double tone = 0.0;
+      for (int note : notes) {
+        const double phase = constants::kTwoPiD * 440.0 * std::pow(2.0, (note - 69) / 12.0) * t;
+        for (int harmonic = 1; harmonic <= 6; ++harmonic) {
+          tone += std::sin(phase * harmonic) / harmonic;
+        }
+      }
+      signal[i] += 0.072 * env * tone;
+    }
+  }
+  const auto click_length = static_cast<size_t>(std::lround(0.016 * sr));
+  for (int b = 0; b < kBeats; ++b) {
+    const auto start = static_cast<size_t>(std::lround(b * beat * sr));
+    for (size_t i = 0; i < click_length && start + i < n_samples; ++i) {
+      const double t = static_cast<double>(i) / sr;
+      signal[start + i] += 0.20 * std::exp(-190.0 * t) * std::sin(constants::kTwoPiD * 1450.0 * t);
+    }
+  }
+  double peak = 1.0;
+  for (double value : signal) peak = std::max(peak, std::abs(value));
+  std::vector<float> samples(n_samples);
+  for (size_t i = 0; i < n_samples; ++i) samples[i] = static_cast<float>(signal[i] / peak);
+  return Audio::from_vector(std::move(samples), sr);
+}
+
+}  // namespace
+
+TEST_CASE("Chord detection and the full analysis place the same chord changes",
+          "[chord_analyzer][music_analyzer]") {
+  // D, Bm, G, A in close voicing, changing half a beat early. Held at 22050 Hz, where both paths
+  // track the same beats; above it the one-shot tracker runs at the input rate.
+  const std::vector<std::array<int, 3>> chords = {
+      {62, 66, 69}, {59, 62, 66}, {55, 59, 62}, {57, 61, 64}};
+  const Audio audio = make_progression(chords, 120.0f, 4, -0.5f, 22050);
+  const std::vector<Chord> one_shot = ChordAnalyzer(audio).chords();
+  const std::vector<Chord> full = MusicAnalyzer(audio).chords();
+  REQUIRE(one_shot.size() == full.size());
+  for (size_t i = 0; i < full.size(); ++i) {
+    CAPTURE(i, one_shot[i].start, full[i].start);
+    CHECK(one_shot[i].root == full[i].root);
+    CHECK(one_shot[i].quality == full[i].quality);
+    CHECK_THAT(one_shot[i].start, WithinAbs(full[i].start, 1e-3f));
+  }
 }
