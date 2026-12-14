@@ -372,7 +372,8 @@ SonareError sonare_engine_count_in_end_sample(SonareEngine* engine, int64_t star
 void sonare_engine_clip_init(SonareEngineClip* clip);
 /// @brief Fills the first @p size bytes at @p clip as a clip with struct_size @p size: the
 ///        defaults up to the library's sizeof, zero past it.
-/// @details @p size is a released size of SonareEngineClip, or above this header's sizeof up to
+/// @details Allocates nothing and does not transfer ownership; every pointer it writes is NULL.
+///          @p size is a released size of SonareEngineClip, or above this header's sizeof up to
 ///          4096. Any other size writes struct_size 0 when @p size is at least 4, so the next
 ///          entry refuses the struct, and records SONARE_ERROR_INVALID_PARAMETER as the last
 ///          error; a NULL @p clip writes nothing and records the same.
