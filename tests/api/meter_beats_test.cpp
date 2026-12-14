@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <string>
 #include <vector>
@@ -192,12 +193,17 @@ TEST_CASE("sonare_estimate_meter_json validates the input record", "[c_api][mete
   const auto sentinel = []() { return reinterpret_cast<char*>(static_cast<uintptr_t>(1)); };
 
   SECTION("accepts the current and append-only larger record sizes") {
-    SonareMeterBeats beats = initialized_meter_beats(accent, 8);
+    const SonareMeterBeats beats = initialized_meter_beats(accent, 8);
     for (uint32_t size :
          {static_cast<uint32_t>(sizeof(beats)), static_cast<uint32_t>(sizeof(beats) + 4)}) {
-      beats.struct_size = size;
+      // A larger record is caller memory past sizeof, zero-filled as an append-only caller sends
+      // it.
+      alignas(SonareMeterBeats) unsigned char record[sizeof(SonareMeterBeats) + 4] = {};
+      std::memcpy(record, &beats, sizeof beats);
+      std::memcpy(record, &size, sizeof size);
       char* json = nullptr;
-      REQUIRE(sonare_estimate_meter_json(&beats, &options, &json) == SONARE_OK);
+      REQUIRE(sonare_estimate_meter_json(reinterpret_cast<const SonareMeterBeats*>(record),
+                                         &options, &json) == SONARE_OK);
       REQUIRE(json != nullptr);
       sonare_free_string(json);
     }
