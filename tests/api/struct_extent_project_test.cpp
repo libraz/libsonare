@@ -156,7 +156,7 @@ TEST_CASE("midi routing reads its config at every accepted size", "[struct_exten
 TEST_CASE("midi routing reads a NULL config as every default", "[struct_extent]") {
   const std::vector<SonareMidiEventPod> events = [] {
     std::vector<SonareMidiEventPod> pods(2);
-    std::memset(pods.data(), 0, pods.size() * sizeof(SonareMidiEventPod));
+    std::memset(static_cast<void*>(pods.data()), 0, pods.size() * sizeof(SonareMidiEventPod));
     pods[0].ppq = 0.0;
     pods[0].word0 = 0x20903C64u;
     pods[1].ppq = 1.0;
