@@ -779,8 +779,12 @@ SonareError sonare_project_get_vocal_edit_dependencies(
   auto output = std::unique_ptr<SonareProjectVocalEditDependency[]>(
       new SonareProjectVocalEditDependency[dependencies.size()]);
   for (size_t i = 0; i < dependencies.size(); ++i) output[i] = dependencies[i];
-  result->dependencies = output.release();
-  result->dependency_count = dependencies.size();
+  SonareProjectVocalEditDependenciesResult prepared_result;
+  init_value(&prepared_result);
+  prepared_result.dependencies = output.get();
+  prepared_result.dependency_count = dependencies.size();
+  sonare_c_detail::write_struct_out(result, prepared_result);
+  output.release();
   return SONARE_OK;
   SONARE_C_CATCH
 #else
@@ -1103,8 +1107,12 @@ SonareError sonare_project_rehydrate_vocal_edits(SonareProject* project,
     }
     throw;
   }
-  result->items = output.release();
-  result->item_count = items.size();
+  SonareProjectVocalRehydrateResult prepared_result;
+  init_value(&prepared_result);
+  prepared_result.items = output.get();
+  prepared_result.item_count = items.size();
+  sonare_c_detail::write_struct_out(result, prepared_result);
+  output.release();
   return SONARE_OK;
   SONARE_C_CATCH
 #else
