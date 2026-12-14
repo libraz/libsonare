@@ -575,7 +575,9 @@ class _ProjectMidiMixin:
             f0_max_hz: High end of the F0 tracker's range; ``None`` uses 2093 Hz for
                 the monophonic path or 1760 Hz for the polyphonic path. Both
                 paths use this bound, with the same polyphonic salience-axis
-                behavior as ``f0_min_hz``.
+                behavior as ``f0_min_hz``. A monophonic note above this bound is
+                read an octave low or dropped; 4186 Hz (C8) lets the monophonic
+                tracker follow the piano's top octave at about 9% more analysis time.
             min_note_ms: Shortest span kept as a note; ``None`` keeps 30 ms
                 (monophonic segments), 45 ms (singing) or 60 ms (polyphonic),
                 whatever the tempo. Not

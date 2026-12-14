@@ -1280,7 +1280,9 @@ export interface TranscribeOptions {
    * polyphonic path applies it to the salience estimator's F0 axis while its
    * cent-spectrum bounds remain independent. When omitted, the monophonic
    * default is `2093` and the polyphonic default is `1760`. An explicit value
-   * must be finite and above {@link f0MinHz}.
+   * must be finite and above {@link f0MinHz}. A monophonic note above this
+   * bound is read an octave low or dropped; `4186` (C8) lets the monophonic
+   * tracker follow the piano's top octave at about 9% more analysis time.
    */
   f0MaxHz?: number;
   /**

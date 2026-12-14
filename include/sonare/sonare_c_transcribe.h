@@ -69,7 +69,9 @@ typedef struct {
   /// cent-spectrum bounds remain independent.
   float f0_min_hz;
   /// Upper end of the F0 tracker range in Hz, greater than @c f0_min_hz; NaN (the default) takes
-  /// the source's default: 2093 Hz monophonic, 1760 Hz polyphonic.
+  /// the source's default: 2093 Hz monophonic, 1760 Hz polyphonic. A monophonic note above this
+  /// bound is read an octave low or dropped; 4186 Hz (C8) lets the monophonic tracker follow the
+  /// piano's top octave at about 9% more analysis time.
   float f0_max_hz;
   /// Shortest span kept as a note, in milliseconds; positive. NaN (the default) takes
   /// @c min_note_division if given, else the source's default: 30 for the monophonic segments

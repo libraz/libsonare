@@ -1131,7 +1131,11 @@ export interface TranscribeOptions {
    * values must be finite and positive, and `f0MaxHz` must exceed `f0MinHz`.
    */
   f0MinHz?: number;
-  /** Upper end of the F0 tracker range in Hz; omitted defaults to `2093` mono or `1760` poly. */
+  /**
+   * Upper end of the F0 tracker range in Hz; omitted defaults to `2093` mono or `1760` poly.
+   * A monophonic note above this bound is read an octave low or dropped; `4186` (C8) lets the
+   * monophonic tracker follow the piano's top octave at about 9% more analysis time.
+   */
   f0MaxHz?: number;
   /**
    * Shortest span kept as a note, in milliseconds. Default `30` monophonic
