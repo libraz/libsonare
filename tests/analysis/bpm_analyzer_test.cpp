@@ -669,6 +669,8 @@ TEST_CASE("A weak off-beat leaves the beat tempo at tempos the guard was not fit
 
 TEST_CASE("A supported off-beat still doubles the tempo", "[bpm_analyzer]") {
   // Controls for the guard being too strong: each off-beat here is real evidence of the double.
+  // 0.003 reaches 160 only through the octave correction; 0.25 and 0.9 are already the strongest
+  // candidate there and do not exercise the guard.
   for (int sr : {44100, 48000}) {
     for (float offbeat : {0.003f, 0.25f, 0.9f}) {
       const float bpm = detect_bpm(make_offbeat_click(80.0f, offbeat, sr));
@@ -676,6 +678,10 @@ TEST_CASE("A supported off-beat still doubles the tempo", "[bpm_analyzer]") {
       CHECK_THAT(bpm, WithinRel(160.0f, 0.04f));
     }
   }
+  // A second correction-only cell; at 44.1 kHz the strongest candidate is already the double here.
+  const float bpm = detect_bpm(make_offbeat_click(80.0f, 0.05f, 48000));
+  CAPTURE(bpm);
+  CHECK_THAT(bpm, WithinRel(160.0f, 0.04f));
 }
 
 TEST_CASE("A weak off-beat reads the same tempo at every input gain", "[bpm_analyzer]") {
