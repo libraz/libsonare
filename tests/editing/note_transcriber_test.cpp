@@ -2463,3 +2463,27 @@ TEST_CASE("a quiet re-strike split from a kept note is kept", "[note_transcriber
   CHECK(std::abs(seconds_of(notes[1].onset_sample, take.sample_rate) - 0.9) <= 0.050);
   CHECK(notes[1].velocity < notes[0].velocity);
 }
+
+TEST_CASE("re-strike splitting depends on the input level", "[note_transcriber][same_pitch]") {
+  // The onset evidence compresses with log(1 + magnitude), so its flux shrinks with the level:
+  // three decaying strikes with no rest split at their own level and merge 30 dB lower.
+  const auto strikes_at_peak = [](double peak_dbfs) {
+    return [peak_dbfs](int rate) {
+      Take take = rested_strikes(rate, 64, Envelope::kExpShort, 0, 3);
+      float top = 0.0f;
+      for (const float v : take.samples) top = std::max(top, std::abs(v));
+      const float gain = static_cast<float>(std::pow(10.0, peak_dbfs / 20.0)) / top;
+      for (float& v : take.samples) v *= gain;
+      return take;
+    };
+  };
+  Take take;
+  const std::vector<TranscribedNote> loud =
+      transcribe_at_rates(strikes_at_peak(-10.0), model_config(MonophonicModel::kSegments), &take);
+  INFO("-10 dBFS peak, notes " << describe(loud, take.sample_rate));
+  CHECK(loud.size() == 3);
+  const std::vector<TranscribedNote> quiet =
+      transcribe_at_rates(strikes_at_peak(-40.0), model_config(MonophonicModel::kSegments), &take);
+  INFO("-40 dBFS peak, notes " << describe(quiet, take.sample_rate));
+  CHECK(quiet.size() == 1);
+}
