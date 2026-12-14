@@ -93,7 +93,8 @@ TEST_CASE("beat-synchronised chords pool chroma over the whole beat span", "[cho
     CAPTURE(shift);
     std::vector<float> shifted = beats;
     for (float& beat : shifted) beat += shift;
-    const std::vector<Chord> chords = ChordAnalyzer(chroma, shifted, bass, ChordConfig{}).chords();
+    const std::vector<Chord> chords =
+        ChordAnalyzer(chroma, shifted, bass, audio.duration(), ChordConfig{}).chords();
     CAPTURE(names_of(chords));
     REQUIRE_FALSE(chords.empty());
     for (const Chord& chord : chords) {

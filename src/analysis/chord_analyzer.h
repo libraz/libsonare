@@ -222,9 +222,12 @@ class ChordAnalyzer {
   /// @param bass_chroma Low-register chromagram used to estimate the bass pitch
   ///   class when @c config.detect_inversions is enabled. Pass an empty Chroma to
   ///   fall back to @p chroma.
+  /// @param signal_duration Length in seconds of the signal the chromagrams were computed from;
+  ///   the last chord ends there rather than at the frame grid's overhang past it.
   /// @param config Chord configuration
   ChordAnalyzer(const Chroma& chroma, const std::vector<float>& beat_times,
-                const Chroma& bass_chroma, const ChordConfig& config = ChordConfig());
+                const Chroma& bass_chroma, float signal_duration,
+                const ChordConfig& config = ChordConfig());
 
   /// @brief Returns detected chords with timing.
   const std::vector<Chord>& chords() const { return chords_; }
@@ -318,7 +321,8 @@ class ChordAnalyzer {
   Chroma chroma_;
   Chroma bass_chroma_;
   ChordConfig config_;
-  /// Input signal length in seconds; 0 when built from a chromagram (the frame grid's end then).
+  /// Input signal length in seconds; 0 when built from a chromagram alone (the frame grid's end
+  /// then).
   float signal_duration_ = 0.0f;
   /// Analysis end in seconds: the signal's, never the centered frame grid's overhang past it.
   float analysis_end() const;

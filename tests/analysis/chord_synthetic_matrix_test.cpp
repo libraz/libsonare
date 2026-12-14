@@ -309,7 +309,7 @@ TEST_CASE("ChordAnalyzer bass evidence separates a sixth chord from its seventh 
     }
     Chroma bass(std::move(features), 12, harmonic.n_frames(), harmonic.sample_rate(),
                 harmonic.hop_length());
-    ChordAnalyzer analyzer(harmonic, /*beat_times=*/{}, bass, config);
+    ChordAnalyzer analyzer(harmonic, /*beat_times=*/{}, bass, harmonic.duration(), config);
     REQUIRE(analyzer.count() == 1);
     return analyzer.chords().front();
   };
@@ -511,7 +511,7 @@ TEST_CASE("Bass evidence separates a chord from its relative",
       features[static_cast<int>(bass_pitch) * kFrames + frame] = 1.0f;
     }
     Chroma bass(std::move(features), 12, kFrames, kSampleRate, kHopLength);
-    ChordAnalyzer analyzer(harmonic, /*beat_times=*/{}, bass, config);
+    ChordAnalyzer analyzer(harmonic, /*beat_times=*/{}, bass, harmonic.duration(), config);
     REQUIRE(analyzer.count() == 1);
     return analyzer.chords().front();
   };
@@ -552,8 +552,10 @@ TEST_CASE("The bass cue is inert when the low register only mirrors the chroma",
   Chroma leakage(std::move(mirrored), 12, harmonic.n_frames(), harmonic.sample_rate(),
                  harmonic.hop_length());
 
-  const ChordAnalyzer with_leakage(harmonic, /*beat_times=*/{}, leakage, config);
-  const ChordAnalyzer without_bass(harmonic, /*beat_times=*/{}, Chroma(), config);
+  const ChordAnalyzer with_leakage(harmonic, /*beat_times=*/{}, leakage, harmonic.duration(),
+                                   config);
+  const ChordAnalyzer without_bass(harmonic, /*beat_times=*/{}, Chroma(), harmonic.duration(),
+                                   config);
   REQUIRE(with_leakage.count() == without_bass.count());
   REQUIRE(with_leakage.chords().front().root == without_bass.chords().front().root);
   REQUIRE(with_leakage.chords().front().quality == without_bass.chords().front().quality);

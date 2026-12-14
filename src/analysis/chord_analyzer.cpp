@@ -179,11 +179,15 @@ ChordAnalyzer::ChordAnalyzer(const Chroma& chroma, const ChordConfig& config)
 
 ChordAnalyzer::ChordAnalyzer(const Chroma& chroma, const std::vector<float>& beat_times,
                              const ChordConfig& config)
-    : ChordAnalyzer(chroma, beat_times, Chroma(), config) {}
+    : ChordAnalyzer(chroma, beat_times, Chroma(), chroma.duration(), config) {}
 
 ChordAnalyzer::ChordAnalyzer(const Chroma& chroma, const std::vector<float>& beat_times,
-                             const Chroma& bass_chroma, const ChordConfig& config)
-    : chroma_(chroma), bass_chroma_(bass_chroma), config_(config) {
+                             const Chroma& bass_chroma, float signal_duration,
+                             const ChordConfig& config)
+    : chroma_(chroma),
+      bass_chroma_(bass_chroma),
+      config_(config),
+      signal_duration_(signal_duration) {
   validate_chord_config(config_);
   init_templates();
 

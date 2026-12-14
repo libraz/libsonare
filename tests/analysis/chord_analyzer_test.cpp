@@ -334,8 +334,8 @@ TEST_CASE("ChordAnalyzer bass chroma is indexed in its own frame space",
   config.detect_inversions = true;
   config.min_duration = 0.0f;
 
-  const ChordAnalyzer coarse(harmonic, beat_times, bass_coarse, config);
-  const ChordAnalyzer fine(harmonic, beat_times, bass_fine, config);
+  const ChordAnalyzer coarse(harmonic, beat_times, bass_coarse, harmonic.duration(), config);
+  const ChordAnalyzer fine(harmonic, beat_times, bass_fine, harmonic.duration(), config);
 
   const auto& coarse_chords = coarse.chords();
   const auto& fine_chords = fine.chords();
@@ -967,14 +967,15 @@ TEST_CASE("Chord HMM smoothing keeps a clean I-V-vi-IV progression", "[chord_ana
         config.use_beat_sync = beat_sync;
         config.use_triads_only = triads_only;
         config.use_hmm = false;
-        const ChordAnalyzer plain_analyzer(chroma, beats, bass, config);
+        const ChordAnalyzer plain_analyzer(chroma, beats, bass, audio.duration(), config);
         const std::vector<Chord>& plain = plain_analyzer.chords();
 
         config.use_hmm = true;
         config.use_key_context = key_context;
         config.key_root = PitchClass::C;
         config.key_mode = Mode::Major;
-        const std::vector<Chord> smoothed = ChordAnalyzer(chroma, beats, bass, config).chords();
+        const std::vector<Chord> smoothed =
+            ChordAnalyzer(chroma, beats, bass, audio.duration(), config).chords();
 
         CAPTURE(names(plain), names(smoothed));
         // Over the full vocabulary the unsmoothed argmax already reads these
@@ -1334,18 +1335,36 @@ Audio make_progression(const std::vector<std::array<int, 3>>& chords, float temp
 
 TEST_CASE("Chord detection and the full analysis place the same chord changes",
           "[chord_analyzer][music_analyzer]") {
-  // D, Bm, G, A in close voicing, changing half a beat early. Held at 22050 Hz, where both paths
-  // track the same beats; above it the one-shot tracker runs at the input rate.
+  // D, Bm, G, A in close voicing, changing half a beat early. Above 22050 Hz the one-shot tracks
+  // beats at the input rate and some beats sit one frame apart, but the chord starts still agree.
   const std::vector<std::array<int, 3>> chords = {
       {62, 66, 69}, {59, 62, 66}, {55, 59, 62}, {57, 61, 64}};
-  const Audio audio = make_progression(chords, 120.0f, 4, -0.5f, 22050);
-  const std::vector<Chord> one_shot = ChordAnalyzer(audio).chords();
-  const std::vector<Chord> full = MusicAnalyzer(audio).chords();
-  REQUIRE(one_shot.size() == full.size());
-  for (size_t i = 0; i < full.size(); ++i) {
-    CAPTURE(i, one_shot[i].start, full[i].start);
-    CHECK(one_shot[i].root == full[i].root);
-    CHECK(one_shot[i].quality == full[i].quality);
-    CHECK_THAT(one_shot[i].start, WithinAbs(full[i].start, 1e-3f));
+  for (int sr : {22050, 44100}) {
+    const Audio audio = make_progression(chords, 120.0f, 4, -0.5f, sr);
+    const std::vector<Chord> one_shot = ChordAnalyzer(audio).chords();
+    const std::vector<Chord> full = MusicAnalyzer(audio).chords();
+    REQUIRE(one_shot.size() == full.size());
+    for (size_t i = 0; i < full.size(); ++i) {
+      CAPTURE(sr, i, one_shot[i].start, full[i].start);
+      CHECK(one_shot[i].root == full[i].root);
+      CHECK(one_shot[i].quality == full[i].quality);
+      CHECK_THAT(one_shot[i].start, WithinAbs(full[i].start, 1e-3f));
+    }
+  }
+}
+
+TEST_CASE("The full analysis ends its last chord where the signal ends",
+          "[chord_analyzer][music_analyzer]") {
+  // The chord chroma's frame grid runs up to one hop past the signal; the one-shot already stops at
+  // the signal, and the full analysis has to agree with it.
+  const std::vector<std::array<int, 3>> chords = {
+      {62, 66, 69}, {59, 62, 66}, {55, 59, 62}, {57, 61, 64}};
+  for (int sr : {22050, 44100}) {
+    const Audio audio = make_progression(chords, 120.0f, 4, -0.5f, sr);
+    const std::vector<Chord> full = MusicAnalyzer(audio).chords();
+    REQUIRE_FALSE(full.empty());
+    CAPTURE(sr, full.back().end, audio.duration());
+    CHECK_THAT(full.back().end, WithinAbs(audio.duration(), 1e-4f));
+    CHECK_THAT(full.back().end, WithinAbs(ChordAnalyzer(audio).chords().back().end, 1e-4f));
   }
 }

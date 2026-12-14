@@ -188,8 +188,9 @@ ChordAnalyzer& MusicAnalyzer::chord_analyzer() {
     // Chord windows and chord-change matching both read the reported beat times.
     BeatAnalyzer& beats = beat_analyzer();
     chord_inputs();
-    chord_analyzer_ = std::make_unique<ChordAnalyzer>(*chord_chroma_, beats.beat_times(),
-                                                      *chord_bass_chroma_, chord_config);
+    chord_analyzer_ =
+        std::make_unique<ChordAnalyzer>(*chord_chroma_, beats.beat_times(), *chord_bass_chroma_,
+                                        analysis_audio_.duration(), chord_config);
     beats.set_chord_change_observations(
         chord_change_observations(beats.beats(), chord_analyzer_->chords()));
   });
