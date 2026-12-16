@@ -74,10 +74,13 @@ struct Item {
   /// The measured F-measure with margin. It says the model has not got worse and
   /// makes no claim that the value is good.
   double min_f_measure = 0.0;
+  /// Octaves between the key played and the pitch the program sounds (-1 for a 16' stop).
+  int sounding_octave = 0;
 };
 
 sonare::Audio render(const Item& item, float seconds) {
   NativeSynthConfig cfg;
+  cfg.use_gm_programs = true;
   NativeSynth synth(cfg);
   synth.prepare(kSampleRate, kBlock);
   synth.on_event(0, event(sonare::midi::make_midi1_program_change(0, 0, item.program)));
@@ -177,37 +180,36 @@ Score score(const MultiF0Track& track, const std::vector<float>& truth) {
 }
 
 const std::vector<Item>& corpus() {
-  // Sustained mid-register chords score a flat 1.0 whatever the program is, so
-  // they are kept as the floor of the corpus rather than as its subject. The
-  // items that separate one model from another are the ones under them: a count
-  // the cap cannot satisfy, intervals inside the separation rule, a register the
-  // framing does not reach, and noise.
+  // Sustained mid-register chords are the base of the corpus: organ and piano
+  // score 0.94 to 1.0, strings find about 70% of the voices. The items that
+  // separate one model from another are the ones under them: a count the cap
+  // cannot satisfy, intervals inside the separation rule, a register at the
+  // framing's low edge, and noise.
   static const std::vector<Item> items = {
-      {"strings 2 voices C4", 48, {60, 67}, 0.0f, 0.95},
-      {"strings 4 voices C4", 48, {60, 64, 67, 71}, 0.0f, 0.95},
-      {"organ 4 voices C4", 16, {60, 64, 67, 71}, 0.0f, 0.95},
-      {"piano 4 voices C4", 0, {60, 64, 67, 71}, 0.0f, 0.95},
+      {"strings 2 voices C4", 48, {60, 67}, 0.0f, 0.76},
+      {"strings 4 voices C4", 48, {60, 64, 67, 71}, 0.0f, 0.77},
+      // Program 16 sounds an octave below the key, so the truth is that octave.
+      {"organ 4 voices C4", 16, {60, 64, 67, 71}, 0.0f, 0.95, -1},
+      {"piano 4 voices C4", 0, {60, 64, 67, 71}, 0.0f, 0.88},
       // One voice against a cap of four: the only item where a false alarm is
       // free to appear, since everywhere else the cap is what bounds it.
       {"strings 1 voice C4", 48, {60}, 0.0f, 0.95},
       // Five voices against a cap of four, so the model cannot be right and the
-      // figure says how it is wrong. It misses about one and a half voices and
+      // figure says how it is wrong. It misses about two and a half voices and
       // invents none, which is the failure a hard cap should produce.
-      {"strings 5 voices C4", 48, {60, 64, 67, 71, 74}, 0.0f, 0.75},
+      {"strings 5 voices C4", 48, {60, 64, 67, 71, 74}, 0.0f, 0.62},
       // Semitones are inside the 50-cent separation rule at every interval the
-      // cent axis can name them apart by. Two of the three are found and the
-      // count is exactly right, so the third is not missing -- it is a peak
-      // standing somewhere the notes are not.
-      {"strings cluster C4", 48, {60, 61, 62}, 0.0f, 0.60},
-      {"strings 4 voices C3", 48, {48, 52, 55, 59}, 0.0f, 0.65},
-      // The default framing does not reach C2 and scores zero there, so this
-      // item documents the register limit rather than gating anything. A figure
-      // above zero here is a change worth reading, not a failure.
-      {"strings 4 voices C2", 48, {36, 40, 43, 47}, 0.0f, 0.0},
-      {"strings 4 voices C4 + noise", 48, {60, 64, 67, 71}, 0.25f, 0.95},
-      // Noise *raises* this one over its quiet counterpart, which is a property
-      // of the ridge floor rather than of the estimate: see the eval README.
-      {"strings 4 voices C3 + noise", 48, {48, 52, 55, 59}, 0.25f, 0.75},
+      // cent axis can name them apart by. About two of the three are found and
+      // nearly every reported F0 sits on one of them.
+      {"strings cluster C4", 48, {60, 61, 62}, 0.0f, 0.69},
+      {"strings 4 voices C3", 48, {48, 52, 55, 59}, 0.0f, 0.69},
+      // The default framing reaches C2 only in part (precision about 0.5, recall
+      // about 0.2), so this item documents the register limit; its floor says
+      // only that the figure has not got worse.
+      {"strings 4 voices C2", 48, {36, 40, 43, 47}, 0.0f, 0.25},
+      {"strings 4 voices C4 + noise", 48, {60, 64, 67, 71}, 0.25f, 0.73},
+      // Noise lowers this one below its quiet counterpart, as it does at C4.
+      {"strings 4 voices C3 + noise", 48, {48, 52, 55, 59}, 0.25f, 0.65},
   };
   return items;
 }
@@ -215,10 +217,16 @@ const std::vector<Item>& corpus() {
 }  // namespace
 
 TEST_CASE("frame-level multiple-F0 accuracy on rendered chords", "[.][polyphony_eval]") {
+  // The program reaches the synth: one chord on two programs renders differently.
+  const sonare::Audio strings = render(corpus()[1], 0.25f);
+  const sonare::Audio organ = render(corpus()[2], 0.25f);
+  CHECK_FALSE(std::equal(strings.begin(), strings.end(), organ.begin(), organ.end()));
   for (const Item& item : corpus()) {
     std::vector<float> truth;
     truth.reserve(item.notes.size());
-    for (uint8_t note : item.notes) truth.push_back(note_hz(note));
+    for (uint8_t note : item.notes) {
+      truth.push_back(note_hz(note + static_cast<int>(kSemitonesPerOctave) * item.sounding_octave));
+    }
 
     const sonare::Audio audio = render(item, 1.5f);
     const MultiF0Track track = extract_multi_f0(audio);
