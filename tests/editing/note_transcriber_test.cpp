@@ -23,6 +23,7 @@
 #include <functional>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <string>
 #include <tuple>
@@ -2486,4 +2487,115 @@ TEST_CASE("re-strike splitting depends on the input level", "[note_transcriber][
       transcribe_at_rates(strikes_at_peak(-40.0), model_config(MonophonicModel::kSegments), &take);
   INFO("-40 dBFS peak, notes " << describe(quiet, take.sample_rate));
   CHECK(quiet.size() == 1);
+}
+
+namespace {
+
+/// How the notes of a leap sequence meet: a silent rest, no rest, or no rest
+/// with each note's last 30 ms falling to 0.7 of its level.
+enum class Joint { kRest, kLegato, kShallowDip };
+
+constexpr int kLeapNotes[] = {76, 64, 74, 62, 79, 67};
+constexpr double kLeapStartSec = 0.5;
+constexpr double kLeapNoteSec = 0.1;
+constexpr double kLeapRestSec = 0.05;
+
+double leap_step_sec(Joint joint) {
+  return kLeapNoteSec + (joint == Joint::kRest ? kLeapRestSec : 0.0);
+}
+
+/// Six 100 ms notes on six harmonics at 1/h, alternating a leap down and a step
+/// up, peak-normalised to @p peak_dbfs.
+sonare::Audio leap_sequence(int sample_rate, Joint joint, double peak_dbfs) {
+  const double step = leap_step_sec(joint);
+  const double total = kLeapStartSec + std::size(kLeapNotes) * step + 0.5;
+  std::vector<double> wave(static_cast<size_t>(std::llround(total * sample_rate)), 0.0);
+  for (size_t n = 0; n < std::size(kLeapNotes); ++n) {
+    const double hz = hz_for_midi(kLeapNotes[n]);
+    const double start = kLeapStartSec + static_cast<double>(n) * step;
+    const int64_t first = std::llround(start * sample_rate);
+    const int64_t last = std::llround((start + kLeapNoteSec) * sample_rate);
+    for (int64_t i = first; i < last; ++i) {
+      const double t = static_cast<double>(i) / sample_rate - start;
+      const double edge = joint == Joint::kShallowDip
+                              ? 1.0 - 0.3 * std::max(0.0, t - (kLeapNoteSec - 0.030)) / 0.030
+                              : std::min({1.0, t / 0.004, (kLeapNoteSec - t) / 0.008});
+      double sum = 0.0;
+      for (int harmonic = 1; harmonic <= 6; ++harmonic) {
+        if (harmonic * hz >= 0.45 * sample_rate) break;
+        sum += std::sin(sonare::constants::kTwoPiD * harmonic * hz * t) / harmonic;
+      }
+      wave[static_cast<size_t>(i)] += edge * sum;
+    }
+  }
+  double top = 0.0;
+  for (const double v : wave) top = std::max(top, std::abs(v));
+  const double gain = 0.9 * std::pow(10.0, peak_dbfs / 20.0) / top;
+  std::vector<float> samples(wave.size());
+  for (size_t i = 0; i < wave.size(); ++i) samples[i] = static_cast<float>(gain * wave[i]);
+  return sonare::Audio::from_buffer(samples.data(), samples.size(), sample_rate);
+}
+
+/// The transcribed note of @p midi_note nearest @p onset_sec, or the size when absent.
+size_t leap_note_index(const std::vector<TranscribedNote>& notes, int midi_note, double onset_sec,
+                       int sample_rate) {
+  size_t best = notes.size();
+  double best_distance = 0.15;
+  for (size_t i = 0; i < notes.size(); ++i) {
+    if (notes[i].note != midi_note) continue;
+    const double distance = std::abs(seconds_of(notes[i].onset_sample, sample_rate) - onset_sec);
+    if (distance <= best_distance) {
+      best = i;
+      best_distance = distance;
+    }
+  }
+  return best;
+}
+
+}  // namespace
+
+TEST_CASE("a note after a leap across a 50 ms rest starts after the rest",
+          "[note_transcriber][leap_rest]") {
+  // The later note's pitch frames reach back over the rest, so the segmenter
+  // starts it where the earlier note ends; the level is what shows the rest.
+  for (const int rate : kSplitRates) {
+    for (const double peak_dbfs : {0.0, -12.0, -24.0, -36.0}) {
+      const std::vector<TranscribedNote> notes = transcribe_notes(
+          leap_sequence(rate, Joint::kRest, peak_dbfs), model_config(MonophonicModel::kSegments));
+      INFO(rate << " Hz, " << peak_dbfs << " dBFS, notes " << describe(notes, rate));
+      for (const size_t n : {size_t{1}, size_t{3}, size_t{5}}) {
+        const double truth = kLeapStartSec + static_cast<double>(n) * leap_step_sec(Joint::kRest);
+        const size_t index = leap_note_index(notes, kLeapNotes[n], truth, rate);
+        INFO("MIDI " << kLeapNotes[n] << " struck at " << truth << " s");
+        REQUIRE(index < notes.size());
+        REQUIRE(index > 0);
+        CHECK(std::abs(seconds_of(notes[index].onset_sample, rate) - truth) <= 0.025);
+        CHECK(seconds_of(notes[index].onset_sample - notes[index - 1].offset_sample, rate) >=
+              0.030);
+      }
+    }
+  }
+}
+
+TEST_CASE("a leap with no rest keeps its notes joined", "[note_transcriber][leap_rest]") {
+  // Neither the 12 ms edge between legato notes nor a fall to 0.7 of the level
+  // is a rest: the later note still starts on the sample the earlier one ends.
+  for (const Joint joint : {Joint::kLegato, Joint::kShallowDip}) {
+    for (const int rate : kSplitRates) {
+      for (const double peak_dbfs : {0.0, -12.0, -24.0, -36.0}) {
+        const std::vector<TranscribedNote> notes = transcribe_notes(
+            leap_sequence(rate, joint, peak_dbfs), model_config(MonophonicModel::kSegments));
+        INFO((joint == Joint::kLegato ? "legato, " : "shallow dip, ")
+             << rate << " Hz, " << peak_dbfs << " dBFS, notes " << describe(notes, rate));
+        for (const size_t n : {size_t{1}, size_t{3}, size_t{5}}) {
+          const double truth = kLeapStartSec + static_cast<double>(n) * leap_step_sec(joint);
+          const size_t index = leap_note_index(notes, kLeapNotes[n], truth, rate);
+          INFO("MIDI " << kLeapNotes[n] << " struck at " << truth << " s");
+          REQUIRE(index < notes.size());
+          REQUIRE(index > 0);
+          CHECK(notes[index].onset_sample == notes[index - 1].offset_sample);
+        }
+      }
+    }
+  }
 }

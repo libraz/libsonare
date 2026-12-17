@@ -15,6 +15,7 @@
 #include "editing/note_model/monophonic_onset_evidence.h"
 #include "editing/note_model/note_extractor.h"
 #include "editing/note_model/note_state_decoder.h"
+#include "editing/note_model/rest_level.h"
 #include "editing/note_model/same_pitch_split.h"
 #include "editing/pitch_editor/f0_provider.h"
 #include "editing/pitch_editor/note_segmenter.h"
@@ -796,8 +797,75 @@ detail::SplitNotes unsplit(std::vector<NoteObject> notes) {
   return result;
 }
 
+/// Median rest level over a note's own span, or negative when no window fits.
+double body_level(const detail::RestLevel& level, const NoteObject& note, int64_t hop) {
+  std::vector<double> values;
+  const int64_t radius = level.radius();
+  for (int64_t c = note.onset_sample + radius; c + radius <= note.offset_sample; c += hop) {
+    const double value = level.at(c);
+    if (value >= 0.0) values.push_back(value);
+  }
+  if (values.empty()) return -1.0;
+  std::sort(values.begin(), values.end());
+  const size_t middle = values.size() / 2;
+  return values.size() % 2 == 1 ? values[middle] : 0.5 * (values[middle - 1] + values[middle]);
+}
+
+/// Moves a note's onset past the rest before it when the pitch changed across
+/// that rest. The pitch frames of the later note reach half an analysis window
+/// back, so the segmenter starts it where the earlier note ends; the rest is
+/// read from the level instead, against the quieter of the two notes.
+void open_rests_after_pitch_changes(const Audio& audio, const NoteExtractorConfig& extractor,
+                                    int frame_length, std::vector<NoteObject>& notes) {
+  const int rate = audio.sample_rate();
+  const detail::RestLevel level(audio);
+  const int64_t radius = level.radius();
+  const int64_t hop = std::max<int64_t>(
+      1, detail::samples_of(static_cast<double>(detail::kLevelHopMs) / 1000.0, rate));
+  const int64_t reach = frame_length / 2;
+  const int64_t minimum = static_cast<int64_t>(
+      std::ceil(static_cast<double>(extractor.segmenter.min_note_ms) * rate / 1000.0));
+  const double threshold_cents = extractor.segmenter.segmentation_threshold_cents;
+  for (size_t i = 1; i < notes.size(); ++i) {
+    const NoteObject& previous = notes[i - 1];
+    NoteObject& next = notes[i];
+    if (previous.offset_sample != next.onset_sample || !(previous.median_hz > 0.0f) ||
+        !(next.median_hz > 0.0f)) {
+      continue;
+    }
+    const double cents =
+        std::abs(constants::kCentsPerOctave *
+                 std::log2(static_cast<double>(next.median_hz) / previous.median_hz));
+    if (cents <= threshold_cents) continue;
+    const double before = body_level(level, previous, hop);
+    const double after = body_level(level, next, hop);
+    if (before < 0.0 || after < 0.0) continue;
+    const double bar = detail::kRestLevelRatio * std::min(before, after);
+    if (!(bar > detail::kRestRmsFloor)) continue;
+
+    const int64_t boundary = next.onset_sample;
+    int64_t longest_last = -1;
+    int longest = 0;
+    int run = 0;
+    for (int64_t c = boundary - reach; c <= boundary + reach; c += hop) {
+      const bool inside = c - radius >= previous.onset_sample && c + radius <= next.offset_sample;
+      const double value = inside ? level.at(c) : -1.0;
+      run = value >= 0.0 && value < bar ? run + 1 : 0;
+      if (run > longest) {
+        longest = run;
+        longest_last = c;
+      }
+    }
+    if (longest < detail::kRestMinimumFrames) continue;
+    const int64_t rest_end = longest_last + radius;
+    if (next.offset_sample - rest_end < minimum) continue;
+    next.onset_sample = rest_end;
+  }
+}
+
 /// Both monophonic models; the segmenter's notes then take the same-pitch
-/// re-attack split. The onset evidence is computed once and read by every stage.
+/// re-attack split and the rests after pitch changes are opened. The onset
+/// evidence is computed once and read by every stage.
 detail::SplitNotes monophonic_notes_from_track(const Audio& audio,
                                                const pitch_editor::F0Track& track,
                                                const TranscribeConfig& config, int frame_length) {
@@ -806,9 +874,11 @@ detail::SplitNotes monophonic_notes_from_track(const Audio& audio,
   if (config.monophonic_model == MonophonicModel::kSinging) {
     return unsplit(decode_notes_from_track(audio, track, config, extractor, evidence));
   }
-  return detail::split_same_pitch_reattacks(
+  detail::SplitNotes split = detail::split_same_pitch_reattacks(
       audio, track, extractor, evidence,
       segment_notes_from_track(audio, track, extractor, evidence, frame_length));
+  open_rests_after_pitch_changes(audio, extractor, frame_length, split.notes);
+  return split;
 }
 
 detail::SplitNotes monophonic_notes(const Audio& audio, const TranscribeConfig& config) {

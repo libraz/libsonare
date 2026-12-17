@@ -52,7 +52,6 @@ constexpr double kValleyRatio = 0.8;
 constexpr int kRestMinimumMs = 15;
 
 constexpr double kRmsFloor = 1.0e-6;
-constexpr double kRestRmsFloor = 1.0e-8;
 
 /// Dip-shape veto: a sinusoidal level cycle has fall, bottom, rise and top in
 /// 1:2:1:2 proportion between its 25% and 75% crossings, whatever its depth or

@@ -26,6 +26,8 @@ constexpr int kLevelHopMs = 5;
 /// A rest is a run of at least four levels under half the reference level.
 constexpr double kRestLevelRatio = 0.5;
 constexpr int kRestMinimumFrames = 4;
+/// A reference level at or under this floor has no rest read against it.
+constexpr double kRestRmsFloor = 1.0e-8;
 
 inline int64_t samples_of(double seconds, int sample_rate) {
   return std::llround(seconds * sample_rate);
