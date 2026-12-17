@@ -3,9 +3,11 @@
 
 #include "feature/onset.h"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #include "core/spectrum.h"
@@ -558,4 +560,63 @@ TEST_CASE("onset entry points refuse lag and n_bands by name", "[onset]") {
                     "n_bins must be an integer in [1, 2147483647]");
   CHECK_THROWS_WITH(spectral_flux(magnitude.data(), 4, 0),
                     "n_frames must be an integer in [1, 2147483647]");
+}
+
+TEST_CASE("onset strength keeps the absolute floor unless asked for a level-invariant one",
+          "[onset]") {
+  // Bursts over digital silence: the quiet copy's silent frames sit on the absolute floor, less
+  // than 80 dB under its loudest band, so the default envelope shrinks with the level.
+  const Audio loud = create_transient_audio();
+  std::vector<float> scaled(loud.data(), loud.data() + loud.size());
+  for (float& sample : scaled) sample *= 0.001f;
+  const Audio quiet = Audio::from_vector(std::move(scaled), loud.sample_rate());
+
+  const MelSpectrogram mel = MelSpectrogram::compute(quiet);
+  const std::vector<float> by_default = compute_onset_strength(mel);
+
+  // The default against the definition it mirrors, written out with the absolute floor.
+  const int n_mels = mel.n_mels();
+  const int n_frames = mel.n_frames();
+  const float* power = mel.power_data();
+  std::vector<float> db(static_cast<size_t>(n_mels) * n_frames);
+  float max_db = -std::numeric_limits<float>::infinity();
+  for (size_t i = 0; i < db.size(); ++i) {
+    db[i] = 10.0f * std::log10(std::max(power[i], 1e-10f));
+    max_db = std::max(max_db, db[i]);
+  }
+  REQUIRE(max_db < -20.0f);  // the absolute floor is inside the 80 dB range
+  float largest = 0.0f;
+  for (int f = 1; f < n_frames; ++f) {
+    float sum = 0.0f;
+    for (int m = 0; m < n_mels; ++m) {
+      const float now = std::max(db[static_cast<size_t>(m) * n_frames + f], max_db - 80.0f);
+      const float before = std::max(db[static_cast<size_t>(m) * n_frames + f - 1], max_db - 80.0f);
+      sum += std::max(now - before, 0.0f);
+    }
+    const float expected = sum / static_cast<float>(n_mels);
+    largest = std::max(largest, expected);
+    CAPTURE(f);
+    CHECK_THAT(by_default[static_cast<size_t>(f)], WithinAbs(expected, 1e-3f));
+  }
+  REQUIRE(largest > 1.0f);
+
+  // With the option the quiet copy reads as the loud one does; without it, it does not.
+  OnsetConfig invariant;
+  invariant.level_invariant_floor = true;
+  const MelSpectrogram loud_mel = MelSpectrogram::compute(loud);
+  const std::vector<float> loud_env = compute_onset_strength(loud_mel, invariant);
+  const std::vector<float> quiet_env = compute_onset_strength(mel, invariant);
+  REQUIRE(loud_env.size() == quiet_env.size());
+  float invariant_gap = 0.0f;
+  float default_gap = 0.0f;
+  for (size_t f = 0; f < loud_env.size(); ++f) {
+    invariant_gap = std::max(invariant_gap, std::abs(loud_env[f] - quiet_env[f]));
+    default_gap = std::max(default_gap, std::abs(loud_env[f] - by_default[f]));
+  }
+  CAPTURE(invariant_gap, default_gap);
+  // dB values of order 80 in float: a scale of 1e-3 moves them by rounding only.
+  CHECK(invariant_gap < 1e-2f);
+  CHECK(default_gap > 1.0f);
+  // At an ordinary level the option changes nothing.
+  CHECK(compute_onset_strength(loud_mel) == loud_env);
 }

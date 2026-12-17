@@ -3,6 +3,7 @@
 #include <Eigen/Core>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 #include "util/constants.h"
@@ -22,8 +23,15 @@ constexpr float kAmin = constants::kEpsilon;
 using LogPowerMatrix = Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
 
 /// Power to dB relative to the matrix maximum, floored at kDefaultTopDb below it.
-LogPowerMatrix power_to_relative_db(const Eigen::Map<const LogPowerMatrix>& power_map) {
-  LogPowerMatrix log_power = power_map.array().max(kAmin).log() * constants::kPowerToDbScale;
+/// With @p level_invariant_floor the log floor never sits above that cut, whatever the level.
+LogPowerMatrix power_to_relative_db(const Eigen::Map<const LogPowerMatrix>& power_map,
+                                    bool level_invariant_floor) {
+  float amin = kAmin;
+  if (level_invariant_floor) {
+    const float cut = power_map.maxCoeff() * std::pow(10.0f, -constants::kDefaultTopDb / 10.0f);
+    amin = std::max(std::min(kAmin, cut), std::numeric_limits<float>::min());
+  }
+  LogPowerMatrix log_power = power_map.array().max(amin).log() * constants::kPowerToDbScale;
   const float max_db = log_power.maxCoeff();
   return (log_power.array() - max_db).max(-constants::kDefaultTopDb);
 }
@@ -59,7 +67,7 @@ std::vector<float> compute_onset_strength(const MelSpectrogram& mel_spec,
       power, n_mels, n_frames);
 
   /// Convert power to decibels before differencing.
-  const LogPowerMatrix log_power = power_to_relative_db(power_map);
+  const LogPowerMatrix log_power = power_to_relative_db(power_map, config.level_invariant_floor);
 
   /// @details Compute first-order difference and half-wave rectification.
   /// diff = log_power[:, lag:] - log_power[:, :-lag]
@@ -156,7 +164,7 @@ std::vector<float> onset_strength_multi(const MelSpectrogram& mel_spec, int n_ba
       power, n_mels, n_frames);
 
   // Compute log power using Eigen
-  const LogPowerMatrix log_power = power_to_relative_db(power_map);
+  const LogPowerMatrix log_power = power_to_relative_db(power_map, config.level_invariant_floor);
 
   // Divide Mel bands into n_bands groups
   int mels_per_band = n_mels / n_bands;

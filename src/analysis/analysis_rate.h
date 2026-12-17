@@ -148,6 +148,7 @@ inline std::vector<float> onset_strength_in_window(const Audio& audio, const Rat
   OnsetConfig onset_config;
   onset_config.lag = 1;
   onset_config.detrend = true;
+  onset_config.level_invariant_floor = true;
 
   return compute_onset_strength(audio, mel_config, onset_config);
 }

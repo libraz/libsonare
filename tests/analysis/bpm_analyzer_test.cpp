@@ -14,6 +14,7 @@
 #include "analysis/rhythm_analyzer.h"
 #include "analysis/tempo_curve.h"
 #include "feature/rhythm.h"
+#include "support/click_pattern.h"
 #include "support/drum_groove.h"
 #include "support/rate_material.h"
 #include "support/tempo_synth.h"
@@ -607,43 +608,7 @@ TEST_CASE("BpmAnalyzer reports no tempo for silence", "[bpm_analyzer]") {
   CHECK(bpm > 0.0f);
 }
 
-namespace {
-
-/// @brief A 12 s click on every beat at 0.9 with an optional click halfway between beats.
-/// @details The click is a 6 ms decaying blend of 1.3, 2.7 and 4.1 kHz partials; @p gain scales the
-///          whole signal.
-Audio make_offbeat_click(float bpm, float offbeat, int sr, float gain = 1.0f,
-                         float duration = 12.0f) {
-  const auto n_samples = static_cast<size_t>(std::lround(duration * static_cast<float>(sr)));
-  const auto click_length = static_cast<size_t>(std::lround(0.006 * sr));
-  std::vector<float> click(click_length);
-  float peak = 0.0f;
-  for (size_t i = 0; i < click_length; ++i) {
-    const double t = static_cast<double>(i) / sr;
-    const double phase = constants::kTwoPiD * t;
-    click[i] = static_cast<float>(std::exp(-650.0 * t) *
-                                  (std::sin(1300.0 * phase) + 0.55 * std::sin(2700.0 * phase) +
-                                   0.25 * std::sin(4100.0 * phase)));
-    peak = std::max(peak, std::abs(click[i]));
-  }
-  std::vector<float> samples(n_samples, 0.0f);
-  const auto add_click = [&](double at, float amplitude) {
-    const auto start = static_cast<size_t>(std::lround(at * sr));
-    for (size_t i = 0; i < click_length && start + i < n_samples; ++i) {
-      samples[start + i] += gain * amplitude * click[i] / peak;
-    }
-  };
-  const double interval = 60.0 / bpm;
-  for (double onset = 0.35; onset < duration - 0.006; onset += interval) {
-    add_click(onset, 0.9f);
-    if (offbeat > 0.0f && onset + 0.5 * interval < duration - 0.006) {
-      add_click(onset + 0.5 * interval, offbeat);
-    }
-  }
-  return Audio::from_vector(std::move(samples), sr);
-}
-
-}  // namespace
+using test::make_offbeat_click;
 
 TEST_CASE("A barely audible off-beat does not double the tempo", "[bpm_analyzer]") {
   // The half-beat peak of a -59 dB off-beat carries almost none of the beat's strength.
@@ -767,6 +732,32 @@ TEST_CASE("Tempos clearly outside the common band still move into it", "[bpm_ana
       const float bpm = detect_bpm(make_offbeat_click(tempo, 0.05f, sr));
       CAPTURE(sr, tempo, bpm);
       CHECK_THAT(bpm, WithinRel(2.0f * tempo, 0.02f));
+    }
+  }
+}
+
+TEST_CASE("The tempo and beat grid of a click do not depend on the input gain",
+          "[bpm_analyzer][music_analyzer]") {
+  // Between clicks the mel power is digital silence, so an absolute log floor shortens the
+  // envelope's range once the signal is quiet enough: the tempo then drifts and beats move a frame.
+  for (int sr : {44100, 48000}) {
+    const float reference = detect_bpm(make_offbeat_click(182.0f, 0.25f, sr));
+    MusicAnalyzer loud(make_offbeat_click(182.0f, 0.25f, sr));
+    const std::vector<float> loud_beats = loud.beat_times();
+    REQUIRE(loud_beats.size() > 8);
+    for (float gain : {0.01f, 0.001f}) {
+      const Audio quiet = make_offbeat_click(182.0f, 0.25f, sr, gain);
+      CAPTURE(sr, gain, reference);
+      CHECK_THAT(detect_bpm(quiet), WithinAbs(reference, 0.01f));
+      MusicAnalyzer analyzer(quiet);
+      CHECK_THAT(analyzer.bpm(), WithinAbs(loud.bpm(), 0.01f));
+      const std::vector<float> beats = analyzer.beat_times();
+      REQUIRE(beats.size() == loud_beats.size());
+      for (size_t i = 0; i < beats.size(); ++i) {
+        CAPTURE(i);
+        // A frame is 23 ms; the gain leaves float rounding only.
+        CHECK_THAT(beats[i], WithinAbs(loud_beats[i], 0.002f));
+      }
     }
   }
 }

@@ -186,6 +186,7 @@ BeatAnalyzer::BeatAnalyzer(const Audio& audio, const BeatConfig& config)
   OnsetConfig onset_config;
   onset_config.lag = 1;
   onset_config.detrend = true;
+  onset_config.level_invariant_floor = true;
   mel_config.center = onset_config.center;
   const StftConfig stft_config = mel_config.to_stft_config();
 

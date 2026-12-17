@@ -340,6 +340,7 @@ const std::vector<float>& MusicAnalyzer::onset_strength() {
     // Internal analysis pipeline opts into detrend explicitly (the public
     // OnsetConfig default is detrend=false to match librosa).
     onset_config.detrend = true;
+    onset_config.level_invariant_floor = true;
     onset_strength_ = center_onset_strength(compute_onset_strength(mel_spectrogram(), onset_config),
                                             analysis_stft_, onset_config.center);
   });

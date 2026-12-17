@@ -23,6 +23,10 @@ struct OnsetConfig {
                          ///< librosa.onset.onset_strength (detrend=False); the internal
                          ///< beat/tempo analyzers opt in explicitly.
   bool center = true;    ///< Pad frames so each onset value is aligned to the frame center
+  /// Keep the log floor under the 80 dB cut below the loudest band, so the envelope is the same at
+  /// every input gain. False keeps librosa's absolute floor, which shortens the range of quiet
+  /// input; the internal analyzers opt in.
+  bool level_invariant_floor = false;
 };
 
 /// @brief Computes onset strength envelope from Mel spectrogram.
