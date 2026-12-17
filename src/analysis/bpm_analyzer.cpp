@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "analysis/analysis_rate.h"
 #include "feature/rhythm.h"
@@ -140,9 +141,24 @@ BeatTempoChoice choose_beat_tempo(const BpmHistogramBin* candidates, size_t n_ca
     add(evidence, n_evidence);
     return votes;
   };
+  // A pulse subdivides one beat: a third of its tempo when that peak shows triple grouping,
+  // otherwise half of it.
+  const auto pulse_in_threes = [&](float pulse) {
+    const auto shows = [&](const BpmHistogramBin* bins, size_t n) {
+      for (size_t i = 0; i < n; ++i) {
+        if (bins[i].triple_grouping && std::abs(3.0f * bins[i].bpm_center / pulse - 1.0f) <
+                                           bpm_constants::kHarmonicTolerance) {
+          return true;
+        }
+      }
+      return false;
+    };
+    return shows(candidates, n_candidates) || shows(evidence, n_evidence);
+  };
   const auto beat_support = [&](float c) {
-    return votes_near(c) + votes_near(0.5f * c) +
-           std::max(votes_near(2.0f * c), votes_near(3.0f * c));
+    const int duple = pulse_in_threes(2.0f * c) ? 0 : votes_near(2.0f * c);
+    const int triple = pulse_in_threes(3.0f * c) ? votes_near(3.0f * c) : 0;
+    return votes_near(c) + votes_near(0.5f * c) + std::max(duple, triple);
   };
 
   // Only a supported candidate confines the anchor to the preferred band; votes stand in for
@@ -158,14 +174,21 @@ BeatTempoChoice choose_beat_tempo(const BpmHistogramBin* candidates, size_t n_ca
     any_common = any_common || (in_common_range(candidates[i].bpm_center) &&
                                 static_cast<float>(candidates[i].votes) >= min_support);
   }
+  // Equal support goes to the candidate with more votes of its own, then to the slower one, so
+  // the anchor never depends on the order the candidates arrive in.
   BeatTempoChoice choice;
   int best_support = 0;
+  int best_votes = 0;
   for (size_t i = 0; i < n_candidates; ++i) {
     const float bpm = candidates[i].bpm_center;
     if (any_common && !in_common_range(bpm)) continue;
     const int support = beat_support(bpm);
-    if (support > best_support) {
+    const int votes = candidates[i].votes;
+    const bool wins_tie = support == best_support &&
+                          (votes > best_votes || (votes == best_votes && bpm < choice.anchor));
+    if (support > best_support || wins_tie) {
       best_support = support;
+      best_votes = votes;
       choice.anchor = bpm;
     }
   }
@@ -215,9 +238,13 @@ BeatTempoChoice choose_beat_tempo(const BpmHistogramBin* candidates, size_t n_ca
   return choice;
 }
 
-std::pair<float, float> smart_choice(const HarmonicClusterMap& clusters, int total_votes,
-                                     const std::vector<BpmHistogramBin>& octave_evidence,
-                                     float preferred_min, float preferred_max) {
+namespace {
+
+/// @ref smart_choice over @p members, the bins @p clusters was built from.
+std::pair<float, float> choose_from_members(const std::vector<BpmHistogramBin>& members,
+                                            const HarmonicClusterMap& clusters, int total_votes,
+                                            const std::vector<BpmHistogramBin>& octave_evidence,
+                                            float preferred_min, float preferred_max) {
   /// Handle edge cases
   if (clusters.empty()) {
     return {120.0f, 0.0f};  ///< Default BPM with zero confidence
@@ -226,11 +253,6 @@ std::pair<float, float> smart_choice(const HarmonicClusterMap& clusters, int tot
     return {120.0f, 0.0f};
   }
 
-  std::vector<BpmHistogramBin> members;
-  for (const auto& [base, cluster] : clusters) {
-    (void)base;
-    for (const auto& [bpm, v] : cluster) members.push_back({bpm, v});
-  }
   const BeatTempoChoice choice =
       choose_beat_tempo(members.data(), members.size(), octave_evidence.data(),
                         octave_evidence.size(), preferred_min, preferred_max);
@@ -255,6 +277,20 @@ std::pair<float, float> smart_choice(const HarmonicClusterMap& clusters, int tot
   const float confidence =
       100.0f * static_cast<float>(cluster_votes) / static_cast<float>(total_votes);
   return {choice.bpm, confidence};
+}
+
+}  // namespace
+
+std::pair<float, float> smart_choice(const HarmonicClusterMap& clusters, int total_votes,
+                                     const std::vector<BpmHistogramBin>& octave_evidence,
+                                     float preferred_min, float preferred_max) {
+  std::vector<BpmHistogramBin> members;
+  for (const auto& [base, cluster] : clusters) {
+    (void)base;
+    for (const auto& [bpm, v] : cluster) members.push_back({bpm, v});
+  }
+  return choose_from_members(members, clusters, total_votes, octave_evidence, preferred_min,
+                             preferred_max);
 }
 
 float three_peak_octave_correction(const std::vector<BpmCandidate>& candidates, float bpm_min,
@@ -494,6 +530,39 @@ bool measure_tempo_peak(const float* autocorr, int lag, int sr, int hop_length, 
   return true;
 }
 
+namespace {
+
+/// Integral over [center - half, center + half] lags of @p autocorr read as a polyline; lags
+/// outside the buffer add nothing, and a negative total reads as none.
+float lag_span_mass(const float* autocorr, int size, float center, float half) {
+  const float low = std::max(center - half, 0.0f);
+  const float high = std::min(center + half, static_cast<float>(size - 1));
+  if (!(high > low)) return 0.0f;
+  const auto value_at = [&](float x, int i) {
+    return autocorr[i] + (autocorr[i + 1] - autocorr[i]) * (x - static_cast<float>(i));
+  };
+  float mass = 0.0f;
+  for (int i = static_cast<int>(low); i < size - 1 && static_cast<float>(i) < high; ++i) {
+    const float a = std::max(low, static_cast<float>(i));
+    const float b = std::min(high, static_cast<float>(i + 1));
+    mass += 0.5f * (b - a) * (value_at(a, i) + value_at(b, i));
+  }
+  return std::max(mass, 0.0f);
+}
+
+}  // namespace
+
+float triple_grouping_contrast(const float* autocorr, int size, float lag, int sr, int hop_length) {
+  const float half =
+      bpm_constants::kGroupingHalfSpanSec * static_cast<float>(sr) / static_cast<float>(hop_length);
+  const float own = lag_span_mass(autocorr, size, lag, half);
+  const float pulse = lag / 3.0f;
+  const float neighbours = lag_span_mass(autocorr, size, lag - pulse, half) +
+                           lag_span_mass(autocorr, size, lag + pulse, half);
+  if (neighbours <= 0.0f) return std::numeric_limits<float>::max();
+  return 2.0f * own / neighbours - 1.0f;
+}
+
 int tempo_evidence_lag(int sr, int hop_length, float bpm_min) {
   return bpm_to_lag(0.5f * bpm_min, sr, hop_length);
 }
@@ -581,18 +650,20 @@ void BpmAnalyzer::analyze(const std::vector<float>& onset_strength, int sr, int 
       static_cast<int>((config_.bpm_max - config_.bpm_min) / bpm_constants::kBinWidth) + 1;
   std::vector<int> tempo_hist(n_hist_bins > 0 ? static_cast<size_t>(n_hist_bins) : 0u, 0);
   std::vector<double> tempo_hist_bpm_sum(tempo_hist.size(), 0.0);
+  std::vector<char> tempo_hist_triple(tempo_hist.size(), 0);
   std::vector<BpmHistogramBin> octave_evidence;
   for_each_tempo_peak(
       evidence_autocorr.data(), static_cast<int>(evidence_autocorr.size()), sr, hop_length,
       config_.bpm_min, config_.bpm_max, [&](const TempoPeak& peak) {
         if (!peak.in_range) {
-          octave_evidence.push_back({peak.bpm, peak.votes});
+          octave_evidence.push_back({peak.bpm, peak.votes, peak.triple_grouping});
         } else if (!tempo_hist.empty()) {
           int bin_idx = static_cast<int>((peak.bpm - config_.bpm_min) / bpm_constants::kBinWidth);
           bin_idx = std::clamp(bin_idx, 0, static_cast<int>(tempo_hist.size()) - 1);
           tempo_hist[static_cast<size_t>(bin_idx)] += peak.votes;
           tempo_hist_bpm_sum[static_cast<size_t>(bin_idx)] +=
               static_cast<double>(peak.bpm) * peak.votes;
+          if (peak.triple_grouping) tempo_hist_triple[static_cast<size_t>(bin_idx)] = 1;
         }
       });
 
@@ -604,7 +675,7 @@ void BpmAnalyzer::analyze(const std::vector<float>& onset_strength, int sr, int 
   histogram.reserve(tempo_hist.size());
   for (size_t i = 0; i < tempo_hist.size(); ++i) {
     if (tempo_hist[i] > 0) {
-      histogram.push_back({bin_bpm(i), tempo_hist[i]});
+      histogram.push_back({bin_bpm(i), tempo_hist[i], tempo_hist_triple[i] != 0});
     }
   }
   detail::sort_bpm_histogram_by_votes(histogram.data(), histogram.size());
@@ -634,9 +705,9 @@ void BpmAnalyzer::analyze(const std::vector<float>& onset_strength, int sr, int 
     /// Smart choice selection: a constrained search prefers its own range over the common one.
     const bool constrained = is_constrained();
     auto [rep_bpm, conf_percent] =
-        smart_choice(clusters, total_votes, octave_evidence,
-                     constrained ? config_.bpm_min : bpm_constants::kCommonBpmMin,
-                     constrained ? config_.bpm_max : bpm_constants::kCommonBpmMax);
+        choose_from_members(top_bins, clusters, total_votes, octave_evidence,
+                            constrained ? config_.bpm_min : bpm_constants::kCommonBpmMin,
+                            constrained ? config_.bpm_max : bpm_constants::kCommonBpmMax);
 
     const float corrected =
         three_peak_octave_correction(candidates_, config_.bpm_min, config_.bpm_max);

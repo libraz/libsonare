@@ -3,6 +3,7 @@
 
 #include "analysis/bpm_analyzer.h"
 #include "stream_analyzer_test_helpers.h"
+#include "support/click_pattern.h"
 #include "support/drum_groove.h"
 
 TEST_CASE("StreamAnalyzer integration: AudioWorklet simulation", "[streaming][integration]") {
@@ -229,6 +230,31 @@ TEST_CASE("StreamAnalyzer kBarVoteSlots constant pins kNumChordQualities cardina
 // ============================================================================
 // H7 regression: onset_accumulator_ must stay bounded over long streams
 // ============================================================================
+
+TEST_CASE("StreamAnalyzer reads a fast beat with a strong off-beat as the batch estimator does",
+          "[streaming][bpm][analysis_rate]") {
+  // Neither takes two thirds of the beat, the reading a pulse counted in threes would give.
+  for (int sr : {44100, 48000}) {
+    for (float beat : {184.0f, 189.0f}) {
+      const Audio audio = test::make_offbeat_click(beat, 0.25f, sr);
+      StreamConfig config;
+      config.sample_rate = sr;
+      config.compute_onset = true;
+      config.compute_mel = true;
+      config.bpm_update_interval_sec = 5.0f;
+      StreamAnalyzer analyzer(config);
+      constexpr size_t kBlock = 4096;
+      for (size_t position = 0; position < audio.size(); position += kBlock) {
+        analyzer.process(audio.data() + position, std::min(kBlock, audio.size() - position));
+        analyzer.read_frames(100000);
+      }
+      const float streamed = analyzer.stats().estimate.bpm;
+      const float octaves = std::log2(streamed / beat);
+      CAPTURE(sr, beat, streamed);
+      CHECK(std::abs(octaves - std::round(octaves)) < 0.04f);
+    }
+  }
+}
 
 TEST_CASE("StreamAnalyzer and the batch BPM estimator agree on an eighth-note-hat groove",
           "[streaming][bpm][analysis_rate]") {

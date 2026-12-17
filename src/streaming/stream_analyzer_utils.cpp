@@ -139,7 +139,7 @@ TempoEstimate find_best_tempo(const std::vector<float>& autocorr, int sr, int ho
   };
   for_each_tempo_peak(autocorr.data(), static_cast<int>(autocorr.size()), sr, hop_length, bpm_min,
                       bpm_max, [&](const TempoPeak& peak) {
-                        const BpmHistogramBin bin{peak.bpm, peak.votes};
+                        const BpmHistogramBin bin{peak.bpm, peak.votes, peak.triple_grouping};
                         if (peak.in_range) {
                           ++candidate_count;
                           max_votes = std::max(max_votes, peak.votes);

@@ -36,12 +36,26 @@ namespace sonare {
 /// @details Shared with the streaming analyzer so both read one lag grid.
 int bpm_to_lag(float bpm, int sr, int hop_length);
 
+namespace bpm_constants {
+/// @brief Half-width of the lag span a peak's correlation is integrated over for
+/// @ref triple_grouping_contrast. Spans of 35 ms left the contrast of an unaccented pulse at
+/// 0.017; 70 ms reached the negative trough between peaks.
+constexpr float kGroupingHalfSpanSec = 0.05f;
+
+/// @brief Least @ref triple_grouping_contrast at which a pulse counts as grouped in threes; below
+/// it the pulse is read in twos. Twice the largest value an unaccented pulse measured across 32
+/// to 96 kHz (0.0039), where the true value is zero.
+constexpr float kTripleGroupingMargin = 0.008f;
+}  // namespace bpm_constants
+
 /// @brief One positive autocorrelation peak, measured between integer lags.
 struct TempoPeak {
   float bpm = 0.0f;       ///< Tempo at the parabolically refined lag
   float strength = 0.0f;  ///< Mean of the peak sample and its two neighbours, in [0, 1]
   int votes = 0;          ///< Votes it casts: strength x 100, in [1, 100]
   bool in_range = false;  ///< May be chosen; otherwise it is beat evidence only
+  /// @ref triple_grouping_contrast is above bpm_constants::kTripleGroupingMargin
+  bool triple_grouping = false;
 };
 
 /// @brief Measures the peak at @p lag when it is a positive local maximum.
@@ -50,6 +64,16 @@ struct TempoPeak {
 ///          Requires 1 <= @p lag and `lag + 1` inside @p autocorr. Allocation free.
 /// @return False when @p lag is not a positive local maximum
 bool measure_tempo_peak(const float* autocorr, int lag, int sr, int hop_length, TempoPeak& peak);
+
+/// @brief How far the correlation around @p lag stands above the mean of that around 2/3 and 4/3
+///        of it, as a ratio minus one.
+/// @details A beat of three pulses correlates better than the spans of two and four pulses it
+///          lies midway between; a dotted reading of a duple pulse correlates worse. Each side is
+///          the correlation integrated over bpm_constants::kGroupingHalfSpanSec either way, a
+///          time span, so the value does not depend on where a peak falls between lags or on the
+///          hop; the midpoint cancels the estimator's linear loss with lag. Largest float when
+///          neither neighbour correlates. Allocation free.
+float triple_grouping_contrast(const float* autocorr, int size, float lag, int sr, int hop_length);
 
 /// @brief Longest lag a tempo estimate over [@p bpm_min, ...] reads: lag(bpm_min / 2), so the
 ///        half tempo of the slowest candidate is visible as evidence.
@@ -69,6 +93,10 @@ void for_each_tempo_peak(const float* autocorr, int size, int sr, int hop_length
     if (!measure_tempo_peak(autocorr, lag, sr, hop_length, peak)) continue;
     if (peak.bpm < 0.5f * bpm_min || peak.bpm > 3.0f * bpm_max) continue;
     peak.in_range = peak.bpm >= bpm_min && peak.bpm <= bpm_max;
+    const float refined_lag =
+        60.0f * static_cast<float>(sr) / (static_cast<float>(hop_length) * peak.bpm);
+    peak.triple_grouping = triple_grouping_contrast(autocorr, size, refined_lag, sr, hop_length) >
+                           bpm_constants::kTripleGroupingMargin;
     visit(peak);
   }
 }
@@ -161,8 +189,9 @@ struct BpmCandidate {
 
 /// @brief BPM histogram bin with vote count.
 struct BpmHistogramBin {
-  float bpm_center;  ///< Vote-weighted mean of the tempos that landed in the bin
-  int votes;         ///< Number of votes (tempo candidates in this bin)
+  float bpm_center;              ///< Vote-weighted mean of the tempos that landed in the bin
+  int votes;                     ///< Number of votes (tempo candidates in this bin)
+  bool triple_grouping = false;  ///< A peak in the bin shows @ref TempoPeak::triple_grouping
 };
 
 namespace detail {
@@ -200,10 +229,13 @@ struct BeatTempoChoice {
 
 /// @brief Allocation-free core of @ref smart_choice, shared with the streaming analyzer.
 /// @details Scores each common-range candidate by the votes at its tempo, at half of it and at its
-///          subdivision (twice or three times it, whichever holds more), across @p candidates and
-///          @p evidence, then picks the strongest supported member of the winner's octave family
-///          (tempi a power of two apart). A 2/3 or 3/2 relative is chosen only as the better
-///          supported beat, never for out-voting the beat at its own tempo alone.
+///          subdivision, across @p candidates and @p evidence, then picks the strongest supported
+///          member of the winner's octave family (tempi a power of two apart). A pulse is the
+///          subdivision of one beat only: of the tempo a third of it when that bin shows triple
+///          grouping, else of the tempo half of it. A 2/3 or 3/2 relative is chosen only as the
+///          better supported beat, never for out-voting the beat at its own tempo alone. Equal
+///          support goes to the candidate with more votes, then to the slower one, so the choice
+///          does not depend on the order of @p candidates.
 /// @param preferred_min,preferred_max The band candidates are preferred from: the common musical
 ///        range for a default search, the caller's range for a constrained one. The band is
 ///        preferred only when a candidate in it holds bpm_constants::kMinCandidateSupport

@@ -761,3 +761,124 @@ TEST_CASE("The tempo and beat grid of a click do not depend on the input gain",
     }
   }
 }
+
+TEST_CASE("Equal beat support is settled by votes and tempo, not by candidate order",
+          "[bpm_analyzer]") {
+  const std::vector<BpmHistogramBin> forward = {{103.36f, 33}, {143.55f, 33}};
+  const std::vector<BpmHistogramBin> backward = {{143.55f, 33}, {103.36f, 33}};
+  CHECK(choose_beat_tempo(forward.data(), forward.size(), nullptr, 0).bpm == 103.36f);
+  CHECK(choose_beat_tempo(backward.data(), backward.size(), nullptr, 0).bpm == 103.36f);
+  HarmonicClusterMap clusters;
+  clusters[103.36f] = {{103.36f, 33}};
+  clusters[143.55f] = {{143.55f, 33}};
+  CHECK(smart_choice(clusters, 66).first == 103.36f);
+
+  const std::vector<BpmHistogramBin> more_votes = {{103.36f, 33}, {143.55f, 34}};
+  CHECK(choose_beat_tempo(more_votes.data(), more_votes.size(), nullptr, 0).bpm == 143.55f);
+
+  // The full analysis of a 182 BPM click with a 0.25 off-beat: 91.3 and 122.0 once tied at 103
+  // through a triple credit the 122.0 peak does not earn, and the order decided.
+  const std::vector<BpmHistogramBin> evidence = {{366.0f, 36}, {45.66f, 33}, {36.4f, 32}};
+  std::vector<BpmHistogramBin> recorded = {
+      {72.813f, 31}, {183.183f, 36}, {91.325f, 34}, {121.985f, 34}, {60.526f, 33}};
+  for (int pass = 0; pass < 2; ++pass) {
+    const BeatTempoChoice choice =
+        choose_beat_tempo(recorded.data(), recorded.size(), evidence.data(), evidence.size());
+    CAPTURE(pass);
+    CHECK(choice.anchor == 91.325f);
+    std::reverse(recorded.begin(), recorded.end());
+  }
+}
+
+TEST_CASE("A pulse is the subdivision of one beat, chosen by the triple grouping it shows",
+          "[bpm_analyzer]") {
+  // 122.5 is three pulses of 367.5 and 183.75 is two. Without triple grouping at 122.5 the pulse
+  // belongs to 183.75, and 91.9 with its half and its double out-scores the dotted reading.
+  const std::vector<BpmHistogramBin> evidence = {{367.5f, 56}, {61.25f, 54}, {45.9f, 52}};
+  std::vector<BpmHistogramBin> bins = {{91.9f, 56}, {122.5f, 55}, {183.75f, 56}};
+  CHECK(choose_beat_tempo(bins.data(), bins.size(), evidence.data(), evidence.size()).anchor ==
+        91.9f);
+  // With it the pulse is the triplet of 122.5 and no longer the half of 183.75.
+  bins[1].triple_grouping = true;
+  CHECK(choose_beat_tempo(bins.data(), bins.size(), evidence.data(), evidence.size()).anchor ==
+        122.5f);
+  const std::vector<BpmHistogramBin> fast = {{183.75f, 56}, {122.5f, 55, true}};
+  const std::vector<BpmHistogramBin> pulse = {{367.5f, 56}};
+  CHECK(choose_beat_tempo(fast.data(), fast.size(), pulse.data(), pulse.size(), 60.0f, 200.0f)
+            .anchor == 122.5f);
+}
+
+namespace {
+
+/// The triple grouping contrast of the autocorrelation peak nearest @p bpm.
+float contrast_near(const Audio& audio, float bpm) {
+  BpmConfig config;
+  config.bpm_min = 40.0f;  // the correlation has to reach 4/3 of the lag
+  const BpmAnalyzer analyzer(audio, config);
+  const std::vector<float>& autocorr = analyzer.autocorrelation();
+  const int sr = audio.sample_rate();
+  TempoPeak best;
+  for (int lag = 1; lag + 1 < static_cast<int>(autocorr.size()); ++lag) {
+    TempoPeak peak;
+    if (!measure_tempo_peak(autocorr.data(), lag, sr, config.hop_length, peak)) continue;
+    if (std::abs(peak.bpm - bpm) < std::abs(best.bpm - bpm)) best = peak;
+  }
+  REQUIRE_THAT(best.bpm, WithinRel(bpm, 0.03f));
+  const float lag =
+      60.0f * static_cast<float>(sr) / (static_cast<float>(config.hop_length) * best.bpm);
+  return triple_grouping_contrast(autocorr.data(), static_cast<int>(autocorr.size()), lag, sr,
+                                  config.hop_length);
+}
+
+}  // namespace
+
+TEST_CASE("The triple grouping contrast separates three pulses from a dotted reading of two",
+          "[bpm_analyzer][analysis_rate]") {
+  const float margin = bpm_constants::kTripleGroupingMargin;
+  for (int sr : {32000, 44100, 48000, 96000}) {
+    CAPTURE(sr);
+    // Every pulse alike: no grouping, at every rate.
+    for (float beat : {158.0f, 172.0f, 188.0f}) {
+      CAPTURE(beat);
+      CHECK(std::abs(contrast_near(make_offbeat_click(beat, 0.9f, sr), 2.0f * beat / 3.0f)) <
+            margin);
+    }
+    // Two thirds of an accented duple beat sits in a dip; the beat of a 12/8 stands out.
+    CHECK(contrast_near(make_offbeat_click(187.0f, 0.25f, sr), 2.0f * 187.0f / 3.0f) < -margin);
+    CHECK(contrast_near(test::make_twelve_eight_click(102.0f, sr), 102.0f) > margin);
+  }
+}
+
+TEST_CASE("A fast beat with a strong off-beat is not read at two thirds of it",
+          "[bpm_analyzer][music_analyzer][analysis_rate]") {
+  // Halved by the band as a tempo above its edge; the dotted reading near 0.667 of the beat once
+  // won these by a single vote, depending on rate, level and duration.
+  for (float beat : {183.0f, 184.0f, 189.0f}) {
+    for (float offbeat : {0.25f, 0.9f}) {
+      for (int sr : {32000, 44100, 48000}) {
+        for (float gain : {1.0f, 0.01f}) {
+          const Audio audio = make_offbeat_click(beat, offbeat, sr, gain);
+          const float detected = detect_bpm(audio);
+          const float analyzed = MusicAnalyzer(audio).bpm();
+          CAPTURE(beat, offbeat, sr, gain, detected, analyzed);
+          CHECK_THAT(detected, WithinRel(0.5f * beat, 0.02f));
+          CHECK_THAT(analyzed, WithinRel(0.5f * beat, 0.02f));
+        }
+      }
+    }
+  }
+}
+
+TEST_CASE("A 12/8 click is read at its beat, not at three halves of it",
+          "[bpm_analyzer][music_analyzer]") {
+  for (float beat : {88.0f, 108.0f, 116.0f}) {
+    for (int sr : {44100, 48000}) {
+      const Audio audio = test::make_twelve_eight_click(beat, sr);
+      const float detected = detect_bpm(audio);
+      const float analyzed = MusicAnalyzer(audio).bpm();
+      CAPTURE(beat, sr, detected, analyzed);
+      CHECK_THAT(detected, WithinRel(beat, 0.02f));
+      CHECK_THAT(analyzed, WithinRel(beat, 0.02f));
+    }
+  }
+}

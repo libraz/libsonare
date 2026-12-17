@@ -2377,6 +2377,28 @@ TEST_CASE("Streaming tempo keeps a beat refined just over the common band's uppe
   CHECK_THAT(estimate.bpm, Catch::Matchers::WithinRel(180.0f, 0.02f));
 }
 
+TEST_CASE("Streaming tempo settles equal beat support as the batch choice does",
+          "[streaming][bpm]") {
+  // Two unrelated peaks of one shape, at 143.55 and 103.36 BPM: equal votes and equal support,
+  // so the slower one is taken, whichever the scan meets first.
+  constexpr int kSr = 22050;
+  constexpr int kHop = 512;
+  std::vector<float> autocorr(90, -0.01f);
+  autocorr[0] = 1.0f;
+  for (int lag : {18, 25}) {
+    autocorr[static_cast<size_t>(lag - 1)] = 0.25f;
+    autocorr[static_cast<size_t>(lag)] = 0.5f;
+    autocorr[static_cast<size_t>(lag + 1)] = 0.25f;
+  }
+  const streaming_detail::TempoEstimate estimate =
+      streaming_detail::find_best_tempo(autocorr, kSr, kHop, 60.0f, 200.0f);
+  const std::vector<BpmHistogramBin> bins = {{103.36f, 33}, {143.55f, 33}};
+  const float batch = choose_beat_tempo(bins.data(), bins.size(), nullptr, 0).bpm;
+  CAPTURE(estimate.bpm, batch);
+  CHECK_THAT(estimate.bpm, Catch::Matchers::WithinRel(103.36f, 0.001f));
+  CHECK_THAT(estimate.bpm, Catch::Matchers::WithinRel(batch, 0.001f));
+}
+
 TEST_CASE("Streaming tempo keeps a slow beat over a barely supported common-band peak",
           "[streaming][bpm]") {
   // A 78 BPM beat and the near-zero bump a -63 dB off-beat leaves near 148.5 BPM, off the octave.
