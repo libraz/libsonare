@@ -8,6 +8,7 @@
 #include <optional>
 #include <utility>
 
+#include "editing/note_model/rest_level.h"
 #include "util/constants.h"
 
 namespace sonare::editing::note_model::detail {
@@ -45,15 +46,11 @@ constexpr double kVoicedBeforeRatio = 0.15;
 /// 0.8 of both the median 170..105 ms before and the maximum 45..80 ms after.
 constexpr double kValleyRatio = 0.8;
 
-/// The rest before a cut: a run of at least four 20 ms Hann levels under half
-/// the median level 230..180 ms before the cut, ending within 30 ms of it. The
-/// rest is at least 15 ms long.
-constexpr double kRestLevelRatio = 0.5;
-constexpr int kRestMinimumFrames = 4;
+/// The rest before a cut: a run of rest levels (rest_level.h) under the shared
+/// fraction of the median level 230..180 ms before the cut, ending within 30 ms
+/// of it. The rest is at least 15 ms long.
 constexpr int kRestMinimumMs = 15;
 
-constexpr double kLevelWindowSec = 0.020;
-constexpr int kLevelHopMs = 5;
 constexpr double kRmsFloor = 1.0e-6;
 constexpr double kRestRmsFloor = 1.0e-8;
 
@@ -69,42 +66,26 @@ constexpr double kShapeHighCrossing = 0.75;
 constexpr double kShapeRatioLimit = 1.6;
 constexpr double kShapeBottomMinimum = 0.5;
 
-int64_t samples_of(double seconds, int sample_rate) { return std::llround(seconds * sample_rate); }
-
 int64_t samples_of_ms(int milliseconds, int sample_rate) {
   return samples_of(static_cast<double>(milliseconds) / 1000.0, sample_rate);
-}
-
-/// Symmetric Hann of @p n points, end points zero.
-std::vector<double> hann(int64_t n) {
-  std::vector<double> window(static_cast<size_t>(std::max<int64_t>(n, 0)), 0.0);
-  if (n < 2) return window;
-  for (int64_t i = 0; i < n; ++i) {
-    window[static_cast<size_t>(i)] =
-        0.5 - 0.5 * std::cos(kTwoPiD * static_cast<double>(i) / static_cast<double>(n - 1));
-  }
-  return window;
 }
 
 /// Reads the input; every window it hands out lies inside the audio.
 class Signal {
  public:
   explicit Signal(const Audio& audio)
-      : data_(audio.data()), size_(static_cast<int64_t>(audio.size())), rate_(audio.sample_rate()) {
+      : data_(audio.data()),
+        size_(static_cast<int64_t>(audio.size())),
+        rate_(audio.sample_rate()),
+        rest_level_(audio) {
     const int64_t radius = samples_of(kLevelWindowSec / 2.0, rate_);
     level_radius_ = radius;
     const std::vector<double> taper = hann(2 * radius);
     double sum = 0.0;
-    double sum_squares = 0.0;
-    for (const double w : taper) {
-      sum += w;
-      sum_squares += w * w;
-    }
+    for (const double w : taper) sum += w;
     valley_weights_.resize(taper.size());
-    rest_weights_.resize(taper.size());
     for (size_t i = 0; i < taper.size(); ++i) {
       valley_weights_[i] = sum > 0.0 ? taper[i] / sum : 0.0;
-      rest_weights_[i] = sum_squares > 0.0 ? taper[i] * taper[i] / sum_squares : 0.0;
     }
   }
 
@@ -133,17 +114,17 @@ class Signal {
   }
 
   /// Hann-weighted 20 ms level centred on @p center, or negative when it does
-  /// not fit. The valley weighs the squared samples by the taper, the rest
-  /// search by the squared taper.
+  /// not fit. The valley weighs the squared samples by the taper; the rest
+  /// search reads the shared rest level.
   double level(int64_t center, bool rest) const {
+    if (rest) return rest_level_.at(center);
     const int64_t begin = center - level_radius_;
     const int64_t end = center + level_radius_;
     if (!covers(begin, end)) return -1.0;
-    const std::vector<double>& weights = rest ? rest_weights_ : valley_weights_;
     double sum = 0.0;
     for (int64_t i = begin; i < end; ++i) {
       const double v = data_[i];
-      sum += v * v * weights[static_cast<size_t>(i - begin)];
+      sum += v * v * valley_weights_[static_cast<size_t>(i - begin)];
     }
     const double value = std::sqrt(sum);
     return std::isfinite(value) ? value : -1.0;
@@ -218,7 +199,7 @@ class Signal {
   int rate_;
   int64_t level_radius_ = 0;
   std::vector<double> valley_weights_;
-  std::vector<double> rest_weights_;
+  RestLevel rest_level_;
 };
 
 bool has_rise(const Signal& signal, int64_t candidate) {
