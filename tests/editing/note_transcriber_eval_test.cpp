@@ -432,15 +432,37 @@ struct Cell {
   double seconds;
 };
 
-constexpr uint8_t kSustainedPrograms[] = {48, 73};
-constexpr uint8_t kDecayingPrograms[] = {1, 4, 6, 11, 24, 25, 46};
+/// What one confirmation set varies; the two sets share no program and no key.
+struct CellSet {
+  std::vector<uint8_t> decaying_programs;
+  std::vector<uint8_t> sustained_programs;
+  std::vector<int> pitches;
+  std::vector<int> second_strike_pitches;
+  std::vector<int> held_velocities;
+  std::vector<int> intervals_ms;
+};
+
+const CellSet& first_set() {
+  static const CellSet set = {
+      {1, 4, 6, 11, 24, 25, 46}, {48, 73}, {36, 48, 60, 72, 84}, {48, 60, 72}, {50, 90, 120},
+      {120, 200, 300, 400}};
+  return set;
+}
+
+const CellSet& second_set() {
+  static const CellSet set = {
+      {2, 5, 7, 8, 12, 26, 45, 108}, {}, {41, 53, 65, 77}, {53, 65}, {40, 80, 110},
+      {110, 170, 250, 350}};
+  return set;
+}
+
 constexpr int kConfirmationRates[] = {44100, 48000};
 constexpr float kConfirmationPeaksDb[] = {0.0f, -12.0f, -24.0f, -36.0f};
 
 /// One key held for three seconds.
-void add_held(std::vector<Cell>& cells, uint8_t program) {
-  for (const int pitch : {36, 48, 60, 72, 84}) {
-    for (const int velocity : {50, 90, 120}) {
+void add_held(std::vector<Cell>& cells, const CellSet& set, uint8_t program) {
+  for (const int pitch : set.pitches) {
+    for (const int velocity : set.held_velocities) {
       const double seconds = kLeadSec + 3.0;
       cells.push_back(
           {"held",
@@ -453,9 +475,9 @@ void add_held(std::vector<Cell>& cells, uint8_t program) {
 }
 
 /// A strike, 2.5 s of hold, and the same key struck again at a share of the velocity.
-void add_second_strike(std::vector<Cell>& cells, uint8_t program) {
+void add_second_strike(std::vector<Cell>& cells, const CellSet& set, uint8_t program) {
   constexpr int kFirstVelocity = 110;
-  for (const int pitch : {48, 60, 72}) {
+  for (const int pitch : set.second_strike_pitches) {
     for (const double ratio : {1.0, 0.5, 0.25, 0.1}) {
       const double second = kLeadSec + 2.5;
       const double seconds = second + 1.0;
@@ -472,9 +494,9 @@ void add_second_strike(std::vector<Cell>& cells, uint8_t program) {
 }
 
 /// Four strikes of one key at a fixed interval, as the corpus items are built.
-void add_restrikes(std::vector<Cell>& cells, uint8_t program) {
-  for (const int pitch : {36, 48, 60, 72, 84}) {
-    for (const int interval_ms : {120, 200, 300, 400}) {
+void add_restrikes(std::vector<Cell>& cells, const CellSet& set, uint8_t program) {
+  for (const int pitch : set.pitches) {
+    for (const int interval_ms : set.intervals_ms) {
       for (const double ratio : {1.0, 0.7}) {
         Item item = restrike(interval_ms, ratio, 0.0);
         for (ScoreNote& n : item.notes) n.pitch = static_cast<uint8_t>(pitch);
@@ -526,29 +548,55 @@ void run_cells(const std::vector<Cell>& cells) {
   }
 }
 
+void run_held(const CellSet& set) {
+  std::vector<Cell> cells;
+  for (const uint8_t program : set.decaying_programs) add_held(cells, set, program);
+  for (const uint8_t program : set.sustained_programs) add_held(cells, set, program);
+  run_cells(cells);
+}
+
+void run_second_strike(const CellSet& set) {
+  std::vector<Cell> cells;
+  for (const uint8_t program : set.decaying_programs) add_second_strike(cells, set, program);
+  run_cells(cells);
+}
+
+void run_restrikes(const CellSet& set) {
+  std::vector<Cell> cells;
+  for (const uint8_t program : set.decaying_programs) add_restrikes(cells, set, program);
+  run_cells(cells);
+}
+
 }  // namespace
 
-// The confirmation set: programs, registers, rates and levels the corpus above
+// The confirmation sets: programs, registers, rates and levels the corpus above
 // does not hold, printed as `TRANSCRIBE_CONFIRM {json}` lines and asserting
-// nothing. A change to the tracker is read as the difference of two runs.
+// nothing. A change to the tracker is read as the difference of two runs, and
+// the second set is there for a change whose rule was revised on the first.
 TEST_CASE("held notes on programs outside the corpus", "[.][transcribe_confirm_held]") {
-  std::vector<Cell> cells;
-  for (const uint8_t program : kDecayingPrograms) add_held(cells, program);
-  for (const uint8_t program : kSustainedPrograms) add_held(cells, program);
-  run_cells(cells);
+  run_held(first_set());
 }
 
 TEST_CASE("a second strike after a long hold on programs outside the corpus",
           "[.][transcribe_confirm_second]") {
-  std::vector<Cell> cells;
-  for (const uint8_t program : kDecayingPrograms) add_second_strike(cells, program);
-  run_cells(cells);
+  run_second_strike(first_set());
 }
 
 TEST_CASE("re-strikes on programs outside the corpus", "[.][transcribe_confirm_restrike]") {
-  std::vector<Cell> cells;
-  for (const uint8_t program : kDecayingPrograms) add_restrikes(cells, program);
-  run_cells(cells);
+  run_restrikes(first_set());
+}
+
+TEST_CASE("held notes on a second set of programs", "[.][transcribe_confirm2_held]") {
+  run_held(second_set());
+}
+
+TEST_CASE("a second strike after a long hold on a second set of programs",
+          "[.][transcribe_confirm2_second]") {
+  run_second_strike(second_set());
+}
+
+TEST_CASE("re-strikes on a second set of programs", "[.][transcribe_confirm2_restrike]") {
+  run_restrikes(second_set());
 }
 
 TEST_CASE("note-level transcription across candidate defaults", "[.][transcribe_eval_sweep]") {
