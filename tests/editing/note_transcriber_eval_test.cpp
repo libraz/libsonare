@@ -101,7 +101,9 @@ double note_hz(int midi_note) {
   return kA4Hz * std::exp2((static_cast<double>(midi_note) - kMidiA4) / kSemitonesPerOctave);
 }
 
-int64_t to_sample(double sec) { return static_cast<int64_t>(std::llround(sec * kSampleRate)); }
+int64_t to_sample(double sec, int sample_rate = kSampleRate) {
+  return static_cast<int64_t>(std::llround(sec * sample_rate));
+}
 
 Item chord(const std::string& name, const std::vector<uint8_t>& pitches, bool gate, double floor) {
   Item item;
@@ -245,33 +247,42 @@ std::vector<float> render_noise(Source source, int samples) {
   return out;
 }
 
+/// @p notes played through GM @p program at @p sample_rate, @p seconds long.
+std::vector<float> render_score(const std::vector<ScoreNote>& notes, double seconds,
+                                uint8_t program, int sample_rate) {
+  std::vector<TimedUmp> events;
+  events.push_back({0, sonare::midi::make_midi1_program_change(0, 0, program)});
+  // A note-off is listed before a note-on at the same sample, so a re-strike
+  // releases the sounding voice and strikes again on one sample.
+  for (const ScoreNote& n : notes) {
+    events.push_back({to_sample(n.offset_sec, sample_rate),
+                      sonare::midi::make_midi1_note_off(0, 0, n.pitch, 0)});
+  }
+  for (const ScoreNote& n : notes) {
+    events.push_back({to_sample(n.onset_sec, sample_rate),
+                      sonare::midi::make_midi1_note_on(0, 0, n.pitch, n.velocity)});
+  }
+  sonare::midi::synth::NativeSynthConfig config;
+  config.use_gm_programs = true;
+  return render_sequence_mono(events, sample_rate,
+                              static_cast<int>(to_sample(seconds, sample_rate)), config);
+}
+
 sonare::Audio render(const Item& item) {
   const int samples = static_cast<int>(to_sample(item.seconds));
   if (item.source != Source::kPiano) {
     return sonare::Audio::from_vector(render_noise(item.source, samples), kSampleRate);
   }
-  std::vector<TimedUmp> events;
-  events.push_back({0, sonare::midi::make_midi1_program_change(0, 0, kPianoProgram)});
-  // A note-off is listed before a note-on at the same sample, so a re-strike
-  // releases the sounding voice and strikes again on one sample.
-  for (const ScoreNote& n : item.notes) {
-    events.push_back(
-        {to_sample(n.offset_sec), sonare::midi::make_midi1_note_off(0, 0, n.pitch, 0)});
-  }
-  for (const ScoreNote& n : item.notes) {
-    events.push_back(
-        {to_sample(n.onset_sec), sonare::midi::make_midi1_note_on(0, 0, n.pitch, n.velocity)});
-  }
-  sonare::midi::synth::NativeSynthConfig config;
-  config.use_gm_programs = true;
-  return sonare::Audio::from_vector(render_sequence_mono(events, kSampleRate, samples, config),
-                                    kSampleRate);
+  return sonare::Audio::from_vector(
+      render_score(item.notes, item.seconds, kPianoProgram, kSampleRate), kSampleRate);
 }
 
 struct Score {
   int tp = 0;
   int fp = 0;
   int fn = 0;
+  /// Signed onset error of each true note's match in ms, NaN where it has none.
+  std::vector<double> onset_error_ms;
 
   double precision() const { return tp + fp > 0 ? static_cast<double>(tp) / (tp + fp) : 0.0; }
   double recall() const { return tp + fn > 0 ? static_cast<double>(tp) / (tp + fn) : 0.0; }
@@ -284,7 +295,8 @@ struct Score {
 
 /// One-to-one matching, greedy by smallest onset difference among the pairs
 /// inside both tolerances.
-Score score(const std::vector<ScoreNote>& truth, const std::vector<TranscribedNote>& est) {
+Score score(const std::vector<ScoreNote>& truth, const std::vector<TranscribedNote>& est,
+            int sample_rate = kSampleRate) {
   struct Pair {
     double dt;
     size_t t;
@@ -294,7 +306,7 @@ Score score(const std::vector<ScoreNote>& truth, const std::vector<TranscribedNo
   for (size_t t = 0; t < truth.size(); ++t) {
     for (size_t e = 0; e < est.size(); ++e) {
       const double dt =
-          std::abs(static_cast<double>(est[e].onset_sample) / kSampleRate - truth[t].onset_sec);
+          std::abs(static_cast<double>(est[e].onset_sample) / sample_rate - truth[t].onset_sec);
       const double cents =
           std::abs(kCentsPerOctave * std::log2(est[e].median_hz / note_hz(truth[t].pitch)));
       if (dt <= kOnsetToleranceSec && cents <= kPitchToleranceCents) pairs.push_back({dt, t, e});
@@ -305,10 +317,13 @@ Score score(const std::vector<ScoreNote>& truth, const std::vector<TranscribedNo
   std::vector<bool> truth_taken(truth.size(), false);
   std::vector<bool> est_taken(est.size(), false);
   Score s;
+  s.onset_error_ms.assign(truth.size(), std::nan(""));
   for (const Pair& p : pairs) {
     if (truth_taken[p.t] || est_taken[p.e]) continue;
     truth_taken[p.t] = true;
     est_taken[p.e] = true;
+    s.onset_error_ms[p.t] =
+        1000.0 * (static_cast<double>(est[p.e].onset_sample) / sample_rate - truth[p.t].onset_sec);
     ++s.tp;
   }
   s.fn = static_cast<int>(truth.size()) - s.tp;
@@ -403,6 +418,137 @@ TEST_CASE("note-level polyphonic transcription on rendered scores", "[.][transcr
     if (item.no_false_alarm) CHECK_NOFAIL(def.score.fp == 0);
     CHECK(def.score.f_measure() >= item.min_f_measure);
   }
+}
+
+namespace {
+
+/// A cell of the confirmation set: one score on one program.
+struct Cell {
+  const char* family;
+  uint8_t program;
+  /// The family's own parameter: velocity, second-strike ratio or interval.
+  double parameter;
+  std::vector<ScoreNote> notes;
+  double seconds;
+};
+
+constexpr uint8_t kSustainedPrograms[] = {48, 73};
+constexpr uint8_t kDecayingPrograms[] = {1, 4, 6, 11, 24, 25, 46};
+constexpr int kConfirmationRates[] = {44100, 48000};
+constexpr float kConfirmationPeaksDb[] = {0.0f, -12.0f, -24.0f, -36.0f};
+
+/// One key held for three seconds.
+void add_held(std::vector<Cell>& cells, uint8_t program) {
+  for (const int pitch : {36, 48, 60, 72, 84}) {
+    for (const int velocity : {50, 90, 120}) {
+      const double seconds = kLeadSec + 3.0;
+      cells.push_back(
+          {"held",
+           program,
+           static_cast<double>(velocity),
+           {{kLeadSec, seconds, static_cast<uint8_t>(pitch), static_cast<uint8_t>(velocity)}},
+           seconds});
+    }
+  }
+}
+
+/// A strike, 2.5 s of hold, and the same key struck again at a share of the velocity.
+void add_second_strike(std::vector<Cell>& cells, uint8_t program) {
+  constexpr int kFirstVelocity = 110;
+  for (const int pitch : {48, 60, 72}) {
+    for (const double ratio : {1.0, 0.5, 0.25, 0.1}) {
+      const double second = kLeadSec + 2.5;
+      const double seconds = second + 1.0;
+      const auto key = static_cast<uint8_t>(pitch);
+      cells.push_back(
+          {"second strike",
+           program,
+           ratio,
+           {{kLeadSec, second, key, kFirstVelocity},
+            {second, seconds, key, static_cast<uint8_t>(std::lround(kFirstVelocity * ratio))}},
+           seconds});
+    }
+  }
+}
+
+/// Four strikes of one key at a fixed interval, as the corpus items are built.
+void add_restrikes(std::vector<Cell>& cells, uint8_t program) {
+  for (const int pitch : {36, 48, 60, 72, 84}) {
+    for (const int interval_ms : {120, 200, 300, 400}) {
+      for (const double ratio : {1.0, 0.7}) {
+        Item item = restrike(interval_ms, ratio, 0.0);
+        for (ScoreNote& n : item.notes) n.pitch = static_cast<uint8_t>(pitch);
+        cells.push_back({ratio == 1.0 ? "restrike" : "restrike soft", program,
+                         static_cast<double>(interval_ms), std::move(item.notes), item.seconds});
+      }
+    }
+  }
+}
+
+void print_cell(const Cell& cell, int rate, float peak_db, const char* config, const Score& s) {
+  std::printf(
+      "TRANSCRIBE_CONFIRM {\"family\":\"%s\",\"program\":%d,\"pitch\":%d,\"parameter\":%g,"
+      "\"rate\":%d,\"peak_db\":%g,\"config\":\"%s\",\"build\":\"%s\",\"tp\":%d,\"fp\":%d,"
+      "\"fn\":%d,\"onset_error_ms\":[",
+      cell.family, cell.program, cell.notes.front().pitch, cell.parameter, rate,
+      static_cast<double>(peak_db), config, kBuild, s.tp, s.fp, s.fn);
+  for (size_t i = 0; i < s.onset_error_ms.size(); ++i) {
+    if (i > 0) std::printf(",");
+    if (std::isnan(s.onset_error_ms[i])) {
+      std::printf("null");
+    } else {
+      std::printf("%.1f", s.onset_error_ms[i]);
+    }
+  }
+  std::printf("]}\n");
+}
+
+/// Prints every cell of @p cells at two rates and four peak levels under both configs.
+void run_cells(const std::vector<Cell>& cells) {
+  for (const Cell& cell : cells) {
+    for (const int rate : kConfirmationRates) {
+      const std::vector<float> rendered =
+          render_score(cell.notes, cell.seconds, cell.program, rate);
+      float peak = 0.0f;
+      for (const float v : rendered) peak = std::max(peak, std::abs(v));
+      if (!(peak > 0.0f)) continue;
+      for (const float peak_db : kConfirmationPeaksDb) {
+        std::vector<float> scaled = rendered;
+        const float gain = static_cast<float>(sonare::db_to_linear(peak_db)) / peak;
+        for (float& v : scaled) v *= gain;
+        const sonare::Audio audio = sonare::Audio::from_vector(std::move(scaled), rate);
+        print_cell(cell, rate, peak_db, "default",
+                   score(cell.notes, transcribe_notes(audio, default_config()), rate));
+        print_cell(cell, rate, peak_db, "legacy",
+                   score(cell.notes, transcribe_notes(audio, legacy_config()), rate));
+      }
+    }
+  }
+}
+
+}  // namespace
+
+// The confirmation set: programs, registers, rates and levels the corpus above
+// does not hold, printed as `TRANSCRIBE_CONFIRM {json}` lines and asserting
+// nothing. A change to the tracker is read as the difference of two runs.
+TEST_CASE("held notes on programs outside the corpus", "[.][transcribe_confirm_held]") {
+  std::vector<Cell> cells;
+  for (const uint8_t program : kDecayingPrograms) add_held(cells, program);
+  for (const uint8_t program : kSustainedPrograms) add_held(cells, program);
+  run_cells(cells);
+}
+
+TEST_CASE("a second strike after a long hold on programs outside the corpus",
+          "[.][transcribe_confirm_second]") {
+  std::vector<Cell> cells;
+  for (const uint8_t program : kDecayingPrograms) add_second_strike(cells, program);
+  run_cells(cells);
+}
+
+TEST_CASE("re-strikes on programs outside the corpus", "[.][transcribe_confirm_restrike]") {
+  std::vector<Cell> cells;
+  for (const uint8_t program : kDecayingPrograms) add_restrikes(cells, program);
+  run_cells(cells);
 }
 
 TEST_CASE("note-level transcription across candidate defaults", "[.][transcribe_eval_sweep]") {
