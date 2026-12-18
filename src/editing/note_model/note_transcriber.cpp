@@ -863,9 +863,58 @@ void open_rests_after_pitch_changes(const Audio& audio, const NoteExtractorConfi
   }
 }
 
+/// Moves the end of a note followed by silence back to where its level falls.
+/// The last pitch frame voiced by a note sits up to half an analysis window
+/// plus one hop past the sound; the fall is read against the note's own body.
+/// A note that @p joined marks as running into the next is never touched.
+void trim_ends_before_rests(const Audio& audio, const NoteExtractorConfig& extractor,
+                            int frame_length, int hop_length, const std::vector<char>& joined,
+                            std::vector<NoteObject>& notes) {
+  const int rate = audio.sample_rate();
+  const detail::RestLevel level(audio);
+  const int64_t radius = level.radius();
+  const int64_t hop = std::max<int64_t>(
+      1, detail::samples_of(static_cast<double>(detail::kLevelHopMs) / 1000.0, rate));
+  const int64_t reach = frame_length / 2 + hop_length;
+  const int64_t minimum = static_cast<int64_t>(
+      std::ceil(static_cast<double>(extractor.segmenter.min_note_ms) * rate / 1000.0));
+  for (size_t i = 0; i < notes.size(); ++i) {
+    NoteObject& note = notes[i];
+    if (i + 1 < notes.size() &&
+        (joined[i] != 0 || notes[i + 1].onset_sample <= note.offset_sample)) {
+      continue;
+    }
+    const double body = body_level(level, note, hop);
+    const double bar = detail::kRestLevelRatio * body;
+    if (!(bar > detail::kRestRmsFloor)) continue;
+
+    int64_t first_low = -1;
+    int low = 0;
+    bool all_low = true;
+    for (int64_t c = note.offset_sample - reach; c + radius <= note.offset_sample; c += hop) {
+      if (c - radius < note.onset_sample) continue;
+      const double value = level.at(c);
+      if (value < 0.0) continue;
+      if (value < bar) {
+        if (low == 0) first_low = c;
+        ++low;
+      } else {
+        low = 0;
+        all_low = false;
+      }
+    }
+    // A scan that is low throughout lies in the tail and does not show the fall.
+    if (all_low || low < detail::kRestMinimumFrames) continue;
+    const int64_t end = first_low - radius;
+    if (end - note.onset_sample < minimum) continue;
+    note.offset_sample = end;
+  }
+}
+
 /// Both monophonic models; the segmenter's notes then take the same-pitch
-/// re-attack split and the rests after pitch changes are opened. The onset
-/// evidence is computed once and read by every stage.
+/// re-attack split, the rests after pitch changes are opened and the ends that
+/// run into silence are trimmed. The onset evidence is computed once and read
+/// by every stage.
 detail::SplitNotes monophonic_notes_from_track(const Audio& audio,
                                                const pitch_editor::F0Track& track,
                                                const TranscribeConfig& config, int frame_length) {
@@ -877,7 +926,12 @@ detail::SplitNotes monophonic_notes_from_track(const Audio& audio,
   detail::SplitNotes split = detail::split_same_pitch_reattacks(
       audio, track, extractor, evidence,
       segment_notes_from_track(audio, track, extractor, evidence, frame_length));
+  std::vector<char> joined(split.notes.size(), 0);
+  for (size_t i = 0; i + 1 < split.notes.size(); ++i) {
+    joined[i] = split.notes[i + 1].onset_sample <= split.notes[i].offset_sample ? 1 : 0;
+  }
   open_rests_after_pitch_changes(audio, extractor, frame_length, split.notes);
+  trim_ends_before_rests(audio, extractor, frame_length, track.hop_length, joined, split.notes);
   return split;
 }
 

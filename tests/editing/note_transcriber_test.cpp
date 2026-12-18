@@ -2500,14 +2500,15 @@ constexpr double kLeapStartSec = 0.5;
 constexpr double kLeapNoteSec = 0.1;
 constexpr double kLeapRestSec = 0.05;
 
-double leap_step_sec(Joint joint) {
-  return kLeapNoteSec + (joint == Joint::kRest ? kLeapRestSec : 0.0);
+double leap_step_sec(Joint joint, double rest_sec = kLeapRestSec) {
+  return kLeapNoteSec + (joint == Joint::kRest ? rest_sec : 0.0);
 }
 
 /// Six 100 ms notes on six harmonics at 1/h, alternating a leap down and a step
 /// up, peak-normalised to @p peak_dbfs.
-sonare::Audio leap_sequence(int sample_rate, Joint joint, double peak_dbfs) {
-  const double step = leap_step_sec(joint);
+sonare::Audio leap_sequence(int sample_rate, Joint joint, double peak_dbfs,
+                            double rest_sec = kLeapRestSec) {
+  const double step = leap_step_sec(joint, rest_sec);
   const double total = kLeapStartSec + std::size(kLeapNotes) * step + 0.5;
   std::vector<double> wave(static_cast<size_t>(std::llround(total * sample_rate)), 0.0);
   for (size_t n = 0; n < std::size(kLeapNotes); ++n) {
@@ -2596,6 +2597,62 @@ TEST_CASE("a leap with no rest keeps its notes joined", "[note_transcriber][leap
           CHECK(notes[index].onset_sample == notes[index - 1].offset_sample);
         }
       }
+    }
+  }
+}
+
+TEST_CASE("a note followed by a 120 ms rest ends where its sound does",
+          "[note_transcriber][leap_rest]") {
+  // The last pitch frame a note voices sits half an analysis window past the
+  // sound, so the track ends the note about 50 ms into the rest.
+  constexpr double kRestSec = 0.12;
+  for (const int rate : kSplitRates) {
+    for (const double peak_dbfs : {0.0, -12.0, -24.0, -36.0}) {
+      const std::vector<TranscribedNote> notes =
+          transcribe_notes(leap_sequence(rate, Joint::kRest, peak_dbfs, kRestSec),
+                           model_config(MonophonicModel::kSegments));
+      INFO(rate << " Hz, " << peak_dbfs << " dBFS, notes " << describe(notes, rate));
+      for (const size_t n : {size_t{0}, size_t{1}, size_t{2}, size_t{3}, size_t{5}}) {
+        const double start =
+            kLeapStartSec + static_cast<double>(n) * leap_step_sec(Joint::kRest, kRestSec);
+        const size_t index = leap_note_index(notes, kLeapNotes[n], start, rate);
+        INFO("MIDI " << kLeapNotes[n] << " sounding to " << start + kLeapNoteSec << " s");
+        REQUIRE(index < notes.size());
+        CHECK(std::abs(seconds_of(notes[index].offset_sample, rate) - (start + kLeapNoteSec)) <=
+              0.030);
+      }
+    }
+  }
+}
+
+TEST_CASE("a note that fades out is not cut short", "[note_transcriber][leap_rest]") {
+  // An exponential decay has no fall to read against its own body: the whole
+  // tail is under half the note's level, and the end stays where the track put it.
+  constexpr double kTauSec = 0.22;
+  constexpr double kStartSec = 0.5;
+  constexpr double kStopSec = kStartSec + 12.0 * kTauSec;
+  for (const int rate : kSplitRates) {
+    for (const double peak_dbfs : {0.0, -36.0}) {
+      std::vector<float> samples(static_cast<size_t>(std::llround((kStopSec + 0.6) * rate)), 0.0f);
+      const double hz = hz_for_midi(60);
+      const double gain = 0.5 * std::pow(10.0, peak_dbfs / 20.0);
+      const int64_t first = std::llround(kStartSec * rate);
+      const int64_t last = std::llround(kStopSec * rate);
+      for (int64_t i = first; i < last; ++i) {
+        const double t = static_cast<double>(i - first) / rate;
+        double sum = 0.0;
+        for (int harmonic = 1; harmonic <= 6; ++harmonic) {
+          sum += std::sin(sonare::constants::kTwoPiD * harmonic * hz * t) / harmonic;
+        }
+        samples[static_cast<size_t>(i)] =
+            static_cast<float>(gain * std::min(1.0, t / 0.004) * std::exp(-t / kTauSec) * sum);
+      }
+      const std::vector<TranscribedNote> notes =
+          transcribe_notes(sonare::Audio::from_buffer(samples.data(), samples.size(), rate),
+                           model_config(MonophonicModel::kSegments));
+      INFO(rate << " Hz, " << peak_dbfs << " dBFS, notes " << describe(notes, rate));
+      REQUIRE(notes.size() == 1);
+      CHECK(seconds_of(notes[0].offset_sample, rate) >= kStopSec);
     }
   }
 }
