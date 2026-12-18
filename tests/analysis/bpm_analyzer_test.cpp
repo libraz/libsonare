@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include "analysis/beat_analyzer.h"
@@ -877,6 +878,94 @@ TEST_CASE("A 12/8 click is read at its beat, not at three halves of it",
       const float detected = detect_bpm(audio);
       const float analyzed = MusicAnalyzer(audio).bpm();
       CAPTURE(beat, sr, detected, analyzed);
+      CHECK_THAT(detected, WithinRel(beat, 0.02f));
+      CHECK_THAT(analyzed, WithinRel(beat, 0.02f));
+    }
+  }
+}
+
+namespace {
+
+/// A click on every eighth of a bar of @p pulses at @p rest, with the listed pulses accented.
+Audio make_accented_bar(float beat_bpm, int pulses, double pulses_per_beat,
+                        const std::vector<std::pair<int, float>>& accents, float rest, int sr) {
+  std::vector<test::ClickHit> hits;
+  for (int k = 0; k < pulses; ++k) {
+    float amplitude = rest;
+    for (const auto& [at, value] : accents) {
+      if (at == k) amplitude = value;
+    }
+    hits.push_back({static_cast<double>(k) / pulses, amplitude});
+  }
+  return test::make_click_pattern(60.0 / beat_bpm * pulses / pulses_per_beat, hits, sr);
+}
+
+/// Whether the autocorrelation peak nearest @p bpm shows the triple grouping.
+bool grouped_in_threes_near(const Audio& audio, float bpm) {
+  BpmConfig config;
+  config.bpm_min = 30.0f;  // the correlation has to reach 8/3 of the lag
+  const BpmAnalyzer analyzer(audio, config);
+  const std::vector<float>& autocorr = analyzer.autocorrelation();
+  TempoPeak best;
+  for_each_tempo_peak(autocorr.data(), static_cast<int>(autocorr.size()), audio.sample_rate(),
+                      config.hop_length, config.bpm_min, config.bpm_max,
+                      [&](const TempoPeak& peak) {
+                        if (std::abs(peak.bpm - bpm) < std::abs(best.bpm - bpm)) best = peak;
+                      });
+  REQUIRE_THAT(best.bpm, WithinRel(bpm, 0.03f));
+  return best.triple_grouping;
+}
+
+}  // namespace
+
+TEST_CASE("Three pulses that do not repeat as two beats are not a beat of three",
+          "[bpm_analyzer]") {
+  for (int sr : {44100, 48000}) {
+    CAPTURE(sr);
+    // 3+3+2 in four at 128: the dotted quarter stands above two and four eighths, six do not.
+    const Audio syncopated =
+        make_accented_bar(128.0f, 8, 2.0, {{0, 0.9f}, {3, 0.9f}, {6, 0.9f}}, 0.18f, sr);
+    CHECK_FALSE(grouped_in_threes_near(syncopated, 128.0f * 2.0f / 3.0f));
+    CHECK(grouped_in_threes_near(test::make_twelve_eight_click(116.0f, sr), 116.0f));
+    CHECK(grouped_in_threes_near(
+        make_accented_bar(104.0f, 9, 3.0, {{0, 0.9f}, {3, 0.55f}, {6, 0.55f}}, 0.2f, sr), 104.0f));
+  }
+}
+
+TEST_CASE("A 3+3+2 accent in four is read at its beat, not at two thirds of it",
+          "[bpm_analyzer][music_analyzer]") {
+  for (float beat : {128.0f, 142.0f, 176.0f}) {
+    for (int sr : {44100, 48000}) {
+      const Audio audio =
+          make_accented_bar(beat, 8, 2.0, {{0, 0.9f}, {3, 0.9f}, {6, 0.9f}}, 0.18f, sr);
+      const float detected = detect_bpm(audio);
+      const float analyzed = MusicAnalyzer(audio).bpm();
+      CAPTURE(beat, sr, detected, analyzed);
+      CHECK_THAT(detected, WithinRel(beat, 0.02f));
+      CHECK_THAT(analyzed, WithinRel(beat, 0.02f));
+    }
+  }
+}
+
+TEST_CASE("Compound bars of two, three and four beats keep the dotted beat",
+          "[bpm_analyzer][music_analyzer]") {
+  struct Bar {
+    int pulses;
+    std::vector<std::pair<int, float>> accents;
+    float rest;
+  };
+  const std::vector<Bar> bars = {
+      {6, {{0, 0.9f}, {3, 0.6f}}, 0.25f},
+      {9, {{0, 0.9f}, {3, 0.55f}, {6, 0.55f}}, 0.2f},
+      {12, {{0, 0.9f}, {6, 0.7f}, {3, 0.55f}, {9, 0.55f}}, 0.2f},
+  };
+  for (const Bar& bar : bars) {
+    for (int sr : {44100, 48000}) {
+      const float beat = 104.0f;
+      const Audio audio = make_accented_bar(beat, bar.pulses, 3.0, bar.accents, bar.rest, sr);
+      const float detected = detect_bpm(audio);
+      const float analyzed = MusicAnalyzer(audio).bpm();
+      CAPTURE(bar.pulses, sr, detected, analyzed);
       CHECK_THAT(detected, WithinRel(beat, 0.02f));
       CHECK_THAT(analyzed, WithinRel(beat, 0.02f));
     }

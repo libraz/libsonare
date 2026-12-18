@@ -563,6 +563,18 @@ float triple_grouping_contrast(const float* autocorr, int size, float lag, int s
   return 2.0f * own / neighbours - 1.0f;
 }
 
+bool shows_triple_grouping(const float* autocorr, int size, float lag, int sr, int hop_length) {
+  const float first = triple_grouping_contrast(autocorr, size, lag, sr, hop_length);
+  if (!(first > bpm_constants::kTripleGroupingMargin)) return false;
+  const float half =
+      bpm_constants::kGroupingHalfSpanSec * static_cast<float>(sr) / static_cast<float>(hop_length);
+  const float two_beats = 2.0f * lag;
+  // Past the correlation the two-beat reading cannot be taken and the beat's own decides.
+  if (two_beats * 4.0f / 3.0f + half > static_cast<float>(size - 1)) return true;
+  return triple_grouping_contrast(autocorr, size, two_beats, sr, hop_length) >
+         bpm_constants::kTripleGroupingMargin;
+}
+
 int tempo_evidence_lag(int sr, int hop_length, float bpm_min) {
   return bpm_to_lag(0.5f * bpm_min, sr, hop_length);
 }

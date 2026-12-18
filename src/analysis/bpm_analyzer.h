@@ -50,12 +50,11 @@ constexpr float kTripleGroupingMargin = 0.008f;
 
 /// @brief One positive autocorrelation peak, measured between integer lags.
 struct TempoPeak {
-  float bpm = 0.0f;       ///< Tempo at the parabolically refined lag
-  float strength = 0.0f;  ///< Mean of the peak sample and its two neighbours, in [0, 1]
-  int votes = 0;          ///< Votes it casts: strength x 100, in [1, 100]
-  bool in_range = false;  ///< May be chosen; otherwise it is beat evidence only
-  /// @ref triple_grouping_contrast is above bpm_constants::kTripleGroupingMargin
-  bool triple_grouping = false;
+  float bpm = 0.0f;              ///< Tempo at the parabolically refined lag
+  float strength = 0.0f;         ///< Mean of the peak sample and its two neighbours, in [0, 1]
+  int votes = 0;                 ///< Votes it casts: strength x 100, in [1, 100]
+  bool in_range = false;         ///< May be chosen; otherwise it is beat evidence only
+  bool triple_grouping = false;  ///< @ref shows_triple_grouping at the refined lag
 };
 
 /// @brief Measures the peak at @p lag when it is a positive local maximum.
@@ -74,6 +73,13 @@ bool measure_tempo_peak(const float* autocorr, int lag, int sr, int hop_length, 
 ///          hop; the midpoint cancels the estimator's linear loss with lag. Largest float when
 ///          neither neighbour correlates. Allocation free.
 float triple_grouping_contrast(const float* autocorr, int size, float lag, int sr, int hop_length);
+
+/// @brief Whether the peak at @p lag is a beat of three pulses.
+/// @details @ref triple_grouping_contrast must exceed bpm_constants::kTripleGroupingMargin at
+///          @p lag and at twice it: a beat of three pulses repeats as two beats, while three
+///          pulses of a syncopated bar of eight do not. Where 8/3 of @p lag lies past
+///          @p autocorr the two-beat reading is not taken and the first decides. Allocation free.
+bool shows_triple_grouping(const float* autocorr, int size, float lag, int sr, int hop_length);
 
 /// @brief Longest lag a tempo estimate over [@p bpm_min, ...] reads: lag(bpm_min / 2), so the
 ///        half tempo of the slowest candidate is visible as evidence.
@@ -95,8 +101,7 @@ void for_each_tempo_peak(const float* autocorr, int size, int sr, int hop_length
     peak.in_range = peak.bpm >= bpm_min && peak.bpm <= bpm_max;
     const float refined_lag =
         60.0f * static_cast<float>(sr) / (static_cast<float>(hop_length) * peak.bpm);
-    peak.triple_grouping = triple_grouping_contrast(autocorr, size, refined_lag, sr, hop_length) >
-                           bpm_constants::kTripleGroupingMargin;
+    peak.triple_grouping = shows_triple_grouping(autocorr, size, refined_lag, sr, hop_length);
     visit(peak);
   }
 }
