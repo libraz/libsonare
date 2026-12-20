@@ -1310,8 +1310,9 @@ endif()
 # Links every member of the archives the analysis-only WASM module is built
 # from, so a core symbol that reaches into the engine, mixer or arrangement
 # layers fails here instead of only in an Emscripten build. Built by
-# `make analysis-link-check`, never by default.
-if(NOT BUILD_WASM AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
+# `make analysis-link-check`, never by default. Before CMake 3.30 an archive may not
+# appear both whole and plain, as sonare_core does through sonare_rt, so generation fails.
+if(NOT BUILD_WASM AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.30)
   set(_sonare_analysis_archives sonare_core sonare_rt)
   if(BUILD_PITCH_EDITOR)
     list(APPEND _sonare_analysis_archives sonare_pitch_editor)
