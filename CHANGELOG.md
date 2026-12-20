@@ -118,6 +118,8 @@ This release is compatible with 2.0.0 on the C ABI, Node, WASM, Python and both 
 - `sonare_segment_path_enhance` (`segmentPathEnhance`, `segment_path_enhance`) carries a NaN produced by any filter into its result; a NaN from a filter after the first used to be dropped by the running maximum.
 - A live session keeps the command and telemetry capacities and the channel bound of the host's last `sonare_engine_prepare` when it re-prepares the engine at the device rate, where they used to fall back to the defaults.
 - Files written through FFmpeg store the album artist under the container's `album_artist` key.
+- In a build with FFmpeg, Opus encoding takes three and four channels; it used to fail with `SONARE_ERROR_ENCODE_FAILED`.
+- An MP3 comment stored as an ID3 `TXXX` frame described `comment`, as FFmpeg 6 writes it, reads back under `comment` instead of `TXXX:comment`.
 - `PlaybackRenderer` processing on Node and in Python checks `frames` against the max block size and the input plane count against 8 before allocating its output; the refusal class is unchanged.
 - WASM `createRealtimePlanarBuffer(numFrames, 1)` on a voice changer prepared for stereo processes the one plane it holds; every prepared plane used to be processed, the unfetched one holding stale samples.
 - The Python command line creates output files with the mode the umask gives, as the native one does; they used to be `0600`.

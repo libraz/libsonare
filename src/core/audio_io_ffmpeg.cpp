@@ -1056,6 +1056,11 @@ std::vector<uint8_t> encode_audio_ffmpeg(const float* planar, size_t frames, int
   }
   ChannelLayoutGuard input_layout;
   av_channel_layout_default(&input_layout.layout, num_channels);
+  // libopus opens only on the Vorbis channel orders, which the default misses at 3 and 4.
+  if (format == "opus" && (num_channels == 3 || num_channels == 4)) {
+    av_channel_layout_from_mask(&input_layout.layout,
+                                num_channels == 3 ? AV_CH_LAYOUT_SURROUND : AV_CH_LAYOUT_QUAD);
+  }
   if (input_layout.layout.nb_channels != num_channels ||
       !encoder_supports_layout(codec, input_layout.layout)) {
     throw SonareParameterRefusal::predicate(ErrorCode::InvalidParameter, "num_channels",

@@ -230,6 +230,23 @@ TEST_CASE("ID3v2.3 values override ID3v1 and combine date frames", "[core][audio
   CHECK(tags.at("TXXX:MOOD") == "calm");
 }
 
+TEST_CASE("an ID3 user text frame described as comment reads as the comment",
+          "[core][audio_tags]") {
+  // The frame FFmpeg's MP3 muxer writes for a comment before it learned to write COMM.
+  Bytes user_text{3};
+  const Bytes description = bytes_from("comment");
+  user_text.insert(user_text.end(), description.begin(), description.end());
+  user_text.push_back(0);
+  const Bytes note = bytes_from("Note");
+  user_text.insert(user_text.end(), note.begin(), note.end());
+  Bytes body;
+  append_id3_frame(body, "TXXX", user_text, 4);
+  const Bytes mp3 = make_mp3(body, 4);
+  const sonare::AudioTags tags = sonare::read_audio_tags(mp3.data(), mp3.size());
+  CHECK(tags.at("comment") == "Note");
+  CHECK(tags.count("TXXX:comment") == 0);
+}
+
 TEST_CASE("ID3v2.4 UTF-8 and ID3v1 fallback", "[core][audio_tags]") {
   Bytes body;
   append_id3_frame(body, "TIT2", text_frame(std::string_view("A\xC3\0ignored", 10), 3), 4);
@@ -297,8 +314,22 @@ TEST_CASE("FFmpeg tag reading covers ID3-prefixed containers", "[core][audio_tag
   const std::vector<float> samples(2400, 0.25f);
   sonare::AudioEncodeOptions options;
   options.format = "flac";
-  const std::vector<uint8_t> flac =
+  std::vector<uint8_t> flac =
       sonare::encode_audio(samples.data(), samples.size(), 1, 48000, options);
+  // FFmpeg keeps an ID3 prefix only when the container has no tags of its own, so the
+  // Vorbis comment block (type 4) the muxer writes is relabelled as padding (type 1).
+  bool relabelled = false;
+  for (size_t block = 4; block + 4 <= flac.size();) {
+    const bool last = (flac[block] & 0x80u) != 0;
+    if ((flac[block] & 0x7Fu) == 4) {
+      flac[block] = static_cast<uint8_t>((flac[block] & 0x80u) | 1u);
+      relabelled = true;
+    }
+    if (last) break;
+    block += 4 + ((static_cast<size_t>(flac[block + 1]) << 16) |
+                  (static_cast<size_t>(flac[block + 2]) << 8) | flac[block + 3]);
+  }
+  REQUIRE(relabelled);
 
   Bytes body;
   append_id3_frame(body, "TIT2", text_frame("Prefixed", 3), 4);

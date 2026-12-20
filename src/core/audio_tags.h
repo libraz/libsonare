@@ -31,7 +31,7 @@ inline constexpr std::array<AudioTagNormalization, 10> kAudioTagNormalizations =
     {"genre", {"genre", "TCON", "GENRE", "IGNR", "©gen", ""}, "IGNR", "genre"},
     {"track", {"track", "TRCK", "TRACKNUMBER", "ITRK", "trkn", ""}, "ITRK", "track"},
     {"disc", {"disc", "TPOS", "DISCNUMBER", "disk", "", ""}, "", "disc"},
-    {"comment", {"comment", "COMM", "COMMENT", "ICMT", "©cmt", ""}, "ICMT", "comment"},
+    {"comment", {"comment", "COMM", "COMMENT", "ICMT", "©cmt", "TXXX:comment"}, "ICMT", "comment"},
     {"composer", {"composer", "TCOM", "COMPOSER", "©wrt", "", ""}, "", "composer"},
 }};
 
