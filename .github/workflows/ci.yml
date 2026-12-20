@@ -589,6 +589,12 @@ jobs:
           fi
           SONARE_LIB_PATH="$libpath" uv run --locked python ../../tests/fixtures/realtime_voice_changer_quality_gate.py
 
+      - name: Install Node declarations for the result corpus coverage check
+        # The Python result corpus coverage case reads the Node declarations
+        # through the TypeScript compiler; the package has no install scripts.
+        working-directory: bindings/node
+        run: yarn install --immutable
+
       - name: Python binding tests
         # The wheel is a shipped artifact and its suite otherwise runs only in
         # publish.yml, which is after the decision to release. Reuses the shared
