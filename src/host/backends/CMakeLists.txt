@@ -14,49 +14,37 @@ enable_language(OBJCXX)
 # SONARE_WARNING_FLAGS applies to OBJCXX here just as it does to CXX elsewhere,
 # and it is what makes a system-header deprecation from a new SDK fail the build
 # rather than scroll past. macOS CI enables these backends, so these flags are
-# required there as well.
-
-# Frameworks shared by the audio backends.
-find_library(COREFOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
+# required there as well. Frameworks are linked by name (`-framework`), never by a
+# found path: a found path adds the SDK as a non-system `-F` directory, which turns
+# pedantic warnings inside the SDK's own headers into errors.
 
 if(BUILD_COREAUDIO)
-  find_library(COREAUDIO_FRAMEWORK CoreAudio REQUIRED)
-  find_library(AUDIOTOOLBOX_FRAMEWORK AudioToolbox REQUIRED)
-  find_library(AUDIOUNIT_FRAMEWORK AudioUnit REQUIRED)
-
   add_library(sonare_host_coreaudio STATIC coreaudio/coreaudio_device.mm coreaudio/coreaudio_input.mm)
   target_link_libraries(sonare_host_coreaudio PUBLIC sonare_engine)
   target_link_libraries(sonare_host_coreaudio PRIVATE
-    ${COREAUDIO_FRAMEWORK} ${AUDIOTOOLBOX_FRAMEWORK} ${AUDIOUNIT_FRAMEWORK}
-    ${COREFOUNDATION_FRAMEWORK})
+    "-framework CoreAudio" "-framework AudioToolbox" "-framework AudioUnit"
+    "-framework CoreFoundation")
   target_compile_options(sonare_host_coreaudio PRIVATE ${SONARE_WARNING_FLAGS})
   set_target_properties(sonare_host_coreaudio PROPERTIES POSITION_INDEPENDENT_CODE ON)
   message(STATUS "libsonare: building CoreAudio host backend (sonare_host_coreaudio)")
 endif()
 
 if(BUILD_COREMIDI)
-  find_library(COREMIDI_FRAMEWORK CoreMIDI REQUIRED)
-
   add_library(sonare_host_coremidi STATIC coremidi/coremidi_io.mm)
   target_link_libraries(sonare_host_coremidi PUBLIC sonare_engine)
   target_link_libraries(sonare_host_coremidi PRIVATE
-    ${COREMIDI_FRAMEWORK} ${COREFOUNDATION_FRAMEWORK})
+    "-framework CoreMIDI" "-framework CoreFoundation")
   target_compile_options(sonare_host_coremidi PRIVATE ${SONARE_WARNING_FLAGS})
   set_target_properties(sonare_host_coremidi PROPERTIES POSITION_INDEPENDENT_CODE ON)
   message(STATUS "libsonare: building CoreMIDI host backend (sonare_host_coremidi)")
 endif()
 
 if(BUILD_AU_HOST)
-  find_library(AUDIOTOOLBOX_FRAMEWORK AudioToolbox REQUIRED)
-  find_library(AUDIOUNIT_FRAMEWORK AudioUnit REQUIRED)
-  find_library(AVFOUNDATION_FRAMEWORK AVFoundation REQUIRED)
-  find_library(COREAUDIO_FRAMEWORK CoreAudio REQUIRED)
-
   add_library(sonare_host_plughost STATIC plughost/au_instrument_provider.mm)
   target_link_libraries(sonare_host_plughost PUBLIC sonare_engine)
   target_link_libraries(sonare_host_plughost PRIVATE
-    ${AUDIOTOOLBOX_FRAMEWORK} ${AUDIOUNIT_FRAMEWORK} ${AVFOUNDATION_FRAMEWORK}
-    ${COREAUDIO_FRAMEWORK} ${COREFOUNDATION_FRAMEWORK})
+    "-framework AudioToolbox" "-framework AudioUnit" "-framework AVFoundation"
+    "-framework CoreAudio" "-framework CoreFoundation")
   target_compile_options(sonare_host_plughost PRIVATE ${SONARE_WARNING_FLAGS})
   set_target_properties(sonare_host_plughost PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_compile_definitions(sonare_host_plughost PRIVATE SONARE_HOST_WITH_AU=1)
