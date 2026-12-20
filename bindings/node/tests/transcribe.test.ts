@@ -33,6 +33,25 @@ function line(seconds = 0.4, gapSeconds = 0.05): Float32Array {
   return out;
 }
 
+/**
+ * `NOTE_HZ` as plain sines of `seconds` each, back to back with 5 ms raised-cosine edges:
+ * the legato construction the C-ABI transcribe test pins. Each note's offset is the next one's
+ * onset, so the two land on one tick.
+ */
+function legato(seconds = 0.4): Float32Array {
+  const per = Math.round(SR * seconds);
+  const edge = 0.005 * SR;
+  const out = new Float32Array(per * NOTE_HZ.length);
+  NOTE_HZ.forEach((hz, note) => {
+    for (let i = 0; i < per; i++) {
+      const ramp = Math.min(1, i / edge, (per - 1 - i) / edge);
+      const envelope = 0.5 - 0.5 * Math.cos(Math.PI * ramp);
+      out[note * per + i] = 0.5 * envelope * Math.sin((2 * Math.PI * hz * i) / SR);
+    }
+  });
+  return out;
+}
+
 /** A single sustained note, with the same raised-cosine edges as the core fixture. */
 function sustained(hz: number, seconds = 0.5): Float32Array {
   const sampleCount = Math.round(SR * seconds);
@@ -87,7 +106,10 @@ describe('transcribe', () => {
   });
 
   it('emits note-on/off pairs in canonical order', () => {
-    const events = transcribe({ samples: audio, sampleRate: SR, tempoBpm: 120 }).events.map(decode);
+    const events = transcribe({ samples: legato(), sampleRate: SR, tempoBpm: 120 }).events.map(
+      decode,
+    );
+    expect(events.filter((e) => e.status === NOTE_ON).map((e) => e.note)).toEqual([C4, E4, G4]);
 
     for (let i = 1; i < events.length; i++) {
       const previous = events[i - 1] as (typeof events)[number];
@@ -100,7 +122,7 @@ describe('transcribe', () => {
         expect(current.status).toBe(NOTE_ON);
       }
     }
-    // Not vacuous: this fixture is legato at the note boundaries, so there are
+    // Not vacuous: each note's offset is the next one's onset, so there are
     // shared ticks for the ordering rule to apply to.
     expect(events.filter((e, i) => i > 0 && e.ppq === events[i - 1]?.ppq).length).toBeGreaterThan(
       0,
