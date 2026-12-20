@@ -2265,7 +2265,7 @@ void require_swells_hold(std::initializer_list<int> midi_notes, std::initializer
   for (const MonophonicModel model : kSplitModels) {
     for (const int midi_note : midi_notes) {
       for (const double seconds : spans) {
-        for (const std::pair<bool, bool> kind :
+        for (const auto& kind :
              {std::pair{true, false}, std::pair{false, true}, std::pair{true, true}}) {
           const bool volume = kind.first;
           const bool color = kind.second;
