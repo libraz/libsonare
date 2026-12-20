@@ -55,6 +55,11 @@ class ChangedTest(unittest.TestCase):
     def test_a_define_constant_change_counts(self) -> None:
         self.assertEqual(len(_changed(TAG.replace("MAX 8", "MAX 16"))), 1)
 
+    def test_the_release_version_macros_do_not_count(self) -> None:
+        tag = TAG + '#define SONARE_VERSION_MINOR 0\n#define SONARE_VERSION_STRING "2.0.0"\n'
+        tree = tag.replace("MINOR 0", "MINOR 1").replace('"2.0.0"', '"2.1.0"')
+        self.assertEqual(_changed(tree, tag), [])
+
     def test_a_declaration_moved_to_another_header_is_found_there(self) -> None:
         moved = "SonareError sonare_x_run(SonareThing* thing, const SonareXOptions* options);"
         rest = TAG.replace(moved, "")

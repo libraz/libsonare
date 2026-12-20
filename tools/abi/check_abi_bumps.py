@@ -92,7 +92,8 @@ COUNTERS: tuple[Counter, ...] = (
 
 _TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\w+|::|->|\S')
 _DEFINE = re.compile(r"#\s*define\s+(\w+)(\(?)\s*(.*)")
-_ABI_NAME = re.compile(r"(ABI_VERSION|AbiVersion)$")
+# Counters, and the release version a release bump moves without changing any layout.
+_ABI_NAME = re.compile(r"(ABI_VERSION|AbiVersion)$|^SONARE_VERSION_(MAJOR|MINOR|PATCH|STRING)$")
 
 
 def _tokens(text: str) -> list[str]:
