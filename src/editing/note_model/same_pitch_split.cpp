@@ -437,8 +437,8 @@ SplitNotes split_same_pitch_reattacks(const Audio& audio, const pitch_editor::F0
   const int total_frames = track.n_frames();
   const int64_t edge = samples_of(kEdgeSec, rate);
   const int64_t shortest_child = std::max(
-      edge, static_cast<int64_t>(
-                std::ceil(static_cast<double>(extractor.segmenter.min_note_ms) * rate / 1000.0)));
+      edge,
+      min_note_samples(extractor.segmenter.min_note_ms, rate, static_cast<int64_t>(audio.size())));
   const int64_t minimum_rest = samples_of_ms(kRestMinimumMs, rate);
 
   for (size_t index = 0; index < notes.size(); ++index) {

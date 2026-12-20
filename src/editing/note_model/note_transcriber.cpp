@@ -823,8 +823,8 @@ void open_rests_after_pitch_changes(const Audio& audio, const NoteExtractorConfi
   const int64_t hop = std::max<int64_t>(
       1, detail::samples_of(static_cast<double>(detail::kLevelHopMs) / 1000.0, rate));
   const int64_t reach = frame_length / 2;
-  const int64_t minimum = static_cast<int64_t>(
-      std::ceil(static_cast<double>(extractor.segmenter.min_note_ms) * rate / 1000.0));
+  const int64_t minimum = detail::min_note_samples(extractor.segmenter.min_note_ms, rate,
+                                                   static_cast<int64_t>(audio.size()));
   const double threshold_cents = extractor.segmenter.segmentation_threshold_cents;
   for (size_t i = 1; i < notes.size(); ++i) {
     const NoteObject& previous = notes[i - 1];
@@ -876,8 +876,8 @@ void trim_ends_before_rests(const Audio& audio, const NoteExtractorConfig& extra
   const int64_t hop = std::max<int64_t>(
       1, detail::samples_of(static_cast<double>(detail::kLevelHopMs) / 1000.0, rate));
   const int64_t reach = frame_length / 2 + hop_length;
-  const int64_t minimum = static_cast<int64_t>(
-      std::ceil(static_cast<double>(extractor.segmenter.min_note_ms) * rate / 1000.0));
+  const int64_t minimum = detail::min_note_samples(extractor.segmenter.min_note_ms, rate,
+                                                   static_cast<int64_t>(audio.size()));
   for (size_t i = 0; i < notes.size(); ++i) {
     NoteObject& note = notes[i];
     if (i + 1 < notes.size() &&

@@ -33,6 +33,14 @@ inline int64_t samples_of(double seconds, int sample_rate) {
   return std::llround(seconds * sample_rate);
 }
 
+/// Samples of the shortest note, rounded up and held at one past @p sample_count:
+/// no note outlasts the input, and a larger minimum would overflow the cast.
+inline int64_t min_note_samples(float min_note_ms, int sample_rate, int64_t sample_count) {
+  return static_cast<int64_t>(
+      std::min(std::ceil(static_cast<double>(min_note_ms) * sample_rate / 1000.0),
+               static_cast<double>(sample_count) + 1.0));
+}
+
 /// Symmetric Hann of @p n points, end points zero.
 inline std::vector<double> hann(int64_t n) {
   std::vector<double> window(static_cast<size_t>(std::max<int64_t>(n, 0)), 0.0);
