@@ -83,7 +83,7 @@ TEST_CASE("The channel count of a format without a decoder is an invalid format"
 }
 #endif
 
-// v2.0.0 hands these counts to the encoder; the layouts libopus cannot map fail there.
+// v2.0.0 hands these counts to the encoder; an Opus encoder that cannot map one fails there.
 TEST_CASE("Opus and m4a take three, four, five and seven channels to the encoder",
           "[v20_compat][c_api][codec]") {
   const char* formats[] = {"opus", "m4a"};

@@ -386,7 +386,7 @@ describe('one-shot effects and features', () => {
           if (isSonareError(error) && error.code === ErrorCode.NotSupported) {
             return;
           }
-          // v2.0.0 hands these counts to the encoder; the layouts libopus cannot map fail there.
+          // v2.0.0 hands these counts to the encoder; an Opus encoder that cannot map one fails there.
           if (format === 'opus' && isSonareError(error) && error.code === ErrorCode.EncodeFailed) {
             continue;
           }

@@ -319,7 +319,7 @@ def test_opus_and_m4a_take_three_four_five_and_seven_channels_to_the_encoder(
     except SonareError as error:
         if error.code == int(ErrorCode.NOT_SUPPORTED):
             pytest.skip(f"{format_name} is not built into this library")
-        # v2.0.0 hands these counts to the encoder; the layouts libopus cannot map fail there.
+        # v2.0.0 hands these counts to the encoder; an Opus encoder that cannot map one fails there.
         if format_name == "opus" and error.code == int(ErrorCode.ENCODE_FAILED):
             return
         raise
