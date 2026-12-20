@@ -1,64 +1,121 @@
 # Changelog
 
-## Unreleased
+## v2.1.0 (2026-12-20)
 
-This release is compatible with 2.0.0 on the C ABI, Node, WASM, Python and both command lines: a C binary built against 2.0.0 headers, a call written for a 2.0.0 binding and a document a 2.0.0 library wrote all keep working, and there is nothing to migrate. The compatibility guarantee covers those surfaces; the C++ API (`include/sonare/cpp`) can change source compatibility with each release.
+This release is compatible with 2.0.0 on the C ABI, Node, WASM, Python and both command lines: a C binary built against 2.0.0 headers, a call written for a 2.0.0 binding and a document a 2.0.0 library wrote all keep working. The compatibility guarantee covers those surfaces; the C++ API (`include/sonare/cpp`) can change source compatibility with each release. C structs now accept the size of any release that shipped them, so input structs can grow without an ABI bump. Tempo reading is steadier across input level, sample rate and syncopation, monophonic transcription splits repeated notes of one pitch and places note starts and ends closer to the performance, and mastering insert descriptors say which values and key combinations an insert takes. Inputs that were accepted by accident and are now refused are listed under Now refused.
 
 ### Upgrade notes
 
-- Code built against 2.1 needs a 2.1 or newer library. A grown struct's `sonare_<struct>_init_sized` does not exist in 2.0.0, so the first call fails (the Python loader reports `AbiMismatch` naming the missing symbol).
-- A C caller that looks symbols up by name rather than through the header (a foreign-function interface) initializes a struct that has grown with `sonare_<struct>_init_sized(p, size)`. The `sonare_<struct>_init(p)` name is a macro for it in C, and the exported function of that name keeps writing the 2.0.0 size.
-- The C++ API is outside the compatibility guarantee from this release. The same sentence is in the README.
+#### Rebuild
+
+- No ABI counter moves. `SonareEngineClip` grows at its tail by `fade_reference_offset_samples` and `fade_reference_length_samples`; it is initialized with `sonare_engine_clip_init_sized`, the engine ABI counter stays 4, and a clip with a 2.0.0 `struct_size` reads both as zero.
+- Code built against 2.1 needs a 2.1 or newer library: a grown struct's `sonare_<struct>_init_sized` does not exist in 2.0.0, so its first call fails against 2.0.0 (the Python loader refuses the library as `AbiMismatch` naming the missing symbol).
+- The Python binding refuses a native library from another release major as `AbiMismatch`.
+- A C caller that looks symbols up by name (a foreign-function interface) initializes a grown struct with `sonare_<struct>_init_sized(p, size)`. In C `sonare_<struct>_init(p)` is a macro for it, and the exported function of that name keeps writing the 2.0.0 size.
+- The C++ API is outside the compatibility guarantee from this release. C++ callers that build a `ChordAnalyzer` from chromagrams, beats and a bass chromagram pass the analysed signal's duration as a required argument.
+
+#### Now refused
+
+- Sizing parameters have ceilings no practical input reaches, and a larger value is refused as out of domain: log bands per octave 131072, limiter lookahead 5000 ms, phase-alignment delay 192000 samples, FFT size 524288, partition size 262144, FIR length 65535, sample rate 384000 Hz, path-enhancement filter count 1024, a polynomial-feature matrix of 500000000 elements (`order` against the bin and frame counts), a phase vocoder output of 500000000 samples (naming `speedRatio`, `speed_ratio` in Python), a WASM render of 1048576 frames and 64 engine capture channels. An HRTF set whose interaural delay exceeds 5 ms is malformed (`SONARE_ERROR_INVALID_FORMAT`). The sample-rate, FFT-size and FIR-length ceilings already held on most entries and now hold on every one, including the multiband crossover's FIR.
+- A project document whose strings hold an embedded NUL (`\u0000`) — a track, take, marker or section name, `outputTarget` — is refused as `SONARE_ERROR_INVALID_FORMAT` naming the field, and so is a mixer scene name holding one.
+- On Node and WASM a key the voice changer's flat configuration does not declare is a `TypeError`, as is an undeclared key in the WASM downmix, transcription and vocal render requests. A non-finite number inside a JSON argument is refused on Node and in Python.
+- On Node an undeclared key or a non-object argument is a `TypeError` in the `downmix` options, the `StreamingEqualizer` configuration and `match` options, the `Mixer.addStrip` metering, the `transcribeToClip` request, and the vocal render requests and their `range`.
+- On WASM a non-finite number in a mastering chain configuration is a `RangeError` naming its path, a non-string mixer id or `Project.fromJson` document is a `TypeError`, and a fraction given to an integer option of `analyze` (`nFft`, `meterDenominator`, `meterCandidateNumerators`) or to the `estimateMeter` `denominator` is a `RangeError` where it used to be rounded.
+- In Python a byte-buffer argument that is not `bytes`, `bytearray` or `memoryview` (`HrtfSet.from_bytes`, `load_sound_font`, `import_smf`, `Project.from_json`, `VocalEditSession.restore` and the other byte inputs) is a `TypeError`; `import_smf` and `Project.from_json` used to turn an `int` into that many zero bytes. `midi_route_events` refuses a `config` key it does not declare as a `TypeError`.
+- `sonare_segment_cross_similarity` and `sonare_segment_recurrence_matrix` (`segmentCrossSimilarity`, `segmentRecurrenceMatrix`) refuse a `metric` other than `cosine` or `euclidean` on C, Node and WASM; it used to be read as `euclidean`, and Python already refused it.
+- Malformed SHRF bytes in `sonare_hrtf_set_create_from_memory` (`HrtfSet.fromBytes`, `HrtfSet.from_bytes`) are `SONARE_ERROR_INVALID_FORMAT`, as the header states, and a dequantized sample that is not finite is refused.
+- A project document is refused as `SONARE_ERROR_INVALID_FORMAT` when a MIDI clip event is one `sonare_project_set_midi_events` could not store, when MIDI content is keyed to a clip whose source is not MIDI, or when a section has a blank label or an empty span. A SysEx event whose handle resolves to no payload is dropped with a `dropped_dangling_sysex_event` warning.
+- The native `stereo` and `phase` commands refuse a missing `--reference` as a usage error (exit 2) before reading the input.
 
 ### New
 
-- Every entry that takes a caller-filled C struct accepts the `struct_size` of any release of that struct, and fields past a shorter size read as their defaults. A `struct_size` above the library's `sizeof` up to 4096 is accepted when every byte past it is zero, so a newer caller works against an older library that does not need the extra fields; a nonzero byte there is `SONARE_ERROR_NOT_SUPPORTED`, and any other size is `SONARE_ERROR_INVALID_PARAMETER`, both naming `<argument>.struct_size`. An array of such structs strides by the first element's `struct_size`. A field added to an input struct later defaults to all-zero bytes, meaning the earlier behaviour, so it is a minor-release change. Structs a function writes or the library fills never grow. Copy an initialized struct with `memcpy`, not by assignment, which may leave padding nonzero.
-- Mastering insert parameter descriptors (`masteringInsertParamInfo`, `mastering_insert_param_info`, the capability catalog) say which values a key takes and which keys go together. `integer` marks a key that refuses fractions, and `step` gives the spacing of its accepted integers. `exclusiveWith` lists the other spellings of the same setting, and `requires` the keys that must be given with it. Each enum choice lists in `excludes` the sibling values it cannot be combined with. Python's `MasteringInsertParamInfo` and `MasteringInsertParamChoice` take these fields after the existing ones, with defaults.
-- The GS EFX descriptor lists `typeMsb` and `typeLsb` under each other's `requires`, since a half pair is refused.
-- The crossover cutoffs of the multiband inserts declare their full order in `dependsOn`, so any two given cutoffs are checked against each other, not only neighbours.
-- The room listener position is declared as strictly inside the room (`lt`), matching what construction accepts.
-- An audio clip can play one part of a longer clip-wide fade. `fadeReferenceLengthSamples` (`fade_reference_length_samples`) sets the window the clip's fades are measured over, and `fadeReferenceOffsetSamples` sets where the clip starts inside it. Several clips cut from one looped or comped clip then play a single fade across all of them, live and in `renderOffline`. Where a fade-in and a fade-out overlap, their gains multiply. Leaving the window out keeps the fades on the clip's own length. `SonareEngineClip` ends with these two fields (`fade_reference_offset_samples`, `fade_reference_length_samples`) and is initialized with `sonare_engine_clip_init_sized`; a clip with a 2.0.0 `struct_size` reads both as zero, which keeps the fades on the clip's own length. The engine ABI counter stays 4.
-- `StreamingRetune` accepts `'auto'` as the grain size on construction and in `setConfig`; `config()` still leaves the grain out when it is automatic.
-- A sample bank bound to an engine or a synth picks up samples and zones added to it afterwards, and a voice already sounding follows the new contents.
-- The engine tempo and time-signature setters (`sonare_engine_set_tempo`, `sonare_engine_set_time_signature` and their `_segments` forms) are accepted while a live device drives the engine; they used to be refused as `SONARE_ERROR_INVALID_STATE`.
-- A vocal edit state restores when its stored analysis amplitude differs from the recomputed one by a few units in the last place, so a state saved on another platform or with other floating-point contraction loads.
+#### Distribution and build
+
+- Every entry that takes a caller-filled C struct accepts the `struct_size` of any release of that struct, and fields past a shorter size read as their defaults.
+- A `struct_size` above the library's `sizeof` up to 4096 is accepted when every byte past it is zero, so a newer caller works against an older library that does not need the extra fields. A nonzero byte there is `SONARE_ERROR_NOT_SUPPORTED` and any other size is `SONARE_ERROR_INVALID_PARAMETER`, both naming `<argument>.struct_size`.
+- An array of such structs strides by the first element's `struct_size`. Copy an initialized struct with `memcpy`, not by assignment, which may leave padding nonzero.
+- A field added to an input struct later defaults to all-zero bytes, meaning the earlier behaviour, so it is a minor-release change. Structs a function writes or the library fills never grow.
 - `sonare_chord_functional_analysis`, `sonare_analyze_sections`, `sonare_detect_boundaries` and `sonare_estimate_meter_json` take NULL `options` for the defaults.
-- Refusals that returned a bare code record their cause in `sonare_last_error_message()`: project edits, assist requests, a full engine command or MIDI input queue, a MIDI CC binding that runs out of memory, a mixer parameter that is not realtime-safe or a full automation lane, cancelled analysis and mastering, and `sonare_mixing_scene_preset_names` in a build without mixing, which still returns the empty string. The codes are unchanged.
+- Refusals that returned a bare code record their cause in `sonare_last_error_message()`: project edits, assist requests, a full engine command or MIDI input queue, a MIDI CC binding that runs out of memory, a mixer parameter that is not realtime-safe or a full automation lane, cancelled analysis and mastering, and `sonare_mixing_scene_preset_names` in a build without mixing. The codes are unchanged.
+- Python result records such as `system_info()`, the playback diagnostics, tempo candidates and the retune applied configuration are `dict` subclasses with read-only attribute access.
+- Python exports the record types `ChordSymbolFields`, `PlaybackDiagnostics`, `PlaybackLatency`, `PlaybackStageLatency`, `ProjectTempoCandidate`, `ProjectTempoSegment`, `RealtimeVoiceChangerValidatePresetJsonResult`, `StreamingRetuneAppliedConfig`, `SystemInfo` (with `SystemInfoCpu`, `SystemInfoMemory` and `SystemInfoParallel`), `VocalAnalysisInput` and `MasteringInsertParamExclusion`, and the token aliases `PlaybackInputLayout`, `PlaybackStageName` and `ProjectTempoLabel`.
+
+#### Mastering and repair
+
+- `sonare_mastering_normalize_loudness` (`mastering_normalize_loudness` and `Audio.mastering_normalize_loudness` in Python) is the one-shot loudness normalization; `sonare_mastering_process` remains as its earlier spelling.
+- Mastering insert parameter descriptors (`masteringInsertParamInfo`, `mastering_insert_param_info`, the capability catalog) say which values a key takes and which keys go together: `integer` marks a key that refuses fractions, `step` gives the spacing of its accepted integers, `exclusiveWith` lists the other spellings of the same setting, `requires` the keys that must be given with it, and each enum choice lists in `excludes` the sibling values it cannot be combined with.
+- Python's `MasteringInsertParamInfo` and `MasteringInsertParamChoice` take these fields after the existing ones, with defaults.
+- The GS EFX descriptor lists `typeMsb` and `typeLsb` under each other's `requires`, the multiband inserts' crossover cutoffs declare their full order in `dependsOn`, and the room listener's `listenerX` and `listenerY` are declared as strictly inside the room (`lt`).
+
+#### Realtime engine and project
+
+- An audio clip can play one part of a longer clip-wide fade: `fadeReferenceLengthSamples` (`fade_reference_length_samples`) sets the window the clip's fades are measured over and `fadeReferenceOffsetSamples` where the clip starts inside it, live and in `renderOffline`. Where a fade-in and a fade-out overlap their gains multiply, and leaving the window out keeps the fades on the clip's own length.
+- `StreamingRetune` accepts `'auto'` as the grain size on construction and in `setConfig`; `config()` still leaves the grain out when it is automatic.
+- Samples and zones can be added to a sample bank while a bound engine instrument renders: the addition plays from the next audio block, a sounding voice keeps the frames it started on, and a bounce reads the bank as it was when the bounce started.
+- The engine tempo and time-signature setters (`sonare_engine_set_tempo`, `sonare_engine_set_time_signature` and their `_segments` forms) are accepted while a live device drives the engine; they used to be refused as `SONARE_ERROR_INVALID_STATE`.
+
+#### Editing and alignment
+
+- Monophonic transcription with the `segments` model splits a note where the same pitch is struck again inside it, so repeated notes of one pitch come out as separate notes; a regular tremolo, a swell or vibrato on a held note is not split, and the `singing` model is unchanged.
+- The split depends on input level: decaying re-strikes with no rest between them are split down to about -24 dBFS peak and merge into one note from about -36 dBFS, so a quiet recording is best raised to around -12 dBFS peak first.
+- A vocal edit state restores when its stored analysis amplitude differs from the recomputed one by a few units in the last place, so a state saved on another platform loads.
+- In Python, `VocalEditDraft.apply` takes `expected_generation` as optional and reads the draft's current generation when it is left out, and `VocalEditSession(analysis=...)` accepts a `VocalAnalysisInput`. A `VocalEditSession` argument refusal is a `SonareValueError` as well as a `VocalEditError`.
+
+#### Analysis
+
 - In a build with FFmpeg, `sonare_read_audio_tags` (`readAudioTags`, `read_audio_tags`) reads the tags of any container FFmpeg can open; a buffer the built-in format check did not recognise used to be `SONARE_ERROR_INVALID_FORMAT`.
 - WASM `synthesizeRir` and `estimateRoom` read a `null` `materialPreset` or `mode` as absent, as every other option is read.
-- In Python, `VocalEditDraft.apply` takes `expected_generation` as optional and reads the draft's current generation when it is left out, and `VocalEditSession(analysis=...)` accepts a `VocalAnalysisInput`. A `VocalEditSession` argument refusal is a `SonareValueError` as well as a `VocalEditError`.
-- Python exports the record types `ChordSymbolFields`, `PlaybackDiagnostics`, `PlaybackLatency`, `PlaybackStageLatency`, `ProjectTempoCandidate`, `ProjectTempoSegment`, `RealtimeVoiceChangerValidatePresetJsonResult`, `StreamingRetuneAppliedConfig`, `SystemInfo` (with `SystemInfoCpu`, `SystemInfoMemory` and `SystemInfoParallel`), `VocalAnalysisInput` and `MasteringInsertParamExclusion`, and the token aliases `PlaybackInputLayout`, `PlaybackStageName` and `ProjectTempoLabel`.
 
 ### Behaviour changes
 
+#### Analysis
+
+- Tempo, beat and onset analysis give the same result at every input level; a very quiet input used to read differently. The functions named after their librosa counterparts keep the absolute floor.
+- A tempo overrides the strongest reading as its double or half only when its own strength is at least a fifth of the strongest candidate's, so a barely audible off-beat no longer doubles a slow tempo (`detectBpm`, `detect_bpm`, the full analysis, its beat grid and the streaming estimate).
+- A tempo at the edge of the 80–180 BPM band counts as inside it with a 1% tolerance, so a 180 BPM track reads 180 at 48 kHz as it did at 44.1 kHz instead of 90. Tracks whose fast reading lands between 180 and about 181.8 BPM were reported near 90 and are now reported near 180.
+- A fast beat with a strong off-beat is no longer read at two thirds of its tempo.
+- A 12/8 input that read at three halves of its beat can now read at the beat.
+- The full analysis ends its last chord where the signal ends; it could end up to one chord hop (about 93 ms) later.
+- A room band whose decay is only the band filter's ringing reads as not measured (`NaN` in the band array), where it used to report the ring time.
+- Onset detection, peak picking and dynamic range sum their windows exactly. Values can differ from 2.0.0 in the last bit, which can move an onset that sits exactly on its threshold.
+
+#### Editing and alignment
+
+- In the `segments` model a note that follows a short rest across a pitch change starts at the end of the rest.
+- In the `segments` model a note followed by a rest or the end of the input ends where its level falls, often some tens of milliseconds earlier.
+
+#### Realtime engine and project
+
+- Loading a project with a position or length above 1e12 PPQ keeps the value and reports a `ppq_beyond_public_range` warning.
+
+#### Refusals and errors
+
 - Refusals name the caller's own argument or field: a mixer block overrunning its size, the phase vocoder speed ratio, the assist `trackIds` elements, and the command-line usage lines, which print the program that was invoked. The wording of a refusal is not part of the compatibility guarantee; its class, code and subject are.
-- Sizing parameters have ceilings that no practical input reaches: log bands per octave 131072, a limiter lookahead of 5000 ms, a phase-alignment window of 192000 samples, an FFT size of 524288, a partition size of 262144, an FIR length of 65535, a sample rate of 384000 Hz, a path-enhancement filter count of 1024, a polynomial-feature matrix of 500000000 elements (`order` against the bin and frame counts), a phase vocoder output of 500000000 samples (checked before the transform and naming `speedRatio`, `speed_ratio` in Python), a head-related transfer function interaural delay of 5 ms, and on WASM a render of 1048576 frames. A larger value is refused as out of domain. Engine capture is bounded by 64 channels.
-- A string handed to a C setter that holds an embedded NUL byte is refused instead of being cut at it, and a tempo that is not a positive finite number is refused. A document that carries either is read as before.
-- A key that a voice changer's flat configuration does not declare is a `TypeError` on Node and WASM, as is an undeclared key in the downmix, transcription and vocal render requests on WASM. A non-finite number inside a JSON argument is refused on Node and in Python. An embind failure on WASM is a `TypeError`. An unprepared WASM object reports `InvalidState`.
-- On Node an undeclared key or a non-object argument is a `TypeError` in the `downmix` options, the `StreamingEqualizer` configuration and `match` options, the `Mixer.addStrip` metering, the `transcribeToClip` request, and the vocal render requests and their `range`. On WASM a non-finite number in a mastering chain configuration is a `RangeError` naming its path, and a non-string mixer id or `Project.fromJson` document is a `TypeError`.
-- When one argument has the wrong type and another is out of domain, Node and WASM raise the `TypeError` first (`biquadFilter`, `phaseVocoder`, and Node `restoreVocalEditSession`). WASM `pitchShift` refuses a shift it cannot plan as a `RangeError` naming `pitchSemitones` before reserving memory. A fraction given to an integer option of WASM `analyze` (`nFft`, `meterDenominator`, `meterCandidateNumerators`) or to the `estimateMeter` `denominator` is a `RangeError`; it used to be rounded.
-- In Python a byte-buffer argument that is not `bytes`, `bytearray` or `memoryview` (`HrtfSet.from_bytes`, `load_sound_font`, `import_smf`, `Project.from_json`, `VocalEditSession.restore` and the other byte inputs) is a `TypeError`; an `int` used to become that many zero bytes. `midi_route_events` refuses a `config` key it does not declare as a `TypeError`. An ordinal from the library outside the binding's tables is `InvalidFormat` (`unknown <noun> ordinal: <n>`) where a default token used to stand in.
-- `sonare_segment_cross_similarity` and `sonare_segment_recurrence_matrix` (`segmentCrossSimilarity`, `segment_recurrence_matrix`, …) refuse a `metric` other than `cosine` or `euclidean` as `SONARE_ERROR_INVALID_PARAMETER`; it used to be read as `euclidean`. Malformed SHRF bytes in `sonare_hrtf_set_create_from_memory` (`HrtfSet.fromBytes`, `HrtfSet.from_bytes`) are `SONARE_ERROR_INVALID_FORMAT`, as the header states, and a dequantized sample that is not finite is refused.
-- `sonare_project_move_clip` and `sonare_project_set_clip_source` (`moveClip`, `setClipSource`) refuse a track and source of kinds that cannot go together as `SONARE_ERROR_INVALID_PARAMETER` naming `new_track_id` or `source_id`, where they returned `SONARE_ERROR_INVALID_STATE`. A MIDI import that runs out of source, track or clip ids is `SONARE_ERROR_INVALID_STATE`. `sonare_engine_set_midi_fx` (`setMidiFx`, `set_midi_fx`) reports `SONARE_ERROR_INVALID_STATE` only for a full destination table and `SONARE_ERROR_OUT_OF_MEMORY` when installing the insert runs out of memory.
-- A project document is refused as `SONARE_ERROR_INVALID_FORMAT` when a MIDI clip event is one `sonare_project_set_midi_events` could not store (a channel-voice message carrying a SysEx handle, a malformed Data64 message, an unsupported message type), when MIDI content is keyed to a clip whose source is not MIDI, or when a section has a blank label or an empty span. A SysEx event whose handle resolves to no payload is dropped with a `dropped_dangling_sysex_event` warning.
+- When one argument has the wrong type and another is out of domain, Node and WASM raise the `TypeError` first (`biquadFilter`, `phaseVocoder`, and Node `restoreVocalEditSession`). WASM `pitchShift` refuses a shift it cannot plan as a `RangeError` naming `pitchSemitones` before reserving memory.
+- An embind failure on WASM is a `TypeError`, and an unprepared WASM object reports `InvalidState`.
+- In Python an ordinal from the library outside the binding's tables is `InvalidFormat` (`unknown <noun> ordinal: <n>`) where a default token used to stand in.
+- `sonare_project_move_clip` and `sonare_project_set_clip_source` (`moveClip`, `setClipSource`) refuse a track and source of kinds that cannot go together as `SONARE_ERROR_INVALID_PARAMETER` naming `new_track_id` or `source_id`, where they returned `SONARE_ERROR_INVALID_STATE`.
+- A MIDI import that runs out of source, track or clip ids is `SONARE_ERROR_INVALID_STATE`. `sonare_engine_set_midi_fx` (`setMidiFx`, `set_midi_fx`) reports `SONARE_ERROR_INVALID_STATE` only for a full destination table and `SONARE_ERROR_OUT_OF_MEMORY` when installing the insert runs out of memory.
+- A note edit that names an unknown note id is `InvalidParameter`, and a vocal state whose content the reader cannot accept is `InvalidFormat`, the classes the headers name.
 - `sonare_free_stream_frames` and its `_u8` and `_i16` forms leave the thread's last error untouched. `sonare_streaming_mastering_chain_non_finite_substitution_count` is realtime-safe and returns `SONARE_ERROR_INVALID_PARAMETER` for a NULL handle without recording a message.
-- On both command lines a missing input path, or a directory given as one, exits with 4 and `Cannot open file: <path>` before anything is decoded, including the file options (`--chain-config`, `--platforms-file`, `--hrtf` and the others) that exited with 3. The native `stereo` and `phase` commands refuse a missing `--reference` as a usage error (exit 2) before reading the input, and the Python command line exits with 3 for a `TypeError` where it exited with 10.
-- A note edit that names an unknown note id is `InvalidParameter`; a vocal state whose content the reader cannot accept is `InvalidFormat`. Both are the classes the headers name.
-- A band with no measurement reads as not measured: a room band whose decay is only the band filter's ringing is `NaN` (absent in the JavaScript records and `None` in Python), where it used to report the ring time.
-- On the command lines `-` names a file called `-`; it does not read standard input.
-- Giving both spellings of one mastering insert setting (`decaySec` with `decay` on the plate and FDN reverbs, `damping` with `hfDamping` on the FDN reverb, `decaySec` with `reverbTimeSec` on the velvet reverb) keeps the 2.0.0 priority, and the key that is dropped is reported by an `insert_param_ignored` warning.
+- Giving both spellings of one mastering insert setting (`decaySec` with `decay` on the plate and FDN reverbs, `damping` with `hfDamping` on the FDN reverb, `decaySec` with `reverbTimeSec` on the velvet reverb) keeps the 2.0.0 priority, and the dropped key is reported by an `insert_param_ignored` warning.
+
+#### Command-line tools
+
+- On both command lines a missing input path, or a directory given as one, exits with 4 and `Cannot open file: <path>` (with `(is a directory)` for a directory) before anything is decoded, including the file options (`--chain-config`, `--platforms-file`, `--hrtf` and the others) that exited with 3.
+- The Python command line exits with 3 for a `TypeError` where it exited with 10.
 
 ### Fixes
 
+- Configuring with CMake 3.24 to 3.29 no longer fails at generation; the archive link check that tripped it is defined from CMake 3.30.
 - The linear-phase and match EQ FFT size starts at 2. A size of 1 used to build and then fail when prepared.
 - Waveshaper refusals for an aliasing mode the curve does not support name both keys and their tokens.
-- Chord chroma has a floor, FLAC encoding dithers as the WAV writer does, and ID3 comment and genre frames are written and read canonically.
+- The chord chroma floor is set against the programme's body rather than its loudest frame, so one transient no longer silences the rest; FLAC encoding dithers as the WAV writer does, and ID3 comment and genre frames are written and read canonically.
 - Tempo, automation and MIDI runtime are evaluated at the exact position, a disabled loop keeps its bounds, exponential automation curves are sign-symmetric, controller interpolation over a wide range no longer overflows, and chord MIDI-FX forwards pressure to every voice of the chord.
 - Undoing an external-stem import keeps the id counters, shared-state snapshots mask the fields they do not own, and MIDI-FX events are applied in time order.
 - Resetting an engine capture take no longer races the audio thread.
 - `configureCapture` on Node and WASM checks the capture buffer before applying anything, so a refused buffer leaves the timing and punch settings as they were.
 - `sonare_segment_path_enhance` (`segmentPathEnhance`, `segment_path_enhance`) carries a NaN produced by any filter into its result; a NaN from a filter after the first used to be dropped by the running maximum.
-- Onset detection, peak picking and dynamic range sum their windows exactly. Values can differ from 2.0.0 in the last bit, which can move an onset that sits exactly on its threshold.
 - A live session keeps the command and telemetry capacities and the channel bound of the host's last `sonare_engine_prepare` when it re-prepares the engine at the device rate, where they used to fall back to the defaults.
 - Files written through FFmpeg store the album artist under the container's `album_artist` key.
 - `PlaybackRenderer` processing on Node and in Python checks `frames` against the max block size and the input plane count against 8 before allocating its output; the refusal class is unchanged.
