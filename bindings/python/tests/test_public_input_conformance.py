@@ -1572,8 +1572,9 @@ def test_public_one_shot_refusals_follow_the_shared_corpus(
 
 
 @pytest.mark.skipif(
-    shutil.which("node") is None,
-    reason="the corpus coverage check reads the Node declarations through node",
+    shutil.which("node") is None
+    or not (Path(__file__).resolve().parents[3] / "bindings/node/node_modules/typescript").is_dir(),
+    reason="the corpus coverage check reads the Node declarations through node and TypeScript",
 )
 def test_public_result_corpus_covers_python_exports() -> None:
     root = Path(__file__).resolve().parents[3]
