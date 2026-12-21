@@ -331,9 +331,10 @@ def has_onset_reference(corpus: Corpus | None, pattern) -> bool:
 def has_reference_cells(corpus: Corpus | None, pattern, term: str) -> bool:
     """Whether any cell of this probe is one the gate reads `term` on in the committed profile.
 
-    The loop and the recording's floor take `tnr` and `body` off some rows; a probe whose every
-    cell is one of them has no reading to compare, which is no score rather than a zero one.
-    True where there is no committed profile to ask.
+    The loop takes `arrival` off rows whose attack falls inside its repeat, and the loop or
+    recording floor can take `tnr` and `body` off rows. A probe whose every cell is excluded or
+    has no reading has nothing to compare, which is no score rather than a zero one. True where
+    there is no committed profile to ask.
     """
     if corpus is None or not corpus.capture_id:
         return True
@@ -552,6 +553,12 @@ def resolve_probe(args) -> None:
     args.has_onset_reference = has_onset_reference(corpus, pattern)
     args.has_tnr_reference = has_reference_cells(corpus, pattern, "tnr")
     args.has_body_reference = has_reference_cells(corpus, pattern, "body")
+    args.has_arrival_reference = has_reference_cells(corpus, pattern, "arrival")
+    # `balance` is a pitched-only own term. Keep percussion's probe shape
+    # independent of the pitched partial ladder.
+    args.has_balance_reference = (
+        True if pattern.percussive else has_reference_cells(corpus, pattern, "balance")
+    )
     args.loop_note = reference_loop_note(corpus, pattern)
     # Whether any note is held long enough for the aftersound band to have
     # frames in it. Same treatment for the fourth time, and this one is the
@@ -620,12 +627,22 @@ def resolve_probe(args) -> None:
             "onset-eligible in the committed reference, so there is nothing to compare. "
             "Drop --w-onset."
         )
-    for term in ("tnr", "body"):
+    for term in ("tnr", "body", "arrival", "balance"):
         if getattr(args, f"w_{term}", None) and not getattr(args, f"has_{term}_reference"):
+            why = (
+                "each has no measurable attack arrival or reads inside the repeated loop"
+                if term == "arrival"
+                else "each has no measurable partial balance or reads inside the repeated loop"
+                if term == "balance"
+                else "each is at the recording's floor or reads the loop"
+            )
+            label = {"arrival": "arrival time", "balance": "partial balance"}.get(
+                term, f"{term} reading"
+            )
             raise ValueError(
-                f"--w-{term} compares the gate's {term} reading, and no cell of this probe "
-                f"carries one in the committed reference: each is at the recording's floor or "
-                f"reads the loop, so there is nothing to compare. Drop --w-{term}."
+                f"--w-{term} compares the gate's {label}, and no cell of this probe "
+                f"carries one in the committed reference: {why}, so there is nothing to "
+                f"compare. Drop --w-{term}."
             )
     # The same again on the time axis, and the reason it is worth a refusal: an
     # unreachable `tail` is 0.0, which is also its best score, so a run
@@ -671,6 +688,8 @@ _PROBE_FLAGS = (
     "has_onset_reference",
     "has_tnr_reference",
     "has_body_reference",
+    "has_arrival_reference",
+    "has_balance_reference",
     "has_tail_window",
     "has_kit_groups",
 )

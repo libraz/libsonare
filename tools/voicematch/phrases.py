@@ -362,9 +362,8 @@ def drum_takes(program: int = 0) -> list[Take]:
     out: list[Take] = []
 
     # The mute group. 42, 44 and 46 share a GM exclusive class, so an open hat
-    # left ringing is cut the instant a closed one or the pedal arrives. That is
-    # the pedal, it is most of what a hi-hat part sounds like, and no probe in
-    # this harness has ever fired it.
+    # left ringing is cut the instant a closed one or the pedal arrives. The
+    # pedal velocity sweep and the held open hat below let those events be heard.
     out.append(
         Take(
             "hh-choke",
@@ -378,6 +377,74 @@ def drum_takes(program: int = 0) -> list[Take]:
                 Note(44, 90, 2.3, 0.05),
             ],
             tail_s=4.0,
+            channel=DRUM_CHANNEL,
+        )
+    )
+
+    out.append(
+        Take(
+            "hh-held",
+            "Hi-hat — natural ring and two chokes",
+            "the mute group",
+            "open alone, closed by stick, closed by pedal",
+            [
+                Note(46, 110, 0.3, 1.3),
+                Note(46, 110, 2.0, 1.3),
+                Note(42, 100, 2.5, 0.5),
+                Note(46, 110, 3.7, 1.3),
+                Note(44, 90, 4.2, 0.5),
+            ],
+            tail_s=1.5,
+            channel=DRUM_CHANNEL,
+        )
+    )
+    out.append(
+        Take(
+            "hh-pedal",
+            "Pedal hi-hat — four strikes",
+            "Dynamics",
+            "velocities 48, 80, 100 and 120",
+            [
+                Note(44, velocity, 0.25 + i * 0.65, 0.5)
+                for i, velocity in enumerate((48, 80, 100, 120))
+            ],
+            tail_s=1.0,
+            channel=DRUM_CHANNEL,
+        )
+    )
+
+    # Keep the single-key velocity checks together before the fast phrases.
+    for note_number, take_id, label in (
+        (36, "kick", "Kick — four strikes"),
+        (38, "snare", "Snare — four strikes"),
+        (40, "electric-snare", "Electric Snare — four strikes"),
+        (42, "closed-hat", "Closed hi-hat — four strikes"),
+    ):
+        out.append(
+            Take(
+                take_id,
+                label,
+                "Dynamics",
+                "velocities 48, 80, 100 and 120",
+                [
+                    Note(note_number, velocity, 0.25 + i * 0.65, 0.05)
+                    for i, velocity in enumerate((48, 80, 100, 120))
+                ],
+                tail_s=1.0,
+                channel=DRUM_CHANNEL,
+            )
+        )
+    out.append(
+        Take(
+            "snare-ring",
+            "Snare — natural decay",
+            "Dynamics",
+            "velocities 48, 80, 100 and 127, held for 700 ms",
+            [
+                Note(38, velocity, 0.25 + i * 0.8, 0.7)
+                for i, velocity in enumerate((48, 80, 100, 127))
+            ],
+            tail_s=1.0,
             channel=DRUM_CHANNEL,
         )
     )
@@ -418,16 +485,15 @@ def drum_takes(program: int = 0) -> list[Take]:
         )
     )
 
-    # The tom fill is where the kit's tuning is audible as a kit rather than as
-    # six separate instruments. The order is the MEASURED pitch order of the
-    # capture, which is not the order General MIDI names the keys in.
+    # The tom fill follows the standard kit's toms from highest to lowest pitch.
+    # Hold each key through the decay. A 50 ms note-off damps the reference toms early.
     out.append(
         Take(
             "tom-fill",
             "Toms — a descending fill",
             "the kit as a kit",
-            "43 41 50 48 47 45, the capture's measured pitch order, high to low",
-            [Note(n, 104, 0.3 + i * 0.22, 0.05) for i, n in enumerate((43, 41, 50, 48, 47, 45))],
+            "50 48 47 45 43 41, high to low on the standard kit",
+            [Note(n, 104, 0.3 + i * 0.22, 0.75) for i, n in enumerate((50, 48, 47, 45, 43, 41))],
             tail_s=3.5,
             channel=DRUM_CHANNEL,
         )
@@ -487,6 +553,31 @@ def drum_takes(program: int = 0) -> list[Take]:
             "51 ride, 59 ride 2, 53 bell, 55 splash",
             [Note(n, 100, 0.3 + i * 2.0, 0.05) for i, n in enumerate((51, 59, 53, 55))],
             tail_s=6.0,
+            channel=DRUM_CHANNEL,
+        )
+    )
+
+    # A short backbeat with ghost notes and offbeat kicks exposes the level and
+    # tail relationships that isolated strikes do not measure.
+    break_notes: list[Note] = []
+    for i in range(32):
+        start = 0.35 + i * 0.125
+        if i % 2 == 0:
+            break_notes.append(
+                Note(46 if i in (14, 30) else 42, 90 if i % 4 == 0 else 64, start, 0.05)
+            )
+        if i % 16 in (0, 3, 8, 10, 15):
+            break_notes.append(Note(36, 112 if i % 4 == 0 else 85, start, 0.05))
+        if i % 16 in (4, 7, 12):
+            break_notes.append(Note(38, 55 if i % 16 == 7 else 104, start, 0.05))
+    out.append(
+        Take(
+            "break",
+            "Syncopated beat — ghost notes and offbeat kicks",
+            "Groove",
+            "closed hi-hat, open hi-hat, kicks and snare",
+            break_notes,
+            tail_s=2.0,
             channel=DRUM_CHANNEL,
         )
     )

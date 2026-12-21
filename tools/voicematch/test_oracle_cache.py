@@ -156,6 +156,26 @@ def test_a_tnr_mask_holds_its_two_modulation_records_at_their_width_and_nothing_
         _write(path, desc, rows=[{"note": 60, key: None}])
 
 
+def test_an_arrival_loop_exclusion_is_valid_cache_data(tmp_path):
+    desc = _descriptor(tmp_path)
+    path = tmp_path / "x.json.gz"
+    _write(
+        path,
+        desc,
+        rows=[{"note": 60, "velocity": 100, "loop_unweighted": ["arrival"]}],
+    )
+
+
+def test_a_balance_loop_exclusion_is_valid_cache_data(tmp_path):
+    desc = _descriptor(tmp_path)
+    path = tmp_path / "x.json.gz"
+    _write(
+        path,
+        desc,
+        rows=[{"note": 60, "velocity": 100, "loop_unweighted": ["balance"]}],
+    )
+
+
 def test_a_row_whose_fit_window_read_nothing_writes_without_a_fit_mask(tmp_path):
     """A note the gate reads no fit window of carries no fit-window readings, and no mask."""
     from loss import probe_rows
@@ -210,6 +230,7 @@ def test_the_row_whitelist_is_the_measurement_records_plus_what_the_probe_adds()
         "a4_offset_c",
         "cents_vs_et",
         "fit_centroid_hz",
+        "fit_balance_db",
         "fit_tnr_db",
         "fit_tnr_mask",
         "held_peak_dbfs",

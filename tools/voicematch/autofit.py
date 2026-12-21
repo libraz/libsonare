@@ -313,7 +313,7 @@ from autofit_weight_flags import (
 )
 from build_lib import build_shared, configure_build, library_path
 from capture import CORPUS_ROOT, ROOM_NONE, model_rig
-from catalogue import Catalogue, drum_patch_key, dump_catalogue
+from catalogue import Catalogue, drum_patch_key, dump_catalogue, resolve_knob_name, scan_tunables
 from corpus import (
     PERCUSSION_CHANNEL as CORPUS_PERCUSSION_CHANNEL,
 )
@@ -2404,6 +2404,16 @@ def _tuning_catalogue(args, build_dir: Path, **kw) -> Catalogue:
     return catalogue
 
 
+def _catalogue_for_run(args, build_dir: Path, catalogue, compare_mode: bool):
+    """Retain the prebuilt library catalogue when a pair needs exact shipped values."""
+    if not getattr(args, "lib", "") or catalogue is not None:
+        return catalogue
+    loaded = _tuning_catalogue(args, build_dir)
+    # Other hand-spec runs historically used this call only to prove the
+    # prebuilt library has tuning enabled. A direct pair also needs its defaults.
+    return loaded if compare_mode else catalogue
+
+
 def repo_tree_state() -> tuple[str | None, list[str]]:
     """HEAD's sha and any dirty path under src/, read once before a run touches anything.
 
@@ -2494,6 +2504,31 @@ def _fold_level_unscored(out_path: str, args) -> None:
     path = Path(out_path)
     record = json.loads(path.read_text())
     record["level_unscored"] = True
+    path.write_text(json.dumps(_json_safe(record), indent=2, allow_nan=False) + "\n")
+
+
+def _fold_comparison(
+    out_path: str,
+    candidate_overrides: str,
+    shipped_values: list[float],
+    candidate_values: list[float],
+    selected: str,
+    losses: tuple[float, float],
+) -> None:
+    """Record the two fixed points and the post-gate selection in the fit artifact."""
+    if not out_path or not Path(out_path).exists():
+        return
+    path = Path(out_path)
+    record = json.loads(path.read_text())
+    record["comparison"] = {
+        "kind": "fixed_two_point",
+        "candidate_overrides": candidate_overrides,
+        "shipped_values": shipped_values,
+        "candidate_values": candidate_values,
+        "score_order": ["shipped_values", "candidate"],
+        "training_loss": {"shipped_values": losses[0], "candidate": losses[1]},
+        "selected": selected,
+    }
     path.write_text(json.dumps(_json_safe(record), indent=2, allow_nan=False) + "\n")
 
 
@@ -3082,6 +3117,102 @@ def _writes_nothing(args) -> bool:
     )
 
 
+def _compare_mode(args) -> bool:
+    """Validate the fixed two-point comparison's command-line contract."""
+    text = getattr(args, "compare_overrides", None)
+    if text is None:
+        return False
+    if not text.strip():
+        raise ValueError("--compare-overrides needs at least one key=value pair")
+
+    required = []
+    if not getattr(args, "lib", ""):
+        required.append("--lib")
+    if not getattr(args, "dry_run", False):
+        required.append("--dry-run")
+    if not getattr(args, "short_run", False):
+        required.append("--short-run")
+    if getattr(args, "max_evals", None) != 2:
+        required.append("--max-evals 2")
+    if getattr(args, "evals_per_knob", 0):
+        required.append("no --evals-per-knob")
+    if getattr(args, "start_overrides", ""):
+        required.append("no --start-overrides")
+    if getattr(args, "base_overrides", ""):
+        required.append("no --base-overrides")
+    if required:
+        raise ValueError("--compare-overrides requires " + ", ".join(required))
+
+    incompatible = [
+        flag
+        for flag, given in (
+            ("--stages", getattr(args, "stages", False)),
+            ("--grid", getattr(args, "grid", 0)),
+            ("--screen", getattr(args, "screen", False)),
+            ("--diagnose", getattr(args, "diagnose", False)),
+            ("--dump-knobs", getattr(args, "dump_knobs", False)),
+            ("--oracle-cache-write", getattr(args, "oracle_cache_write", False)),
+        )
+        if given
+    ]
+    if incompatible:
+        raise ValueError("--compare-overrides cannot be used with " + ", ".join(incompatible))
+    return True
+
+
+def _compare_values(text: str, knobs: list, shipped_values: list[float]) -> tuple[list[float], str]:
+    """Parse a fixed candidate over the shipped point, accepting search knobs only."""
+    if len(knobs) != len(shipped_values):
+        raise ValueError("internal error: comparison baseline does not match the knob spec")
+    if any(k.tunable is None for k in knobs):
+        raise ValueError("--compare-overrides requires runtime (tunable) knobs only")
+
+    indices = {k.tunable: i for i, k in enumerate(knobs)}
+    tunables = scan_tunables()
+    values = list(shipped_values)
+    seen = set()
+    normalized = []
+    for key, raw_value in parse_overrides(text):
+        name = resolve_knob_name(key, tunables)
+        if name in seen:
+            raise ValueError(f"comparison override {name!r} is given twice")
+        seen.add(name)
+        index = indices.get(name)
+        if index is None:
+            raise ValueError(f"comparison override {name!r} is not a runtime knob in --spec")
+        try:
+            value = float(raw_value)
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"comparison override {name}={raw_value!r}: the value is not a number"
+            ) from None
+        if not math.isfinite(value):
+            raise ValueError(f"comparison override {name}={raw_value!r}: the value must be finite")
+        knob = knobs[index]
+        if value < knob.lo or value > knob.hi:
+            raise ValueError(
+                f"comparison override {name}={value:g} is outside the knob range "
+                f"[{knob.lo:g}, {knob.hi:g}]"
+            )
+        values[index] = value
+        normalized.append(f"{name}={format_value(value)}")
+
+    if not normalized:
+        raise ValueError("--compare-overrides needs at least one key=value pair")
+    if all(
+        format_value(value) == format_value(start) for value, start in zip(values, shipped_values)
+    ):
+        raise ValueError("--compare-overrides candidate is unchanged from the shipped values")
+    return values, ",".join(normalized)
+
+
+def _score_comparison(
+    evaluator, shipped_values: list[float], candidate_values: list[float]
+) -> tuple[float, float]:
+    """Calibrate on the shipped point, then score the one fixed candidate."""
+    return evaluator(shipped_values), evaluator(candidate_values)
+
+
 def _voiced_patch(ns, catalogue) -> str | None:
     """The patch one capture's objective scores: the drum note's, else the program's."""
     if ns.drum_note is not None:
@@ -3098,6 +3229,7 @@ def run(args, argv: list[str] | None = None) -> int:
     if stale:
         print(stale, file=sys.stderr)
         return 2
+    compare_mode = _compare_mode(args)
     lib = getattr(args, "lib", "") or ""
     if lib:
         # A prebuilt library stands where the build dir does: `library_path` hands
@@ -3339,10 +3471,41 @@ def run(args, argv: list[str] | None = None) -> int:
     if lib and catalogue is None:
         # No step above needed the dump, so this is the only render that proves
         # the overrides can reach the library.
-        _tuning_catalogue(args, build_dir)
+        catalogue = _catalogue_for_run(args, build_dir, catalogue, compare_mode)
 
     pristine: dict[Path, str] = {}
     knobs = build_knobs(spec, pristine, catalogue)
+    compare_values = None
+    compare_override_record = None
+    shipped_values = None
+    if compare_mode:
+        if any(k.tunable is None for k in knobs):
+            raise ValueError("--compare-overrides requires runtime (tunable) knobs only")
+        if catalogue is None:
+            raise RuntimeError("--compare-overrides could not read the prebuilt library catalogue")
+        missing = [k.tunable for k in knobs if k.tunable not in catalogue.defaults]
+        if missing:
+            raise ValueError(
+                "--compare-overrides cannot read shipped values for runtime knob(s): "
+                + ", ".join(missing)
+            )
+        shipped_values = [float(catalogue.defaults[k.tunable]) for k in knobs]
+        if not all(math.isfinite(value) for value in shipped_values):
+            raise ValueError("--compare-overrides found a non-finite shipped knob value")
+        compare_values, compare_override_record = _compare_values(
+            args.compare_overrides, knobs, shipped_values
+        )
+        # A hand-written spec may carry a different `start`. This mode always
+        # anchors both the objective and held-out check on what the library ships.
+        for knob, value in zip(knobs, shipped_values):
+            knob.start_value = value
+            knob.head_value = None
+            knob.start_source = "head"
+        print(
+            f"direct comparison candidate: {compare_override_record} "
+            "(shipped values will be scored first)",
+            file=sys.stderr,
+        )
 
     # A hand spec may name a field the table holds out of a search; it is theirs
     # to name, and the run says what the table thinks of it.
@@ -3442,7 +3605,9 @@ def run(args, argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
     full_spec_budget_warning = (
-        broad_budget_warning(args.max_evals, len(knobs)) if n_runtime and not n_source else None
+        broad_budget_warning(args.max_evals, len(knobs))
+        if n_runtime and not n_source and not compare_mode
+        else None
     )
     if full_spec_budget_warning:
         print(f"warning: {full_spec_budget_warning}", file=sys.stderr)
@@ -3452,11 +3617,19 @@ def run(args, argv: list[str] | None = None) -> int:
     args.minimum_evals = optimizer_minimum(
         args.optimizer, len(knobs), getattr(args, "population", 0)
     )
-    print(
-        budget_line(args.max_evals, len(knobs), args.optimizer, args.minimum_evals), file=sys.stderr
-    )
+    if compare_mode:
+        print(
+            "direct comparison budget: two evaluations, shipped values then fixed candidate; "
+            "optimizer bypassed",
+            file=sys.stderr,
+        )
+    else:
+        print(
+            budget_line(args.max_evals, len(knobs), args.optimizer, args.minimum_evals),
+            file=sys.stderr,
+        )
     searches = not any(getattr(args, f, None) for f in ("diagnose", "grid", "dump_knobs"))
-    if searches and args.max_evals < args.minimum_evals:
+    if searches and not compare_mode and args.max_evals < args.minimum_evals:
         if not getattr(args, "short_run", False):
             raise ValueError(
                 f"--max-evals {args.max_evals} is below the {args.minimum_evals} that "
@@ -3583,19 +3756,24 @@ def run(args, argv: list[str] | None = None) -> int:
             # Before anything is searched, and unconditionally: a run whose
             # overrides never reach the library cannot fail any other way.
             evaluator.check_overrides_reach(knobs)
-            optimizer = cma_es if args.optimizer == "cmaes" else optimize
             fit_knobs, problem = knobs, evaluator
-            if args.screen:
-                kept = screen_knobs(evaluator, knobs, args)
-                if len(kept) < len(knobs):
-                    # The dropped knobs stay in `knobs` at their start values, so
-                    # the report and the write-back still cover the whole spec.
-                    fit_knobs = [knobs[i] for i in kept]
-                    problem = SubEvaluator(evaluator, kept, [k.start_value for k in knobs])
-            if args.stages:
-                run_stages(problem, fit_knobs, args, optimizer)
+            if compare_mode:
+                comparison_losses = _score_comparison(
+                    evaluator, [k.start_value for k in knobs], compare_values
+                )
             else:
-                optimizer(problem, fit_knobs, args)
+                optimizer = cma_es if args.optimizer == "cmaes" else optimize
+                if args.screen:
+                    kept = screen_knobs(evaluator, knobs, args)
+                    if len(kept) < len(knobs):
+                        # The dropped knobs stay in `knobs` at their start values, so
+                        # the report and the write-back still cover the whole spec.
+                        fit_knobs = [knobs[i] for i in kept]
+                        problem = SubEvaluator(evaluator, kept, [k.start_value for k in knobs])
+                if args.stages:
+                    run_stages(problem, fit_knobs, args, optimizer)
+                else:
+                    optimizer(problem, fit_knobs, args)
             if args.start_moved:
                 evaluator.read_head_level(knobs)
         finally:
@@ -3675,6 +3853,21 @@ def run(args, argv: list[str] | None = None) -> int:
         }
     gate_adoption(args, evaluator)
     report_result(knobs, pristine, best_values, evaluator, args, extra)
+    if compare_mode:
+        selected = "fixed candidate" if best_values == compare_values else "shipped values"
+        print(
+            "\n== direct comparison ==\n"
+            f"  candidate: {compare_override_record}\n"
+            f"  selected after the standard winner and held-out gates: {selected}"
+        )
+        _fold_comparison(
+            args.out,
+            compare_override_record,
+            shipped_values,
+            compare_values,
+            selected,
+            comparison_losses,
+        )
     _fold_tree_provenance(args.out, head_sha, dirty_src, library)
     _fold_write_back_verdict(args.out, evaluator, layers)
     _fold_gate_audit(args, build_dir)
@@ -4188,6 +4381,14 @@ def build_parser() -> argparse.ArgumentParser:
         "start outside the knob's range is clamped. The start loss, calibration and the "
         "--max-level-drift-db fence are anchored on this point, not on HEAD; the report "
         "reads HEAD's level apart. Part of the fit's identity: recorded in --out and fits.json",
+    )
+    parser.add_argument(
+        "--compare-overrides",
+        default=None,
+        metavar="K=V,...",
+        help="score the shipped runtime values first, then this fixed candidate in the same "
+        "evaluator; requires --lib --dry-run --short-run --max-evals 2 and cannot be combined "
+        "with --evals-per-knob, start/base overrides, screening, stages, grid or diagnosis",
     )
     parser.add_argument(
         "--lib",

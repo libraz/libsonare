@@ -123,6 +123,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import calibration
+import phrases
 import policy
 from _repo import REPO_ROOT
 from au_oracle import AuRenderError, render_oracle_au, with_keyswitches
@@ -358,6 +359,11 @@ def archived_references(
     return out
 
 
+def write_take(path: Path, audio: np.ndarray, gain: float) -> None:
+    """Interleave planar stereo in frame order before the 24-bit writer packs bytes."""
+    write_wav(path, np.multiply(audio, gain, order="C"), SR, bits=24)
+
+
 def archive_references(
     archive: Path,
     capture_id: str,
@@ -378,7 +384,7 @@ def archive_references(
     records = {}
     for name, audio in renders.items():
         wav = staging / f"{name}.wav"
-        write_wav(wav, np.clip(audio * gain, -1.0, 1.0), SR, bits=24)
+        write_take(wav, audio, gain)
         frames, channels = _frames_channels(audio)
         request = identities[name]["request"]
         records[name] = {
@@ -1246,7 +1252,7 @@ def render_take(
     for key, audio in renders.items():
         rel = Path(take.id) / f"{key}.wav"
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
-        write_wav(out / rel, np.clip(audio * gain, -1.0, 1.0), SR, bits=24)
+        write_take(out / rel, audio, gain)
         tracks[key] = str(rel)
         evidence[key]["asset_id"] = file_digest(out / rel)
 
@@ -1705,6 +1711,27 @@ def resolve_voices(args) -> list[Voice]:
     return voices(sorted(set(programs)), banks=banks, kits=kits, catalogue=catalogue)
 
 
+def _apply_take_set(voices_to_render: list[Voice], take_set: str | None) -> list[Voice]:
+    """Apply one requested phrase set after checking every selected voice."""
+    if take_set is None:
+        return voices_to_render
+
+    drum_set = phrases.is_drum_set(take_set)
+    mismatched = [voice for voice in voices_to_render if voice.kit != drum_set]
+    if mismatched:
+        kind = "drum-kit" if drum_set else "melodic"
+        examples = ", ".join(voice.label for voice in mismatched[:5])
+        remainder = len(mismatched) - 5
+        if remainder > 0:
+            examples += f", and {remainder} more"
+        raise Unselectable(
+            f"--take-set {take_set!r} is a {kind} phrase set and does not match "
+            f"the selected voice classification: {examples}"
+        )
+
+    return [replace(voice, take_set_override=take_set) for voice in voices_to_render]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     pick = ap.add_argument_group("what to audition")
@@ -1723,6 +1750,13 @@ def main() -> int:
         "--kits",
         default="",
         help="drum kit numbers, rendered on channel 10 (`0` is the GM standard kit)",
+    )
+    pick.add_argument(
+        "--take-set",
+        choices=sorted(phrases.TAKE_SETS),
+        default=None,
+        metavar="SET",
+        help="sound every selected voice on this phrase set instead of its captured or inferred set",
     )
     pick.add_argument(
         "--preset",
@@ -1847,7 +1881,7 @@ def main() -> int:
     try:
         extra = calibration.parse_cli(args.variant)
         table = calibration.load(Path(args.calibrations)) if args.calibrations else {}
-        selected = resolve_voices(args)
+        selected = _apply_take_set(resolve_voices(args), args.take_set)
         # Checked against the voices this run resolved rather than against the
         # whole bank, because that is the answer being asked for: a key that
         # names no voice HERE is either a typo or a voice not in the run, and
@@ -1873,14 +1907,18 @@ def main() -> int:
     # to name or group them. `write_index` merges by slug for exactly this
     # reason, and the flat path was the one route that skipped it.
     total = 0
+    indexed = []
     try:
         for voice in selected:
-            total += render_set(voice, root / voice.slug, args, table, extra)
+            count = render_set(voice, root / voice.slug, args, table, extra)
+            total += count
+            if count:
+                indexed.append(voice)
     except ReferenceUnavailable as exc:
         print(exc, file=sys.stderr)
         return 2
 
-    write_index(root, selected)
+    write_index(root, indexed)
     print(f"\n{len(selected)} voice(s), {total} takes -> {root}", file=sys.stderr)
     if root.is_relative_to(CORPUS_ROOT):
         print(

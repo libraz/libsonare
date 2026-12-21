@@ -82,6 +82,98 @@ def test_resolve_voices_does_not_reorder_or_wrap_the_bank(monkeypatch):
     assert make_audition.resolve_voices(_args(programs="all")) is sentinel
 
 
+@pytest.mark.parametrize(
+    "take_set,expected",
+    [(None, "sustained"), ("plucked", "plucked")],
+    ids=["default", "plucked-overrides-capture"],
+)
+def test_cli_take_set_is_reflected_in_render_manifest_and_index(
+    monkeypatch, tmp_path, take_set, expected
+):
+    out = tmp_path / "pages"
+    rendered = []
+
+    def fake_render_set(voice, path, *_):
+        rendered.append(voice)
+        path.mkdir(parents=True)
+        (path / "manifest.json").write_text(json.dumps({"voice": voice.describe()}))
+        return 1
+
+    monkeypatch.setattr(make_audition, "load_catalogue", lambda lib: None)
+    monkeypatch.setattr(make_audition, "render_set", fake_render_set)
+    argv = ["make_audition.py", "--program", "40", "--out", str(out)]
+    if take_set is not None:
+        argv.extend(["--take-set", take_set])
+    monkeypatch.setattr(sys, "argv", argv)
+
+    assert make_audition.main() == 0
+    assert len(rendered) == 1
+    voice = rendered[0]
+    assert voice.capture is not None and voice.capture.take_set == "sustained"
+    assert voice.take_set == expected
+    assert voice.describe()["take_set"] == expected
+    assert voice.slug == bank.Voice(program=40, captures=voice.captures).slug
+
+    manifest = json.loads((out / voice.slug / "manifest.json").read_text())
+    index = json.loads(bank.index_path(out).read_text())
+    entry = next(item for item in index if item["slug"] == voice.slug)
+    assert manifest["voice"]["take_set"] == entry["take_set"] == expected
+
+
+def test_cli_rejects_a_take_set_that_mismatches_a_mixed_selection_before_output(
+    monkeypatch, tmp_path, capsys
+):
+    out = tmp_path / "pages"
+    monkeypatch.setattr(make_audition, "load_catalogue", lambda lib: None)
+    monkeypatch.setattr(
+        make_audition,
+        "render_set",
+        lambda *args, **kwargs: pytest.fail("render started before full selection validation"),
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "make_audition.py",
+            "--programs",
+            "0",
+            "--kits",
+            "0",
+            "--take-set",
+            "plucked",
+            "--out",
+            str(out),
+        ],
+    )
+
+    assert make_audition.main() == 2
+    assert not out.exists()
+    assert "selected voice classification" in capsys.readouterr().err
+
+
+def test_a_voice_with_no_selected_takes_does_not_add_false_index_coverage(monkeypatch, tmp_path):
+    out = tmp_path / "pages"
+    bank.write_index(out, [bank.Voice(program=40)])
+    monkeypatch.setattr(make_audition, "load_catalogue", lambda lib: None)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "make_audition.py",
+            "--program",
+            "41",
+            "--only",
+            "not-a-take-id",
+            "--out",
+            str(out),
+        ],
+    )
+
+    assert make_audition.main() == 0
+    entries = json.loads(bank.index_path(out).read_text())
+    assert [entry["program"] for entry in entries] == [40]
+
+
 def test_every_bank_voice_gets_the_capture_policy_aims_it_at(monkeypatch):
     """Voice.capture, as a real run resolves it, is `capture_for`'s own answer.
 
@@ -1027,3 +1119,15 @@ def test_an_unresolvable_source_never_adopts_a_v1_entry(monkeypatch, tmp_path, c
     did_render, audio = _reference_run(monkeypatch, tmp_path, archive, state=None)
     assert not did_render and audio is None
     assert "v1 archive" in capsys.readouterr().err
+
+
+def test_listening_wav_interleaves_transposed_stereo_at_shared_gain(tmp_path):
+    from wavio import read_wav
+
+    stereo = np.array([[0.25, 0, -0.6], [-0.2, 0.4, 0.1]], dtype=np.float32).T
+    assert not stereo.flags.c_contiguous
+    path = tmp_path / "take.wav"
+    make_audition.write_take(path, stereo, 2.0)
+    actual, sr = read_wav(path)
+    assert sr == make_audition.SR
+    np.testing.assert_allclose(actual, np.clip(stereo * 2, -1, 1), atol=2e-7, rtol=0)

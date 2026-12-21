@@ -447,6 +447,7 @@ def test_a_row_loses_the_terms_its_own_exclusions_name():
         "slope",
         "mod",
     ]
+    assert unweighted_terms({"excluded": {"attack": "x"}}) == ["arrival"]
     assert unweighted_terms({"excluded": {"damper": "x"}}) == []
     assert unweighted_terms(None) == []
 
@@ -471,6 +472,48 @@ def test_the_loss_skips_the_terms_on_a_looped_row_and_keeps_them_on_an_unlooped_
         o["loop_unweighted"] = ["cents", "tnr"]
     none = loss_terms(model, oracle)
     assert none["cents"] == 0.0 and none["tnr"] == 0.0 and none["harm"] == both["harm"]
+
+
+def test_the_loss_skips_arrival_where_the_loop_excludes_attack():
+    model = [_loss_row(60, 0.0, 30.0, arrival_ms=900.0)]
+    oracle = [_loss_row(60, 0.0, 30.0, arrival_ms=100.0)]
+    oracle[0]["loop_unweighted"] = ["arrival"]
+    skipped = loss_terms(model, oracle)
+    assert skipped["arrival"] == 0.0 and skipped["arrival_hits"] == 0.0
+    oracle[0].pop("loop_unweighted")
+    kept = loss_terms(model, oracle)
+    assert kept["arrival"] == pytest.approx(800.0) and kept["arrival_hits"] == 1.0
+
+
+def test_the_loss_skips_balance_only_where_the_loop_excludes_it():
+    model = [_loss_row(60, 0.0, 30.0, fit_balance_db=15.0)]
+    oracle = [_loss_row(60, 0.0, 30.0, fit_balance_db=0.0)]
+    assert loss_terms(model, oracle)["balance"] == pytest.approx(15.0)
+    oracle[0]["loop_unweighted"] = ["balance"]
+    skipped = loss_terms(model, oracle)
+    assert skipped["balance"] == 0.0 and skipped["balance_hits"] == 0.0
+
+
+def test_loop_balance_term_uses_only_scoreable_partial_stacks(monkeypatch):
+    import loop_record
+
+    reference = [0.0, -2.0, -4.0, -6.0, -8.0, -10.0]
+    monkeypatch.setattr(
+        loop_record,
+        "_committed_rows",
+        lambda *_: [
+            {"note": 60, "velocity": 40, "partials_db": reference},
+            {"note": 60, "velocity": 80, "partials_db": [-120.0] * 6},
+            {
+                "note": 60,
+                "velocity": 120,
+                "partials_db": reference,
+                "loop": {"excluded": {"balance": "reads loop"}},
+            },
+        ],
+    )
+    assert loop_record.committed_term_cells("cap", "t", "balance") == {(60, 40)}
+    assert loop_record.unweighted_terms({"excluded": {"balance": "reads loop"}}) == ["balance"]
 
 
 def test_mark_loop_rows_marks_only_the_rows_whose_reference_loops(monkeypatch):

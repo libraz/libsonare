@@ -85,6 +85,14 @@ _WEIGHT_FLAGS_1: tuple[tuple[str, str], ...] = (
         ),
     ),
     (
+        "--w-balance",
+        (
+            "pitched fits: weight on the mean level of the available second through "
+            "sixth partials against the fundamental, measured against the reference "
+            "in dB per note. Finds a missing or overly strong harmonic stack"
+        ),
+    ),
+    (
         "--w-tonal",
         (
             "drum fits: weight on the hit's spectral flatness against the "

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import autofit
 import gate_audit
+import loss_weights
 import refit
 
 
@@ -76,19 +77,48 @@ def _weighing(weights):
     return gate_audit.weighting(weights, refit.GATE_TERMS, refit.GATE_OWN_TERMS)
 
 
-def test_a_mapped_term_reading_another_quantity_is_a_proxy():
+def test_the_harmonic_ladder_does_not_stand_in_for_partial_balance():
     got = _weighing({"harm": 1.0, "tnr": 0.0})
-    assert got["balance"] == (gate_audit.PROXY, ("harm",))
+    assert "balance" not in got
     # Centroid has a term of its own, so the ladder no longer stands in for it.
     assert "centroid_pct" not in got
     assert "tnr" not in got
 
 
 def test_the_term_reading_the_dimension_itself_is_weighted():
-    got = _weighing({"tnr": 1.0, "bright": 5.0, "harm": 1.0})
+    got = _weighing({"tnr": 1.0, "bright": 5.0, "harm": 1.0, "balance": 1.0})
     assert got["tnr"] == (gate_audit.WEIGHTED, ("tnr",))
     # The own term outranks the proxy mapped beside it.
     assert got["centroid_pct"] == (gate_audit.WEIGHTED, ("bright",))
+    assert got["balance"] == (gate_audit.WEIGHTED, ("balance",))
+
+
+def test_autofit_accepts_a_balance_weight():
+    args = autofit.build_parser().parse_args(
+        ["--spec", "auto", "--program", "26", "--w-balance", "0.75"]
+    )
+    assert args.w_balance == 0.75
+
+
+def test_default_balance_weight_is_dropped_without_reference_cells(monkeypatch):
+    monkeypatch.setattr(loss_weights, "default_weights", lambda *a, **k: {"balance": 0.5})
+    args = argparse.Namespace(
+        program=26,
+        drum_note=None,
+        percussive=False,
+        has_analysis_notes=True,
+        has_kit_groups=True,
+        has_tail_window=True,
+        has_velocity_spread=True,
+        has_level_contrasts=True,
+        has_onset_reference=True,
+        has_tnr_reference=True,
+        has_body_reference=True,
+        has_arrival_reference=True,
+        has_balance_reference=False,
+        w_balance=None,
+    )
+    assert "balance" not in loss_weights.cli_weights(args)
 
 
 def test_a_one_to_many_entry_names_its_term():
@@ -98,13 +128,13 @@ def test_a_one_to_many_entry_names_its_term():
     assert got["attack_hf_swing"] == (gate_audit.WEIGHTED, ("hfdyn",))
 
 
-def test_the_pad_case_reads_proxy_and_unweighted():
+def test_the_pad_case_does_not_treat_harmonics_as_partial_balance():
     """The pad fit weighed harm and not velspan: balance went 9.7 -> 38.4, vel_range 0.6 -> 14."""
     weights = {"harm": 1.0, "cents": 0.5, "tnr": 1.0, "mod": 1.0, "env": 0.5, "slope": 0.5}
     pre = _body(("pad_m:balance", "median", 9.73, 12.16), ("pad:vel_range", "median", 0.58, 1.0))
     post = _body(("pad_m:balance", "median", 38.37, 12.16), ("pad:vel_range", "median", 13.95, 1.0))
     text = "\n".join(gate_audit.format_flagged(gate_audit.audit(pre, post, _weighing(weights))))
-    assert "pad_m:balance median: 9.73 -> 38.37 vs bound 12.16 (proxy via harm)" in text
+    assert "pad_m:balance median: 9.73 -> 38.37 vs bound 12.16 (UNWEIGHTED)" in text
     assert "pad:vel_range median: 0.58 -> 13.95 vs bound 1 (UNWEIGHTED)" in text
 
 
@@ -280,3 +310,35 @@ def test_compare_voice_keeps_each_gates_per_note_rows_by_capture(tmp_path, monke
     gate_audit.compare_voice(voice, out, Path("lib"))
     got = json.loads(out.read_text())["note_rows"]
     assert got == {"hit": [{"note": 71, "velocity": 100, "crest": 3.1}]}
+
+
+def test_compare_publishes_only_completed_gate_measurements(tmp_path, monkeypatch):
+    import pytest
+
+    voice = {"capture": "a", "slug": "test", "timbre": "one", "gate": "gate.json"}
+    out = tmp_path / "result.json"
+
+    def run(cmd, **kwargs):
+        path = Path(cmd[cmd.index("--json") + 1])
+        body = _body(("attack", "median", 10, 5))
+        body["gate"]["readings"][0]["over"] = over
+        path.write_text(json.dumps(body))
+        return argparse.Namespace(returncode=code)
+
+    monkeypatch.setattr(gate_audit.subprocess, "run", run)
+    for code, over in [(2, True), (1, False), (-9, True)]:
+        with pytest.raises(RuntimeError, match="compare exited"):
+            gate_audit.compare(voice, out, Path("lib"))
+        assert not out.exists()
+    for code, over in [(0, False), (1, True)]:
+        gate_audit.compare(voice, out, Path("lib"))
+        assert json.loads(out.read_text())["gate"]["readings"][0]["over"] is over
+
+
+def test_mixed_gate_excess_does_not_hide_a_refusal_or_missing_measurement():
+    over = {"over": True, "value": 5.0}
+    for incomplete in ({"refused": "wrong window"}, {"over": True, "value": None}):
+        for code in (0, 1):
+            assert not gate_audit.valid_compare_exit(code, [over, incomplete])
+    assert gate_audit.valid_compare_exit(0, [])
+    assert not gate_audit.valid_compare_exit(1, [])

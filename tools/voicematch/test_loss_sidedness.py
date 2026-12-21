@@ -10,7 +10,7 @@ import math
 
 import pytest
 from loss import loss_terms, percussion_terms
-from loss_dimensions import BRIGHT_ABSENT_CAP
+from loss_dimensions import ARRIVAL_DELTA_CAP_MS, BALANCE_DELTA_CAP_DB, BRIGHT_ABSENT_CAP
 from metrics_bands import THIRD_OCTAVE_CENTERS
 
 NOTES = (60, 72)
@@ -19,7 +19,7 @@ BASE = {
     "tilt": -6.0, "bvel": 0.2, "cents": 0.0, "tnr": 30.0, "sus": -5.0, "rel": 300.0, "att": 20.0, "attf": 20.0,
     "init": 0.0, "early": -20.0, "late": -10.0, "tail": -8.0, "hf": -30.0, "lf": -20.0, "held": -20.0, "held_v": 0.0,
     "crest": 10.0, "peak_v": 0.2, "ov": 3.0, "settle": 40.0, "ovv": 1.0, "attv": -3.0,
-    "cent": 1500.0, "arr": 10.0, "body": -40.0, "b": 1e-4, "nb": 8, "vib": 20.0, "trem": 3.0, "beat": 2.0, "width": 10.0,
+    "cent": 1500.0, "arr": 10.0, "body": -40.0, "balance": -9.0, "b": 1e-4, "nb": 8, "vib": 20.0, "trem": 3.0, "beat": 2.0, "width": 10.0,
     "vibr": 5.5, "tremr": 5.0, "beatr": 1.0, "fms": 0.0, "fmf": 0.0,
 }  # fmt: skip
 
@@ -45,6 +45,7 @@ def _row(p: dict, note: int, vel: int) -> dict:
         "mono_peak_dbfs": -30.0 + p["peak_v"] * (vel - 64),
         "onset_overshoot_db": p["ov"] + p["ovv"] * lv, "onset_settle_ms": p["settle"],
         "fit_centroid_hz": p["cent"], "arrival_ms": p["arr"], "body_below_f0_db": p["body"],
+        "fit_balance_db": p["balance"],
         "inharmonicity_b": p["b"], "inharmonicity_partials": p["nb"],
         "vib_cents": p["vib"], "trem_db": p["trem"], "beat_db": p["beat"],
         "f0_width_cents": p["width"], "vib_rate_hz": p["vibr"], "trem_rate_hz": p["tremr"],
@@ -126,17 +127,35 @@ def test_a_capped_reference_release_is_skipped_and_an_uncapped_one_is_charged():
 # --- absent model reading is charged the cap, absent oracle reading is skipped ---
 
 
-@pytest.mark.parametrize("term", ["bright", "arrival", "body"])
-def test_absent_model_note_reading_is_charged_the_cap(term):
-    field = {"bright": "fit_centroid_hz", "arrival": "arrival_ms", "body": "body_below_f0_db"}[term]
+@pytest.mark.parametrize(
+    "term,cap",
+    [
+        ("bright", 24.0),
+        ("arrival", ARRIVAL_DELTA_CAP_MS),
+        ("body", 24.0),
+        ("balance", BALANCE_DELTA_CAP_DB),
+    ],
+)
+def test_absent_model_note_reading_is_charged_the_cap(term, cap):
+    field = {
+        "bright": "fit_centroid_hz",
+        "arrival": "arrival_ms",
+        "body": "body_below_f0_db",
+        "balance": "fit_balance_db",
+    }[term]
     t = _terms(mutate=lambda mr, orr: _set(mr, **{field: None}))
-    assert t[term] == pytest.approx(24.0)
+    assert t[term] == pytest.approx(cap)
     assert t[f"{term}_hits"] == len(NOTES) * len(VELS)
 
 
-@pytest.mark.parametrize("term", ["bright", "arrival", "body"])
+@pytest.mark.parametrize("term", ["bright", "arrival", "body", "balance"])
 def test_absent_oracle_note_reading_stays_skipped(term):
-    field = {"bright": "fit_centroid_hz", "arrival": "arrival_ms", "body": "body_below_f0_db"}[term]
+    field = {
+        "bright": "fit_centroid_hz",
+        "arrival": "arrival_ms",
+        "body": "body_below_f0_db",
+        "balance": "fit_balance_db",
+    }[term]
     t = _terms(mutate=lambda mr, orr: _set(orr, **{field: None}))
     assert t[term] == 0.0
     assert t[f"{term}_hits"] == 0.0
@@ -149,6 +168,14 @@ def test_measured_note_readings_are_unchanged():
     )  # +100 %, held to an absent reading's cost
     assert t["arrival"] == pytest.approx(10.0)
     assert t["body"] == pytest.approx(10.0)
+
+
+def test_balance_is_a_capped_absolute_per_note_error():
+    term = _terms(model={"balance": 4.0}, oracle={"balance": -6.0})
+    assert term["balance"] == pytest.approx(10.0)
+    assert term["balance_hits"] == len(NOTES) * len(VELS)
+    capped = _terms(model={"balance": 30.0}, oracle={"balance": 0.0})
+    assert capped["balance"] == pytest.approx(BALANCE_DELTA_CAP_DB)
 
 
 def test_dyn_family_charges_a_model_with_no_readable_slope():
@@ -286,3 +313,21 @@ def test_capped_oracle_decay_is_still_refused():
 def test_uncapped_ring_is_unchanged():
     assert _ring({"dec": 150.0}) == pytest.approx(1.0)
     assert _ring({"dec": 600.0}) == pytest.approx(1.0)
+
+
+def test_balance_counts_only_scorable_references_and_charges_model_absence_once():
+    def mixed(model, oracle):
+        _set(oracle[3:], fit_balance_db=None)
+        oracle[-1].update(fit_balance_db=0.0, loop_unweighted=["balance"])
+        model[0]["fit_balance_db"] = 6.0
+        model[1]["fit_balance_db"] = 30.0
+        model[2]["fit_balance_db"] = None
+
+    term = _terms(oracle={"balance": 0.0}, mutate=mixed)
+    assert term["balance"] == pytest.approx((6 + 24 + 24) / 3)
+    assert term["balance_uncapped"] == pytest.approx((6 + 30 + 24) / 3)
+    assert term["balance_hits"] == term["balance_cells"] == 3
+    assert term["balance_skipped"] == len(NOTES) * len(VELS) - 3
+    assert term["balance_capped"] == 2
+    assert term["balance_absent"] == 1
+    assert term["absent_charged"] == _terms()["absent_charged"] + 1

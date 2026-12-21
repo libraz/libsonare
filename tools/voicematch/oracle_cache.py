@@ -131,6 +131,7 @@ ROW_KEYS = [
     "f0_hz",
     "f0_width_cents",
     "fit_centroid_hz",
+    "fit_balance_db",
     "fit_tnr_db",
     "fit_tnr_mask",
     "flatness_db",
@@ -189,7 +190,7 @@ ROW_KEYS = [
 ]
 
 #: The terms a loop record can take weight off a row (`loop_record.LOOP_TERM_DIMENSION`).
-LOOP_TERMS = ("cents", "tnr", "slope", "tail", "mod", "body")
+LOOP_TERMS = ("arrival", "balance", "cents", "tnr", "slope", "tail", "mod", "body")
 
 #: The terms the recording's floor takes off a reference row (`loop_record.floor_censored_terms`).
 FLOOR_TERMS = ("tnr", "body")

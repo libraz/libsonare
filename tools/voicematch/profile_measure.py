@@ -69,6 +69,7 @@ from metrics_note import (
 )
 from metrics_partials import series_scatter_cents
 from metrics_warp import LineStructure, line_structure
+from profile_summary import partial_balance_db
 from profile_window import row_window
 from smf import Note
 from toneclass import LADDER_DIMENSIONS
@@ -884,7 +885,7 @@ def fit_window_readings(
     body_lines_hz: list[float] | tuple[float, ...] = (),
     read_end: int | None = None,
 ) -> dict:
-    """`cents_vs_et`, `centroid_hz`, `tnr_db` and `body_below_f0_db`, as `measure_note` reads them.
+    """`cents_vs_et`, `centroid_hz`, `tnr_db`, `balance_db` and `body_below_f0_db`, as `measure_note` reads them.
 
     The same `fit_window`, `read_partials`, `fit_centroid_hz` and `fit_tnr_db` calls on the fit
     window, and `body_below_f0_db` on the gate up to `read_end`, at the fit's f0, without the rest
@@ -892,8 +893,8 @@ def fit_window_readings(
     reads the whole gate. `tnr_mask` is the reference's fit-window mask, given when the note is
     the model's; without it the note is read through its own, `measure_tnr_mask` over the fit
     window. `tnr_mask` in the result is the mask read through, and `f0_hz` the fit's fundamental.
-    Empty where the gate is too short or holds no fundamental; `tnr_db` and
-    `body_below_f0_db` are absent where their readers give none.
+    Empty where the gate is too short or holds no fundamental; `tnr_db`,
+    `balance_db` and `body_below_f0_db` are absent where their readers give none.
     """
     if not held_readable(held, sr):
         return {}
@@ -916,6 +917,9 @@ def fit_window_readings(
     tnr = fit_tnr_db(structure.unwarped if warped else seg, sr, partials, tnr_mask)
     if tnr is not None:
         out["tnr_db"] = tnr
+    balance = partial_balance_db(partials.get("partials_db"))
+    if balance is not None:
+        out["balance_db"] = balance
     body_src = held if read_end is None else held[:read_end]
     body = body_below_f0_db(body_src, sr, float(partials.get("f0_hz") or 0.0), body_lines_hz)
     if body is not None:

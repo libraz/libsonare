@@ -6,6 +6,7 @@ import metrics
 import metrics_hit
 import numpy as np
 import profile_measure
+import profile_summary
 import pytest
 from loss import (
     OWN_TERM_READERS,
@@ -22,7 +23,7 @@ from profile_percussion import percussion_row_deltas
 
 SR = 48000
 #: Modules a gate reader may come from: the gate's own, and the metrics it reads a note with.
-GATE_MODULES = (profile_measure, metrics, metrics_hit)
+GATE_MODULES = (profile_measure, profile_summary, metrics, metrics_hit)
 #: Where an own term's reading must not be defined.
 LOSS_MODULES = ("loss", "loss_dimensions", "loss_kit", "loss_weights", "loss_aggregate")
 
@@ -77,6 +78,7 @@ def _pitched(bright: float = 3.0, seed: int = 0, vibrato: float = 0.004, oracle=
         gate_s=note.dur,
         tnr_mask=None if oracle is None else oracle[1]["tnr_mask"],
     )
+    gate["fit_balance_db"] = profile_summary.partial_balance_db(gate.get("partials_db"))
     return row, gate
 
 
@@ -106,6 +108,8 @@ PITCHED_READINGS = {
         lambda r: (r["onset_overshoot_db"], r["onset_settle_ms"]),
         ("onset_overshoot_db", "onset_settle_ms"),
     ),
+    "arrival": (lambda r: r["arrival_ms"], ("attack_ms",)),
+    "balance": (lambda r: r["fit_balance_db"], ("fit_balance_db",)),
     "hfshare": (_share, ("attack_hf_db",)),
     "hfdyn": (_share, ("attack_hf_db",)),
     "body": (lambda r: r["body_below_f0_db"], ("body_below_f0_db",)),
@@ -151,9 +155,21 @@ def pitched():
 def test_a_pitched_own_term_reads_what_the_gate_reads(pitched, term):
     row, gate = pitched
     read, fields = PITCHED_READINGS[term]
-    want = tuple(gate[f] for f in fields)
+    want = (
+        (profile_summary.partial_balance_db(gate.get("partials_db")),)
+        if term == "balance"
+        else tuple(gate[f] for f in fields)
+    )
     got = read(row)
     assert (got if isinstance(got, tuple) else (got,)) == want
+
+
+def test_a_silent_held_note_has_no_arrival_measurement():
+    pattern = build_pattern("sustain", 0, notes=[57])
+    note = pattern.analysis_notes[0]
+    audio = np.zeros(int(analysis_window_end(pattern, note) * SR))
+    (row,) = probe_rows(audio, pattern, SR, raw=audio)
+    assert row["arrival_ms"] is None
 
 
 @pytest.fixture(scope="module")
@@ -252,6 +268,7 @@ def _probe_and_gate(
         gate_s=n.dur,
         loop=loop,
     )
+    gate["fit_balance_db"] = profile_summary.partial_balance_db(gate.get("partials_db"))
     return row, gate
 
 
@@ -267,9 +284,12 @@ def _timeline(note: int, f0: float, **kw) -> np.ndarray:
 def _assert_every_own_reading_equal(row: dict, gate: dict) -> None:
     for term, (read, fields) in PITCHED_READINGS.items():
         got = read(row)
-        assert (got if isinstance(got, tuple) else (got,)) == tuple(gate.get(f) for f in fields), (
-            term
+        want = (
+            (profile_summary.partial_balance_db(gate.get("partials_db")),)
+            if term == "balance"
+            else tuple(gate.get(f) for f in fields)
         )
+        assert (got if isinstance(got, tuple) else (got,)) == want, term
 
 
 def test_a_looped_reference_is_read_to_its_join_as_the_gate_reads_it():
@@ -471,6 +491,51 @@ def test_a_probe_every_cell_of_which_is_at_the_floor_does_not_weigh_the_terms(mo
         **{f"w_{t}": None for t in ("tnr", "body")},
     )
     assert "tnr" not in cli_weights(args) and "body" not in cli_weights(args)
+
+
+def test_a_probe_with_only_loop_excluded_arrivals_does_not_weigh_attack(monkeypatch):
+    from types import SimpleNamespace
+
+    import loop_record
+    import loss_weights
+    from autofit_resolve import has_reference_cells
+
+    corpus = SimpleNamespace(capture_id="cap", timbre="t")
+    pattern = build_pattern("sustain", 0, notes=[57])
+    rows = [
+        {
+            "timbre": "t",
+            "note": 57,
+            "velocity": pattern.analysis_notes[0].velocity,
+            "attack_ms": 125.0,
+            "loop": {"excluded": {"attack": "arrival reads inside the loop"}},
+        }
+    ]
+    monkeypatch.setattr(loop_record, "_committed_rows", lambda *_: rows)
+    assert loop_record.unweighted_terms(rows[0]["loop"]) == ["arrival"]
+    assert loop_record.committed_term_cells("cap", "t", "arrival") == set()
+    assert not has_reference_cells(corpus, pattern, "arrival")
+    rows[0]["loop"] = {"excluded": {}}
+    assert has_reference_cells(corpus, pattern, "arrival")
+
+    monkeypatch.setattr(loss_weights, "default_weights", lambda *_a, **_kw: {"arrival": 1.0})
+    args = SimpleNamespace(
+        program=0,
+        percussive=False,
+        drum_note=None,
+        has_analysis_notes=True,
+        has_kit_groups=True,
+        has_tail_window=True,
+        has_velocity_spread=True,
+        has_level_contrasts=True,
+        has_onset_reference=True,
+        has_arrival_reference=False,
+        w_arrival=None,
+    )
+    assert "arrival" not in loss_weights.cli_weights(args)
+    assert loss_weights.presence_plan(args, {"attack": frozenset({"attack"})}, {})["skipped"] == {
+        "arrival": loss_weights.DROP_REASONS["arrival"][1]
+    }
 
 
 def test_a_loop_takes_body_off_the_row_as_the_gate_excludes_it():

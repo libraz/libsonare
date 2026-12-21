@@ -517,6 +517,9 @@ def test_every_loss_term_has_a_unit_and_a_meaning_the_report_can_print():
     missing_means = [t for t in LOSS_TERMS if t not in TERM_MEANS]
     assert not missing_units, f"no unit for {missing_units}"
     assert not missing_means, f"no explanation for {missing_means}"
+    assert TERM_UNITS["balance"] == 1.0
+    assert TERM_UNIT_NAMES["balance"] == "dB"
+    assert "partials" in TERM_MEANS["balance"]
 
 
 # --------------------------------------------------------------------------

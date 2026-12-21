@@ -158,7 +158,7 @@ def test_a_trade_is_refitted_with_the_broken_dimensions_weighed_up():
 
     report = {"fit_profile": {"weights": {"tnr": 0.5, "harm": 1.0, "env": 1.0}}}
     weights = reweighed(report, ["tnr p90", "balance abs_median", "damper median"])
-    assert weights == {"tnr": 1.0, "harm": 2.0, "env": 2.0}
+    assert weights == {"tnr": 1.0, "balance": 1.0, "env": 2.0}
     assert reweighed(report, ["tnr p90"]) == {"tnr": 1.0}
     assert reweighed(report, ["stereo median"]) is None, "a dimension with no term has no refit"
 
@@ -996,7 +996,9 @@ def test_probe_contrasts_read_the_capture_cells_the_fit_sounds(monkeypatch):
     import refit
 
     cells = {(36, 100): None, (38, 40): None, (38, 100): None, (60, 40): None, (60, 100): None}
-    monkeypatch.setattr(refit, "_corpus", lambda path, timbre: SimpleNamespace(renders=cells))
+    monkeypatch.setattr(
+        refit, "_corpus", lambda path, timbre: SimpleNamespace(renders=cells, capture_id=None)
+    )
     kit = refit.probe_contrasts({"drum_note": 36, "corpus": "c", "timbre": "t"})
     assert (kit.has_velocity_spread, kit.has_level_contrasts) == (False, False)
     snare = refit.probe_contrasts({"drum_note": 38, "corpus": "c", "timbre": "t"})
@@ -1004,9 +1006,23 @@ def test_probe_contrasts_read_the_capture_cells_the_fit_sounds(monkeypatch):
     one = {"corpus": "c", "timbre": "t", "notes": [60], "velocities": [100]}
     pitched = refit.probe_contrasts(one)
     assert (pitched.has_velocity_spread, pitched.has_level_contrasts) == (False, False)
+    assert pitched.has_arrival_reference
+    assert pitched.has_balance_reference
     joint = {"joint": [{**one, "velocities": [40, 100]}, {**one, "notes": [36, 60]}]}
     both = refit.probe_contrasts(joint)
     assert (both.has_velocity_spread, both.has_level_contrasts) == (False, True)
+    monkeypatch.setattr(
+        refit, "_corpus", lambda path, timbre: SimpleNamespace(renders=cells, capture_id=path)
+    )
+    monkeypatch.setattr(
+        refit,
+        "committed_term_cells",
+        lambda cap, timbre, term: {(60, 40)} if term in ("arrival", "balance") else None,
+    )
+    assert refit.probe_contrasts(joint["joint"][0]).has_arrival_reference
+    assert not refit.probe_contrasts(joint).has_arrival_reference
+    assert refit.probe_contrasts(joint["joint"][0]).has_balance_reference
+    assert not refit.probe_contrasts(joint).has_balance_reference
 
 
 def _far_voice(tmp_path, monkeypatch, spread, k=10.0):
@@ -2143,3 +2159,49 @@ def test_a_point_refused_only_by_its_own_row_is_kept_for_the_floor_and_names_the
             "why": "floor",
         }
     ]
+
+
+def test_compare_uses_one_pair_and_preserves_the_holdout(tmp_path, monkeypatch):
+    import refit
+
+    monkeypatch.setattr(refit, "COMPARE_OVERRIDES", "v.gain=0.8")
+    cmd = _fit_cmd(tmp_path, monkeypatch)
+    assert cmd[cmd.index("--compare-overrides") + 1] == "v.gain=0.8"
+    assert cmd[cmd.index("--max-evals") + 1] == "2"
+    assert cmd[cmd.index("--validate-notes") + 1] == "61"
+    assert "--evals-per-knob" not in cmd
+    assert "--short-run" in cmd and "--dry-run" in cmd
+
+
+def test_melodic_attack_keeps_its_floor_guard_even_when_scored():
+    import refit
+
+    assert refit.reweighed({}, ["c:attack median"]) == {"arrival": 1.0}
+    assert refit.reweighed({}, ["c:attack median"], percussive=True) == {"env": 1.0}
+    pre, fit, post = _unscorable_case(585.0, dims=())
+    fit["fit_profile"]["weights"] = {"arrival": 1.0}
+    for body, value in [(pre, 535.0), (post, 585.0)]:
+        body["gate"]["readings"][-1].update(key="cap:attack", value=value, limit=600)
+    result = verdict(pre, fit, post, floor_of=lambda key: 40)
+    assert result["decision"] == "kept"
+    assert result["why"].startswith("attack worsened past its floor")
+    assert result["attack_worse"][0]["after"] == 585.0
+    post["gate"]["readings"][-1]["value"] = 536.0
+    assert verdict(pre, fit, post, floor_of=lambda key: 40)["decision"] == "adopt"
+
+
+def test_balance_keeps_its_floor_guard_even_when_scored():
+    import refit
+
+    assert refit.reweighed({}, ["c:balance median"]) == {"balance": 1.0}
+    assert refit.reweighed({}, ["c:balance median"], percussive=True) is None
+    pre, fit, post = _unscorable_case(7.0, dims=())
+    fit["fit_profile"]["weights"] = {"balance": 1.0}
+    for body, value in [(pre, 6.0), (post, 7.0)]:
+        body["gate"]["readings"][-1].update(key="cap:balance", value=value, limit=10)
+    result = verdict(pre, fit, post, floor_of=lambda key: 0.5)
+    assert result["decision"] == "kept"
+    assert result["why"].startswith("balance worsened past its floor")
+    assert result["balance_worse"][0]["after"] == 7.0
+    post["gate"]["readings"][-1]["value"] = 6.2
+    assert verdict(pre, fit, post, floor_of=lambda key: 0.5)["decision"] == "adopt"

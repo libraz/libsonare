@@ -165,24 +165,25 @@ def search_effort(evaluator, args, dimension: int, spec_dimension: int | None = 
     max_evals = getattr(args, "max_evals", None)
     max_evals = int(max_evals) if max_evals is not None else None
     evals_per_knob = evaluations / dimension if dimension else None
+    fixed = getattr(args, "compare_overrides", None) is not None
     minimum = getattr(args, "minimum_evals", None) or optimizer_minimum(
         getattr(args, "optimizer", None), dimension, getattr(args, "population", 0) or 0
     )
     warning = (
         None
-        if getattr(evaluator, "needs_rebuild", False)
+        if fixed or getattr(evaluator, "needs_rebuild", False)
         else broad_budget_warning(max_evals, dimension)
     )
     return {
-        "optimizer": getattr(args, "optimizer", None),
+        "optimizer": None if fixed else getattr(args, "optimizer", None),
         "dimension": dimension,
         "spec_dimension": spec_dimension if spec_dimension is not None else dimension,
         "max_evals": max_evals,
         "evaluations": evaluations,
         "evals_per_knob": evals_per_knob,
-        "minimum_broad_evals": 2 * dimension + 1 if dimension else None,
-        "minimum_evals": minimum or None,
-        "search": NOT_A_SEARCH if minimum and evaluations < minimum else "search",
+        "minimum_broad_evals": 2 * dimension + 1 if dimension and not fixed else None,
+        "minimum_evals": None if fixed else minimum or None,
+        "search": NOT_A_SEARCH if fixed or (minimum and evaluations < minimum) else "search",
         "budget_warning": warning,
     }
 
@@ -553,12 +554,16 @@ def report_result(knobs, pristine, best_values, evaluator, args, extra=None) -> 
         extra.get("spec_dimension", len(knobs)),
     )
     print("\n== search effort ==")
+    fixed = getattr(args, "compare_overrides", None) is not None
+    optimizer = "none" if fixed else effort["optimizer"] or "unknown"
     print(
-        f"  optimizer={effort['optimizer'] or 'unknown'} dimension={effort['dimension']} "
+        f"  optimizer={optimizer} dimension={effort['dimension']} "
         f"evaluations={effort['evaluations']} max_evals={effort['max_evals']!r} "
         f"evals_per_knob={effort['evals_per_knob']!r}"
     )
-    if effort["search"] == NOT_A_SEARCH:
+    if fixed:
+        print("  Fixed comparison of shipped values and one candidate. No optimizer ran.")
+    elif effort["search"] == NOT_A_SEARCH:
         print(
             f"  {NOT_A_SEARCH}: {effort['evaluations']} evaluations is below the "
             f"{effort['minimum_evals']} {effort['optimizer'] or 'coord'} needs; "

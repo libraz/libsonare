@@ -92,7 +92,7 @@ from knobs import (
     reach_pattern_for,
     unjudged_reach,
 )
-from loop_record import committed_note_groups
+from loop_record import committed_note_groups, committed_term_cells
 from loss_weights import (
     GATE_OWN_TERMS,
     PERCUSSION_GATE_OWN_TERMS,
@@ -744,6 +744,9 @@ ALLOW_DIRTY_SRC = False
 #: and `--build-dir` is not consulted.
 PREBUILT_LIB = ""
 
+#: One fixed candidate for a fresh, single-program run. Anchor rescoring stays independent.
+COMPARE_OVERRIDES = ""
+
 #: Engine constants held fixed under every fit and comparison, from --base-overrides.
 BASE_OVERRIDES = ""
 
@@ -907,11 +910,22 @@ def _fit(
     voice: dict, out: Path, build_dir: str, per_knob: int, weights: dict[str, float] | None = None
 ) -> None:
     cmd = _fit_cmd(voice, out, build_dir, per_knob, weights)
+    if COMPARE_OVERRIDES:
+        i = cmd.index("--evals-per-knob")
+        cmd[i : i + 2] = [
+            "--short-run",
+            "--max-evals",
+            "2",
+            "--compare-overrides",
+            COMPARE_OVERRIDES,
+        ]
     log = out.with_suffix(".log")
     _check_pin()
     env = {**os.environ, harness_lock.ENV: _PIN} if _PIN else None
     with log.open("w") as fh:
-        subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, check=False, env=env)
+        proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, check=False, env=env)
+    if COMPARE_OVERRIDES and proc.returncode:
+        raise RuntimeError(f"{voice['slug']}: candidate comparison failed, see {log}")
     if not out.exists():
         raise RuntimeError(f"{voice['slug']}: the fit wrote no report, see {log}")
 
@@ -1057,6 +1071,21 @@ def verdict(
             pre["gate"]["readings"], post["gate"]["readings"], unscorable, floor_of
         )
         out["unscorable_worse"] = worse
+    # An average over the fit probe can improve while a specific statistic
+    # regresses on a different register. Retain the per-statistic floor guards.
+    guarded_worse = []
+    if own_note is None:
+        gated = {r["key"].rpartition(":")[2] for r in pre["gate"]["readings"]}
+        for dim in ("attack", "balance"):
+            if dim in unscorable or dim not in gated:
+                continue
+            if floor_of is None:
+                raise ValueError(f"judging {dim} needs the gate's floors")
+            regressions = unscorable_worse(
+                pre["gate"]["readings"], post["gate"]["readings"], [dim], floor_of
+            )
+            out[f"{dim}_worse"] = regressions
+            guarded_worse.extend(regressions)
     own_worse = []
     if own_note is not None:
         if floor_of is None:
@@ -1070,11 +1099,12 @@ def verdict(
         out["decision"], out["why"] = "kept", "no value moved"
     elif ringing:
         out["decision"], out["why"] = "kept", ringing
-    elif worse:
-        w = worse[0]
+    elif worse or guarded_worse:
+        w = (worse or guarded_worse)[0]
+        prefix = "unscorable " if worse else ""
         out["decision"] = "kept"
         out["why"] = (
-            f"unscorable {w['key'].rpartition(':')[2]} worsened past its floor "
+            f"{prefix}{w['key'].rpartition(':')[2]} worsened past its floor "
             f"({w['stat']} {w['before']:g}->{w['after']:g}, floor {w['floor']:g})"
         )
     elif own_worse:
@@ -1412,12 +1442,20 @@ def probe_contrasts(voice: dict) -> SimpleNamespace:
     """The contrast flags (`contrast_flags`) the voice's fit probe carries, on every capture it fits."""
     flags = []
     for part in fit_parts(voice) or [voice]:
-        cells = _corpus(part["corpus"], part["timbre"]).renders
+        corpus = _corpus(part["corpus"], part["timbre"])
+        cells = corpus.renders
         if "drum_note" in voice:
             cells = [(n, v) for n, v in cells if n == voice["drum_note"]]
         else:
             cells = [(n, v) for n, v in cells if n in part["notes"] and v in part["velocities"]]
-        flags.append(contrast_flags(cells))
+        part_flags = contrast_flags(cells)
+        if "drum_note" not in voice:
+            # The fit refuses explicit weights with no usable reference cells.
+            # A joint fit shares weights, so every part must support each raise.
+            for term in ("arrival", "balance", "tnr", "body"):
+                read = committed_term_cells(corpus.capture_id, part["timbre"], term)
+                part_flags[f"has_{term}_reference"] = read is None or not read.isdisjoint(cells)
+        flags.append(part_flags)
     return SimpleNamespace(**{k: all(f[k] for f in flags) for k in flags[0]})
 
 
@@ -1435,7 +1473,7 @@ def _first_fit(voice: dict, d: Path, build_dir: str, per_knob: int) -> None:
     try:
         _fit(voice, d / "fit.json", build_dir, per_knob, weights or None)
     except RuntimeError:
-        if not weights:
+        if not weights or COMPARE_OVERRIDES:
             raise
         # A raised term the probe cannot compute is refused by the fit itself.
         prefit["refused"] = _refusal(d / "fit.log")
@@ -2311,8 +2349,8 @@ GATE_TERMS = {
     "decay": "slope",
     "partial_tilt": "slope",
     "damper": "env",
-    "attack": "env",
-    "balance": "harm",
+    "attack": "arrival",
+    "balance": "balance",
     "centroid_pct": "bright",
     "tnr": "tnr",
     "vel_range": "velspan",
@@ -2705,6 +2743,10 @@ def main() -> int:
     ap.add_argument("--evals-per-knob", type=int, default=EVALS_PER_KNOB)
     ap.add_argument("--out", default="", help="results directory (default: keyed by objective)")
     ap.add_argument(
+        "--compare-overrides",
+        help="check one fixed patch against shipped values with run --only SLUG --lib LIB --out NEW_DIR",
+    )
+    ap.add_argument(
         "--lib",
         default="",
         help="fit and compare against this prebuilt BUILD_TUNING=ON shared library (autofit's --lib) "
@@ -2769,6 +2811,30 @@ def main() -> int:
         "corpus is present, read in its place on a host that holds no capture audio",
     )
     args = ap.parse_args()
+    global COMPARE_OVERRIDES
+    COMPARE_OVERRIDES = args.compare_overrides or ""
+    if args.compare_overrides is not None:
+        if (
+            args.cmd != "run"
+            or args.banks != "capitals"
+            or not args.only.strip()
+            or "," in args.only
+            or not args.lib
+            or not args.out
+            or not COMPARE_OVERRIDES.strip()
+        ):
+            ap.error("--compare-overrides requires run --only SLUG --lib LIB --out NEW_DIR")
+        if any(
+            (
+                args.base_overrides,
+                args.start_overrides,
+                args.spec,
+                args.joint,
+                args.allow_off_layer,
+                args.oracle_cache,
+            )
+        ):
+            ap.error("--compare-overrides needs the default on-layer patch and local corpus")
     global ALLOW_DIRTY_SRC, JOINT, ALLOW_OFF_LAYER, ORACLE_CACHE
     ORACLE_CACHE = str(Path(args.oracle_cache).resolve()) if args.oracle_cache else ""
     ALLOW_DIRTY_SRC = args.allow_dirty_src
@@ -2814,6 +2880,16 @@ def main() -> int:
     todo, skipped = plan(args.banks)
     if only:
         todo = [v for v in todo if v["slug"] in only]
+    if COMPARE_OVERRIDES:
+        if len(todo) != 1:
+            ap.error("the selected voice has no eligible GM fit plan")
+        try:
+            root.mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            ap.error("candidate comparisons require a new --out directory")
+        result = run_voice(todo[0], root, args.build_dir, args.evals_per_knob)
+        print(f"{result['decision']} {result['slug']}: {result['why']}")
+        return int(result["decision"] == "stopped")
     for line in undeclared_lines(todo):
         print(line, file=sys.stderr)
     if args.cmd == "rejudge":

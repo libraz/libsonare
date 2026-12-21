@@ -29,7 +29,8 @@ import numpy as np
 # ruff: noqa: F401
 from loss_dimensions import (
     _SHARED_TERMS,
-    ARRIVAL_ABSENT_CAP,
+    ARRIVAL_DELTA_CAP_MS,
+    BALANCE_DELTA_CAP_DB,
     BAND_DELTA_CAP_DB,
     BAND_REFERENCE_FLOOR_DB,
     BDECAY_MIN_RATE_DB_S,
@@ -130,10 +131,13 @@ from loss_weights import (
 from metrics import (
     MIN_PARTIALS_FOR_B,
     THIRD_OCTAVE_CENTERS,
+    _db,
     _peak_near,
+    _rms_envelope,
     _spectrum,
     analyze_hit,
     analyze_note,
+    arrival_index,
     attack_bands,
     attack_low_bands,
     attack_peaks,
@@ -152,6 +156,7 @@ from metrics import (
     to_mono,
 )
 from metrics_hit import ring_doublings
+from metrics_signal import DB_FLOOR
 from metrics_skeleton import (
     SKELETON_FRAME_HOP_S as _SKELETON_FRAME_HOP_S,
 )
@@ -179,6 +184,7 @@ from profile_measure import (
     held_readable,
     peak_dbfs,
 )
+from profile_summary import partial_balance_db
 from toneclass import default_weights, tone_class
 
 # Longest analysis window per note. The probe patterns hold a note for two
@@ -444,6 +450,7 @@ FIT_WINDOW_FIELDS = {
     "tnr_db": "fit_tnr_db",
     "tnr_mask": "fit_tnr_mask",
     "body_below_f0_db": "body_below_f0_db",
+    "balance_db": "fit_balance_db",
 }
 #: The key an oracle mask carries its row's `fit_tnr_mask` under, for `probe_rows` to split off.
 FIT_TNR_MASK_KEY = "fit"
@@ -458,9 +465,11 @@ OWN_TERM_READERS = {
     "velspan": peak_dbfs,
     "level": held_peak_dbfs,
     "onset": onset_shape,
+    "arrival": arrival_index,
     "hfshare": attack_hf_share_of,
     "hfdyn": attack_hf_share_of,
     "body": body_below_f0_db,
+    "balance": partial_balance_db,
 }
 #: The same for `PERCUSSION_GATE_OWN_TERMS`: `measure_hit` reads a hit through `analyze_hit`.
 PERCUSSION_OWN_TERM_READERS = {
@@ -652,6 +661,21 @@ def probe_rows(
                 row["a4_offset_c"] = a4_offset_c
             if raw_mono is not None and held_readable(raw_mono[on:off], sr):
                 row["held_peak_dbfs"] = held_peak_dbfs(raw_mono[on:off], sr)
+            # Re-read arrival over the full onset-relative gate. `analyze_note`
+            # also reports this field, but its silence floor is a valid-looking
+            # zero; a held note with no signal has no arrival measurement.
+            held = shape[on:off]
+            if held_readable(held, sr):
+                arrival_times, arrival_env = _rms_envelope(held, sr)
+                if np.count_nonzero(arrival_env > DB_FLOOR) >= 4:
+                    row["arrival_ms"] = round(
+                        float(arrival_times[arrival_index(np.asarray(_db(arrival_env)))] * 1000.0),
+                        1,
+                    )
+                else:
+                    row["arrival_ms"] = None
+            else:
+                row["arrival_ms"] = None
             row["skeleton"] = skeleton_note(mono, sr, note)
             row["onset_ms"] = round((onset - note.start) * 1000.0, 2)
             row["attack_hf_db"] = attack_bands(shape, sr, note, onset)
@@ -856,7 +880,8 @@ def loss_terms(
       - `hfshare`: the gate's `attack_hf`, |model - oracle| dB per note of the
         4-8 kHz share of the first 120 ms;
       - `arrival`: the gate's arrival time, |model - oracle| ms per note.
-      - `body`: the gate's energy under the fundamental, |model - oracle| dB per note.
+      - `body`: the gate's energy under the fundamental, |model - oracle| dB per note;
+      - `balance`: mean h2-h6 level relative to h1, |model - oracle| dB per note.
 
     `mss` is carried through unchanged: it is already a whole-timeline measure
     (see `mss_distance`), so it is not averaged over notes.
@@ -896,7 +921,10 @@ def loss_terms(
     # cap standing in for one. See `CellCount`: the raw value of a term whose
     # cells all hit the cap is its worst, not its best, so none of the empty-set
     # guards above can see it and a reader cannot tell it from a real distance.
-    cells = {t: CellCount() for t in ("env", "init", "slope", "tail", "hf", "lf", "mod", "modes")}
+    cells = {
+        t: CellCount()
+        for t in ("env", "init", "slope", "tail", "hf", "lf", "mod", "modes", "balance")
+    }
     bright_hits = arrival_hits = body_hits = hfshare_notes = 0
     for m, o in zip(model_rows, oracle_rows_):
         # A reading the reference has and the model lacks costs the cap and still counts as a hit.
@@ -913,15 +941,17 @@ def loss_terms(
             m_hf = attack_hf_share_of(m.get("attack_hf_db"))
             totals["hfshare"] += charge(None if m_hf is None else m_hf - o_hf, HF_DELTA_CAP_DB)
             hfshare_notes += 1
-        if o.get("arrival_ms") is not None:
+        # A loop that joins during the onset makes the envelope's arrival a
+        # property of the repeated cycle, not of the note's attack.
+        floor = o.get("floor_censored") or ()
+        off = [*(o.get("loop_unweighted") or ()), *floor]
+        if o.get("arrival_ms") is not None and "arrival" not in off:
             totals["arrival"] += charge(
                 None if m.get("arrival_ms") is None else m["arrival_ms"] - o["arrival_ms"],
-                ARRIVAL_ABSENT_CAP,
+                ARRIVAL_DELTA_CAP_MS,
             )
             arrival_hits += 1
         # Terms the loop or the recording's floor take off the gate on this reference row are skipped on it alone.
-        floor = o.get("floor_censored") or ()
-        off = [*(o.get("loop_unweighted") or ()), *floor]
         if o.get("body_below_f0_db") is not None:
             if "body" in floor:
                 body_floor_dropped += 1
@@ -931,6 +961,12 @@ def loss_terms(
                     m.get("body_below_f0_db"), o["body_below_f0_db"], BODY_DELTA_CAP_DB
                 )
                 body_hits += 1
+        totals["balance"] += _absent_or(
+            m.get("fit_balance_db"),
+            None if "balance" in off else o.get("fit_balance_db"),
+            BALANCE_DELTA_CAP_DB,
+            cells["balance"],
+        )
         pairs = list(zip(m["harmonics_db"][:n_harm], o["harmonics_db"][:n_harm]))
         available += max(0, len(pairs) - 1)
         # Which bins hold a partial rather than the note's own noise floor, read
@@ -1110,8 +1146,13 @@ def loss_terms(
     out["bright_hits"] = float(bright_hits)
     out["arrival_hits"] = float(arrival_hits)
     out["body_hits"] = float(body_hits)
+    # Only the reference selects the denominator. A missing model reading
+    # still counts and costs the cap, while a loop exclusion costs nothing.
+    balance_hits = cells["balance"].compared + cells["balance"].capped
+    out["balance_hits"] = float(balance_hits)
+    out["balance"] = totals["balance"] / balance_hits if balance_hits else 0.0
     out["hfshare_notes"] = float(hfshare_notes)
-    denominators = {"mod": mod_notes, "modes": modes_notes}
+    denominators = {"mod": mod_notes, "modes": modes_notes, "balance": balance_hits}
     for term, tally in cells.items():
         out.update(tally.out(term))
         out[f"{term}_uncapped"] = tally.uncapped(out[term], denominators.get(term, n))

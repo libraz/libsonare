@@ -100,6 +100,9 @@ TERM_UNITS = {
     "arrival": 40.0,
     # A decibel, as `tnr` and `tilt`.
     "body": 1.0,
+    # The gate's mean level of the available second through sixth partials
+    # relative to the fundamental, in dB.
+    "balance": 1.0,
     # A decibel of flatness, the unit the gate records `tonality` in, and a
     # decibel of tilt for `tilt_rise` and for the strike's own tilt.
     "tonal": 1.0,
@@ -176,9 +179,11 @@ def cli_weights(args) -> dict[str, float]:
         weights.pop("level", None)
     if not getattr(args, "has_onset_reference", True):
         weights.pop("onset", None)
-    for term in ("tnr", "body"):
+    for term in ("tnr", "body", "arrival"):
         if not getattr(args, f"has_{term}_reference", True):
             weights.pop(term, None)
+    if not percussive and not getattr(args, "has_balance_reference", True):
+        weights.pop("balance", None)
     group = set(measured_terms(percussive))
     for term in LOSS_TERMS:
         given = getattr(args, f"w_{term}", None)
@@ -223,6 +228,11 @@ DROP_REASONS = {
     "velspan": ("has_velocity_spread", "the probe has no usable per-note velocity span"),
     "velcurve": ("has_velocity_spread", "the probe has no usable per-note velocity span"),
     "onset": ("has_onset_reference", "no reference cell is onset-eligible"),
+    "arrival": ("has_arrival_reference", "no reference cell has a measurable attack arrival"),
+    "balance": (
+        "has_balance_reference",
+        "no reference cell has a measurable partial balance",
+    ),
     "tnr": (
         "has_tnr_reference",
         "every reference cell is at the recording's floor or reads the loop",
@@ -243,6 +253,7 @@ DROP_REASONS = {
 GATE_OWN_TERMS = {
     "stretch": ("cents",),
     "tnr": ("tnr",),
+    "attack": ("arrival",),
     "vel_range": ("velspan",),
     "onset": ("onset",),
     "onset_settle": ("onset",),
@@ -251,6 +262,7 @@ GATE_OWN_TERMS = {
     "attack_hf_swing": ("hfdyn",),
     "centroid_pct": ("bright",),
     "body": ("body",),
+    "balance": ("balance",),
 }
 #: The same for the percussion set (`loss.PERCUSSION_OWN_TERM_READERS`); `band` is a proxy for
 #: `band_shape`, capping each band and skipping the reference's floored ones.
@@ -477,6 +489,7 @@ TERM_COUNT_KEYS = {
     "bright": "bright_hits",
     "arrival": "arrival_hits",
     "body": "body_hits",
+    "balance": "balance_hits",
     "tonal": "tonal_hits",
     "rise": "rise_hits",
     "strike": "strike_hits",

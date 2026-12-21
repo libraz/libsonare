@@ -268,6 +268,9 @@ class Voice:
     #: nothing else here identifies it: `program` then says only which phrase set
     #: and tone class to sound it on, and the render binds the preset by name.
     preset: str = ""
+    #: An explicit audition request can ask for a different phrase set without
+    #: changing the capture that supplies this voice's reference.
+    take_set_override: str | None = None
 
     @property
     def capture(self) -> Capture | None:
@@ -296,11 +299,12 @@ class Voice:
     def take_set(self) -> str:
         """The phrase set this voice is auditioned on.
 
-        A capture's own set wins, and not only because it was chosen for the
-        instrument: the reference archive is keyed by take id, so a voice given
-        a different set from the one its references were rendered against would
-        find none of them and silently drop to model-only.
+        An explicit audition request takes precedence. Otherwise prefer the
+        capture's phrases so their reference recordings can be reused. A new
+        phrase can require a fresh recording even when its take id is familiar.
         """
+        if self.take_set_override is not None:
+            return self.take_set_override
         if self.capture is not None:
             return self.capture.take_set
         return "drums" if self.kit else take_set_for(self.program)

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from loss_dimensions import ARRIVAL_ABSENT_CAP, BRIGHT_ABSENT_CAP
+from loss_dimensions import ARRIVAL_DELTA_CAP_MS, BRIGHT_ABSENT_CAP
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -363,11 +363,15 @@ def test_a_pitched_voice_scores_the_gates_arrival_time():
         }
 
     late = loss_terms([row(750.0), row(110.0)], [row(110.0), row(110.0)], n_harm=1)
-    assert late["arrival"] == pytest.approx(ARRIVAL_ABSENT_CAP / 2)  # 640 ms late, held to the cap
+    assert late["arrival"] == pytest.approx(640.0 / 2)
     assert late["arrival_hits"] == 2.0
     # A reference arriving at its first window is a reading of zero, not an absence.
     prompt = loss_terms([row(40.0)], [row(0.0)], n_harm=1)
-    assert prompt["arrival"] == pytest.approx(ARRIVAL_ABSENT_CAP)
+    assert prompt["arrival"] == pytest.approx(40.0)
+    capped = loss_terms([row(9000.0)], [row(0.0)], n_harm=1)
+    assert capped["arrival"] == pytest.approx(ARRIVAL_DELTA_CAP_MS)
+    missing = loss_terms([row(None)], [row(0.0)], n_harm=1)
+    assert missing["arrival"] == pytest.approx(ARRIVAL_DELTA_CAP_MS)
     absent = loss_terms([row(750.0)], [row(None)], n_harm=1)
     assert absent["arrival"] == 0.0
     assert absent["arrival_hits"] == 0.0

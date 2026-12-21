@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 from metrics_floor import body_floor_state, tnr_floor_state
+from profile_summary import partial_balance_db
 
 # Best-frame residual at lag >= 100 ms. Rows known not to loop reach -33.6 dB at closest
 # (bass_fingered; piano -29.7, electric_guitar_di -31.5, jittered synthetic -29); loops: -36.
@@ -667,6 +668,8 @@ def committed_note_groups(capture_id: str | None, timbre: str | None = None) -> 
 #: The dimension whose exclusion takes each objective term off a row: the term reads what the
 #: dimension reads (`mod` and `slope` follow the decay, `tail` the aftersound).
 LOOP_TERM_DIMENSION = {
+    "arrival": "attack",
+    "balance": "balance",
     "cents": "stretch",
     "tnr": "tnr",
     "slope": "decay",
@@ -741,7 +744,12 @@ def committed_floor_cells(capture_id: str | None, timbre: str | None = None) -> 
 
 
 #: The reference row field each term the loop or the floor can take off reads.
-TERM_FIELDS = {"tnr": "tnr_db", "body": "body_below_f0_db"}
+TERM_FIELDS = {
+    "arrival": "attack_ms",
+    "tnr": "tnr_db",
+    "body": "body_below_f0_db",
+    "balance": "partials_db",
+}
 
 
 def committed_term_cells(
@@ -758,7 +766,11 @@ def committed_term_cells(
     return {
         (r["note"], r["velocity"])
         for r in rows
-        if r.get(TERM_FIELDS[term]) is not None
+        if (
+            partial_balance_db(r.get(TERM_FIELDS[term])) is not None
+            if term == "balance"
+            else r.get(TERM_FIELDS[term]) is not None
+        )
         and term not in unweighted_terms(r.get("loop"))
         and term not in floor_censored_terms(r)
     }

@@ -25,6 +25,59 @@ uv run --locked --project bindings/python python tools/voicematch/voicematch.py 
 
 The default library is `build-python-shared/lib/libsonare.dylib`. `autofit.py` creates an isolated tuning build under `build-autofit` unless `--build-dir` selects another directory. Captured audio, audition renders, datasets, and comparison output are untracked. `SONARE_VOICEMATCH_ROOT` moves capture, audition, and dataset storage; direct comparison output remains under `tools/voicematch/out/`.
 
+## Tune the GM bank in batches
+
+Start with the 128 GM programs. The summary counts tasks per synth engine. Omit `--summary` for the reason behind each assignment. Preview the next four eligible fits before using `--run` to start a batch.
+
+```sh
+uv run --locked --project bindings/python python tools/voicematch/worklist.py --summary
+uv run --locked --project bindings/python python tools/voicematch/worklist.py --action refit --limit 4
+uv run --locked --project bindings/python python tools/voicematch/worklist.py --action refit --limit 4 --run
+uv run --locked --project bindings/python python tools/voicematch/refit.py report
+```
+
+Run fits from a fixed checkout with the local captures available. Build the judge locally before the first run and again after synth changes.
+
+```sh
+cmake -S . -B build-autofit -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED=ON -DBUILD_TUNING=ON
+cmake --build build-autofit --target sonare_shared --parallel 4
+```
+
+Each invocation recomputes the selection. The command printed by a preview includes `--expect` and stops if the selected voices have changed. Use `--engine piano` to narrow the selection or `--json` to inspect the plan in another tool. The worklist reads addresses and gate status from `tools/voice-status.json`, checks the fit records against the current objective and asks `refit.py plan` which patches can be fitted here. Refresh the status snapshot after bank edits. GS variations and kit notes retain their own [refit passes](docs/fitting.md).
+
+Each run uses the same prebuilt library for search and comparison. It reserves the selected directories under the existing objective-specific scratch directory before launching the batch. Use `--action pending` to see saved decisions and unfinished work. Check that an interrupted fit has stopped before resuming it with `refit.py run --only <slug> --lib <library>`. A trade needs `refit.py resolve`. A missing or stopped verdict makes the batch exit nonzero. No batch adopts values or records listening approval.
+
+The [audition log](../audition/README.md) contributes only current verdicts on the shipped product. A stale or unverified verdict calls for another listen. DI comparisons and candidate preferences stay separate. A negative report on a voice within its measured bounds is a reason to investigate what the measurements miss. Use the tag to locate the sound in question before changing the objective or model.
+
+### Prioritize fits with current measurements
+
+Use a fresh directory for the first scan. Point `lib` at the tuning build used by the worklist.
+
+```sh
+lib="$PWD/build-autofit/lib/libsonare.dylib"
+grid=.cache/voicematch/current-grid
+uv run --locked --project bindings/python python tools/voicematch/distance.py run --lib "$lib" --out "$grid" --jobs 4
+uv run --locked --project bindings/python python tools/voicematch/worklist.py --measurements "$grid" --summary
+uv run --locked --project bindings/python python tools/voicematch/worklist.py --measurements "$grid" --action refit --limit 4
+```
+
+Rerun the scan in the same directory to reuse verified results. A change to the library or measurement code requires a fresh directory. Historical tables remain readable with `distance.py table`. The worklist checks the library, measurement code, capture inputs and result files before using them.
+
+Within each refit tier, measured targets that exceed a bound come first, then other measured targets, then unmeasured targets. Larger distances in units of the measurement floors come first within each measured group. The primary capture must match the fit timbre. Other captures constrain acceptance and appear separately. A dimension with no direct objective term may still respond to other terms. Inspect its readings before increasing the search budget.
+
+### Recheck a saved candidate
+
+For a completed GM fit with a `kept` decision, screen the saved search path using the current gates. Use a new output directory for each diagnostic and comparison.
+
+```sh
+uv run --locked --project bindings/python python tools/voicematch/screen_fit.py --out "$screen" "$saved_fit_dir"
+uv run --locked --project bindings/python python tools/voicematch/refit.py run --only "$slug" --lib "$lib" --out "$comparison" --compare-overrides "$candidate"
+```
+
+Set `saved_fit_dir` to the directory containing `voice.json`, `fit.json` and `verdict.json`. In `$screen/results.json`, look for `gate_safe_point_found` and use that row's `slug` and `diagnostic_overrides` as `slug` and `candidate`. Bisection checks a subset of the path and can miss isolated improvements. Screening alone provides no new held-out score or tail check.
+
+The second command evaluates the shipped settings and one fixed candidate with a shared normalization. Review the selected values, validation and tail results in `fit.json` and the decision in `verdict.json`. Listen to the selected patch before adopting it. Both commands leave the saved fit and synth sources untouched.
+
 ## Task map
 
 | task | page |

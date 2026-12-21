@@ -139,3 +139,12 @@ def test_the_record_carries_the_minimum_and_labels_a_short_run():
 
 def test_a_run_that_spent_the_minimum_is_a_search():
     assert _effort(59)["search"] == "search"
+
+
+def test_fixed_pair_reports_no_optimizer_or_budget_shortfall():
+    effort = _effort(2, compare_overrides="patch.gain=0.75")
+    assert effort["search"] == NOT_A_SEARCH
+    assert effort["optimizer"] is None
+    assert effort["minimum_evals"] is None
+    assert effort["minimum_broad_evals"] is None
+    assert effort["budget_warning"] is None

@@ -24,19 +24,24 @@ a group name, so how work is divided stays out of the tool.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import harness_lock
 import status
 from _repo import REPO_ROOT
+from capture import CORPUS_ROOT
+from gate_audit import valid_compare_exit
 from profile_gate import (
     DELTA_LABELS,
     PER_NOTE_DIMENSIONS,
@@ -57,6 +62,7 @@ PYTHON = [sys.executable]
 #: cannot be cancelled by errors of opposite sign; p90 is carried beside it.
 RANK_STAT = "abs_median"
 TOP_DIMENSIONS = 3
+RUN_SCHEMA_VERSION = 1
 
 _UNIT = re.compile(r"\(([^()]*)\)\s*$")
 
@@ -93,14 +99,232 @@ def timbre_for(cap: str) -> str:
     return raw["timbres"][0]["id"]
 
 
-def compare_one(cap: str, out_dir: Path, lib: str) -> dict:
-    """One capture's `profile.py compare --json`, kept beside its log; resumable."""
+def _file_sha256(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def input_fingerprint(cap: str) -> dict[str, str | None]:
+    """Inputs that can change one capture's compare result, including live corpus data."""
+    paths = {
+        "config": CAPTURE_DIR / f"{cap}.json",
+        "local_config": CAPTURE_DIR / f"{cap}.local.json",
+        "reference": REFERENCE_DIR / f"{cap}.json",
+        "gate": REFERENCE_DIR / f"{cap}_gate.json",
+        "corpus_manifest": CORPUS_ROOT / "capture" / cap / "manifest.json",
+    }
+    return {name: _file_sha256(path) for name, path in paths.items()}
+
+
+def reader_identity() -> str:
+    """Hash the comparison tool closure and this report reader's own implementation."""
+    body = {
+        "profile": harness_lock.digest(("profile",)),
+        "gate_audit": _file_sha256(HERE / "gate_audit.py"),
+        "distance": _file_sha256(Path(__file__).resolve()),
+    }
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def run_identity(lib: Path) -> dict[str, str]:
+    resolved = lib.expanduser().resolve()
+    if not resolved.is_file():
+        raise ValueError(f"library does not exist: {resolved}")
+    digest = _file_sha256(resolved)
+    assert digest is not None
+    return {"lib": str(resolved), "lib_sha256": digest, "reader_sha256": reader_identity()}
+
+
+def _read_manifest(out_dir: Path) -> dict:
+    path = out_dir / "manifest.json"
+    if not path.exists():
+        return {}
+    try:
+        value = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"invalid distance manifest {path}: {exc}") from exc
+    if not isinstance(value, dict) or value.get("schema_version") != RUN_SCHEMA_VERSION:
+        raise ValueError(f"{path} has no supported provenance; choose a new output directory")
+    if not isinstance(value.get("captures"), dict):
+        raise ValueError(f"{path} has no capture provenance map")  # noqa: TRY004
+    return value
+
+
+def _result_record(cap: str, inputs: dict, result: Path, rows: Path, exit_code: int) -> dict:
+    try:
+        body = json.loads(result.read_text())
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{cap}: compare did not produce valid JSON: {exc}") from exc
+    if not isinstance(body, dict) or not isinstance(body.get("summary"), dict):
+        raise ValueError(f"{cap}: compare output has no summary")  # noqa: TRY004
+    if body.get("timbre") != timbre_for(cap):
+        raise ValueError(f"{cap}: compare output timbre does not match the capture")
+    if input_fingerprint(cap) != inputs:
+        raise ValueError(f"{cap}: inputs changed while the comparison was running")
+    gate = body.get("gate") or {}
+    if not isinstance(gate, dict):
+        raise ValueError(f"{cap}: compare output has malformed gate readings")  # noqa: TRY004
+    gate_readings = gate.get("readings") or []
+    if not isinstance(gate_readings, list):
+        raise ValueError(f"{cap}: compare output has malformed gate readings")  # noqa: TRY004
+    if not valid_compare_exit(exit_code, gate_readings):
+        raise ValueError(
+            f"{cap}: profile compare exited {exit_code} with invalid gate readings; see its log"
+        )
+    try:
+        row_body = json.loads(rows.read_text())
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{cap}: compare did not produce valid row JSON: {exc}") from exc
+    if not isinstance(row_body, (dict, list)):
+        raise ValueError(f"{cap}: compare row output has an unexpected shape")  # noqa: TRY004
+    return {
+        "inputs": inputs,
+        "timbre": body["timbre"],
+        "result_sha256": _file_sha256(result),
+        "rows_sha256": _file_sha256(rows),
+        "compare_exit_code": exit_code,
+    }
+
+
+def _atomic_json(path: Path, value: dict) -> None:
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            stream.write(json.dumps(value, indent=2) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
+def _validate_manifest_identity(manifest: dict, identity: dict[str, str], path: Path) -> None:
+    for name in ("lib_sha256", "reader_sha256"):
+        if manifest.get(name) != identity[name]:
+            raise ValueError(f"{path} was made with a different {name}; use a new output directory")
+
+
+def _entry_problem(
+    cap: str,
+    entry: object,
+    inputs: dict[str, str | None],
+    out_dir: Path,
+) -> str | None:
+    if not isinstance(entry, dict):
+        return "missing capture provenance"
+    if entry.get("inputs") != inputs:
+        return "capture, reference, gate, or corpus manifest changed"
+    if entry.get("timbre") != timbre_for(cap):
+        return "capture timbre changed"
+    for filename, digest_key in (
+        (f"{cap}.json", "result_sha256"),
+        (f"{cap}.rows.json", "rows_sha256"),
+    ):
+        path = out_dir / filename
+        digest = _file_sha256(path)
+        if digest is None:
+            return f"{filename} is missing"
+        if entry.get(digest_key) != digest:
+            return f"{filename} changed after measurement"
+    return None
+
+
+def _result_files(out_dir: Path) -> set[str]:
+    """Capture ids with a result or rows file, including orphaned pairs."""
+    found = set()
+    for path in out_dir.iterdir():
+        if not path.is_file() or path.name.startswith(".") or path.name == "manifest.json":
+            continue
+        if path.name.endswith(".rows.json"):
+            found.add(path.name.removesuffix(".rows.json"))
+        elif path.suffix == ".json":
+            found.add(path.stem)
+    return found
+
+
+def _prepare_run(
+    out_dir: Path,
+    identity: dict[str, str],
+    inputs: dict[str, dict[str, str | None]],
+    selected: set[str],
+) -> tuple[dict, set[str]]:
+    """Validate every cached result before a run, allowing stale selected items to rerender."""
+    path = out_dir / "manifest.json"
+    manifest = _read_manifest(out_dir)
+    present = _result_files(out_dir)
+    if not manifest:
+        if present:
+            raise ValueError(
+                f"{out_dir} has result files without provenance; use a new output directory"
+            )
+        return {"schema_version": RUN_SCHEMA_VERSION, **identity, "captures": {}}, set()
+
+    _validate_manifest_identity(manifest, identity, path)
+    entries = manifest["captures"]
+    stale = set()
+    for cap in set(entries) | present:
+        if cap not in inputs:
+            raise ValueError(f"{path} contains unknown capture {cap!r}; use a new output directory")
+        problem = _entry_problem(cap, entries.get(cap), inputs[cap], out_dir)
+        if problem is None:
+            continue
+        if cap not in selected:
+            raise ValueError(
+                f"cached {cap} is stale ({problem}); include it in --only or use a new output directory"
+            )
+        stale.add(cap)
+    return manifest, stale
+
+
+def verified_table(out_dir: Path, lib: Path) -> dict:
+    """Return a table only when every included cached result has current, intact provenance.
+
+    `table` remains available for inspecting historical or legacy output without a
+    provenance claim. This entry point fails closed for current comparison work.
+    """
+    out_dir = Path(out_dir)
+    manifest_path = out_dir / "manifest.json"
+    manifest = _read_manifest(out_dir)
+    if not manifest:
+        raise ValueError(f"{manifest_path} is missing; this directory has no verified provenance")
+    identity = run_identity(Path(lib))
+    _validate_manifest_identity(manifest, identity, manifest_path)
+    inputs = {cap: input_fingerprint(cap) for cap in capture_ids()}
+    entries = manifest["captures"]
+    present = _result_files(out_dir)
+    for cap in set(entries) | present:
+        if cap not in inputs:
+            raise ValueError(f"{manifest_path} contains unknown capture {cap!r}")
+        problem = _entry_problem(cap, entries.get(cap), inputs[cap], out_dir)
+        if problem:
+            raise ValueError(f"cached {cap} is not verified: {problem}")
+    return table(out_dir, {})
+
+
+def compare_one(
+    cap: str,
+    out_dir: Path,
+    lib: str,
+    *,
+    inputs: dict[str, str | None],
+) -> dict:
+    """Render one capture to temporary files, then replace its cache pair atomically."""
     out = out_dir / f"{cap}.json"
+    rows_out = out_dir / f"{cap}.rows.json"
     log = out_dir / f"{cap}.log"
-    if out.exists():
-        return {"capture": cap, "state": "cached"}
-    if not (REFERENCE_DIR / f"{cap}.json").exists():
+    if inputs["reference"] is None:
         return {"capture": cap, "state": "no reference"}
+    fd, out_name = tempfile.mkstemp(prefix=f".{cap}.", suffix=".tmp", dir=out_dir)
+    os.close(fd)
+    fd, rows_name = tempfile.mkstemp(prefix=f".{cap}.rows.", suffix=".tmp", dir=out_dir)
+    os.close(fd)
+    out_tmp, rows_tmp = Path(out_name), Path(rows_name)
     cmd = PYTHON + [
         str(HERE / "profile.py"),
         "compare",
@@ -109,43 +333,104 @@ def compare_one(cap: str, out_dir: Path, lib: str) -> dict:
         "--timbre",
         timbre_for(cap),
         "--json",
-        str(out),
+        str(out_tmp),
         "--rows",
-        str(out_dir / f"{cap}.rows.json"),
+        str(rows_tmp),
     ]
     gate = REFERENCE_DIR / f"{cap}_gate.json"
     if gate.exists():
         cmd += ["--gate", str(gate)]
     env = {**os.environ, "SONARE_LIB_PATH": lib}
     env.pop("SONARE_TUNING_OVERRIDES", None)
-    with log.open("w") as fh:
-        subprocess.run(cmd, env=env, stdout=fh, stderr=subprocess.STDOUT, check=False)
-    return {"capture": cap, "state": "measured" if out.exists() else "failed"}
+    try:
+        with log.open("w") as fh:
+            process = subprocess.run(cmd, env=env, stdout=fh, stderr=subprocess.STDOUT, check=False)
+        record = _result_record(cap, inputs, out_tmp, rows_tmp, process.returncode)
+        # compare writes the summary before reporting gate failures. Keep valid results
+        # even when its status reports a measured gate violation.
+        os.replace(rows_tmp, rows_out)
+        os.replace(out_tmp, out)
+        return {"capture": cap, "state": "measured", "record": record}
+    except (OSError, ValueError) as exc:
+        try:
+            with log.open("a") as fh:
+                fh.write(f"\nDistance cache refused: {exc}\n")
+        except OSError:
+            pass
+        return {"capture": cap, "state": "failed", "error": str(exc)}
+    finally:
+        out_tmp.unlink(missing_ok=True)
+        rows_tmp.unlink(missing_ok=True)
 
 
 def run(out_dir: Path, lib: str, jobs: int, only: set[str] | None) -> int:
+    out_dir = Path(out_dir).expanduser().resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    lib_path = Path(lib)
-    manifest = {
-        "lib": str(lib_path),
-        "lib_mtime": lib_path.resolve().stat().st_mtime if lib_path.exists() else None,
-        "head": subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.strip(),
-    }
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    caps = [c for c in capture_ids() if not only or c in only]
+    captures = capture_ids()
+    if only is not None:
+        unknown = sorted(only - set(captures))
+        if unknown:
+            print(f"unknown capture ids: {', '.join(unknown)}", file=sys.stderr)
+            return 2
+    caps = [c for c in captures if only is None or c in only]
+    try:
+        identity = run_identity(Path(lib))
+        inputs = {cap: input_fingerprint(cap) for cap in captures}
+        manifest, stale = _prepare_run(out_dir, identity, inputs, set(caps))
+    except ValueError as exc:
+        print(f"distance run refused: {exc}", file=sys.stderr)
+        return 2
+
     failed = 0
+    if not (out_dir / "manifest.json").exists():
+        manifest.update(
+            lib_mtime=Path(identity["lib"]).stat().st_mtime,
+            head=subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.strip(),
+        )
+        _atomic_json(out_dir / "manifest.json", manifest)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = {pool.submit(compare_one, c, out_dir, lib): c for c in caps}
+        pending = []
+        for cap in caps:
+            problem = _entry_problem(cap, manifest["captures"].get(cap), inputs[cap], out_dir)
+            if problem is None and cap not in stale:
+                print(f"{cap}: cached", flush=True)
+                continue
+            if inputs[cap]["reference"] is None and cap in manifest["captures"]:
+                failed += 1
+                print(
+                    f"{cap}: failed (reference removed; saved result needs explicit archival)",
+                    flush=True,
+                )
+                continue
+            pending.append(cap)
+        futures = {
+            pool.submit(compare_one, cap, out_dir, identity["lib"], inputs=inputs[cap]): cap
+            for cap in pending
+        }
         for f in as_completed(futures):
             r = f.result()
-            failed += r["state"] == "failed"
+            if r["state"] == "failed":
+                failed += 1
+                print(f"{r['capture']}: failed ({r.get('error', 'see log')})", flush=True)
+                continue
+            if r["state"] == "measured":
+                manifest["captures"][r["capture"]] = r["record"]
+                # Commit one proven result at a time. A stopped run can resume
+                # completed captures after validating every cache entry again.
+                _atomic_json(out_dir / "manifest.json", manifest)
             print(f"{r['capture']}: {r['state']}", flush=True)
+    try:
+        if run_identity(Path(lib)) != identity:
+            raise ValueError("library or comparison reader changed during the run")
+    except ValueError as exc:
+        print(f"distance run refused: {exc}", file=sys.stderr)
+        return 2
     return 1 if failed else 0
 
 

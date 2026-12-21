@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -35,6 +36,19 @@ STATES = (
 )
 
 
+def valid_compare_exit(code: int, readings: list[dict]) -> bool:
+    """Accept a measured gate failure, never a refusal or a missing bounded value."""
+    measured_over = False
+    for row in readings:
+        if not isinstance(row, dict) or row.get("refused") is not None:
+            return False
+        if row.get("over") is True:
+            if row.get("value") is None:
+                return False
+            measured_over = True
+    return code == 0 or (code == 1 and measured_over)
+
+
 def compare(
     voice: dict, out: Path, lib: Path, overrides: str = "", base_overrides: str = ""
 ) -> None:
@@ -55,13 +69,23 @@ def compare(
         "--gate",
         voice["gate"],
         "--json",
-        str(out),
     ]
     log = out.with_suffix(".log")
-    with log.open("w") as fh:
-        subprocess.run(cmd, env=env, stdout=fh, stderr=subprocess.STDOUT, check=False)
-    if not out.exists():
-        raise RuntimeError(f"{voice['slug']}: compare wrote nothing, see {log}")
+    # profile writes JSON before checking the gate. A refused comparison must
+    # never become a completed part that the next run silently resumes.
+    with tempfile.TemporaryDirectory(dir=out.parent) as scratch:
+        result = Path(scratch) / out.name
+        with log.open("w") as fh:
+            proc = subprocess.run(
+                [*cmd, str(result)], env=env, stdout=fh, stderr=subprocess.STDOUT, check=False
+            )
+        if not result.exists():
+            raise RuntimeError(f"{voice['slug']}: compare wrote nothing, see {log}")
+        readings = (json.loads(result.read_text()).get("gate") or {}).get("readings", [])
+        code = proc.returncode
+        if not valid_compare_exit(code, readings):
+            raise RuntimeError(f"{voice['slug']}: compare exited {code}, see {log}")
+        result.replace(out)
 
 
 def _with_windows(body: dict) -> list[dict]:

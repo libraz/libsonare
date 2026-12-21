@@ -63,6 +63,7 @@ LOSS_TERMS = (
     "bright",
     "arrival",
     "body",
+    "balance",
     "tonal",
     "rise",
     "strike",
@@ -94,11 +95,16 @@ LEVEL_DELTA_CAP_DB = 18.0
 # A string that has lost its fundamental reads tens of dB here against a floor on
 # both sides; capped as the attack bands are, so one such note cannot decide the fit.
 BODY_DELTA_CAP_DB = 24.0
-# What a note costs `bright` (percent) or `arrival` (ms) when the reference has
-# the reading and the model has none. Neither term caps a measured delta; both
-# borrow the body term's cap, the only per-note cap among their siblings.
+# A missing model partial stack is charged the same as any large but measurable
+# per-note balance error; this is also the measured-error ceiling.
+BALANCE_DELTA_CAP_DB = 24.0
+# What a note costs `bright` (percent) when the reference has a reading and the
+# model has none. It has no measured-delta cap; it borrows the body term's cap.
 BRIGHT_ABSENT_CAP = BODY_DELTA_CAP_DB
-ARRIVAL_ABSENT_CAP = BODY_DELTA_CAP_DB
+# The longest held note in the current pitched captures is 8 s. Use that
+# duration for both the error ceiling and the cost of a missing reading.
+# This keeps slow attacks distinguishable across the current capture grid.
+ARRIVAL_DELTA_CAP_MS = 8000.0
 # A kit's `tonal` (flatness) and `rise` (tilt rise) are per-hit dB readings with no cap of their
 # own, so they borrow the same per-note cap as `bright`, for the same reason.
 TONAL_ABSENT_CAP_DB = BODY_DELTA_CAP_DB
@@ -157,6 +163,7 @@ PITCHED_TERMS = (
     "onset",
     "arrival",
     "body",
+    "balance",
 ) + _SHARED_TERMS
 #: `modes` is shared because a drum has one too. A tom, a conga, a timbale, a
 #: woodblock and a cowbell all have a definite pitch, and the 1/3-octave band
