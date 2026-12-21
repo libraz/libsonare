@@ -817,6 +817,8 @@ class NativeSynth final : public MidiInstrument, private PartFxHost {
   std::array<std::array<float, kPartFxChunkFrames>, 16> chunk_part_organ_r_{};
   std::array<std::array<float, kPartFxChunkFrames>, 16> chunk_part_guitar_l_{};
   std::array<std::array<float, kPartFxChunkFrames>, 16> chunk_part_guitar_r_{};
+  /// Parts whose chunk slots may hold non-zero values; every other part's slots are zero.
+  uint32_t part_chunk_live_ = 0;
   /// Part buses, rig chains and GS insertion units.
   PartFxStage part_fx_;
   /// Attached for one offline render only.

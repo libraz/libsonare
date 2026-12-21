@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 
+#include "midi/builtin_synth.h"
 #include "midi/synth/mix_dc_blocker.h"
 #include "midi/synth/native_synth.h"
 #include "util/constants.h"
@@ -202,6 +204,28 @@ void NativeSynth::process_impl(float* const* channels,
     }
   }
 
+  // Parts whose per-part stages carry state (swell filter, body, halo, bus), so
+  // they run on every sample whether or not a voice sounds there. Any other part
+  // only adds exact zeros, so a chunk visits it only while it has a voice.
+  uint32_t stateful_parts = 0;
+  bool any_organ_armed = false;
+  for (size_t part = 0; part < 16; ++part) {
+    const bool armed = organ_part_params_[part].armed;
+    any_organ_armed = any_organ_armed || armed;
+    if ((armed && part_swell_depth_[part] > 0.0f) ||
+        (part_fx_.enabled() && (part_piano_state_[part].prepared || part_halo_armed_[part])) ||
+        (any_bussed && fx->part_bussed[part])) {
+      stateful_parts |= 1u << part;
+    }
+  }
+  const auto visits = [](uint32_t parts, size_t part) noexcept {
+    return ((parts >> part) & 1u) != 0;
+  };
+  // The default state is unity, so non-organ voices never inherit an organ's wind.
+  std::array<OrganWindSupply::State, 16> wind_state{};
+  const OrganWindSupply::State unity_wind{};
+  std::array<uint8_t, kMaxSynthVoices> active_voices{};
+
   // Set when any sample in this call's per-sample loop below actually
   // discarded; bumped once after the loop rather than per sample, since the
   // unit is one process() call, not one sample.
@@ -209,18 +233,38 @@ void NativeSynth::process_impl(float* const* channels,
   for (int offset = 0; offset < num_samples; offset += kPartFxChunkFrames) {
     const int n = std::min(kPartFxChunkFrames, num_samples - offset);
     if (any_bussed) part_fx_.clear_part_buses();
+    // No voice starts inside a call, so the voices active now are every voice this chunk renders.
+    size_t active_count = 0;
+    uint32_t chunk_parts = stateful_parts;
+    assert(pool_.size() <= active_voices.size());
+    for (size_t index = 0; index < pool_.size(); ++index) {
+      if (!pool_.data()[index].active) continue;
+      active_voices[active_count++] = static_cast<uint8_t>(index);
+      chunk_parts |= 1u << (pool_.data()[index].channel & 0x0Fu);
+    }
+    // A part this chunk skips holds zeros, which is what visiting it would have left.
+    for (size_t part = 0; part < 16; ++part) {
+      if (!visits(part_chunk_live_ & ~chunk_parts, part)) continue;
+      chunk_part_piano_l_[part].fill(0.0f);
+      chunk_part_piano_r_[part].fill(0.0f);
+      chunk_part_organ_l_[part].fill(0.0f);
+      chunk_part_organ_r_[part].fill(0.0f);
+      chunk_part_guitar_l_[part].fill(0.0f);
+      chunk_part_guitar_r_[part].fill(0.0f);
+    }
+    part_chunk_live_ = chunk_parts;
     // First pass: the voices. A bussed part's go into its bus; every other
     // voice is summed as it always was.
     for (int c = 0; c < n; ++c) {
       const int i = offset + c;
       float mix_l = 0.0f;
       float mix_r = 0.0f;
-      // The default state is unity, so non-organ voices never inherit an organ's wind.
-      std::array<OrganWindSupply::State, 16> wind_state{};
-      const OrganWindSupply::State unity_wind{};
       bool any_wind = false;
-      for (size_t part = 0; part < wind_state.size(); ++part) {
-        any_wind = any_wind || (organ_part_params_[part].armed && part_wind_[part].active());
+      if (any_organ_armed) {
+        wind_state.fill(unity_wind);
+        for (size_t part = 0; part < wind_state.size(); ++part) {
+          any_wind = any_wind || (organ_part_params_[part].armed && part_wind_[part].active());
+        }
       }
       if (any_wind) {
         // Per-sample, per-part pipe count: a release ending mid-block must stop loading its chest.
@@ -254,8 +298,11 @@ void NativeSynth::process_impl(float* const* channels,
       // halo is additive to the dry KS voice rather than replacing it.
       float guitar_l = 0.0f;
       float guitar_r = 0.0f;
-      for (size_t part = 0; part < 16; ++part) clear_part_chunk(part, static_cast<size_t>(c));
-      for (NativeSynthVoice& v : pool_) {
+      for (size_t part = 0; part < 16; ++part) {
+        if (visits(chunk_parts, part)) clear_part_chunk(part, static_cast<size_t>(c));
+      }
+      for (size_t active = 0; active < active_count; ++active) {
+        NativeSynthVoice& v = pool_.data()[active_voices[active]];
         if (!v.active) continue;
         // The channel's, except on a member channel sounding more than one note,
         // where the voice carries the part of the channel's the note was
@@ -417,6 +464,7 @@ void NativeSynth::process_impl(float* const* channels,
       }
       // Part-owned body returns form before the part chain; unbussed parts add only the residual.
       for (size_t part = 0; part < 16; ++part) {
+        if (!visits(chunk_parts, part)) continue;
         const bool bussed_part = any_bussed && fx->part_bussed[part];
 
         // A swell box is a part pre-rig stage even when the factory is absent.
@@ -614,6 +662,7 @@ void NativeSynth::process_impl(float* const* channels,
       float part_guitar_res_l = 0.0f;
       float part_guitar_res_r = 0.0f;
       for (size_t part = 0; part < 16; ++part) {
+        if (!visits(chunk_parts, part)) continue;
         if (any_bussed && fx->part_bussed[part]) {
           clear_part_chunk(part, at);
           continue;
