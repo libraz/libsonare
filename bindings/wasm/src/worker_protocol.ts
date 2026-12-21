@@ -9,12 +9,7 @@ import type { SonareFailurePayload } from './internal/failure_payload.js';
 
 /** One-shot operation an offline worker runs on the client's behalf. */
 export type OfflineWorkerOperation =
-  | 'analyze'
-  | 'detectBpm'
-  | 'detectKey'
-  | 'detectChords'
-  | 'masterAudio'
-  | 'masterAudioStereo';
+  'analyze' | 'detectBpm' | 'detectKey' | 'detectChords' | 'masterAudio' | 'masterAudioStereo';
 
 export interface OfflineWorkerRunMessage {
   type: 'sonare:offline-run';
@@ -52,6 +47,4 @@ export interface OfflineWorkerErrorMessage {
 }
 
 export type OfflineWorkerResponseMessage =
-  | OfflineWorkerProgressMessage
-  | OfflineWorkerResultMessage
-  | OfflineWorkerErrorMessage;
+  OfflineWorkerProgressMessage | OfflineWorkerResultMessage | OfflineWorkerErrorMessage;

@@ -819,12 +819,7 @@ export type ProjectLoopMode = 'off' | 'loop';
  * Persistent target classification for a project automation lane.
  */
 export type ProjectAutomationTargetKind =
-  | 'opaque'
-  | 'trackFaderDb'
-  | 'trackPan'
-  | 'trackSendDb'
-  | 'trackWidth'
-  | 'trackInsertParam';
+  'opaque' | 'trackFaderDb' | 'trackPan' | 'trackSendDb' | 'trackWidth' | 'trackInsertParam';
 
 /**
  * Fade regions of {@link Project.setClipFade}. An omitted side, or an omitted
@@ -1096,14 +1091,7 @@ export type ProjectAutomationLane =
 
 /** Mode of a {@link ProjectKeySegment}. */
 export type ProjectKeyMode =
-  | 'unknown'
-  | 'major'
-  | 'minor'
-  | 'dorian'
-  | 'phrygian'
-  | 'lydian'
-  | 'mixolydian'
-  | 'locrian';
+  'unknown' | 'major' | 'minor' | 'dorian' | 'phrygian' | 'lydian' | 'mixolydian' | 'locrian';
 
 /** Quality of a {@link ProjectChordSymbol}. */
 export type ProjectChordQuality =

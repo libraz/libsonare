@@ -67,9 +67,7 @@ export type RealtimeVoiceChangerPreset =
 
 /** Anything a voice changer accepts as its configuration: a preset id, a preset document or a flat config. */
 export type RealtimeVoiceChangerConfigInput =
-  | VoicePresetId
-  | RealtimeVoiceChangerPreset
-  | RealtimeVoiceChangerConfig;
+  VoicePresetId | RealtimeVoiceChangerPreset | RealtimeVoiceChangerConfig;
 
 /** Construction options for `RealtimeVoiceChanger`. */
 export interface RealtimeVoiceChangerOptions {

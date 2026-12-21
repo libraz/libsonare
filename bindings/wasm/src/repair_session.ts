@@ -29,12 +29,7 @@ import { assertAudioChannels, requestOnly } from './validation.js';
 
 /** The repair stages, in the order {@link masteringRepairApply} runs them. */
 export type MasteringRepairStageName =
-  | 'declip'
-  | 'declick'
-  | 'decrackle'
-  | 'dehum'
-  | 'denoise'
-  | 'dereverb';
+  'declip' | 'declick' | 'decrackle' | 'dehum' | 'denoise' | 'dereverb';
 
 /**
  * One stage to apply: the stage name plus that stage's own options. A

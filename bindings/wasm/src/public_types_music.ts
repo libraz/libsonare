@@ -20,13 +20,7 @@ export type PitchClass = (typeof PitchClass)[keyof typeof PitchClass];
 
 /** A key mode by name: what {@link Key.mode} reports, and what every mode input takes. */
 export type KeyMode =
-  | 'major'
-  | 'minor'
-  | 'dorian'
-  | 'phrygian'
-  | 'lydian'
-  | 'mixolydian'
-  | 'locrian';
+  'major' | 'minor' | 'dorian' | 'phrygian' | 'lydian' | 'mixolydian' | 'locrian';
 
 /** Autocorrelation or cosine-similarity tempogram. */
 export type TempogramMode = 'autocorrelation' | 'cosine';

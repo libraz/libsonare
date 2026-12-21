@@ -349,10 +349,7 @@ export interface MasteringInsertTiming {
  * `perChannel` / `passthrough` are reserved and unused by the current catalog.
  */
 export type MasteringChannelPolicy =
-  | 'multichannel'
-  | 'stereoPairOnly'
-  | 'perChannel'
-  | 'passthrough';
+  'multichannel' | 'stereoPairOnly' | 'perChannel' | 'passthrough';
 
 /** Coarse algorithmic work estimate for a realtime insert; not a benchmark. */
 export type MasteringRealtimeCost = 'low' | 'moderate' | 'high';

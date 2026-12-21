@@ -13,11 +13,7 @@ import type { Key, KeyMode, PitchClass } from './types_analysis.js';
  * fed straight into pitch correction without a conversion step.
  */
 export type VoicedFlags =
-  | Int32Array
-  | Uint8Array
-  | Float32Array
-  | readonly number[]
-  | readonly boolean[];
+  Int32Array | Uint8Array | Float32Array | readonly number[] | readonly boolean[];
 
 /** What {@link pitchCorrectTimevarying} retunes toward: a fixed MIDI note or the scale. */
 export type PitchTargetMode = 'midi' | 'scale';

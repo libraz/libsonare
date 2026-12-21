@@ -153,15 +153,15 @@
     "node": ">=22.12.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^22.20.5",
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^22.20.8",
     "ajv": "^8.20.0",
     "esbuild": "^0.28.2",
     "smol-toml": "^1.9.1",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1",
-    "webpack": "^5.113.0"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "webpack": "^5.114.1"
   }
 }

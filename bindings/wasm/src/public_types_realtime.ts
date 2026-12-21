@@ -333,9 +333,7 @@ export type RealtimeVoiceChangerPreset =
 
 /** A built-in preset id, a preset document, or the flat {@link RealtimeVoiceChangerConfig}. */
 export type RealtimeVoiceChangerConfigInput =
-  | VoicePresetId
-  | RealtimeVoiceChangerPreset
-  | RealtimeVoiceChangerConfig;
+  VoicePresetId | RealtimeVoiceChangerPreset | RealtimeVoiceChangerConfig;
 
 /** Pitch engine of the voice stage. Fixed when the changer is created. */
 export type VoiceEngine = 'grain' | 'psola';

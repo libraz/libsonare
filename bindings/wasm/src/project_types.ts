@@ -111,9 +111,7 @@ interface ProjectSf2Instrument {
 
 /** A NativeSynth patch, built-in oscillator, or SoundFont player bound to a project destination. */
 export type ProjectInstrument =
-  | ProjectSynthInstrument
-  | ProjectBuiltinInstrument
-  | ProjectSf2Instrument;
+  ProjectSynthInstrument | ProjectBuiltinInstrument | ProjectSf2Instrument;
 
 /** Bank and program overrides for {@link Project.setDestinationInstrument}. */
 export interface ProjectDestinationInstrumentOptions {
@@ -486,12 +484,7 @@ export interface ProjectAutomationPoint {
  * carries the host-defined `targetParamId` it drives.
  */
 export type ProjectAutomationTargetKind =
-  | 'opaque'
-  | 'trackFaderDb'
-  | 'trackPan'
-  | 'trackSendDb'
-  | 'trackWidth'
-  | 'trackInsertParam';
+  'opaque' | 'trackFaderDb' | 'trackPan' | 'trackSendDb' | 'trackWidth' | 'trackInsertParam';
 
 /**
  * Descriptor for {@link Project.addAutomationLane} /

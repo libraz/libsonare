@@ -147,9 +147,7 @@ export interface VocalWorkerErrorMessage extends VocalWorkerResponseBase {
 }
 
 export type VocalWorkerResponseMessage =
-  | VocalWorkerResultMessage
-  | VocalWorkerProgressMessage
-  | VocalWorkerErrorMessage;
+  VocalWorkerResultMessage | VocalWorkerProgressMessage | VocalWorkerErrorMessage;
 
 export function tokenEquals(
   a: VocalStateToken | undefined,

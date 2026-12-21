@@ -332,8 +332,7 @@ export interface VocalSetEditOperation {
 
 /** A required position spelled in samples (`S`) or in seconds (`T`), exactly one of the two. */
 export type VocalSampleOrSec<S extends string, T extends string> =
-  | ({ [K in S]: number } & { [K in T]?: never })
-  | ({ [K in T]: number } & { [K in S]?: never });
+  ({ [K in S]: number } & { [K in T]?: never }) | ({ [K in T]: number } & { [K in S]?: never });
 
 /**
  * Re-spans a note. Each of the four positions is required and given in samples or in

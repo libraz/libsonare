@@ -1912,12 +1912,7 @@ describe('the declip linkChannels flag answers the shared corpus', () => {
 });
 
 type PublicResultValue =
-  | null
-  | boolean
-  | number
-  | string
-  | PublicResultValue[]
-  | { [key: string]: PublicResultValue };
+  null | boolean | number | string | PublicResultValue[] | { [key: string]: PublicResultValue };
 
 type PublicResultFixture =
   | 'historical_excerpt'

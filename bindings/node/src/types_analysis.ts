@@ -30,13 +30,7 @@ export interface Key {
 
 /** A key mode by name. */
 export type KeyMode =
-  | 'major'
-  | 'minor'
-  | 'dorian'
-  | 'phrygian'
-  | 'lydian'
-  | 'mixolydian'
-  | 'locrian';
+  'major' | 'minor' | 'dorian' | 'phrygian' | 'lydian' | 'mixolydian' | 'locrian';
 
 /** Autocorrelation or cosine similarity for a tempogram. */
 export type TempogramMode = 'autocorrelation' | 'cosine';
@@ -538,14 +532,7 @@ export interface BoundaryResult {
  * with `confidence` 0.
  */
 export type SectionType =
-  | 'intro'
-  | 'verse'
-  | 'preChorus'
-  | 'chorus'
-  | 'bridge'
-  | 'instrumental'
-  | 'outro'
-  | 'unknown';
+  'intro' | 'verse' | 'preChorus' | 'chorus' | 'bridge' | 'instrumental' | 'outro' | 'unknown';
 
 /** One detected song-structure section. */
 export interface Section {

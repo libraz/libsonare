@@ -106,14 +106,7 @@ export type MasteringPreset =
  * order {@link masteringPlatformNames} lists them.
  */
 export type MasteringPlatform =
-  | 'streaming'
-  | 'youtube'
-  | 'broadcast'
-  | 'podcast'
-  | 'audiobook'
-  | 'cinema'
-  | 'club'
-  | 'cd';
+  'streaming' | 'youtube' | 'broadcast' | 'podcast' | 'audiobook' | 'cinema' | 'club' | 'cd';
 
 /** One delivery target: its loudness target and true-peak ceiling. */
 export interface StreamingPlatform {
@@ -13226,10 +13219,7 @@ export type MixScenePreset = (typeof MIX_SCENE_PRESETS)[number];
 
 /** Names of the processors that take a source and a reference. */
 export type PairProcessor =
-  | 'match.applyMatchEq'
-  | 'match.alignReferenceToSource'
-  | 'match.abSwitch'
-  | 'match.abCrossfade';
+  'match.applyMatchEq' | 'match.alignReferenceToSource' | 'match.abSwitch' | 'match.abCrossfade';
 
 /** Pair processors with a stereo entry point. */
 export type StereoPairProcessor = 'match.abCrossfade';

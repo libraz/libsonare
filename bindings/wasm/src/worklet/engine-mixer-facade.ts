@@ -73,9 +73,7 @@ export interface EngineMixerContext {
 
 /** Addresses one strip's cached settings JSON, the state a syncMixer re-post replays. */
 export type StripJsonTarget =
-  | { kind: 'track'; trackId: number }
-  | { kind: 'bus'; busId: number }
-  | { kind: 'master' };
+  { kind: 'track'; trackId: number } | { kind: 'bus'; busId: number } | { kind: 'master' };
 
 type SceneObject = Record<string, unknown>;
 

@@ -11,8 +11,7 @@ export interface SonareStreamAnalyzerDestroyMessage {
 }
 
 export type SonareStreamAnalyzerMessage =
-  | SonareStreamAnalyzerRecycleMessage
-  | SonareStreamAnalyzerDestroyMessage;
+  SonareStreamAnalyzerRecycleMessage | SonareStreamAnalyzerDestroyMessage;
 
 /** One chunk of the mono downmix, transferred from the processor. */
 export interface SonareStreamAnalyzerChunkMessage {
