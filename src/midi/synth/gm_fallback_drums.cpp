@@ -466,7 +466,6 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[35].percussion.wire_cutoff_hz = 2351.83f;
   t[35].resonance_q = 3.77475f;
   t[36] = d.kick;
-  t[36].gain = 5.86291f;
   // -318 dB/s measured against -509 modelled in every matched octave: the
   // beater thud outlasts the membrane fundamental it sits under.
   t[36].percussion.noise_decay_ms = 54.0f;
@@ -645,7 +644,7 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[45].percussion.shell_weight[0] = 2.09017f;
   t[45].percussion.shell_weight[1] = 3.4219f;
   t[45].resonance_q = 1.89887f;
-  t[45].gain = 3.34931f;
+  t[45].gain = 4.402953f;
   t[45].percussion.mode_ratios[5] = 2.85827f;
   t[45].stereo_spread = 0.190983f;
   t[47] = tom_patch(kToms[3]);
@@ -675,7 +674,7 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[47].percussion.shell_weight[1] = 2.28404f;
   t[47].percussion.strike_theta = 0.182178f;
   t[47].resonance_q = 0.664041f;
-  t[47].gain = 1.9076f;
+  t[47].gain = 2.191674f;
   t[48] = tom_patch(kToms[4]);
   t[48].amp_env.attack_ms = 0.130622f;
   t[48].amp_env.sustain = 0.453076f;
@@ -706,18 +705,19 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[48].resonance_q = 0.765909f;
   t[48].stereo_spread = 0.190983f;
   t[48].percussion.num_modes = 7;
-  t[48].gain = 1.74685f;
+  t[48].gain = 1.568715f;
   t[48].percussion.pitch_drop = 0.434738f;
   t[48].percussion.pitch_drop_ms = 23.5121f;
   t[48].percussion.tone_gain = 1.05902f;
   t[50] = tom_patch(kToms[5]);
-  t[50].amp_env.attack_ms = 17.6653f;
+  // Let the contact pulse lead the slower membrane onset. See tools/voicematch/docs/tom-attacks.md.
+  t[50].amp_env.attack_ms = 12.0f;
   t[50].amp_env.sustain = 0.948725f;
   t[50].cutoff_hz = 9068.42f;
   t[50].drive = 0.140576f;
   t[50].percussion.air_spring = 0.498494f;
-  t[50].percussion.contact = 1.74f;
-  t[50].percussion.contact_ms = 0.229708f;
+  t[50].percussion.contact = 2.436f;
+  t[50].percussion.contact_ms = 0.28f;
   t[50].percussion.mallet_ms = 0.847593f;
   t[50].percussion.mallet_vel_exp = 0.700047f;
   t[50].percussion.mode_decay_exp = 0.159512f;
@@ -729,7 +729,7 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[50].percussion.mode_ratios[6] = 2.13938f;
   t[50].percussion.mode_ratios[7] = 3.50017f;
   t[50].percussion.noise_decay_ms = 30.0f;
-  t[50].percussion.noise_q = 1.97199f;
+  t[50].percussion.noise_q = 1.9f;
   t[50].percussion.pitch_drop = 0.619198f;
   t[50].percussion.pitch_drop_ms = 24.9999f;
   t[50].percussion.shell_mix = 0.603731f;
@@ -739,8 +739,8 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[50].percussion.shell_weight[1] = 0.398611f;
   t[50].percussion.strike_theta = 0.0866155f;
   t[50].resonance_q = 0.707f;
-  t[50].gain = 1.36182f;
-  t[50].percussion.noise_gain = 0.614965f;
+  t[50].gain = 0.554512f;
+  t[50].percussion.noise_gain = 0.615f;
   // --- cymbals ---
   //
   // Seven keys, seven plates, one table. They cannot share a patch the way the
@@ -1087,7 +1087,7 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[42].percussion.mode_decay_s = 0.258368f;
   t[42].percussion.noise_air_hz = 12207.3f;
   t[42].percussion.noise_cutoff_hz = 10270.8f;
-  t[42].percussion.noise_decay_ms = 26.0493f;
+  t[42].percussion.noise_decay_ms = 22.0f;
   t[42].percussion.noise_q = 1.61597f;
   t[42].percussion.plate_air_hz = 14808.3f;
   t[42].percussion.plate_gain = 0.620303f;
@@ -1112,11 +1112,11 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[42].percussion.wire_cutoff_hz = 2365.81f;
   t[42].resonance_q = 2.09215f;
   t[42].stereo_spread = 0.310856f;
-  // Pedal: the two plates meeting hold partials from 248 to 1353 Hz, and the rims'
-  // longer contact drives the plate: tilt +23.4 -> -2.9 dB, band shape 16.8 -> 9.4 dB.
+  // The pedal brings the rims together over several milliseconds. Once they
+  // meet, pressure damps the plate and the contact noise dies away quickly.
   t[44].percussion.noise_gain = 2.75016f;
-  t[44].percussion.tone_gain = 0.19306f;
-  t[44].gain = 0.149915f;
+  t[44].percussion.tone_gain = 0.14f;
+  t[44].gain = 0.244256f;
   t[44].percussion.contact = 0.703668f;
   t[44].percussion.contact_ms = 0.823679f;
   t[44].percussion.plate_contact = 0.676952f;
@@ -1127,7 +1127,7 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[44].percussion.num_modes = 10;
   t[44].percussion.mode_ratios = {1.0f,   0.821f, 0.653f, 1.368f, 2.418f,
                                   3.561f, 9.916f, 13.29f, 17.06f, 21.33f};
-  t[44].amp_env.attack_ms = 0.122749f;
+  t[44].amp_env.attack_ms = 12.0f;
   t[44].amp_env.sustain = 0.91578f;
   t[44].cutoff_hz = 16619.2f;
   t[44].drive = 0.069466f;
@@ -1140,9 +1140,10 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[44].percussion.mode_ratios[7] = 6.16705f;
   t[44].percussion.mode_ratios[8] = 5.98041f;
   t[44].percussion.mode_ratios[9] = 6.30942f;
-  t[44].percussion.noise_q = 0.849056f;
+  t[44].percussion.noise_q = 0.6f;
+  t[44].percussion.noise_decay_ms = 22.0f;
   t[44].percussion.plate_gain = 0.687539f;
-  t[44].percussion.plate_t60_s = 0.571819f;
+  t[44].percussion.plate_t60_s = 0.19f;
   t[44].percussion.shimmer = 2.59438f;
   t[44].percussion.shimmer_attack_ms = 6.79454f;
   t[44].percussion.shimmer_cutoff_hz = 14897.5f;
@@ -2257,29 +2258,23 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   // switched off. The wires were the measured finding: 30 of the 33 kit notes
   // carrying a fitted `wire_buzz` rendered no rattle whatsoever, both snares
   // among them.
-  // The batter and resonant heads are coupled through the air the shell
-  // encloses, so the (0,1) arrives as a pair - the two heads in phase at 160 Hz
-  // and out of phase at 250, which is why the reference peaks in the 250 Hz band
-  // and dips at 200. Above them the ordinary membrane ladder, and the shell
-  // filling 165-400 over the top.
+  // The two heads exchange energy through the cavity. Keep the dominant
+  // mode at 250 Hz and put its lower partner at the module's 176 Hz peak.
+  // The 160 Hz tuning reference keeps both ratios above the damping clamp.
   t[38].percussion.num_modes = 5;
-  // Re-based on the 160 Hz partner rather than the 250 Hz one: `damping`
-  // clamps any ratio under 1 to 1, so the two heads' pair used to share the
-  // 250 Hz mode's decay instead of each ringing on its own. Absolute
-  // frequencies are unchanged (160, 250, 397.5, 535, 575 Hz).
   t[38].percussion.base_freq_hz = 160.0f;
-  t[38].percussion.mode_ratios = {1.5625f, 1.0f, 2.4844f, 3.3438f, 3.5938f, 0.0f};
+  t[38].percussion.mode_ratios = {1.5625f, 1.1f, 2.4844f, 3.3438f, 3.5938f, 0.0f};
   t[38].percussion.mode_m = {0, 0, 1, 2, 0, 0};
   t[38].percussion.mode_alpha = {2.4048f, 2.4048f, 3.8317f, 5.1356f, 5.5201f, 0.0f};
-  // The 160 Hz mode carries this figure directly (module: 67.96 dB/s, a 0.88 s
-  // t60).
-  t[38].percussion.mode_decay_s = 0.85f;
+  // Shorten the low ring between strikes while leaving the wire bed audible
+  // through the tail of a flam.
+  t[38].percussion.mode_decay_s = 0.62f;
   // The module's octave bands fall at close to one common rate from 63 Hz to
   // 8 kHz rather than doubling per octave, which is the membrane-in-air
   // exponent this engine documents (0.5) rather than the default law's 1.
   t[38].percussion.mode_decay_exp = 0.547118f;
   t[38].percussion.tone_gain = 1.0f;
-  t[38].percussion.pitch_drop = 0.25f;
+  t[38].percussion.pitch_drop = 0.18f;
   t[38].percussion.pitch_drop_ms = 20.0f;
   // Off-centre, where a snare is played.
   t[38].percussion.strike_r = 0.5f;
@@ -2293,21 +2288,19 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   // across 1-8 kHz for the whole hit, which left the centroid near 300 Hz where
   // the module's runs 1.3-1.8 kHz.
   t[38].percussion.noise_gain = 1.25381f;
-  t[38].percussion.noise_decay_ms = 283.312f;
+  t[38].percussion.noise_decay_ms = 330.0f;
   t[38].percussion.noise_cutoff_hz = 761.232f;
   t[38].percussion.noise_q = 0.712378f;
-  // The stick's contact, summed outside the amp envelope. At 0.07 ms it spoke at
-  // 14 kHz, 23 dB over the module there, and left the first 15 ms 11 dB darker
-  // than the module's strike; 0.237 ms puts it in the 1-4 kHz the strike fills.
-  t[38].percussion.contact = 6.49836f;
+  // Contact bypasses the amp envelope. Leave headroom at velocity 127
+  // without turning down the ringing head and wires.
+  t[38].percussion.contact = 5.5f;
   t[38].percussion.contact_ms = 0.342485f;
-  // The strainer: high-passed into its own band, bounded above by the radiated
-  // ceiling so the rattle sits where a wire bed sits instead of running to
-  // Nyquist, and ringing 60 ms past the head that started it.
-  t[38].percussion.wire_buzz = 0.418f;
+  // The wires occupy the band above the shell. Their release continues
+  // after the membrane stops driving the contact gate.
+  t[38].percussion.wire_buzz = 0.46f;
   t[38].percussion.wire_threshold = 0.119506f;
-  t[38].percussion.wire_cutoff_hz = 1288.87f;
-  t[38].percussion.wire_decay_ms = 107.948f;
+  t[38].percussion.wire_cutoff_hz = 1850.0f;
+  t[38].percussion.wire_decay_ms = 115.0f;
   t[38].percussion.noise_air_hz = 6000.0f;
   t[38].percussion.plate_gain = 0.0f;
   t[38].percussion.tone_direct = 1.0f;
@@ -2317,8 +2310,6 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   // Zero sustain, because a one-shot voice ignores note-off and a patch that
   // sustains never frees its slot. The fit it replaces held 0.26.
   t[38].amp_env = fallback_env(0.5f, 600.0f, 0.0f, 80.0f);
-  // Level against the module, corrected exactly since gain is linear in it; the
-  // brighter voicing above read 0.71 dB loud at 1.3827.
   t[38].gain = 0.74257f;  // Acoustic Snare
   t[38].amp_env.attack_ms = 0.754633f;
   t[38].amp_env.decay_ms = 867.05f;
@@ -2612,7 +2603,14 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   t[73].percussion.noise_decay_ms = 19.1165f;
   t[73].percussion.noise_q = 1.80927f;
 
-  // Per-key velocity exponent. Keys 35, 37, 38, 39, 45, 47, 48, 50, 51, 57, 58, 59, 61, 67 and 81
+  // Apply the standard kick fit after the alternate kicks have copied their
+  // base. The shorter pitch sweep settles before the membrane dies away.
+  t[36].percussion.pitch_drop_ms = 18.0f;
+  t[36].percussion.mode_decay_s = 0.31f;
+  t[36].percussion.noise_gain = 0.23f;
+  t[36].gain = 5.2f;
+
+  // Per-key velocity exponent. Keys 35, 37, 38, 39, 51, 57, 58, 59, 61, 67 and 81
   // keep the default. `gain` is the level at velocity 100, the module's assumed label, so a key's
   // gain is re-derived by (100/127)^(1.1 - p) whenever its exponent p changes.
   // dynamics oracle: library kit (real strikes), zero-crossing of vel_range; timbre oracle: module
@@ -2630,6 +2628,12 @@ SONARE_TUNED_CONSTEXPR DrumTables build_drum_note_table() noexcept {
   // dynamics oracle: library kit (real strikes), zero-crossing of vel_range; timbre oracle: module
   t[46].percussion.velocity_exponent = 0.29f;
   t[46].cutoff_hz = 19121.3f;
+  // Keep the rack toms on the same velocity curve through a fill. The recorded kit
+  // constrains the dynamic range. The module sets the peak at velocity 100.
+  t[45].percussion.velocity_exponent = 0.65f;
+  t[47].percussion.velocity_exponent = 0.65f;
+  t[48].percussion.velocity_exponent = 0.65f;
+  t[50].percussion.velocity_exponent = 0.65f;
   // dynamics oracle: library kit (real strikes), zero-crossing of vel_range; timbre oracle: module
   t[49].percussion.velocity_exponent = 1.29f;
   // dynamics oracle: library kit (real strikes), zero-crossing of vel_range; timbre oracle: module

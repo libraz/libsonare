@@ -5,6 +5,7 @@
 ///        tail-length helpers, per-note drum overrides and live-change crossfade.
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include "midi/control_value.h"
@@ -173,6 +174,13 @@ struct NativeSynthVoice : VoiceState {
   /// Piano string core; like KS, the host attach()es its delay slab before
   /// start().
   PianoVoiceCore piano;
+  /// One-way attenuation of the residual after a same-key piano re-strike.
+  /// The strike changes only these mixer-side gains, preserving the string's
+  /// phase, pedal state, and controller ownership.
+  float piano_restrike_gain = 1.0f;
+  float piano_restrike_target = 1.0f;
+  float piano_restrike_step = 0.0f;
+  uint32_t piano_restrike_remaining = 0;
   /// A factory-backed NativeSynth routes piano bodies through a per-part bank.
   /// These are captured after start() and consumed by the host on the first
   /// render sample, once the published routing snapshot is known. Deferring
@@ -366,6 +374,12 @@ struct NativeSynthVoice : VoiceState {
              uint32_t voice_index, float glide_from_hz = 0.0f, bool una_corda = false,
              uint8_t drum_kit = 0, DrumVoiceMod drum_mod = {}, bool organ_percussion = false,
              GsPartMod part_mod = {}) noexcept;
+  /// Attenuates matching released piano voices after @p struck has started.
+  /// Returns the number of older residual voices matched. The new voice is
+  /// excluded from the scan even though it is already active in the pool.
+  static std::size_t retrigger_piano_residuals(NativeSynthVoice* pool, std::size_t count,
+                                               const NativeSynthVoice& struck, float velocity_f7,
+                                               double sample_rate) noexcept;
   /// True when the patch's filter stage cannot colour this voice: a wide-open
   /// static SVF lowpass, no resonance, no envelope depth and no negative
   /// static offset. Read from the LIVE patch on every sample rather than
@@ -426,6 +440,10 @@ struct NativeSynthVoice : VoiceState {
   /// Starts the body stage of @p p at @p note_hz: a bowed voice naming a series corpus runs
   /// its member's admittance in series; every other voice runs the wrapper's parallel bank.
   void start_body(const NativeSynthPatch& p, double sample_rate, float note_hz) noexcept;
+  /// Both start and legato retune store the seven-bit voiced key relative to middle C.
+  uint8_t current_voiced_note() const noexcept {
+    return static_cast<uint8_t>(note_offset_semitones + 60.0f);
+  }
   /// Frequency of the voiced key, which is what a note-tracked body follows.
   float voiced_freq_hz() const noexcept {
     return base_freq_hz * std::exp2(voiced_shift_cents() * (1.0f / constants::kCentsPerOctave));

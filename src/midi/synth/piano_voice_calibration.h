@@ -85,6 +85,8 @@ extern const float kBridgeHfDrainMax;
 extern const float kLoopSolveHf;
 extern const float kLoopHfQuoteHz;
 extern const float kLoopHfDecayRatio;
+extern const float kDamperLoopCutoffScale;
+extern const float kDamperHfLossRatePerOct;
 extern const float kModalCrossNoteLo;
 extern const float kModalCrossNoteHi;
 extern const float kModalDampPow;

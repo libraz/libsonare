@@ -121,6 +121,9 @@ struct NativeSynthPatch {
   /// zero-sustain decay floor, or where it holds, by their engine
   /// (sustained_one_shot_tail_samples).
   bool one_shot = false;
+  /// Internal GM voicing for a reverse cymbal: a key-tracked, convex swell on
+  /// a finite envelope. It remains a held voice so note-off can cut the wash.
+  bool reverse_swell = false;
 
   // --- filter section ---
   /// Filter model (the "character" core; see filter_models.h).

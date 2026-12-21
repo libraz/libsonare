@@ -737,6 +737,222 @@ TEST_CASE("the sustain pedal adds sympathetic resonance", "[midi][synth][piano]"
   REQUIRE(wet > 1.03f * dry);
 }
 
+TEST_CASE("held piano keys resonate at their own chromatic pitches", "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoHeldKeys;
+  using sonare::midi::synth::PianoResonanceBank;
+
+  // C#4 was between entries in the previous four-semitone mode grid. Drive it
+  // continuously and compare the bank with C#4 held against its C4 neighbor.
+  auto held_response = [](uint8_t held_note) {
+    PianoResonanceBank bank;
+    bank.prepare(kRate);
+    PianoHeldKeys held;
+    held.set(held_note);
+    bank.set_held_keys(held);
+
+    constexpr size_t kCount = 72000;
+    const double drive_hz = 440.0 * std::exp2((61.0 - 69.0) / 12.0);
+    std::vector<float> response(kCount);
+    for (size_t i = 0; i < response.size(); ++i) {
+      const float drive = static_cast<float>(
+          0.08 * std::sin(sonare::constants::kTwoPiD * drive_hz * static_cast<double>(i) / kRate));
+      response[i] = bank.process(drive, false);
+    }
+    return rms(response, 60000, response.size());
+  };
+
+  const float chromatic_key_held = held_response(61);
+  const float neighbor_held = held_response(60);
+  INFO("C#4-key response=" << chromatic_key_held << " C4-key response=" << neighbor_held);
+  REQUIRE(chromatic_key_held > 0.0f);
+  REQUIRE(chromatic_key_held > 1.2f * neighbor_held);
+}
+
+TEST_CASE("pedal resonance keeps a held key from exciting itself twice", "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoHeldKeys;
+  using sonare::midi::synth::PianoResonanceBank;
+
+  // The shared bridge input already contains the played string. With the
+  // sustain pedal open, its own sympathetic mode should receive less of that
+  // signal than a neighboring string that only hears it through the bridge.
+  auto held_response = [](uint8_t held_note) {
+    PianoResonanceBank bank;
+    bank.prepare(kRate);
+    PianoHeldKeys held;
+    held.set(held_note);
+    bank.set_held_keys(held);
+
+    constexpr size_t kCount = 96000;
+    const double drive_hz = static_cast<double>(piano_nominal_hz(61));
+    std::vector<float> response(kCount);
+    for (size_t i = 0; i < response.size(); ++i) {
+      const float drive = static_cast<float>(
+          0.08 * std::sin(sonare::constants::kTwoPiD * drive_hz * static_cast<double>(i) / kRate));
+      response[i] = bank.process(drive, true);
+    }
+    return rms(response, 48000, response.size());
+  };
+
+  const float self_excited = held_response(61);
+  const float neighbor_excited = held_response(60);
+  INFO("C#4 held response=" << self_excited
+                            << " neighboring C4-held response=" << neighbor_excited);
+  REQUIRE(neighbor_excited > 0.0f);
+  REQUIRE(self_excited < 0.98f * neighbor_excited);
+
+  // Changing which key is held while the pedal stays down changes future
+  // excitation only. Resonance that was already stored must continue intact.
+  auto stored_tail = [](bool change_held_key) {
+    PianoResonanceBank bank;
+    bank.prepare(kRate);
+    PianoHeldKeys held;
+    held.set(61);
+    bank.set_held_keys(held);
+    const double drive_hz = static_cast<double>(piano_nominal_hz(61));
+    for (size_t i = 0; i < 48000; ++i) {
+      const float drive = static_cast<float>(
+          0.08 * std::sin(sonare::constants::kTwoPiD * drive_hz * static_cast<double>(i) / kRate));
+      bank.process(drive, true);
+    }
+    if (change_held_key) {
+      held.reset();
+      held.set(60);
+      bank.set_held_keys(held);
+    }
+    std::vector<float> tail(12000);
+    for (float& sample : tail) sample = bank.process(0.0f, true);
+    return tail;
+  };
+
+  const std::vector<float> unchanged = stored_tail(false);
+  const std::vector<float> after_key_change = stored_tail(true);
+  REQUIRE(rms(unchanged, 0, unchanged.size()) > 0.0f);
+  float largest_difference = 0.0f;
+  for (size_t i = 0; i < unchanged.size(); ++i) {
+    largest_difference =
+        std::max(largest_difference, std::fabs(unchanged[i] - after_key_change[i]));
+  }
+  INFO("largest stored-tail difference after key change=" << largest_difference);
+  REQUIRE(largest_difference < 1.0e-7f);
+}
+
+TEST_CASE("sustain lifts adjacent piano strings across the former four-semitone grid",
+          "[midi][synth][piano]") {
+  // Subtract the pedal-up response so that the duplex bed cannot stand in for
+  // a missing string. C4 was on the old grid, D4 halfway between its entries.
+  auto pedal_energy = [](int note) {
+    sonare::midi::synth::PianoResonanceBank up, down;
+    up.prepare(kRate);
+    down.prepare(kRate);
+    const double frequency = 440.0 * std::exp2((note - 69.0) / 12.0);
+    double energy = 0.0;
+    for (int i = 0; i < 24000; ++i) {
+      const float drive =
+          static_cast<float>(0.08 * std::sin(sonare::constants::kTwoPiD * frequency * i / kRate));
+      const double extra = down.process(drive, true) - up.process(drive, false);
+      if (i >= 12000) energy += extra * extra;
+    }
+    return energy;
+  };
+  const double c4 = pedal_energy(60);
+  const double d4 = pedal_energy(62);
+  INFO("C4 pedal energy=" << c4 << " D4=" << d4);
+  REQUIRE(c4 > 0.0);
+  REQUIRE(d4 > 0.25 * c4);
+  REQUIRE(d4 < 4.0 * c4);
+}
+
+TEST_CASE("released piano resonance damps unless the pedal keeps it open", "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoHeldKeys;
+  using sonare::midi::synth::PianoResonanceBank;
+
+  auto released_tail = [](bool pedal_down) {
+    PianoResonanceBank bank;
+    bank.prepare(kRate);
+    PianoHeldKeys held;
+    held.set(61);
+    bank.set_held_keys(held);
+
+    constexpr size_t kExcite = 12000;
+    constexpr size_t kTail = 24000;
+    const double drive_hz = 440.0 * std::exp2((61.0 - 69.0) / 12.0);
+    for (size_t i = 0; i < kExcite; ++i) {
+      const float drive = static_cast<float>(
+          0.08 * std::sin(sonare::constants::kTwoPiD * drive_hz * static_cast<double>(i) / kRate));
+      bank.process(drive, false);
+    }
+
+    held.reset();
+    bank.set_held_keys(held);
+    std::vector<float> tail(kTail);
+    for (float& sample : tail) sample = bank.process(0.0f, pedal_down);
+    return rms(tail, 12000, tail.size());
+  };
+
+  const float damped = released_tail(false);
+  const float pedal_held = released_tail(true);
+  INFO("released-key tail=" << damped << " pedal-held tail=" << pedal_held);
+  REQUIRE(pedal_held > 1.0e-7f);
+  REQUIRE(pedal_held > 1.5f * damped);
+}
+
+TEST_CASE("closed piano dampers reject a later bridge excitation", "[midi][synth][piano]") {
+  // Lift in silence so the difference from a pedal-up bank measures only
+  // how much of a new blow reaches the previously lifted strings.
+  const auto extra_response = [](int gap_ms) {
+    sonare::midi::synth::PianoResonanceBank lifted, reference;
+    lifted.prepare(kRate);
+    reference.prepare(kRate);
+    constexpr int kFramesPerMs = static_cast<int>(kRate / 1000);
+    constexpr int kLift = 150 * kFramesPerMs;
+    for (int i = 0; i < kLift + gap_ms * kFramesPerMs; ++i) {
+      lifted.process(0.0f, i < kLift);
+      reference.process(0.0f, false);
+    }
+    constexpr int kProbe = 50 * kFramesPerMs;
+    const double step = sonare::constants::kTwoPiD * piano_nominal_hz(60) / kRate;
+    double energy = 0.0;
+    for (int i = 0; i < kProbe; ++i) {
+      const float drive = static_cast<float>(0.08 * std::sin(step * i));
+      const double extra = lifted.process(drive, false) - reference.process(drive, false);
+      energy += extra * extra;
+    }
+    return std::sqrt(energy / kProbe);
+  };
+  REQUIRE(extra_response(10) > 1.0e-3);
+  REQUIRE(extra_response(350) < 1.0e-7);
+}
+
+TEST_CASE("reset clears held-key piano resonance state", "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoHeldKeys;
+  using sonare::midi::synth::PianoResonanceBank;
+
+  PianoResonanceBank reset_bank;
+  reset_bank.prepare(kRate);
+  PianoHeldKeys held;
+  held.set(61);
+  reset_bank.set_held_keys(held);
+  for (int i = 0; i < 12000; ++i) {
+    reset_bank.process(
+        static_cast<float>(0.08 * std::sin(sonare::constants::kTwoPiD * 277.18 * i / kRate)),
+        false);
+  }
+  reset_bank.reset();
+
+  PianoResonanceBank fresh_bank;
+  fresh_bank.prepare(kRate);
+  float max_diff = 0.0f;
+  for (int i = 0; i < 4096; ++i) {
+    const float drive =
+        static_cast<float>(0.02 * std::sin(sonare::constants::kTwoPiD * 277.18 * i / kRate));
+    const float reset_sample = reset_bank.process(drive, false);
+    const float fresh_sample = fresh_bank.process(drive, false);
+    max_diff = std::max(max_diff, std::fabs(reset_sample - fresh_sample));
+  }
+  INFO("largest reset-vs-fresh difference=" << max_diff);
+  REQUIRE(max_diff < 1.0e-7f);
+}
+
 TEST_CASE("the shared soundboard adds a modal body resonance", "[midi][synth][piano]") {
   NativeSynthPatch piano = gm_fallback_patch(0, 0);
   auto render_with_board = [&](float mix) {
@@ -770,6 +986,76 @@ TEST_CASE("the shared soundboard adds a modal body resonance", "[midi][synth][pi
   const double body_on = sub_fundamental_energy(on);
   INFO("sub-fundamental energy: off=" << body_off << " on=" << body_on);
   REQUIRE(body_on > 1.5 * body_off);
+}
+
+TEST_CASE("soundboard bridge position changes its spectral response and width",
+          "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoSoundboard;
+
+  REQUIRE(PianoSoundboard::bridge_position(21) < -0.99f);
+  REQUIRE(PianoSoundboard::bridge_position(108) > 0.99f);
+  float previous = -1.0f;
+  for (int note = 0; note < 128; ++note) {
+    const float position = PianoSoundboard::bridge_position(static_cast<uint8_t>(note));
+    REQUIRE(position >= -1.0f);
+    REQUIRE(position <= 1.0f);
+    if (note >= 21 && note <= 108) {
+      REQUIRE(position >= previous);
+      previous = position;
+    }
+  }
+
+  auto impulse_response = [](float position) {
+    PianoSoundboard board;
+    board.prepare(kRate, 1.0f);
+    std::array<std::vector<float>, 2> response;
+    response[0].resize(kFft);
+    response[1].resize(kFft);
+    for (size_t i = 0; i < response[0].size(); ++i) {
+      const float drive = i == 0 ? 0.2f : 0.0f;
+      response[0][i] = board.process(drive, position * drive);
+      response[1][i] = board.last_side();
+    }
+    return response;
+  };
+
+  const auto bass_end = impulse_response(-1.0f);
+  const auto treble_end = impulse_response(1.0f);
+  const std::vector<double> bass_power = power_spectrum(bass_end[0], 0);
+  const std::vector<double> treble_power = power_spectrum(treble_end[0], 0);
+  constexpr std::array<double, 7> kBandEdgesHz = {80.0,   250.0,   700.0,  1800.0,
+                                                  4500.0, 10000.0, 20000.0};
+  auto band_shape = [&](const std::vector<double>& power) {
+    std::array<double, 6> bands{};
+    for (size_t band = 0; band < bands.size(); ++band) {
+      const int lo = std::max(0, static_cast<int>(std::lround(kBandEdgesHz[band] / kRate * kFft)));
+      const int hi = std::min(static_cast<int>(power.size()),
+                              static_cast<int>(std::lround(kBandEdgesHz[band + 1] / kRate * kFft)));
+      for (int bin = lo; bin < hi; ++bin) bands[band] += power[static_cast<size_t>(bin)];
+    }
+    double total = 0.0;
+    for (double band : bands) total += band;
+    if (total > 0.0) {
+      for (double& band : bands) band /= total;
+    }
+    return bands;
+  };
+  const auto bass_shape = band_shape(bass_power);
+  const auto treble_shape = band_shape(treble_power);
+  double shape_distance = 0.0;
+  double side_difference = 0.0;
+  for (size_t band = 0; band < bass_shape.size(); ++band) {
+    shape_distance += std::fabs(bass_shape[band] - treble_shape[band]);
+  }
+  for (size_t i = 0; i < bass_end[1].size(); ++i) {
+    const double difference = static_cast<double>(bass_end[1][i] - treble_end[1][i]);
+    side_difference += difference * difference;
+  }
+  side_difference = std::sqrt(side_difference / static_cast<double>(bass_end[1].size()));
+  INFO("normalized band-shape distance=" << shape_distance << " left-right position response RMS="
+                                         << side_difference);
+  REQUIRE(shape_distance > 0.02);
+  REQUIRE(side_difference > 1.0e-6);
 }
 
 TEST_CASE("the half pedal damps held notes at an intermediate rate", "[midi][synth][piano]") {
@@ -892,6 +1178,55 @@ TEST_CASE("the piano core follows a half-pedal back toward its natural decay",
   INFO("core decay rates: half=" << half << " shallower=" << shallower << " natural=" << natural);
   REQUIRE(shallower + 0.3f < half);
   REQUIRE(natural + 0.3f < shallower);
+}
+
+TEST_CASE("release and half pedal damp upper loop and modal partials", "[midi][synth][piano]") {
+  const PianoPatchParams params = gm_fallback_patch(0, 0).piano;
+  auto upper_to_fundamental_db = [&](uint8_t note, int partial, float contact) {
+    PianoVoiceCore core;
+    std::vector<float> slab(static_cast<size_t>(sonare::midi::synth::piano_slab_capacity(kRate)),
+                            0.0f);
+    core.attach(slab.data(), sonare::midi::synth::piano_string_capacity(kRate));
+    core.start(params, kRate, note, sonare::midi::Velocity16::from7(110), 0x504544u + note);
+    render_core(core, 12000);  // measure after the felt has left the string
+    if (contact < 0.0f) {
+      core.release();
+    } else {
+      core.damp(contact);
+    }
+    const std::vector<float> tone = render_core(core, kFft);
+    const std::vector<double> power = power_spectrum(tone, 0);
+    const double f0 = piano_nominal_hz(note);
+    auto integrated_power = [&](double lo_hz, double hi_hz) {
+      const int lo = std::max(1, static_cast<int>(std::lround(lo_hz / kRate * kFft)));
+      const int hi = std::min(static_cast<int>(power.size()),
+                              static_cast<int>(std::lround(hi_hz / kRate * kFft)));
+      double sum = 0.0;
+      for (int bin = lo; bin < hi; ++bin) sum += power[static_cast<size_t>(bin)];
+      return sum;
+    };
+    const double fundamental = integrated_power(0.90 * f0, 1.10 * f0);
+    const double upper = integrated_power((static_cast<double>(partial) - 0.22) * f0,
+                                          (static_cast<double>(partial) + 0.22) * f0);
+    REQUIRE(fundamental > 1.0e-20);
+    REQUIRE(upper > 1.0e-20);
+    return 10.0 * std::log10(upper / fundamental);
+  };
+
+  const double loop_natural = upper_to_fundamental_db(72, 6, 0.0f);
+  const double loop_half = upper_to_fundamental_db(72, 6, 0.5f);
+  const double loop_release = upper_to_fundamental_db(72, 6, -1.0f);
+  const double modal_natural = upper_to_fundamental_db(108, 2, 0.0f);
+  const double modal_half = upper_to_fundamental_db(108, 2, 0.5f);
+  const double modal_release = upper_to_fundamental_db(108, 2, -1.0f);
+  INFO("loop 6th/fundamental dB natural="
+       << loop_natural << " half=" << loop_half << " release=" << loop_release
+       << "; modal 2nd/fundamental dB natural=" << modal_natural << " half=" << modal_half
+       << " release=" << modal_release);
+  REQUIRE(loop_half < loop_natural - 1.0);
+  REQUIRE(loop_release < loop_natural - 1.0);
+  REQUIRE(modal_half < modal_natural - 1.0);
+  REQUIRE(modal_release < modal_natural - 1.0);
 }
 
 TEST_CASE("full piano damper contact never lengthens a faster natural decay",

@@ -138,6 +138,53 @@ TEST_CASE("DahdsrEnvelope attack reaches full level in the configured time", "[m
   REQUIRE(env.level() == Approx(0.5f).margin(2.0e-3));
 }
 
+TEST_CASE("DahdsrEnvelope long attack keeps progressing through live reconfiguration",
+          "[midi][synth][envelope-live]") {
+  constexpr double kHighSampleRate = 384000.0;
+  DahdsrConfig cfg;
+  cfg.attack_ms = 1.0f;
+  cfg.decay_ms = 0.0f;
+  cfg.sustain = 0.0f;
+
+  DahdsrEnvelope env;
+  env.configure(kHighSampleRate, cfg);
+  env.note_on();
+  int warmup_samples = 0;
+  while (env.level() < 0.99f && warmup_samples < 10000) {
+    env.next();
+    ++warmup_samples;
+  }
+  REQUIRE(warmup_samples < 10000);
+  REQUIRE(env.stage() == DahdsrEnvelope::Stage::kAttack);
+  REQUIRE(env.level() < 1.0f);
+
+  // This rate corresponds to the long GS-scaled attack at the lowest key.
+  // Each update is too small to advance a float level near 0.99 by itself.
+  cfg.attack_ms = 72000.0f;
+  env.configure(kHighSampleRate, cfg);
+  const float before_reconfiguration = env.level();
+  for (int i = 0; i < 4096; ++i) {
+    // Reconfigure on every sample in this short window. These updates must
+    // retain attack progress that a single float step cannot yet represent.
+    env.configure(kHighSampleRate, cfg);
+    env.next();
+  }
+  REQUIRE(env.level() > before_reconfiguration);
+
+  int samples_to_peak = 4096;
+  while (env.stage() == DahdsrEnvelope::Stage::kAttack && samples_to_peak < 2000000) {
+    // Block-sized refreshes must also preserve the unrounded attack progress.
+    if ((samples_to_peak % 4096) == 0) env.configure(kHighSampleRate, cfg);
+    env.next();
+    ++samples_to_peak;
+  }
+
+  REQUIRE(env.stage() == DahdsrEnvelope::Stage::kDecay);
+  REQUIRE(samples_to_peak > 0);
+  env.next();
+  REQUIRE_FALSE(env.active());
+}
+
 TEST_CASE("DahdsrEnvelope release decays exponentially to silence", "[midi][synth]") {
   DahdsrConfig cfg;
   cfg.attack_ms = 1.0f;

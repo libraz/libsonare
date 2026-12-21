@@ -550,7 +550,8 @@ SONARE_TUNED_CONSTEXPR void configure_keyed_programs(ProgramOverrides& o) noexce
 
   // Clean (program 27): the same solid-body string, fitted against the direct-out
   // reference. It is its own patch because the jazz reference wants the h2-h6
-  // stack below this string's and the direct one wants it above.
+  // stack below this string's and the direct one wants it above. The muted
+  // program copies the shared clean settings before clean-only calibration.
   o.clean_guitar = o.electric_guitar;
   // The amplified programs keep this string, taken before the clean and jazz fits:
   // under either amp the direct-fitted string reads the centroid 100-110% and the
@@ -572,35 +573,37 @@ SONARE_TUNED_CONSTEXPR void configure_keyed_programs(ProgramOverrides& o) noexce
   o.electric_guitar.ks.body_coupling = 0.05f;
   o.electric_guitar.amp_env.attack_ms = 8.98291f;
   o.electric_guitar.amp_env.release_ms = 408.442f;
-  // Against the direct reference: partial decay tilt -91.7
-  // -> -8.3 dB/s, held decay 4.32 -> 1.73 dB/s off, double decay 6.86 -> 2.30,
-  // held crest +10.6 -> -1.4 dB; the register profile 0.86 -> 2.73 dB off.
+  // The clean base carries these shared decay, envelope and body settings into
+  // the muted patch. Keep its patch-specific fit after that copy.
   o.clean_guitar.ks.hf_decay_s = 0.843f;
   o.clean_guitar.ks.mid_decay_s = 5.98f;
   o.clean_guitar.ks.decay_s = 9.85f;
   o.clean_guitar.ks.decay_stretch = 0.144f;
   o.clean_guitar.ks.exc_brightness = 0.407f;
-  o.clean_guitar.ks.vel_to_brightness = 0.231f;
-  // Against the direct reference at 0: held crest 2.59 -> 2.88 dB off and the
-  // note arriving 15 -> 20 ms late. The jazz reference reads the same at either
-  // value but for double decay, which 0.2 takes from 21.1 to 31.1 dB/s at p90.
   o.clean_guitar.ks.pick_noise = 0.2f;
-  // Against the direct reference at 0.14: h2-h6 stack 12.9 -> -0.2 dB off,
-  // tone-to-noise 15.1 -> 11.4 dB cleaner, register profile back inside its bound.
-  o.clean_guitar.ks.pickup_pos = 0.35f;
   o.clean_guitar.amp_env.attack_ms = 0.33365f;
   o.clean_guitar.amp_env.release_ms = 250.0f;
   o.clean_guitar.amp_env.sustain = 1.0f;
   o.clean_guitar.ks.body_coupling = 0.2f;
   o.clean_guitar.ks.brightness = 0.8f;
   o.clean_guitar.ks.dispersion = 0.3f;
+  o.muted_guitar = o.clean_guitar;
+  // Program 27's direct-out fit changes these parameters after the muted patch
+  // has copied the shared clean base.
+  o.clean_guitar.ks.pickup_pos = 0.3f;
+  o.clean_guitar.ks.pluck_style = 0.65f;
+  o.clean_guitar.cutoff_hz = 3500.0f;
+  o.clean_guitar.ks.vel_to_brightness = 0.12f;
+  o.clean_guitar.ks.velocity_exponent = 1.34f;
+  o.clean_guitar.ks.pick_position = 0.16f;
+  o.clean_guitar.ks.release_damp_s = 0.4f;
+  o.clean_guitar.gain = 1.04f;
 
   // Palm mute: the same electric string with a hand on it. The mute is the whole
   // of the difference and it is not a shorter decay — a choked decay alone left
   // this the bank's worst centroid at 1.9 octaves over the reference, because
   // the partials that make it bright were still there. `mute_harmonic` is the
   // break the palm puts in the series; the rest is fitted against the reference.
-  o.muted_guitar = o.clean_guitar;
   o.muted_guitar.ks.mute_harmonic = 2.5f;
   // A palm chokes the string; it does not stop it. Against the reference's
   // 22.4 dB/s the old value fell at 72.7, three times too fast, and the note was
@@ -738,9 +741,13 @@ SONARE_TUNED_CONSTEXPR void configure_keyed_programs(ProgramOverrides& o) noexce
   // Slap Bass 2 (GM 37, pull/pop): a sharper, brighter pop with a harder fret
   // slap and a shorter ring.
   o.bass_pop = o.bass_slap;
-  o.bass_slap.gain = 5.492f;
+  // Keep the slap's 4 kHz decay local to program 36. Match the two patches
+  // at hard strikes with headroom for simultaneous notes.
+  o.bass_slap.ks.hf_decay_s = 0.072f;
+  o.bass_slap.gain = 2.6f;
+  o.bass_pop.gain = 2.925f;
   o.bass_pop.ks.brightness = 0.68f;
-  o.bass_pop.ks.exc_brightness = 0.98f;
+  o.bass_pop.ks.exc_brightness = 0.922f;
   o.bass_pop.ks.decay_s = 4.13f;  // 6.3 dB/s against the reference, from 8.1
   o.bass_pop.ks.slap = 0.85f;
   // Measured inside 1.7 dB of its reference at the engine default; slap's own
@@ -874,7 +881,7 @@ SONARE_TUNED_CONSTEXPR void configure_keyed_programs(ProgramOverrides& o) noexce
   o.koto.plucked_string.buzz = 0.103599f;
   o.koto.plucked_string.brightness = 0.8f;
   o.koto.plucked_string.decay_s = 3.0f;
-  o.koto.plucked_string.pick_position = 0.22f;
+  o.koto.plucked_string.pick_position = 0.254f;
   o.koto.gain = 0.85f;
   // B is the reference's own, median over notes 52-72. The 4 kHz ring is a fit's
   // with it free against one holding it off: held-out loss 8.09 against 8.42 units.
@@ -884,7 +891,7 @@ SONARE_TUNED_CONSTEXPR void configure_keyed_programs(ProgramOverrides& o) noexce
   o.koto.amp_env.sustain = 0.881966f;
   o.koto.cutoff_hz = 5872.09f;
   o.koto.plucked_string.decay_stretch = 0.568841f;
-  o.koto.plucked_string.exc_brightness = 0.914476f;
+  o.koto.plucked_string.exc_brightness = 0.85f;
   o.koto.plucked_string.release_damp_s = 0.771882f;
   o.koto.plucked_string.vel_to_brightness = 0.184803f;
   o.koto.stereo_spread = 0.381966f;

@@ -554,6 +554,52 @@ TEST_CASE("bridge coupling engages, stays bounded, off by default", "[midi][synt
   REQUIRE(rms(on_tone, 40000, 48000) > 1.0e-4f);
 }
 
+TEST_CASE("bridge coupling exchanges both string planes at the same sample", "[midi][synth][ks]") {
+  // At A4 and 44 kHz the vertical loop delay is 99 samples. Normalize the
+  // calculated period so float note-frequency roundoff cannot move its first
+  // return across the integer boundary. The horizontal line keeps its normal
+  // detune and loss-pole phase delay.
+  constexpr double kRate = 44000.0;
+  const int kPerLine = ks_buffer_capacity(kRate);
+  constexpr uint8_t kNote = 69;
+  constexpr uint64_t kSeed = 0x4B534252u;
+  const float period = static_cast<float>(kRate) / sonare::midi::synth::note_to_hz(kNote);
+  const float pitch_ratio = period / 100.0f;
+  KsPatchParams independent;
+  independent.brightness = 1.0f;
+  independent.decay_s = 0.5f;
+  independent.hf_decay_s = 0.0f;
+  independent.polarization = 0.6f;
+  independent.pol_detune_cents = sonare::midi::synth::kKsPolDetuneCents;
+
+  KsPatchParams coupled = independent;
+  coupled.body_coupling = 1.0f;
+  std::vector<float> independent_slab(static_cast<size_t>(ks_slab_capacity(kRate)), 0.0f);
+  std::vector<float> coupled_slab(static_cast<size_t>(ks_slab_capacity(kRate)), 0.0f);
+  KsVoiceCore independent_core;
+  KsVoiceCore coupled_core;
+  independent_core.attach(independent_slab.data(), kPerLine);
+  coupled_core.attach(coupled_slab.data(), kPerLine);
+  independent_core.start(independent, kRate, kNote, sonare::midi::Velocity16::from7(110), kSeed);
+  coupled_core.start(coupled, kRate, kNote, sonare::midi::Velocity16::from7(110), kSeed);
+
+  for (int frame = 0; frame <= 100; ++frame) {
+    static_cast<void>(independent_core.render(pitch_ratio));
+    static_cast<void>(coupled_core.render(pitch_ratio));
+    const auto index = static_cast<size_t>(kPerLine + frame);
+    const float delta = std::fabs(coupled_slab[index] - independent_slab[index]);
+    if (frame == 99) {
+      // The delayed first sample has returned to the vertical line, but the
+      // horizontal input must use the state from before this frame's commit.
+      REQUIRE(delta < 1.0e-7f);
+    } else if (frame == 100) {
+      // The prior frame's vertical output now crosses the bridge into the
+      // horizontal line, after both lines have advanced once.
+      REQUIRE(delta > 1.0e-6f);
+    }
+  }
+}
+
 TEST_CASE("bridge coupling stays bounded at the near-degenerate detune across the keyboard",
           "[midi][synth][ks]") {
   // Long t60 low notes push both loop gains close to 1; with the ~11-cent detune
@@ -710,6 +756,39 @@ TEST_CASE("physical pluck reshapes the attack and stays off by default", "[midi]
   for (float s : pluck_tone) peak = std::max(peak, std::fabs(s));
   REQUIRE(peak > 0.01f);
   REQUIRE(peak < 2.0f);
+}
+
+TEST_CASE("odd physical pluck doublets have zero signed area", "[midi][synth][ks]") {
+  // At 44.1 kHz the 100-sample A4 excitation gives a 71-sample doublet at
+  // nail=.25. Its unmatched centre must not leave a DC impulse. At 48 kHz the
+  // same width law is exercised across a second rate.
+  for (const double rate : {44100.0, 48000.0}) {
+    KsPatchParams params;
+    params.brightness = 1.0f;
+    params.decay_s = 0.5f;
+    params.hf_decay_s = 0.0f;
+    params.pick_position = 0.0f;
+    params.exc_brightness = 1.0f;
+    params.vel_to_brightness = 0.0f;
+    params.pluck_style = 1.0f;
+    params.nail = 0.25f;
+
+    const int per_line = ks_buffer_capacity(rate);
+    std::vector<float> slab(static_cast<size_t>(ks_slab_capacity(rate)), 0.0f);
+    KsVoiceCore core;
+    core.attach(slab.data(), per_line);
+    core.start(params, rate, 69, sonare::midi::Velocity16::from7(110), 0x4B53504Bull);
+    for (int frame = 0; frame < 99; ++frame) {
+      static_cast<void>(core.render(1.0f));
+    }
+
+    double signed_area = 0.0;
+    for (int frame = 0; frame < 99; ++frame) {
+      signed_area += slab[static_cast<size_t>(frame)];
+    }
+    INFO("sample rate " << rate);
+    REQUIRE(std::fabs(signed_area) < 1.0e-5);
+  }
 }
 
 TEST_CASE("nail/pick pluck is brighter than a fingertip", "[midi][synth][ks]") {

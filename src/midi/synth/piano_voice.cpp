@@ -5,6 +5,7 @@
 
 #include "midi/synth/piano_voice_calibration.h"
 #include "midi/synth/piano_voice_math.h"
+#include "rt/dispersion.h"
 #include "rt/fractional_delay.h"
 #include "util/constants.h"
 #include "util/tunable.h"
@@ -425,12 +426,57 @@ float PianoVoiceCore::render_internal(float pitch_ratio) noexcept {
   return z;
 }
 
-void PianoVoiceCore::release() noexcept {
-  for (int i = 0; i < num_strings_; ++i) {
-    String& s = strings_[static_cast<size_t>(i)];
-    s.g_slow = std::min(s.g_slow, release_gain_);
-    s.g_fast = std::min(s.g_fast, release_gain_);
+void PianoVoiceCore::apply_damper(float strength) noexcept {
+  strength = std::clamp(strength, 0.0f, 1.0f);
+  if (strength == damper_strength_) return;
+  damper_strength_ = strength;
+  if (strength <= 0.0f) {
+    loop_alpha_ = loop_alpha_natural_;
+    for (int i = 0; i < num_strings_; ++i) {
+      String& s = strings_[static_cast<size_t>(i)];
+      s.comp = s.comp_natural;
+      s.g_slow = s.g_slow_natural;
+      s.g_fast = s.g_fast_natural;
+    }
+  } else {
+    loop_alpha_ = loop_alpha_natural_ + strength * (loop_alpha_damped_ - loop_alpha_natural_);
+    const float lp_a = 1.0f - loop_alpha_;
+    const float h1_gain =
+        loop_alpha_ /
+        std::sqrt(std::max(1.0e-9f, 1.0f - 2.0f * lp_a * std::cos(loop_w0_) + lp_a * lp_a));
+    const float lp_comp = std::min(1.0f / std::max(1.0e-3f, h1_gain), 1.0f / 0.9f);
+    const float gain_scale = lp_comp / std::max(1.0e-3f, loop_gain_comp_natural_);
+    const float phase_delta =
+        std::max(0.0f, rt::onepole_phase_delay(lp_a, loop_w0_) - loop_tau_natural_);
+    for (int i = 0; i < num_strings_; ++i) {
+      String& s = strings_[static_cast<size_t>(i)];
+      const float phase_room = std::max(0.0f, s.base_period - 1.0f - s.comp_natural);
+      s.comp = s.comp_natural + std::min(phase_delta, phase_room);
+      const float slow_damped = std::min(s.g_slow_natural, release_gain_);
+      const float fast_damped = std::min(s.g_fast_natural, release_gain_);
+      const float slow = strength >= 1.0f
+                             ? slow_damped
+                             : partial_damp_gain(s.g_slow_natural, slow_damped, strength);
+      const float fast = strength >= 1.0f
+                             ? fast_damped
+                             : partial_damp_gain(s.g_fast_natural, fast_damped, strength);
+      s.g_slow = std::min(0.99997f, slow * gain_scale);
+      s.g_fast = std::min(s.g_slow, fast * gain_scale);
+    }
   }
+  long_half_offset_ = 0.5f - 0.5f * (1.0f - loop_alpha_) / std::max(loop_alpha_, 1.0e-6f);
+  for (int i = 0; i < num_modal_; ++i) {
+    ModalMode& m = modal_[static_cast<size_t>(i)];
+    // A later downbend can also bring currently silent modes back in band.
+    m.r = strength > 0.0f ? m.natural_r * std::exp(m.damper_log_ratio * strength) : m.natural_r;
+    if (!m.audible) continue;
+    m.a1 = 2.0f * m.r * std::cos(m.omega0 * modal_cached_ratio_);
+    m.a2 = -m.r * m.r;
+  }
+}
+
+void PianoVoiceCore::release() noexcept {
+  apply_damper(1.0f);
   // The modal bank's damper multiplies the modes' own decay instead of
   // capping it. Decay RATES add when a second loss mechanism is introduced,
   // which is what a damper is; the loop's min() is a cap only because a
@@ -442,11 +488,7 @@ void PianoVoiceCore::damp(float strength) noexcept {
   strength = std::clamp(strength, 0.0f, 1.0f);
   // Contact position, not an event: recompute loss from the natural and full endpoints.
   if (strength <= 0.0f) {
-    for (int i = 0; i < num_strings_; ++i) {
-      String& s = strings_[static_cast<size_t>(i)];
-      s.g_slow = s.g_slow_natural;
-      s.g_fast = s.g_fast_natural;
-    }
+    apply_damper(0.0f);
     modal_damp_ = 1.0f;
     return;
   }
@@ -454,13 +496,7 @@ void PianoVoiceCore::damp(float strength) noexcept {
     release();
     return;
   }
-  for (int i = 0; i < num_strings_; ++i) {
-    String& s = strings_[static_cast<size_t>(i)];
-    const float slow_damped = std::min(s.g_slow_natural, release_gain_);
-    const float fast_damped = std::min(s.g_fast_natural, release_gain_);
-    s.g_slow = partial_damp_gain(s.g_slow_natural, slow_damped, strength);
-    s.g_fast = partial_damp_gain(s.g_fast_natural, fast_damped, strength);
-  }
+  apply_damper(strength);
   // Partial contact scales the ADDED rate, so a half-resting damper removes
   // half the energy per second the full one does. partial_damp_gain's
   // geometric rule cannot be reused here: it interpolates between two finite
@@ -492,6 +528,7 @@ void PianoVoiceCore::kill() noexcept {
   modal_mix_ = 0.0f;
   modal_env_ = 1.0f;
   modal_damp_ = 1.0f;
+  damper_strength_ = 0.0f;
   modal_prompt_ = 1.0f;
   modal_prompt_r_ = 1.0f;
   modal_residue_ = 1.0f;

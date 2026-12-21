@@ -172,7 +172,11 @@ SONARE_TUNABLE_SCOPED("piano_voice", kContactPeriodsPerBlowMax, 1.0f);
 /// the defect is here, in a voice whose output was never anchored to anything,
 /// and it is worth 16 dB more than the family gain can even express (that field
 /// clamps at 4).
-SONARE_TUNABLE_SCOPED("piano_voice", kOutputLevel, 5.7f);
+///
+/// Allow 1.86 dB of headroom for repeated fortissimo chords. The independent
+/// case and board impulses below follow the same trim. The longitudinal drive
+/// squares the string signal, so its gain takes the reciprocal trim once.
+SONARE_TUNABLE_SCOPED("piano_voice", kOutputLevel, 4.6f);
 /// Where the aftersound taper starts, in octaves above C4. Read on the note's
 /// own partial rows, three concert grands hold a flat -4.5 to -6.3 dB/s from A0
 /// to C5 and steepen past it. The broadband envelope this was first taken from
@@ -330,26 +334,14 @@ SONARE_TUNABLE_SCOPED("piano_voice", kInjectAllpassSpread, 0.5f);
 /// far enough it takes the spectral centroid to more than three times the
 /// reference's, and the note is audibly hissy long before the ladder complains.
 /// Read the two together or this constant will fit itself into noise.
-SONARE_TUNABLE_SCOPED("piano_voice", kStrikeNoiseCutoffScale, 0.487539f);
+SONARE_TUNABLE_SCOPED("piano_voice", kStrikeNoiseCutoffScale, 0.56f);
 /// Halvings of the noise cutoff per octave below C4 (see noise_cutoff).
-///
-/// Zero, because the instrument grades the other way and a bass hammer being
-/// bigger and softer says nothing about what the blow radiates. Measured on
-/// three concert grands, the BRIGHTEST attack on the keyboard is the bass:
-/// 810 Hz of spectral centroid over the first 50 ms at C2 against 581 at C4.
-/// Graded at a half this voice read 337 there — under half the instrument's,
-/// and 16 to 24 dB short at 500 Hz and 1 kHz, which is the band a blow is
-/// heard through. Ungraded it reaches 663 at C2 and lands on the instrument at
-/// C3, and it costs nothing above C4 by construction.
-///
-/// Nineteen knobs were swept for connectivity to that band before this one was
-/// touched; four of them (kStrikeNoiseDirect, kNoiseTrebleTaperOct,
-/// kInjTiltDbOct, kContactPeriodsAtC4) do not move it at all. The neighbouring
-/// cutoff scale reaches it too and is the wrong lever: it opens the noise
-/// across the whole keyboard and buys the brightness as hiss, which is the
-/// trap its own commentary describes. This one costs no tonality anywhere —
-/// the sustained 2-8 kHz figure reads the same on both sides of the change.
-SONARE_TUNABLE_SCOPED("piano_voice", kNoiseCutoffBassOct, 0.0f);
+/// Grade this together with the wider impact bandwidth. At C3 the effective
+/// scale stays near 0.49, so opening the middle register leaves the low bass
+/// darker. A steeper slope of 0.5 starved the C2 attack around 500 Hz to 1 kHz.
+/// The sustained 2.56-10.24 kHz share fell in the register sweep and rose in
+/// both the ballad and the arpeggio. Check all three when adjusting this pair.
+SONARE_TUNABLE_SCOPED("piano_voice", kNoiseCutoffBassOct, 0.18f);
 /// Third noise pole, placed this factor above the main cutoff: the felt
 /// noise keeps its passband but falls off a cliff past it — the reference
 /// attack holds energy to a few kHz then drops ~37 dB into the next octave,
@@ -371,17 +363,19 @@ SONARE_TUNABLE_SCOPED("piano_voice", kHammerWidthHarmonics, 2.69125f);
 /// as a fingernail pluck. Random phase, so it does not re-cohere the loop.
 SONARE_TUNABLE_SCOPED("piano_voice", kStrikeNoiseInject, 0.298027f);
 /// Corner of the high shelf `attack_hf_dynamics` tilts the injected scrub with. Inert
-/// while a patch leaves that field at zero.
-SONARE_TUNABLE_SCOPED("piano_voice", kScrubHfShelfHz, 3680.0f);
+/// while a patch leaves that field at zero. Fit the shelf with both injection
+/// slopes below. Lowering its corner increases the soft-to-hard contrast even
+/// in the treble, where the upper partials already respond strongly.
+SONARE_TUNABLE_SCOPED("piano_voice", kScrubHfShelfHz, 3200.0f);
 /// The injection tapers above C4 (halvings per octave): the treble hammer
 /// rests on the string for around a full period, shorting high-frequency
 /// string motion at the contact point — broadband seeding there rings the
 /// overtones into a harpsichord jangle instead of a piano treble.
-SONARE_TUNABLE_SCOPED("piano_voice", kInjectTrebleTaperOct, 0.654102f);
+SONARE_TUNABLE_SCOPED("piano_voice", kInjectTrebleTaperOct, 1.05f);
 /// ...and grows below C4 (doublings per octave): the massive bass hammer's
 /// felt scrub and re-strike chatter seed the dense partial cloud a wound
 /// string radiates (absent it, the bass is a clean plucked stack).
-SONARE_TUNABLE_SCOPED("piano_voice", kInjectBassBoostOct, 1.23607f);
+SONARE_TUNABLE_SCOPED("piano_voice", kInjectBassBoostOct, 1.26f);
 /// The impact-noise LEVEL also tapers above C4: the treble hammer is a few
 /// grams of hard felt on a short string — its scrub is faint next to the
 /// tone, where the same level against a fast-dying treble note reads as a
@@ -595,7 +589,7 @@ SONARE_TUNABLE_SCOPED("piano_voice", kKnockTrebleTaperOct, 1.4f);
 /// that constant is derived from doing its job. Two radiators are sharing one
 /// network: a blow into the rim is over in a fraction of a second and the low
 /// field it feeds rings for four, and no single level and decay is both.
-SONARE_TUNABLE_SCOPED("piano_voice", kCaseStrikeGain, 0.02f);
+SONARE_TUNABLE_SCOPED("piano_voice", kCaseStrikeGain, 0.0161f);
 /// The same blow into the board bank, which answers over a fraction of a
 /// second where the case network answers over four. Quoted the same way as
 /// kCaseStrikeGain and independent of it; zero renders exactly as a build
@@ -622,7 +616,7 @@ SONARE_TUNABLE_SCOPED("piano_voice", kCaseStrikeGain, 0.02f);
 /// short, so filling one breaks it. The other half is the note, and
 /// kModalLevel at 0.4 puts the ratio back within 1.5 dB -- at a cost to the
 /// sustained windows, which is where that thread continues.
-SONARE_TUNABLE_SCOPED("piano_voice", kBoardStrikeGain, 0.12f);
+SONARE_TUNABLE_SCOPED("piano_voice", kBoardStrikeGain, 0.097f);
 /// How the board's share of the blow GROWS into the treble (doublings per
 /// octave above C4). Zero is flat, which is what a blow into a structure would
 /// be if the string took the same share of it everywhere.
@@ -716,7 +710,7 @@ SONARE_TUNABLE_SCOPED("piano_voice", kLongFirstOct, 0.6f);
 /// wider band adds low products without removing the high ones, and the 8 kHz
 /// excess measured slightly WORSE at every corner from 2.5 kHz down. The corner
 /// stays where the scale length puts it.
-SONARE_TUNABLE_SCOPED("piano_voice", kLongLevel, 500.0f);
+SONARE_TUNABLE_SCOPED("piano_voice", kLongLevel, 619.5652f);
 SONARE_TUNABLE_SCOPED("piano_voice", kLongTrebleTaperOct, 1.5f);
 SONARE_TUNABLE_SCOPED("piano_voice", kLongT60S, 0.35f);
 /// Band limit on the slope operator the drive passes through before it is
@@ -862,6 +856,12 @@ SONARE_TUNABLE_SCOPED("piano_voice", kLoopSolveHf, 0.0f);
 /// does is a brick wall four octaves up.
 SONARE_TUNABLE_SCOPED("piano_voice", kLoopHfQuoteHz, 4000.0f);
 SONARE_TUNABLE_SCOPED("piano_voice", kLoopHfDecayRatio, 3.0f);
+/// Full damper lowers the loop filter corner to this share of its natural value. The fundamental
+/// gain is renormalized at the same time, leaving the additional filter loss on upper partials.
+SONARE_TUNABLE_SCOPED("piano_voice", kDamperLoopCutoffScale, 0.50f);
+/// Extra full-damper inverse t60 per octave above the first partial, in s^-1. A held string's
+/// upper modes lose energy into the felt faster than its fundamental, on top of common damper loss.
+SONARE_TUNABLE_SCOPED("piano_voice", kDamperHfLossRatePerOct, 0.65f);
 /// Where the modal bank takes over from the waveguide (see the bank's own
 /// commentary in the header for why there is a second synthesis path at all).
 /// Two MIDI notes: below the first the loop runs alone, above the second the

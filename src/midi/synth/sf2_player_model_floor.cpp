@@ -164,6 +164,10 @@ void Sf2Player::fallback_note_on(uint8_t channel, uint8_t note, Velocity16 veloc
   if (gs_part_has_filter_destination(ch.ctrl_dest)) part_mod.filter_edited = true;
   voice->start(patch, sample_rate_, velocity, voice_index, 0.0f, ch.una_corda, drum_kit, drum_mod,
                organ_percussion, part_mod);
+  if (patch.mode == SynthEngineMode::kPiano) {
+    NativeSynthVoice::retrigger_piano_residuals(fallback_pool_.data(), fallback_pool_.size(),
+                                                *voice, velocity.f7(), sample_rate_);
+  }
   // This host passes no glide_from_hz, so start() leaves the voice's glide at
   // rest; the CC5/65/84 portamento is what drives it here.
   voice->glide_cents = porta.cents;

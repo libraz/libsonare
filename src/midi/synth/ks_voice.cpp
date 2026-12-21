@@ -461,7 +461,13 @@ float KsVoiceCore::excitation_source(int k) const noexcept {
   if (k < pluck_contact_) {
     const float win = 0.5f * (1.0f - std::cos(kTwoPi * (static_cast<float>(k) + 1.0f) /
                                               static_cast<float>(pluck_contact_ + 1)));
-    pluck = (k < pluck_contact_ / 2) ? win : -win;
+    if (pluck_contact_ % 2 != 0 && k == pluck_contact_ / 2) {
+      // The raised-cosine window has one unpaired centre sample at odd widths.
+      // Removing it keeps the finite doublet zero-mean to floating-point precision.
+      pluck = 0.0f;
+    } else {
+      pluck = (k < pluck_contact_ / 2) ? win : -win;
+    }
   }
   return nz + pluck_style_ * (pluck - nz);
 }
@@ -505,11 +511,16 @@ float KsVoiceCore::render_internal(float pitch_ratio) noexcept {
     ratio *= 1.0f + tension_ratio_peak_ * tension_env_;
     tension_env_ *= tension_decay_coeff_;
   }
+  // Both bridge ports use the pole states at the start of this internal
+  // sample. Reading the vertical state again after its commit would advance
+  // only the vertical->horizontal direction by one sample.
+  const float string_bridge_state = string_.lp_state;
+  const float pol_bridge_state = pol_.lp_state;
   float fb = string_.feedback();
   // Bridge coupling: the horizontal plane feeds a little energy back into the
   // vertical one (0 unless body_coupling engaged the 2x2 admittance). Gated so
   // the plain path stays bit-identical when the bridge is off.
-  if (couple_gain_ != 0.0f) fb += couple_gain_ * pol_.lp_state;
+  if (couple_gain_ != 0.0f) fb += couple_gain_ * pol_bridge_state;
   float loop_in = exc + fb;
   if (slap_threshold_ > 0.0f) {
     // Fret contact: the string cannot swing past the fret gap. Over-travel is
@@ -560,7 +571,7 @@ float KsVoiceCore::render_internal(float pitch_ratio) noexcept {
     // sums into the mix, beating against the primary (two-stage decay).
     float pol_in = pol_exc_ * exc + pol_.feedback();
     // Reciprocal bridge return: the vertical plane feeds the horizontal one.
-    if (couple_gain_ != 0.0f) pol_in += couple_gain_ * string_.lp_state;
+    if (couple_gain_ != 0.0f) pol_in += couple_gain_ * string_bridge_state;
     result = out + pol_couple_ * pol_.process(pol_in, ratio);
   } else {
     result = out;

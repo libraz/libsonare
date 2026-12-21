@@ -762,6 +762,10 @@ void NativeSynth::note_on(uint8_t channel, uint8_t note, Velocity16 velocity,
   const GsPartMod part_mod = gs_part_mod(st.gs);
   voice->start(*patch, sample_rate_, velocity, voice_index, glide_from, st.una_corda, drum_kit,
                voice_mod, organ_percussion, part_mod);
+  if (patch->mode == SynthEngineMode::kPiano) {
+    NativeSynthVoice::retrigger_piano_residuals(pool_.data(), pool_.size(), *voice, velocity.f7(),
+                                                sample_rate_);
+  }
   voice->piano_case_strike_pending = 0.0f;
   voice->piano_board_strike_pending = 0.0f;
   voice->mpe_mod_active = false;

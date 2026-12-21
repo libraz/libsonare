@@ -866,6 +866,66 @@ TEST_CASE("the promoted pitched-percussion programs track the key and honour not
   REQUIRE(std::fabs(high_f0 / 440.0 - 1.0) < 0.05);
 }
 
+TEST_CASE("reverse cymbal swells with pitch, ends naturally, and remains cuttable",
+          "[midi][synth][percussion]") {
+  const NativeSynthPatch& patch = gm_fallback_patch(0, 119);
+  REQUIRE(patch.reverse_swell);
+  REQUIRE_FALSE(patch.one_shot);
+  REQUIRE(patch.amp_env.sustain == 0.0f);
+  constexpr std::array<uint8_t, 3> notes{48, 60, 72};
+  constexpr std::array<double, 3> expected_ms{900.0, 615.0, 430.0};
+
+  for (const double rate : {44100.0, 48000.0}) {
+    for (size_t index = 0; index < notes.size(); ++index) {
+      NativeSynthConfig cfg;
+      cfg.patch = patch;
+      NativeSynth synth(cfg);
+      synth.prepare(rate, 256);
+      synth.on_event(0, event(sonare::midi::make_midi1_note_on(0, 0, notes[index], 100)));
+
+      const int total = static_cast<int>(std::lround(rate * 1.5));
+      std::vector<float> rendered;
+      rendered.reserve(static_cast<size_t>(total));
+      for (int remaining = total; remaining > 0;) {
+        const int count = std::min(remaining, 256);
+        std::vector<float> block = render_left(synth, count);
+        rendered.insert(rendered.end(), block.begin(), block.end());
+        remaining -= count;
+      }
+
+      const size_t window = static_cast<size_t>(std::lround(rate * 0.01));
+      std::vector<float> levels;
+      for (size_t start = 0; start + window <= rendered.size(); start += window) {
+        levels.push_back(rms(rendered, start, start + window));
+      }
+      const size_t search_end =
+          std::min(levels.size(), static_cast<size_t>(std::lround(rate * 1.3)) / window);
+      const auto search_limit = levels.begin() + static_cast<std::ptrdiff_t>(search_end);
+      const auto peak_it = std::max_element(levels.begin(), search_limit);
+      REQUIRE(peak_it != search_limit);
+      const float threshold = *peak_it * static_cast<float>(std::sqrt(0.5));
+      const auto arrival_it = std::find_if(levels.begin(), peak_it + 1,
+                                           [threshold](float value) { return value >= threshold; });
+      REQUIRE(arrival_it != peak_it + 1);
+      const double arrival_ms =
+          1000.0 * static_cast<double>(arrival_it - levels.begin()) * window / rate;
+      CHECK(std::fabs(arrival_ms - expected_ms[index]) < 100.0);
+      CHECK(rms(rendered, static_cast<size_t>(rate * 1.25), rendered.size()) < 1.0e-8f);
+    }
+  }
+
+  NativeSynthConfig cut_cfg;
+  cut_cfg.patch = patch;
+  NativeSynth cut(cut_cfg);
+  cut.prepare(kRate, 256);
+  cut.on_event(0, event(sonare::midi::make_midi1_note_on(0, 0, 60, 100)));
+  const std::vector<float> before_release = render_left(cut, static_cast<int>(0.2 * kRate));
+  cut.on_event(0, event(sonare::midi::make_midi1_note_off(0, 0, 60, 0)));
+  const std::vector<float> after_release = render_left(cut, static_cast<int>(0.8 * kRate));
+  REQUIRE(rms(before_release, 0, before_release.size()) > 0.0f);
+  CHECK(rms(after_release, static_cast<size_t>(0.5 * kRate), after_release.size()) < 1.0e-8f);
+}
+
 TEST_CASE("the steel pan's tuned octave is louder than the note under it", "[midi][synth][modal]") {
   // A pan note is hammered until its octave and its twelfth are true, and the
   // octave then radiates harder than the fundamental — a reference reads it 1

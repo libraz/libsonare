@@ -189,12 +189,15 @@ class PianoVoiceCore {
   /// Brings the oversampled voice back to the host rate; the identity at factor 1.
   LoopDecimator decimator_;
   void refresh_modal_coefficients(float pitch_ratio) noexcept;
+  /// Applies the current damper contact to loop and modal high-frequency losses.
+  void apply_damper(float strength) noexcept;
 
   struct String {
     float* buffer = nullptr;
     size_t write_index = 0;
     float base_period = 0.0f;     // ideal loop period / detune included
     float comp = 1.0f;            // loop delay not in the line (fb + lp + allpass)
+    float comp_natural = 1.0f;    // exact zero-damper phase compensation
     float strike_weight = 1.0f;   // uneven hammer energy across the unison
     float radiate_weight = 1.0f;  // uneven bridge coupling across the unison
     float lp_state = 0.0f;
@@ -214,6 +217,11 @@ class PianoVoiceCore {
   std::array<String, kMaxPianoStrings> strings_{};
   int num_strings_ = 0;
   float loop_alpha_ = 1.0f;
+  float loop_alpha_natural_ = 1.0f;
+  float loop_alpha_damped_ = 1.0f;
+  float loop_w0_ = 0.0f;
+  float loop_tau_natural_ = 0.0f;
+  float loop_gain_comp_natural_ = 1.0f;
   float bridge_ = 0.0f;
   /// The bridge signal the prompt-decay drain actually subtracts, and the
   /// one-pole that band-limits it (see kTwoStageDrainPartials). At the
@@ -232,6 +240,7 @@ class PianoVoiceCore {
   /// Damper radius cap, derived in start() from the note and the strike
   /// velocity and applied by release() / damp().
   float release_gain_ = 0.0f;
+  float damper_strength_ = 0.0f;
 
   // Modal top-octave bank: the same string, stated as its partials instead of
   // as a travelling wave.
@@ -269,10 +278,12 @@ class PianoVoiceCore {
   static constexpr int kModalPartials = 16;
   static constexpr int kModalModes = kMaxPianoStrings * kModalPartials;
   struct ModalMode {
-    float omega0 = 0.0f;       // radians/sample at pitch_ratio == 1
-    float r = 0.0f;            // per-sample decay radius
-    float weight = 0.0f;       // strike/radiation weight before pitch normalization
-    float base_period = 0.0f;  // ideal loop period / detune included
+    float omega0 = 0.0f;            // radians/sample at pitch_ratio == 1
+    float r = 0.0f;                 // active radius, cached across pitch changes
+    float natural_r = 0.0f;         // decay radius without contact
+    float damper_log_ratio = 0.0f;  // log(full-damper radius / natural radius)
+    float weight = 0.0f;            // strike/radiation weight before pitch normalization
+    float base_period = 0.0f;       // ideal loop period / detune included
     float a1 = 0.0f;
     float a2 = 0.0f;
     float gain = 0.0f;  // pitch-adjusted 2*sin(w)/P, times strike/radiation weight
@@ -287,10 +298,8 @@ class PianoVoiceCore {
   float modal_cached_ratio_ = 1.0f;
   /// Crossover weight in [0,1]: 0 leaves the waveguide alone, 1 skips it.
   float modal_mix_ = 0.0f;
-  /// Damper on the modal bank. Applied as an output envelope rather than by
-  /// retuning the poles: with the hammer long gone the bank's input is zero,
-  /// so an exponential on the sum is exactly extra damping on every mode, and
-  /// it costs one multiply instead of a trig sweep on the audio thread.
+  /// Common modal loss is one envelope on the sum. The extra loss above the
+  /// fundamental is folded into each mode's radius when contact changes.
   float modal_env_ = 1.0f;
   float modal_damp_ = 1.0f;
   float modal_release_ = 1.0f;

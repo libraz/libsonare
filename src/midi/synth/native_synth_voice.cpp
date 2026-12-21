@@ -84,6 +84,16 @@ void apply_excitation_base(NativeSynthVoice& v, const ExcitationAxes& base, uint
 /// partial, 34 at 20, at the floor by 40.
 SONARE_TUNABLE(kNoiseAmCornerHz, 12.0f);
 
+/// A re-strike reduces only the residual of an older same-key piano voice.
+/// Bass retains most of its level while treble clears more strongly.
+SONARE_TUNABLE(kPianoRestrikeResidualFloor, 0.15f);
+SONARE_TUNABLE(kPianoRestrikeBassAttenuation, 0.15f);
+SONARE_TUNABLE(kPianoRestrikeTrebleAttenuation, 0.60f);
+SONARE_TUNABLE(kPianoRestrikeRegisterStart, 36.0f);
+SONARE_TUNABLE(kPianoRestrikeRegisterSpan, 60.0f);
+SONARE_TUNABLE(kPianoRestrikeRampMinMs, 3.0f);
+SONARE_TUNABLE(kPianoRestrikeRampMaxMs, 10.0f);
+
 /// Exponent of the SoundFont velocity-to-amplitude curve for @p p, 0 = off; the
 /// remaining physical engines read a per-patch `velocity_exponent` from their section.
 ///
@@ -197,6 +207,18 @@ DahdsrConfig scaled_amp_env(const DahdsrConfig& amp, float attack_scale, float d
   cfg.decay_ms *= decay_scale;
   cfg.release_ms *= release_scale;
   return cfg;
+}
+
+float reverse_swell_attack_scale(const NativeSynthPatch& p, float note_offset_semitones) noexcept {
+  if (!p.reverse_swell) return 1.0f;
+  return std::exp2(-p.key_track * note_offset_semitones / kSemitonesPerOctave);
+}
+
+float reverse_swell_level(float level) noexcept {
+  const float square = level * level;
+  const float fourth = square * square;
+  const float eighth = fourth * fourth;
+  return 0.14f * level + 0.86f * eighth;
 }
 
 /// A hold rate at or above the mix rate holds nothing, so it is switched off
@@ -314,6 +336,10 @@ void NativeSynthVoice::start(const NativeSynthPatch& p, double sample_rate, Velo
   drive_fade = {};
   body_fade = {};
   body_fade_in = false;
+  piano_restrike_gain = 1.0f;
+  piano_restrike_target = 1.0f;
+  piano_restrike_step = 0.0f;
+  piano_restrike_remaining = 0;
 
   // A GS kit variation may retune the resolved drum patch's percussion + amp
   // envelope at note-on and scale its level (Standard patch stays shared; no
@@ -478,8 +504,9 @@ void NativeSynthVoice::start(const NativeSynthPatch& p, double sample_rate, Velo
   // actually gave this note rather than the patch's own.
   // Fixed here so a legato retune and a live refresh keep this note's value.
   sustain_key_scale = sustain_key_scale_for(p, note);
-  DahdsrConfig scaled_amp =
-      scaled_amp_env(amp_cfg, part_mod.attack_scale, part_mod.decay_scale, part_mod.release_scale);
+  DahdsrConfig scaled_amp = scaled_amp_env(
+      amp_cfg, part_mod.attack_scale * reverse_swell_attack_scale(p, note_offset_semitones),
+      part_mod.decay_scale, part_mod.release_scale);
   apply_sustain_key_scale(scaled_amp, sustain_key_scale);
   amp_env.configure(sample_rate, scaled_amp);
   harpsichord_tail_choke_multiplier = 1.0f - amp_env.release_rate();
@@ -556,6 +583,54 @@ void NativeSynthVoice::start(const NativeSynthPatch& p, double sample_rate, Velo
   }
 
   cached_pan_units = 1.0e9f;  // force pan recompute on first render
+}
+
+std::size_t NativeSynthVoice::retrigger_piano_residuals(NativeSynthVoice* pool, std::size_t count,
+                                                        const NativeSynthVoice& struck,
+                                                        float velocity_f7,
+                                                        double sample_rate) noexcept {
+  if (pool == nullptr || struck.patch == nullptr || struck.patch->mode != SynthEngineMode::kPiano) {
+    return 0;
+  }
+
+  const float velocity01 = std::clamp(velocity_f7 / 127.0f, 0.0f, 1.0f);
+  const float treble =
+      std::clamp((static_cast<float>(struck.current_voiced_note()) - kPianoRestrikeRegisterStart) /
+                     kPianoRestrikeRegisterSpan,
+                 0.0f, 1.0f);
+  const float strike_gain = 1.0f - velocity01 * (kPianoRestrikeBassAttenuation +
+                                                 kPianoRestrikeTrebleAttenuation * treble);
+  const float ramp_ms =
+      kPianoRestrikeRampMaxMs - (kPianoRestrikeRampMaxMs - kPianoRestrikeRampMinMs) * velocity01;
+  const double sr = numeric::finite_positive(sample_rate) ? sample_rate : kDefaultDawSampleRate;
+  const uint32_t ramp_samples = static_cast<uint32_t>(std::max(
+      1, numeric::saturating_int_count(std::ceil(sr * static_cast<double>(ramp_ms) * 0.001))));
+
+  std::size_t matched = 0;
+  for (std::size_t index = 0; index < count; ++index) {
+    NativeSynthVoice& old = pool[index];
+    if (&old == &struck || !old.active || old.key_down || old.choked || old.patch != struck.patch ||
+        old.channel != struck.channel || old.source_track_id != struck.source_track_id ||
+        old.note != struck.note || old.patch->mode != SynthEngineMode::kPiano ||
+        old.current_voiced_note() != struck.current_voiced_note()) {
+      continue;
+    }
+
+    // Each strike lowers the old voice's target, with a floor that keeps long
+    // residuals audible through fast repeated notes. Replan from the current
+    // gain so another strike never raises it or restarts its phase.
+    const float target =
+        std::min(old.piano_restrike_gain,
+                 std::max(kPianoRestrikeResidualFloor, old.piano_restrike_target * strike_gain));
+    if (target < old.piano_restrike_gain) {
+      old.piano_restrike_target = target;
+      old.piano_restrike_remaining = ramp_samples;
+      old.piano_restrike_step =
+          (old.piano_restrike_gain - target) / static_cast<float>(ramp_samples);
+    }
+    ++matched;
+  }
+  return matched;
 }
 
 void NativeSynthVoice::seed_excitation(const ExcitationAxes& base, uint32_t present) noexcept {
@@ -641,6 +716,7 @@ float NativeSynthVoice::render(const Sf2ChannelMod& mod, float wind_pitch,
     return 0.0f;
   }
   const float level = harpsichord_tail ? harpsichord_tail_level : envelope_level;
+  const float amp_level = patch->reverse_swell ? reverse_swell_level(level) : level;
   const float fenv = filter_env.next();
   // The matrix's LFO1-rate destination is one sample old by construction; see
   // ModDestination::kLfo1RateScale.
@@ -796,6 +872,17 @@ float NativeSynthVoice::render(const Sf2ChannelMod& mod, float wind_pitch,
     }
   } else if (patch->mode == SynthEngineMode::kPiano) {
     sample = piano.render(common);
+    if (piano_restrike_remaining > 0 || piano_restrike_gain < 1.0f) {
+      if (piano_restrike_remaining > 0) {
+        piano_restrike_gain =
+            std::max(piano_restrike_target, piano_restrike_gain - piano_restrike_step);
+        if (--piano_restrike_remaining == 0) {
+          piano_restrike_gain = piano_restrike_target;
+          piano_restrike_step = 0.0f;
+        }
+      }
+      sample *= piano_restrike_gain;
+    }
   } else if (patch->mode == SynthEngineMode::kPipeOrgan) {
     sample = pipe_organ.render(common);
   } else if (patch->mode == SynthEngineMode::kBowedString) {
@@ -961,11 +1048,11 @@ float NativeSynthVoice::render(const Sf2ChannelMod& mod, float wind_pitch,
   const float tremolo =
       mod.tremolo_depth01 != 0.0f ? 1.0f - mod.tremolo_depth01 * (1.0f - lfo1_value) * 0.5f : 1.0f;
   if (unison_width > 0.0f) {
-    side_sample = side * level * velocity_gain * patch->gain * mod.gain * offsets.amp_gain *
+    side_sample = side * amp_level * velocity_gain * patch->gain * mod.gain * offsets.amp_gain *
                   wind_gain * tremolo;
   }
-  return (sample * level + contact) * velocity_gain * patch->gain * mod.gain * offsets.amp_gain *
-         wind_gain * tremolo;
+  return (sample * amp_level + contact) * velocity_gain * patch->gain * mod.gain *
+         offsets.amp_gain * wind_gain * tremolo;
 }
 
 void NativeSynthVoice::retune(uint8_t new_note, uint8_t voiced_note, float per_note_shift_cents,
@@ -1052,10 +1139,14 @@ void NativeSynthVoice::refresh_live(const NativeSynthPatch& p, double sample_rat
   // Envelopes: configure() swaps rates and the sustain target, keeping the
   // level and the stage, so a running segment continues from where it is.
   // A delay or hold length applies from the next entry of that stage.
-  if (has_any({Id::kAmpDelayMs, Id::kAmpAttackMs, Id::kAmpHoldMs, Id::kAmpDecayMs, Id::kAmpSustain,
-               Id::kAmpReleaseMs})) {
-    DahdsrConfig scaled_amp =
-        scaled_amp_env(p.amp_env, part_attack_scale, part_decay_scale, part_release_scale);
+  const bool refresh_amp_envelope =
+      has_any({Id::kAmpDelayMs, Id::kAmpAttackMs, Id::kAmpHoldMs, Id::kAmpDecayMs, Id::kAmpSustain,
+               Id::kAmpReleaseMs}) ||
+      (p.reverse_swell && has(Id::kKeyTrack));
+  if (refresh_amp_envelope) {
+    DahdsrConfig scaled_amp = scaled_amp_env(
+        p.amp_env, part_attack_scale * reverse_swell_attack_scale(p, note_offset_semitones),
+        part_decay_scale, part_release_scale);
     apply_sustain_key_scale(scaled_amp, sustain_key_scale);
     amp_env.configure(sample_rate, scaled_amp);
     harpsichord_tail_choke_multiplier = 1.0f - amp_env.release_rate();

@@ -89,6 +89,10 @@ class DahdsrEnvelope {
   float attack_rate_ = 1.0f;
   float decay_rate_ = 1.0f;
   float release_rate_ = 1.0f;
+  // Long attacks can make one float step smaller than half an ULP. Keep their
+  // running level in double while still publishing the normal float level.
+  double precise_attack_level_ = 0.0;
+  bool precise_attack_ = false;
   // Delay / hold lengths in samples (counted down on the audio thread).
   int32_t delay_samples_ = 0;
   int32_t hold_samples_ = 0;

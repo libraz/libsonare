@@ -1,7 +1,7 @@
 {
   "_doc": "Named calibration settings per voice, for the audition page. A key is a voice slug — the same string `make_audition.py` names its output directory, the set picker shows and a render's address carries — so `tools/voicematch/bank.py` is what says which keys are legal, and `test_calibration.py` fails on one that matches no voice. Each entry lists settings in the order they should appear on the page, after the unmodified build and before anything `--variant` adds on the command line. Read only when a run passes `--calibrations`: every setting is one more render of every take, and the override layer needs a -DBUILD_TUNING=ON library, so a page opened to hear one voice should not pay for it.",
   "_overrides": "The value of SONARE_TUNING_OVERRIDES, passed to the library untouched — the library is the only thing that can say whether a key exists. Keys are scoped: an engine constant is `<file stem>.<name>` (`brass_voice.kLipCouple`), a patch field is `<patch>.<path>` (`trumpet.brass.brassiness`), and a drum note's patch is `d038.percussion.wire_buzz`. A bare constant name resolves when it is unique across the tree and not otherwise — four voices declare `kBreathBase`. `autofit.py --out result.json` writes a paste-ready string, which is where most of these come from.",
-  "_copies": "A patch prefix reaches THAT patch and no other, which is not where a source edit stops. `overdriven` and `distortion` are built by copying `electric_guitar` as the fallback tables are built, and the copy is taken from the compiled-in values before each patch is tuned under its own name — so editing the source propagates to all three and `electric_guitar.ks.brightness=…` moves programs 26 and 27 alone. The failure is silent and it renders: the program the setting was aimed at comes back byte-identical to the unmodified build, which reads as a knob with no effect rather than as a key that arrived somewhere else. A candidate meant for a copy needs its own entry under that copy's own voice.",
+  "_copies": "A patch prefix reaches only that patch. The fallback table copies the shared electric base into `clean_guitar`, `overdriven`, and `distortion`, and copies `clean_guitar` into `muted_guitar`, before their later per-patch tuning. Source edits before a copy can therefore reach multiple programs, while edits after the copies affect only the named patch. The clean-only fit is copied to program 27, not to the muted or amplified programs. Address a candidate to the patch whose sound it is meant to change.",
   "_note": "What the setting is for, in one line, shown on the page under the version button. It is the only place a candidate says why it is a candidate: the override string says what moved and never says what it was trying to fix, and a page is read weeks after it was built.",
   "_title": "What the setting IS, in a few words, per language — `{\"en\": …, \"ja\": …}`. This is the button. A name has to be an identifier and an identifier is not a sentence: `foundations-only` says which knob moved and never says what it is for, and a row of nine of them is nine guesses. Refused at load if either language is missing, because the cost of a gap is paid by whoever opens the page and nothing in the render says a title was meant to be there.",
   "_desc": "One line for whoever is listening, per language: what to listen for and what hearing it would mean. Not the override string in words, and not the measurement — that is `note`, which is the record and is read once.",
@@ -331,8 +331,72 @@
       }
     ]
   },
+  "p024-acoustic-guitar-nylon": {
+    "variants": [
+      {
+        "name": "pad",
+        "title": {
+          "en": "Finger pad",
+          "ja": "指の腹で弾く"
+        },
+        "desc": {
+          "en": "Does the chord still speak clearly when the sharp click recedes?",
+          "ja": "打音を抑えても和音の輪郭が残るかを聴き比べます。"
+        },
+        "overrides": "nylon_guitar.ks.pluck_style=0.85,nylon_guitar.ks.nail=0.0",
+        "note": "Across nine plucked takes the product spectral distance fell from 0.353 to 0.306, with seven takes closer. Isolated notes still miss the body, brightness, damper, double decay and register bounds."
+      }
+    ]
+  },
+  "p025-acoustic-guitar-steel": {
+    "variants": [
+      {
+        "name": "pad",
+        "title": {
+          "en": "Soft steel attack",
+          "ja": "柔らかいスチール弦"
+        },
+        "desc": {
+          "en": "Listen for the top note in the arpeggio. Does it still sound like steel?",
+          "ja": "分散和音の高音にスチール弦らしい響きが残るかを聴き比べます。"
+        },
+        "overrides": "steel_guitar.ks.pluck_style=0.55,steel_guitar.ks.nail=0.0",
+        "note": "All nine plucked takes came closer in spectrum. Product envelope error fell from 3.60 to 2.54 dB. Held decay, harmonic balance, brightness, register and velocity range exceed isolated-note bounds."
+      }
+    ]
+  },
+  "p028-electric-guitar-muted": {
+    "variants": [
+      {
+        "name": "pad",
+        "title": {
+          "en": "Muted re-pluck",
+          "ja": "ミュートした弦の連打"
+        },
+        "desc": {
+          "en": "Listen to the gaps between muted strokes and the first click of each new note.",
+          "ja": "ミュートした音の切れ目と、次の音の立ち上がりを聴き比べます。"
+        },
+        "overrides": "muted_guitar.ks.pluck_style=0.85,muted_guitar.ks.nail=0.5",
+        "note": "Across nine plucked takes direct envelope error fell from 5.75 to 5.13 dB. The muted stroke improved by 2.03 dB but the single note worsened by 0.40 dB. Spectral distance barely changed. Brightness, partial decay tilt and register still exceed bounds."
+      }
+    ]
+  },
   "p027-electric-guitar-clean": {
     "variants": [
+      {
+        "name": "tracked",
+        "title": {
+          "en": "Pitch-dependent picking position",
+          "ja": "音域に応じて変わる弾弦位置"
+        },
+        "desc": {
+          "en": "Compare the register sweep and the repeated short notes against both direct recordings.",
+          "ja": "音域を移動する演奏と短い連打を、2種類の運指の直接音と聴き比べます。"
+        },
+        "overrides": "clean_guitar.ks.pick_position=0.14,clean_guitar.ks.pick_position_per_octave=0.14",
+        "note": "The pick starts at 14% of string length at A2 and moves proportionally farther from the bridge as pitch rises. On 30 direct notes the p90 centroid error fell from 40.62% to 36.61%. Spectral distance fell on both fingerings across nine plucked takes. Across six sustained takes the low-string distance rose from 0.644 to 0.656, with the largest increase on tongued (+0.042)."
+      },
       {
         "name": "amp-cleanCombo",
         "title": {
@@ -860,6 +924,19 @@
   "p026-electric-guitar-jazz": {
     "variants": [
       {
+        "name": "edge",
+        "title": {
+          "en": "Round attack with pick noise",
+          "ja": "丸い音にピックの打音を残す"
+        },
+        "desc": {
+          "en": "Listen for the sound of the pick just before the chord settles.",
+          "ja": "和音が落ち着く直前に、ピックが弦に触れる音が残るかを聴き比べます。"
+        },
+        "overrides": "electric_guitar.ks.pluck_style=0.85,electric_guitar.ks.nail=0,electric_guitar.ks.pick_noise=0.2",
+        "note": "Direct spectral distance fell from 0.525 to 0.335 across nine plucked takes and envelope error from 8.52 to 4.23 dB. Pick noise made little difference on phrases but moved the signed median attack treble error from -14.54 to -11.47 dB while the median absolute error rose to 16.06 dB. Attack treble, harmonic balance and body remain outside bounds."
+      },
+      {
         "name": "string-rings-longer",
         "title": {
           "en": "A string that rings as long as the reference's",
@@ -871,6 +948,66 @@
         },
         "overrides": "electric_guitar.ks.decay_s=15.0",
         "note": "the model's held-note decay runs 1.80 to 2.38 times the reference's on every row of the grid (median 2.13), which empties the damper column entirely: the note is 45 dB down before note-off on 35 of 35 rows while the reference resolves a release on 33. Raising ks.decay_s from 4.5 to 15.0 takes the held-decay error from a median 4.04 dB/s over 28 scored rows to 0.63 over all 35, and the damper column from no rows at all to 30 of 35 at a median -45.0 ms against a 95-135 ms reference. Cost: doubling moves from p90-only to failing all three (median 9.77 against its 8.62 bound). vel_range fails identically before and after and is not this setting's doing. Not adopted - the doubling trade is a decision, and the value itself is a first bracket rather than a fit."
+      }
+    ]
+  },
+  "p036-slap-bass-1": {
+    "variants": [
+      {
+        "name": "contact",
+        "title": {
+          "en": "Fret attack",
+          "ja": "打音を残す"
+        },
+        "desc": {
+          "en": "Listen for a solid bass note behind the initial click, especially on repeated notes.",
+          "ja": "連打で、最初の打音の後に低音の芯が残るかを聴き比べます。"
+        },
+        "overrides": "bass_slap.ks.pluck_style=0.55,bass_slap.ks.hf_decay_s=0.09,bass_slap.amp_env.release_ms=40",
+        "note": "Blend the finger release with the burst and extend the 4 kHz decay to 90 ms. Both variants inherit the stock gain. Compare at matched levels against the stock patch. The release was measurable in 20 of 35 conditions. Damper and brightness checks still fail."
+      },
+      {
+        "name": "round",
+        "title": {
+          "en": "Rounder pluck",
+          "ja": "丸い立ち上がり"
+        },
+        "desc": {
+          "en": "Compare the weight of the sustained note with the fret attack. Does each note still speak clearly?",
+          "ja": "伸びる低音と打音のバランスを比較します。音の出だしは聞き取れますか。"
+        },
+        "overrides": "bass_slap.ks.pluck_style=0.75,bass_slap.ks.hf_decay_s=0.09,bass_slap.amp_env.release_ms=40",
+        "note": "Blend the finger release with the burst and extend the 4 kHz decay to 90 ms. Both variants inherit the stock gain. Compare at matched levels against the stock patch. The release was measurable in 20 of 35 conditions. Damper and brightness checks still fail."
+      }
+    ]
+  },
+  "p037-slap-bass-2": {
+    "variants": [
+      {
+        "name": "contact",
+        "title": {
+          "en": "Fret attack",
+          "ja": "打音を残す"
+        },
+        "desc": {
+          "en": "Listen for a solid bass note behind the initial click, especially on repeated notes.",
+          "ja": "連打で、最初の打音の後に低音の芯が残るかを聴き比べます。"
+        },
+        "overrides": "bass_pop.ks.pluck_style=0.55,bass_pop.ks.hf_decay_s=0.09,bass_pop.amp_env.release_ms=34,bass_pop.ks.velocity_exponent=1.32",
+        "note": "Blend the finger release with the burst and extend the 4 kHz decay to 90 ms. Both variants inherit the stock gain. Compare at matched levels against the stock patch. The release was measurable in 23 of 35 conditions. Damper and brightness checks still fail."
+      },
+      {
+        "name": "round",
+        "title": {
+          "en": "Rounder pluck",
+          "ja": "丸い立ち上がり"
+        },
+        "desc": {
+          "en": "Compare the weight of the sustained note with the fret attack. Does each note still speak clearly?",
+          "ja": "伸びる低音と打音のバランスを比較します。音の出だしは聞き取れますか。"
+        },
+        "overrides": "bass_pop.ks.pluck_style=0.75,bass_pop.ks.hf_decay_s=0.09,bass_pop.amp_env.release_ms=34,bass_pop.ks.velocity_exponent=1.32",
+        "note": "Blend the finger release with the burst and extend the 4 kHz decay to 90 ms. Both variants inherit the stock gain. Compare at matched levels against the stock patch. The release was measurable in 23 of 35 conditions. Damper and brightness checks still fail."
       }
     ]
   },
@@ -905,6 +1042,40 @@
         },
         "overrides": "string_ensemble_2.bowed_string.section_spread_cents=40",
         "note": "the reference's fundamental wanders 33-44 cents rms with 16-22 dB of beating and 92-108 cent lines at -20 dB; at 15 cents per seat the model gives 9-13 cents rms, 6-9 dB and 29-67 cent lines, which the tone-to-noise column reads as 17.1 dB cleaner. 40 cents per seat gives 25-45 cents rms, 9-18 dB and 29-121 cent lines and brings the column to -8.2 dB, but moves tuning |median| 2.42 -> 3.62 cents (p90 7.3 -> 21.1 against 8.94) and register |median| 1.77 -> 2.49 dB against 1.84. 28 cents per seat halves the gap (+11.2 dB) and still fails tuning p90 (11.9) and vel_range p90 (1.22 against 1.15). Not adopted - the spread the reference asks for moves the pitch reading itself, and whether that reading is the voice or the ruler is a decision. Re-read with aperiodic motion counted as tone: 15 cents already reads -0.9 dB against the reference; 17 cents reads -2.3 dB (p90 6.5 -> 10.3) and 40 cents -11.2 dB, so the wider section no longer matches the reference."
+      }
+    ]
+  },
+  "p091-pad-4-choir": {
+    "variants": [
+      {
+        "name": "early-choir",
+        "title": {
+          "en": "Earlier choir entrance",
+          "ja": "早めに立ち上がるコーラス"
+        },
+        "desc": {
+          "en": "Listen for the vowel as the chord opens. Does the softer held sound still carry the voices?",
+          "ja": "和音が開く瞬間に母音が聞こえるか、音量が下がったあとも声の響きが残るかを比べてください。"
+        },
+        "overrides": "pad_choir.amp_env.attack_ms=120,pad_choir.amp_env.decay_ms=400,pad_choir.amp_env.sustain=0.55",
+        "note": "Median absolute arrival error fell from 564 to 30 ms. Held-out loss improved by 0.073, but the held peak dropped another 3.02 dB and the vowel remains weak."
+      }
+    ]
+  },
+  "p095-pad-8-sweep": {
+    "variants": [
+      {
+        "name": "early-sweep",
+        "title": {
+          "en": "Earlier sweep peak",
+          "ja": "早めに山を迎えるスイープ"
+        },
+        "desc": {
+          "en": "Follow the brightness through a long note. Does the sweep keep opening after the first rise in volume?",
+          "ja": "ロングトーンで、最初に音量が上がったあとも音色が明るくなり続けるかを聴き比べてください。"
+        },
+        "overrides": "pad_sweep.amp_env.attack_ms=400,pad_sweep.amp_env.decay_ms=700,pad_sweep.amp_env.sustain=0.45",
+        "note": "Median absolute arrival error fell from 1636 to 95 ms. Held-out loss improved by only 0.007 and the held peak dropped 3.68 dB. The filter still opens too soon."
       }
     ]
   },

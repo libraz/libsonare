@@ -9,6 +9,7 @@
 #include "midi/builtin_synth.h"
 #include "midi/synth/mix_dc_blocker.h"
 #include "midi/synth/native_synth.h"
+#include "midi/synth/piano_resonance.h"
 #include "util/constants.h"
 #include "util/non_finite_sample.h"
 
@@ -166,6 +167,27 @@ void NativeSynth::process_impl(float* const* channels,
     }
   }
 
+  // Sympathetic strings answer held piano keys even while the sustain pedal is
+  // up. Keep the per-part sets for factory-backed bodies and their union for
+  // the shared body path.
+  std::array<PianoHeldKeys, 16> piano_held_by_part{};
+  std::array<float, kMaxSynthVoices> piano_position_by_voice{};
+  PianoHeldKeys piano_held_keys;
+  for (size_t voice_index = 0; voice_index < pool_.size(); ++voice_index) {
+    const NativeSynthVoice& v = pool_.data()[voice_index];
+    if (!v.active || v.patch == nullptr || v.patch->mode != SynthEngineMode::kPiano) continue;
+    const uint8_t note = v.current_voiced_note();
+    piano_position_by_voice[voice_index] = PianoSoundboard::bridge_position(note);
+    if (v.releasing || (!v.key_down && !v.sostenuto)) continue;
+    piano_held_keys.set(note);
+    piano_held_by_part[static_cast<size_t>(v.channel & 0x0Fu)].set(note);
+  }
+  resonance_.set_held_keys(piano_held_keys);
+  for (size_t part = 0; part < part_resonance_.size() && part < piano_held_by_part.size(); ++part) {
+    if (!part_piano_state_[part].prepared) continue;
+    part_resonance_[part].set_held_keys(piano_held_by_part[part]);
+  }
+
   // Swell boxes are per organ part. A GM organ may share the host with another
   // engine, and each part's CC11 must affect only the pipe leg it owns.
   std::array<bool, 16> part_swell_active{};
@@ -225,6 +247,7 @@ void NativeSynth::process_impl(float* const* channels,
   std::array<OrganWindSupply::State, 16> wind_state{};
   const OrganWindSupply::State unity_wind{};
   std::array<uint8_t, kMaxSynthVoices> active_voices{};
+  std::array<float, kPartFxChunkFrames> chunk_piano_position_drive{};
 
   // Set when any sample in this call's per-sample loop below actually
   // discarded; bumped once after the loop rather than per sample, since the
@@ -257,8 +280,10 @@ void NativeSynth::process_impl(float* const* channels,
     // voice is summed as it always was.
     for (int c = 0; c < n; ++c) {
       const int i = offset + c;
+      chunk_piano_position_drive[static_cast<size_t>(c)] = 0.0f;
       float mix_l = 0.0f;
       float mix_r = 0.0f;
+      std::array<float, 16> part_piano_position_drive{};
       bool any_wind = false;
       if (any_organ_armed) {
         wind_state.fill(unity_wind);
@@ -348,6 +373,9 @@ void NativeSynth::process_impl(float* const* channels,
             add_pre_rig_legs(chunk_part_piano_l_[static_cast<size_t>(part)][static_cast<size_t>(c)],
                              chunk_part_piano_r_[static_cast<size_t>(part)][static_cast<size_t>(c)],
                              mono_rig, s, bus_l, bus_r);
+            const float piano_drive = mono_rig ? constants::kInvSqrt2 * s : 0.5f * (bus_l + bus_r);
+            part_piano_position_drive[static_cast<size_t>(part)] +=
+                piano_position_by_voice[active_voices[active]] * piano_drive;
           } else if (part_fx_.enabled() && halo_voice &&
                      part_halo_armed_[static_cast<size_t>(part)]) {
             add_pre_rig_legs(
@@ -418,6 +446,8 @@ void NativeSynth::process_impl(float* const* channels,
           // complete pre-rig return.
           chunk_part_piano_l_[static_cast<size_t>(part)][static_cast<size_t>(c)] += voice_l;
           chunk_part_piano_r_[static_cast<size_t>(part)][static_cast<size_t>(c)] += voice_r;
+          part_piano_position_drive[static_cast<size_t>(part)] +=
+              piano_position_by_voice[active_voices[active]] * 0.5f * (voice_l + voice_r);
         } else if (part_fx_.enabled() && halo_voice &&
                    part_halo_armed_[static_cast<size_t>(part)]) {
           mix_l += voice_l;
@@ -427,6 +457,8 @@ void NativeSynth::process_impl(float* const* channels,
         } else if (piano_voice) {
           piano_l += voice_l;
           piano_r += voice_r;
+          chunk_piano_position_drive[static_cast<size_t>(c)] +=
+              piano_position_by_voice[active_voices[active]] * 0.5f * (voice_l + voice_r);
         } else {
           mix_l += voice_l;
           mix_r += voice_r;
@@ -507,7 +539,8 @@ void NativeSynth::process_impl(float* const* channels,
           const float piano_raw_r = chunk_part_piano_r_[part][static_cast<size_t>(c)];
           PianoSoundboard& board = part_soundboards_[part];
           PianoResonanceBank& resonance = part_resonance_[part];
-          const float body = board.process(0.5f * (piano_raw_l + piano_raw_r));
+          const float body =
+              board.process(0.5f * (piano_raw_l + piano_raw_r), part_piano_position_drive[part]);
           const float side = board.last_side();
           const float symp = resonance.process(board.last_diffused(), channels_[part].sustain);
           const float piano_out_l = kPianoDirectGain * piano_raw_l + body + side + symp;
@@ -707,7 +740,7 @@ void NativeSynth::process_impl(float* const* channels,
         // the direct share (plus the modal colour), so most of the note reaches
         // the mix through the board rather than as the raw string waveform.
         const float dry_mono = 0.5f * (drive_l + drive_r);
-        const float body = soundboard_.process(dry_mono);
+        const float body = soundboard_.process(dry_mono, chunk_piano_position_drive[at]);
         // The board's two radiation paths differ in phase, so its return is not
         // the same signal on both legs. Zero at a zero board width.
         const float side = soundboard_.last_side();

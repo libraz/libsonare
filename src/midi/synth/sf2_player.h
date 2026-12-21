@@ -930,7 +930,8 @@ class Sf2Player final : public MidiInstrument, private PartFxHost {
     std::array<FallbackBody, kFallbackBodyKinds> bodies{};
     float soundboard_mix = -1.0f;
   };
-  std::array<PianoSoundboard, 16> fallback_board_;
+  // Allocate the large per-part delay lines at construction, off the stack.
+  std::vector<PianoSoundboard> fallback_board_ = std::vector<PianoSoundboard>(16);
   /// Piano sympathetic string bank, behind the board.
   std::array<PianoResonanceBank, 16> fallback_reso_;
   /// Plucked-string open-string halo.

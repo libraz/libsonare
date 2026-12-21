@@ -172,8 +172,14 @@ LoopBudget PianoVoiceCore::configure(const PianoPatchParams& params, double sr, 
       lp_a = std::clamp(solve_string_loop_filter(w0, quote_w, g0, g_ref).a, 0.0f, 0.95f);
     }
   }
-  loop_alpha_ = 1.0f - lp_a;
+  loop_alpha_natural_ = 1.0f - lp_a;
+  const float damp_cutoff_scale = std::clamp(kDamperLoopCutoffScale, 0.1f, 1.0f);
+  loop_alpha_damped_ = 1.0f - std::pow(std::clamp(lp_a, 0.0f, 0.99999f), damp_cutoff_scale);
+  loop_alpha_ = loop_alpha_natural_;
+  loop_w0_ = w0;
+  damper_strength_ = 0.0f;
   const float tau_lp = rt::onepole_phase_delay(lp_a, w0);
+  loop_tau_natural_ = tau_lp;
 
   // Stiffness dispersion: the per-note inharmonicity coefficient B drives a
   // first-order allpass cascade that stretches the partials sharp to
@@ -254,6 +260,7 @@ LoopBudget PianoVoiceCore::configure(const PianoPatchParams& params, double sr, 
     s.write_index = 0;
     const float tau_ap = rt::allpass_phase_delay(s.ap_a, w0);
     s.comp = 1.0f + tau_lp + static_cast<float>(kPianoDispersionStages) * tau_ap;
+    s.comp_natural = s.comp;
     // Compensate the loop lowpass's own loss at the fundamental so the patch
     // t60s stay the FUNDAMENTAL's decay; the darkened loop then only shortens
     // the upper partials (never pushed to/over unity: the LP loss is real).
@@ -261,6 +268,7 @@ LoopBudget PianoVoiceCore::configure(const PianoPatchParams& params, double sr, 
         (1.0f - lp_a) /
         std::sqrt(std::max(1.0e-9f, 1.0f - 2.0f * lp_a * std::cos(w0) + lp_a * lp_a));
     const float lp_comp = std::min(1.0f / std::max(1.0e-3f, lp_h1_gain), 1.0f / 0.9f);
+    loop_gain_comp_natural_ = lp_comp;
     s.g_slow = std::min(0.99997f, loop_gain_for(s.base_period, sr, t60_slow) * lp_comp);
     s.g_fast = std::min(s.g_slow, loop_gain_for(s.base_period, sr, t60_fast) * lp_comp);
     s.g_slow_natural = s.g_slow;
@@ -337,6 +345,9 @@ LoopBudget PianoVoiceCore::configure(const PianoPatchParams& params, double sr, 
   const float release_t60 =
       std::max(0.01f, params.release_damp_s * damper_keytrack * damper_vel_scale);
   release_gain_ = loop_gain_for(period, sr, release_t60);
+  // When even the slow stage dies faster than the requested release, the
+  // loop's damper cap is inactive. Leave its spectral balance intact too.
+  if (release_t60 >= t60_slow) loop_alpha_damped_ = loop_alpha_natural_;
 
   // Modal top-octave bank (see piano_voice.h). Built from the string set the
   // loop above already derived -- same periods, same detune, same strike and
@@ -396,6 +407,11 @@ LoopBudget PianoVoiceCore::configure(const PianoPatchParams& params, double sr, 
         ModalMode& m = modal_[static_cast<size_t>(num_modal_++)];
         m.omega0 = w;
         m.r = r;
+        m.natural_r = r;
+        const float above_fundamental_oct = n == 1 ? 0.0f : std::log2(fn / sf0);
+        const float damp_rate =
+            std::clamp(kDamperHfLossRatePerOct, 0.0f, 12.0f) * above_fundamental_oct;
+        m.damper_log_ratio = -static_cast<float>(kLn1000D) * damp_rate / static_cast<float>(sr);
         m.weight = weight;
         m.base_period = s.base_period;
         m.y1 = 0.0f;

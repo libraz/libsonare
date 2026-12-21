@@ -261,14 +261,15 @@ constexpr void configure_percussion_programs(ProgramOverrides& o) noexcept {
   // oracle: module
   sy.percussion.velocity_exponent = 1.47f;
 
-  // Reverse Cymbal (GM 119): the core has no reverse playback, so the swell is
-  // approximated with a long attack (the wash rises over the held note) into a
-  // short release (it cuts at the top on note-off). The noise band must decay
-  // slower than the attack rises or the wash dies before it peaks.
+  // Reverse Cymbal (GM 119): the wash crests and cuts off even with the
+  // key held. The measured rise shortens from 900 to 430 ms over two
+  // octaves as the noise band rises. An early note-off cuts the swell.
   NativeSynthPatch& rc = o.reverse_cymbal;
   rc.mode = SynthEngineMode::kPercussion;
-  rc.amp_env = fallback_env(1400.0f, 0.0f, 1.0f, 60.0f);  // long swell, short cut
-  rc.cutoff_hz = 20000.0f;
+  rc.amp_env = fallback_env(700.0f, 70.0f, 0.0f, 50.0f);
+  rc.reverse_swell = true;
+  rc.key_track = 0.55f;
+  rc.cutoff_hz = 16000.0f;
   rc.percussion.num_modes = 2;
   rc.percussion.mode_ratios = {1.0f, 1.34f, 1.72f, 2.15f, 0.0f, 0.0f};
   rc.percussion.base_freq_hz = 3600.0f;  // unpitched crash body
@@ -276,14 +277,13 @@ constexpr void configure_percussion_programs(ProgramOverrides& o) noexcept {
   rc.percussion.tone_gain = 1.56376f;
   rc.percussion.noise_gain = 3.57332f;
   rc.percussion.noise_decay_ms = 13114.9f;  // outlasts the attack swell
-  rc.percussion.noise_cutoff_hz = 2004.84f;
+  rc.percussion.noise_cutoff_hz = 1100.0f;
   rc.percussion.noise_output = SynthFilterOutput::kHighpass;
   rc.percussion.shimmer = 14.0612f;
   rc.percussion.shimmer_attack_ms = 172.315f;
   rc.percussion.shimmer_cutoff_hz = 530.586f;
-  rc.gain = 0.5f;
-  rc.amp_env.attack_ms = 140.148f;
-  rc.amp_env.release_ms = 210.34f;
+  rc.gain = 0.132f;
+  rc.percussion.velocity_exponent = 0.8f;
   rc.percussion.contact_ms = 0.0507509f;
   rc.percussion.mode_ratios[0] = 1.1172f;
   rc.percussion.mode_ratios[1] = 2.17251f;
@@ -299,8 +299,7 @@ constexpr void configure_percussion_programs(ProgramOverrides& o) noexcept {
   rc.percussion.shell_weight[2] = 0.781797f;
   rc.percussion.shell_weight[3] = 1.52081f;
   rc.percussion.tone_direct = 0.854284f;
-  rc.resonance_q = 0.765824f;
-  rc.amp_env.sustain = 0.326238f;
+  rc.resonance_q = 0.85f;
   rc.percussion.mode_decay_exp = 0.236068f;
 }
 

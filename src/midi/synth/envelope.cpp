@@ -17,6 +17,7 @@ namespace {
 constexpr float kAttackTarget = 1.3f;
 const float kAttackTauScale = std::log(kAttackTarget / (kAttackTarget - 1.0f));  // ~1.466
 constexpr int64_t kMaxTailSamples = std::numeric_limits<int64_t>::max();
+constexpr float kPreciseAttackRateThreshold = std::numeric_limits<float>::epsilon();
 
 // Decay/release "time" means time to come within ~5% of the target
 // (3 time constants), so the audible move completes in the configured time.
@@ -39,7 +40,20 @@ void DahdsrEnvelope::configure(double sample_rate, const DahdsrConfig& config) n
   sustain_ = std::clamp(config.sustain, 0.0f, 1.0f);
   // A live sustain raise un-latches percussive mode; a later lowering does not relatch it.
   if (sustain_ > kSilenceLevel) percussive_ = false;
-  attack_rate_ = stage_rate(sample_rate, config.attack_ms, kAttackTauScale);
+  const float next_attack_rate = stage_rate(sample_rate, config.attack_ms, kAttackTauScale);
+  if (stage_ == Stage::kAttack) {
+    const bool use_precise_attack = next_attack_rate < kPreciseAttackRateThreshold;
+    if (use_precise_attack) {
+      // Keep the double accumulator across repeated low-rate reconfiguration.
+      // Otherwise each block update would round away the progress that a
+      // single sample cannot yet represent in level_.
+      if (!precise_attack_) precise_attack_level_ = static_cast<double>(level_);
+    } else if (precise_attack_) {
+      level_ = static_cast<float>(precise_attack_level_);
+    }
+    precise_attack_ = use_precise_attack;
+  }
+  attack_rate_ = next_attack_rate;
   decay_rate_ = stage_rate(sample_rate, config.decay_ms, kDecayTauScale);
   release_rate_ = stage_rate(sample_rate, config.release_ms, kDecayTauScale);
   delay_samples_ = stage_samples(sample_rate, config.delay_ms);
@@ -48,6 +62,8 @@ void DahdsrEnvelope::configure(double sample_rate, const DahdsrConfig& config) n
 
 void DahdsrEnvelope::note_on() noexcept {
   percussive_ = sustain_ <= kSilenceLevel;
+  precise_attack_ = attack_rate_ < kPreciseAttackRateThreshold;
+  precise_attack_level_ = static_cast<double>(level_);
   // Retrigger from the current level so overlapping notes stay click-free.
   if (delay_samples_ > 0 && level_ <= kSilenceLevel) {
     stage_ = Stage::kDelay;
@@ -65,6 +81,7 @@ void DahdsrEnvelope::note_off() noexcept {
 void DahdsrEnvelope::kill() noexcept {
   stage_ = Stage::kIdle;
   level_ = 0.0f;
+  precise_attack_ = false;
 }
 
 float DahdsrEnvelope::next() noexcept {
@@ -72,12 +89,24 @@ float DahdsrEnvelope::next() noexcept {
     case Stage::kIdle:
       return 0.0f;
     case Stage::kDelay:
-      if (--stage_counter_ <= 0) stage_ = Stage::kAttack;
+      if (--stage_counter_ <= 0) {
+        stage_ = Stage::kAttack;
+        precise_attack_ = attack_rate_ < kPreciseAttackRateThreshold;
+        precise_attack_level_ = static_cast<double>(level_);
+      }
       return level_;
-    case Stage::kAttack:
-      level_ += attack_rate_ * (kAttackTarget - level_);
-      if (level_ >= 1.0f) {
+    case Stage::kAttack: {
+      if (precise_attack_) {
+        precise_attack_level_ += static_cast<double>(attack_rate_) *
+                                 (static_cast<double>(kAttackTarget) - precise_attack_level_);
+        level_ = static_cast<float>(precise_attack_level_);
+      } else {
+        level_ += attack_rate_ * (kAttackTarget - level_);
+      }
+      const bool attack_complete = precise_attack_ ? precise_attack_level_ >= 1.0 : level_ >= 1.0f;
+      if (attack_complete) {
         level_ = 1.0f;
+        precise_attack_ = false;
         if (hold_samples_ > 0) {
           stage_ = Stage::kHold;
           stage_counter_ = hold_samples_;
@@ -86,6 +115,7 @@ float DahdsrEnvelope::next() noexcept {
         }
       }
       return level_;
+    }
     case Stage::kHold:
       if (--stage_counter_ <= 0) stage_ = Stage::kDecay;
       return level_;

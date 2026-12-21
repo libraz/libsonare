@@ -410,6 +410,62 @@ TEST_CASE("NativeSynth GM mode sounds every melodic program", "[midi][synth]") {
   }
 }
 
+TEST_CASE("GM slap bass programs keep matched level and chord headroom",
+          "[midi][synth][slap_balance]") {
+  constexpr int kNoteWindow = static_cast<int>(kOutRate * 0.05);
+  constexpr uint8_t kNote = 40;
+
+  const auto render_repeated_note = [](uint8_t program) {
+    NativeSynthConfig cfg;
+    cfg.use_gm_programs = true;
+    cfg.gain = 1.0f;
+    NativeSynth synth(cfg);
+    synth.prepare(kOutRate, 256);
+    synth.on_event(0, event(sonare::midi::make_midi1_program_change(0, 0, program)));
+
+    std::vector<float> samples;
+    samples.reserve(static_cast<size_t>(kOutRate * 0.3));
+    for (int strike = 0; strike < 3; ++strike) {
+      synth.on_event(0, event(sonare::midi::make_midi1_note_on(0, 0, kNote, 127)));
+      const auto held = render(synth, kNoteWindow).left;
+      samples.insert(samples.end(), held.begin(), held.end());
+      synth.on_event(0, event(sonare::midi::make_midi1_note_off(0, 0, kNote, 0)));
+      const auto released = render(synth, kNoteWindow).left;
+      samples.insert(samples.end(), released.begin(), released.end());
+    }
+    return samples;
+  };
+
+  const std::vector<float> slap_one = render_repeated_note(36);
+  const std::vector<float> slap_two = render_repeated_note(37);
+  const float slap_one_rms = rms(slap_one);
+  const float slap_two_rms = rms(slap_two);
+  REQUIRE(slap_one_rms > 1.0e-5f);
+  REQUIRE(slap_two_rms > 1.0e-5f);
+  const float level_difference_db = std::abs(20.0f * std::log10(slap_one_rms / slap_two_rms));
+  INFO("repeated mid-bass note RMS difference: " << level_difference_db << " dB");
+  CHECK(level_difference_db < 3.0f);
+
+  constexpr std::array<uint8_t, 8> kChordNotes = {36, 43, 48, 52, 55, 60, 64, 67};
+  for (const uint8_t program : {uint8_t{36}, uint8_t{37}}) {
+    NativeSynthConfig cfg;
+    cfg.use_gm_programs = true;
+    cfg.gain = 1.0f;
+    NativeSynth synth(cfg);
+    synth.prepare(kOutRate, 256);
+    synth.on_event(0, event(sonare::midi::make_midi1_program_change(0, 0, program)));
+    for (const uint8_t note : kChordNotes) {
+      synth.on_event(0, event(sonare::midi::make_midi1_note_on(0, 0, note, 127)));
+    }
+
+    const StereoRender chord = render(synth, static_cast<int>(kOutRate * 0.3));
+    const float chord_peak = std::max(peak(chord.left), peak(chord.right));
+    INFO("GM program " << static_cast<int>(program) << " eight-note peak: " << chord_peak);
+    CHECK(chord_peak > 1.0e-5f);
+    CHECK(chord_peak < 1.0f);
+  }
+}
+
 TEST_CASE("NativeSynth GM mode tail covers the slowest fallback release", "[midi][synth]") {
   // Any program can sound in GM mode, so the reported tail has to bound the
   // fallback tables rather than the configured patch's own release.
@@ -4518,6 +4574,84 @@ NativeSynthConfig legato_config() {
 constexpr uint16_t absolute_pitch(uint8_t note) { return static_cast<uint16_t>(note * 512u); }
 
 }  // namespace
+
+TEST_CASE("NativeSynth re-strike damps only a released same-source piano string",
+          "[midi][synth][piano]") {
+  constexpr uint8_t kNote = 60;
+  constexpr uint32_t kOriginalTrack = 101;
+  constexpr uint32_t kSameTrack = kOriginalTrack;
+  constexpr uint32_t kOtherTrack = 202;
+  constexpr int kFirstKeyDown = 4800;
+  constexpr int kPedalledTail = 4800;
+  constexpr int kAfterStrike = 4800;
+
+  struct RenderResult {
+    std::vector<float> samples;
+    int voices_after_strike = 0;
+  };
+  const auto play = [=](bool release_before_restrike, uint32_t restrike_track) {
+    NativeSynthConfig cfg;
+    cfg.use_gm_programs = true;
+    cfg.gain = 1.0f;
+    NativeSynth synth(cfg);
+    synth.prepare(kOutRate, 256);
+    synth.on_event(0, event(sonare::midi::make_midi1_program_change(0, 0, 0)));
+    synth.on_event(0, event(sonare::midi::make_midi1_control_change(0, 0, 64, 127)));
+    synth.on_event(
+        0, source_event(sonare::midi::make_midi1_note_on(0, 0, kNote, 100), kOriginalTrack));
+    render(synth, kFirstKeyDown);
+    if (release_before_restrike) {
+      synth.on_event(
+          0, source_event(sonare::midi::make_midi1_note_off(0, 0, kNote, 0), kOriginalTrack));
+      render(synth, kPedalledTail);
+    }
+    synth.on_event(
+        0, source_event(sonare::midi::make_midi1_note_on(0, 0, kNote, 120), restrike_track));
+    RenderResult result;
+    result.voices_after_strike = synth.active_voice_count();
+    result.samples = render(synth, kAfterStrike).left;
+    return result;
+  };
+  const auto difference_rms = [](const std::vector<float>& a, const std::vector<float>& b,
+                                 size_t first, size_t last) {
+    double sum = 0.0;
+    for (size_t i = first; i < last; ++i) {
+      const double difference = static_cast<double>(a[i]) - static_cast<double>(b[i]);
+      sum += difference * difference;
+    }
+    return static_cast<float>(std::sqrt(sum / static_cast<double>(last - first)));
+  };
+
+  const RenderResult released_same_track = play(true, kSameTrack);
+  const RenderResult released_other_track = play(true, kOtherTrack);
+  REQUIRE(released_same_track.voices_after_strike == 2);
+  REQUIRE(released_other_track.voices_after_strike == 2);
+  const float control_level = rms(released_other_track.samples);
+  REQUIRE(control_level > 1.0e-4f);
+  const float onset_change =
+      difference_rms(released_same_track.samples, released_other_track.samples, 0, 64);
+  const float settled_change =
+      difference_rms(released_same_track.samples, released_other_track.samples, 960,
+                     released_other_track.samples.size());
+  INFO("same-track re-strike onset difference " << onset_change << ", later tail difference "
+                                                << settled_change << ", control RMS "
+                                                << control_level);
+  // The old voice remains allocated and audible while its released-key tail is damped.
+  CHECK(rms(released_same_track.samples) > 1.0e-4f);
+  CHECK(rms(released_same_track.samples) < control_level);
+  // Contact grows over several milliseconds instead of changing the old voice in one step.
+  CHECK(settled_change > 0.01f * control_level);
+  CHECK(onset_change < 0.5f * settled_change);
+
+  const RenderResult held_same_track = play(false, kSameTrack);
+  const RenderResult held_other_track = play(false, kOtherTrack);
+  REQUIRE(held_same_track.voices_after_strike == 2);
+  REQUIRE(held_other_track.voices_after_strike == 2);
+  const float held_level = rms(held_other_track.samples);
+  REQUIRE(held_level > 1.0e-4f);
+  CHECK(difference_rms(held_same_track.samples, held_other_track.samples, 0,
+                       held_other_track.samples.size()) < 0.005f * held_level);
+}
 
 TEST_CASE("a slur across two source tracks ends when both keys are released",
           "[midi][synth][articulation]") {

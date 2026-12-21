@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 
 #include "midi/synth/piano_voice.h"
 #include "midi/synth/pitch.h"
@@ -37,16 +38,28 @@ SONARE_TUNABLE(kSympTopT60S, 5.0f);
 /// lowest undamped string.
 SONARE_TUNABLE(kSympTopT60Oct, 0.5f);
 
-/// Pedal-lifted register: ring t60, partial tilt, extra partial decay, and coupling into the
-/// output. The pedal-up single-note corpus never excites this population, so no fit has seen it.
+/// Stretched sympathetic strings: ring t60, partial tilt, extra partial decay and coupling.
 SONARE_TUNABLE(kSympRingT60S, 0.6f);
 SONARE_TUNABLE(kSympPartialTilt, 0.7f);
 SONARE_TUNABLE(kSympPartialDamp, 0.5f);
 SONARE_TUNABLE(kSympCoupling, 0.06f);
+/// A held key leaves its own strings undamped, but the summed bridge drive includes that key's
+/// direct sound. Keep this path weaker than the pedal population so its self-response stays small.
+SONARE_TUNABLE(kHeldSympCoupling, 0.004f);
+/// Share of the pedal-open sympathetic drive retained by a string whose own key is still held.
+/// The bridge input already includes that string's direct voice, so full pedal coupling would
+/// excite a held note twice. Other lifted strings keep the full pedal coupling.
+SONARE_TUNABLE(kHeldPedalShare, 0.3f);
+/// Coupling of the lifted register, calibrated on the pedalled staccato take
+/// separately from the always-on duplex bed and the pedal-up held notes.
+SONARE_TUNABLE(kPedalSympCoupling, 0.11f);
+/// The full speaking length with its damper lifted rings longer than the
+/// duplex segments. Fit this decay and bass response on a pedalled phrase
+/// without lengthening the background resonance of every released note.
+SONARE_TUNABLE(kOpenStringT60S, 2.0f);
+SONARE_TUNABLE(kOpenStringBassTaperOct, 1.35f);
 
-/// Halvings of a mode's coupling per octave below the anchor: a heavy bass string answers the
-/// bridge less. Set on the pedal take: the tail below 160 Hz sat 3.7 dB over the three grands'
-/// span, and 1.0 lands within 0.1 dB of its midpoint.
+/// Halvings of duplex coupling per octave below the shared anchor.
 SONARE_TUNABLE(kSympBassTaperOct, 1.0f);
 SONARE_TUNABLE(kSympTaperAnchorHz, 261.6256f);
 
@@ -84,13 +97,15 @@ SONARE_TUNABLE(kDiffuserG, 0.22f);
 
 /// Air/sizzle noise gain, envelope-followed off the radiated signal; reference renders measure
 /// 20-40 dB tone-to-noise.
-SONARE_TUNABLE(kAirGain, 0.01f);
+/// A quieter layer with a slower release fills the gaps between the ringing
+/// partials after key-up while keeping the held sound clear.
+SONARE_TUNABLE(kAirGain, 0.005f);
 
 /// Air attack/release, in milliseconds: the release must outlast the string, since the grands'
 /// 2-8 kHz tonality fills in ~20 dB between a held C4 and its tail (36.4..39.4 vs 11.9..19.6),
 /// where this voice became 7.5 dB purer.
 SONARE_TUNABLE(kAirAttackMs, 30.0f);
-SONARE_TUNABLE(kAirReleaseMs, 200.0f);
+SONARE_TUNABLE(kAirReleaseMs, 720.0f);
 
 /// Share of the air excitation taken from the air band of the drive; zero is broadband. Broadband,
 /// a C8 drives the layer like a C4: a 1500 ms release slowed its decay 7.8 dB/s against the grands
@@ -102,6 +117,10 @@ SONARE_TUNABLE(kAirDriveBandMix, 0.0f);
 /// energy 0-12 dB under mid; 0.8 sits inside their 0.29-0.85 (C6) and -0.35-0.13 (C7) spread.
 SONARE_TUNABLE(kBoardWidth, 0.8f);
 SONARE_TUNABLE(kBoardWidthG, 0.62f);
+/// First spatial moment of the bridge input, coupling string position into the modal board field.
+SONARE_TUNABLE(kBoardPositionCoupling, 0.18f);
+/// Share of the position-driven modal field radiated directly between the stereo legs.
+SONARE_TUNABLE(kBoardPositionSide, 0.45f);
 /// Air band lowpass is two poles: one leaves the octave above 8 kHz 14-31 dB over the instrument,
 /// three overshoots to 3-6 dB more tonal, two lands within 2.5 dB on every note (2-8 kHz tonality).
 SONARE_TUNABLE(kAirHpHz, 500.0f);
@@ -157,6 +176,32 @@ float bandpass_residue_magnitude(float a1, float a2, float w) noexcept {
   return std::sqrt(d_re * d_re + d_im * d_im);
 }
 
+struct PianoModeCoefficients {
+  float a1 = 0.0f;
+  float a2 = 0.0f;
+  float gain = 0.0f;
+};
+
+/// Shared stretched-string mode design for the duplex bed and chromatic key bank.
+PianoModeCoefficients piano_mode_coefficients(float frequency, float partial, float sample_rate,
+                                              float ring_t60_s, float partial_tilt,
+                                              float partial_damp, float bass_taper_oct) noexcept {
+  if (!(frequency > 0.0f) || frequency >= 0.45f * sample_rate) return {};
+  const float t60 = std::max(0.02f, ring_t60_s * std::pow(partial, -partial_damp));
+  const float w = kTwoPi * frequency / sample_rate;
+  const float r = std::exp(-static_cast<float>(kLn1000D) / (sample_rate * t60));
+  PianoModeCoefficients c;
+  c.a1 = 2.0f * r * std::cos(w);
+  c.a2 = -r * r;
+  c.gain = resonator_gain_at_rate(r, w, sample_rate) * std::pow(partial, -partial_tilt);
+  if (bass_taper_oct != 0.0f) {
+    const float octaves_below =
+        std::max(0.0f, std::log2(std::max(kSympTaperAnchorHz, 1.0f) / frequency));
+    c.gain *= std::exp2(-bass_taper_oct * octaves_below);
+  }
+  return c;
+}
+
 }  // namespace
 
 void PianoResonanceBank::init_gate(float sr) noexcept {
@@ -173,10 +218,19 @@ void PianoResonanceBank::prepare(double sample_rate) noexcept {
                        ? static_cast<float>(sample_rate)
                        : static_cast<float>(::sonare::constants::kDefaultDawSampleRate);
   for (Mode& m : modes_) m = Mode{};
+  for (Mode& m : held_modes_) m = Mode{};
+  held_gates_.fill(0.0f);
+  held_active_.fill(false);
+  active_notes_.fill(0);
+  active_note_count_ = 0;
+  active_notes_dirty_ = false;
+  all_lifted_ = false;
+  held_keys_.reset();
   int n = 0;
   // Permanently undamped treble: one ungated mode per semitone, stretched like the played strings
   // so it does not beat against them.
   const int top_lo = static_cast<int>(std::lround(std::clamp(kSympTopNoteLo, 21.0f, 120.0f)));
+  held_note_hi_ = top_lo;
   if (kSympTopLevel != 0.0f) {
     for (int note = top_lo; note <= 108 && n < kResonanceModes; ++note) {
       const auto midi_note = static_cast<uint8_t>(note);
@@ -193,12 +247,30 @@ void PianoResonanceBank::prepare(double sample_rate) noexcept {
     }
   }
   ungated_count_ = n;
-  // Damped register, answering only while the pedal lifts the felts: E1..E6 every 4 semitones,
-  // then partials 2 and 3. A pedalled bass note lights the treble's upper partials, so fundamentals
-  // alone would be a hum. Stretched like the played strings.
-  const float ring = std::max(0.05f, kSympRingT60S);
+  // One stretched, stiff-string resonator per key and partial below the damperless treble. This
+  // chromatic grid runs only the open keys and their release tails.
+  const float open_ring = std::max(0.05f, kOpenStringT60S);
   const float tilt = std::max(0.0f, kSympPartialTilt);
   const float pdamp = std::max(0.0f, kSympPartialDamp);
+  for (int note = kHeldMinNote; note < held_note_hi_; ++note) {
+    const auto midi_note = static_cast<uint8_t>(note);
+    const float b = piano_inharmonicity_b(midi_note);
+    const float f0 = note_to_hz(midi_note) * cents_to_ratio(piano_stretch_cents(midi_note));
+    for (int partial = 1; partial <= kHeldPartials; ++partial) {
+      const int index = (note - kHeldMinNote) * kHeldPartials + partial - 1;
+      Mode& m = held_modes_[static_cast<size_t>(index)];
+      const float k = static_cast<float>(partial);
+      const float f = f0 * k * std::sqrt(1.0f + b * k * k);
+      const PianoModeCoefficients c =
+          piano_mode_coefficients(f, k, sr, open_ring, tilt, pdamp, kOpenStringBassTaperOct);
+      m.a1 = c.a1;
+      m.a2 = c.a2;
+      m.gain = c.gain;
+    }
+  }
+  // Retain the calibrated duplex bed at its pedal-up floor. The lifted
+  // strings above cover every semitone independently of this sparse grid.
+  const float duplex_ring = std::max(0.05f, kSympRingT60S);
   for (int k = 1; k <= 3 && n < kResonanceModes; ++k) {
     const float kf = static_cast<float>(k);
     for (int i = 0; i < 16 && n < kResonanceModes; ++i) {
@@ -208,27 +280,18 @@ void PianoResonanceBank::prepare(double sample_rate) noexcept {
       // Stiff-string placement, as the played strings carry.
       const float f = f0 * kf * std::sqrt(1.0f + b * kf * kf);
       if (f >= 0.45f * sr) continue;
-      // A string's upper partials shed energy faster than its fundamental, so
-      // the higher the partial the shorter the ring.
-      const float t60 = std::max(0.02f, ring * std::pow(kf, -pdamp));
-      const float w = kTwoPi * f / sr;
-      const float r = std::exp(-static_cast<float>(kLn1000D) / (sr * t60));
+      const PianoModeCoefficients c =
+          piano_mode_coefficients(f, kf, sr, duplex_ring, tilt, pdamp, kSympBassTaperOct);
       Mode& m = modes_[static_cast<size_t>(n++)];
-      m.a1 = 2.0f * r * std::cos(w);
-      m.a2 = -r * r;
-      // Unity-peak normalization ((1-r) cancels the resonant boost), then tilt the series down.
-      m.gain = resonator_gain_at_rate(r, w, sr) * std::pow(kf, -tilt);
-      // Bridge admittance, per mode: heavier strings take up less of the bridge's motion.
-      if (kSympBassTaperOct != 0.0f && f > 0.0f) {
-        const float octaves_below =
-            std::max(0.0f, std::log2(std::max(kSympTaperAnchorHz, 1.0f) / f));
-        m.gain *= std::exp2(-kSympBassTaperOct * octaves_below);
-      }
+      m.a1 = c.a1;
+      m.a2 = c.a2;
+      m.gain = c.gain;
     }
   }
   init_gate(sr);
   // Weak sympathetic coupling (the played string still dominates).
   out_gain_ = std::max(0.0f, kSympCoupling);
+  held_levels_.fill(std::max(0.0f, kHeldSympCoupling));
   floor_ = kDuplexFloor;
   hand_damp_ = 1.0f;
 }
@@ -243,6 +306,17 @@ void PianoResonanceBank::prepare_custom(double sample_rate, const float* freqs, 
   // so a plucked-string caller's sustain-pedal state reaches every string in
   // the bank, not just the ones a piano would leave ungated.
   ungated_count_ = 0;
+  // Zero identifies a custom bank. A piano may have no damped keys when
+  // its treble cutoff is tuned down to A0, which is still a piano.
+  held_note_hi_ = 0;
+  held_gates_.fill(0.0f);
+  held_active_.fill(false);
+  active_notes_.fill(0);
+  active_note_count_ = 0;
+  active_notes_dirty_ = false;
+  all_lifted_ = false;
+  held_keys_.reset();
+  for (Mode& m : held_modes_) m = Mode{};
   const float t60 = std::max(0.02f, ring_t60_s);
   const float r = std::exp(-static_cast<float>(kLn1000D) / (sr * t60));
   for (int i = 0; i < kResonanceModes; ++i) {
@@ -263,6 +337,7 @@ void PianoResonanceBank::prepare_custom(double sample_rate, const float* freqs, 
   }
   init_gate(sr);
   out_gain_ = std::max(0.0f, out_gain);
+  held_levels_.fill(0.0f);
   floor_ = floor;
   hand_damp_ = 1.0f;
   ring_t60_s_ = t60;
@@ -298,12 +373,27 @@ void PianoResonanceBank::reset() noexcept {
     m.y1 = 0.0f;
     m.y2 = 0.0f;
   }
+  for (Mode& m : held_modes_) {
+    m.y1 = 0.0f;
+    m.y2 = 0.0f;
+  }
+  held_gates_.fill(0.0f);
+  held_active_.fill(false);
+  active_notes_.fill(0);
+  active_note_count_ = 0;
+  active_notes_dirty_ = false;
+  all_lifted_ = false;
+  held_keys_.reset();
   gate_ = 0.0f;
+  held_levels_.fill(std::max(0.0f, kHeldSympCoupling));
 }
 
 float PianoResonanceBank::process(float bridge_in, bool damper_open, bool hand_on) noexcept {
-  const float target = damper_open ? 1.0f : floor_;
-  gate_ += (damper_open ? gate_open_coeff_ : gate_close_coeff_) * (target - gate_);
+  // Keep the calibrated duplex bed independent of sustain. The chromatic
+  // strings below supply all additional pedal energy, once per key.
+  const bool custom_open = damper_open && held_note_hi_ == 0;
+  const float target = custom_open ? 1.0f : floor_;
+  gate_ += (custom_open ? gate_open_coeff_ : gate_close_coeff_) * (target - gate_);
   float sum = 0.0f;
   // The undamped treble takes the drive raw: no felt ever touches it, so
   // neither the gate nor the ring-out below has anything to say about it.
@@ -322,8 +412,7 @@ float PianoResonanceBank::process(float bridge_in, bool damper_open, bool hand_o
     m.y1 = y;
     sum += y;
   }
-  // As the dampers fall back the pedal-lifted strings stop ringing quickly
-  // (down to the duplex floor, whose faint ring stays).
+  // The plucked-string halo keeps its own pedal-release damping.
   if (!damper_open && gate_ < 0.5f && gate_ > 1.2f * floor_) {
     for (int i = ungated_count_; i < kResonanceModes; ++i) {
       Mode& m = modes_[static_cast<size_t>(i)];
@@ -338,7 +427,107 @@ float PianoResonanceBank::process(float bridge_in, bool damper_open, bool hand_o
       m.y2 *= hand_damp_;
     }
   }
-  return out_gain_ * sum;
+
+  // Custom string banks (guitar and harp) have no piano keys.
+  if (held_note_hi_ == 0) return out_gain_ * sum;
+  float held_sum = 0.0f;
+  // A held string hears its own direct voice in the shared bridge input. Limit
+  // only that string's new excitation under pedal, while the other lifted
+  // strings receive the full coupling. Stored resonator energy is never scaled.
+  const float held_target = std::max(0.0f, kHeldSympCoupling);
+  const float pedal_target = std::max(0.0f, kPedalSympCoupling);
+  const float held_pedal_target =
+      std::min(held_target, pedal_target) +
+      std::clamp(kHeldPedalShare, 0.0f, 1.0f) * std::max(0.0f, pedal_target - held_target);
+  if (damper_open) {
+    for (int note = kHeldMinNote; note < held_note_hi_; ++note) {
+      const size_t note_index = static_cast<size_t>(note);
+      float& gate = held_gates_[note_index];
+      gate += gate_open_coeff_ * (1.0f - gate);
+      const float target_level = held_keys_[note_index] ? held_pedal_target : pedal_target;
+      float& level = held_levels_[note_index];
+      level += gate_open_coeff_ * (target_level - level);
+      const float drive = bridge_in * gate * level;
+      const int first = (note - kHeldMinNote) * kHeldPartials;
+      for (int partial = 0; partial < kHeldPartials; ++partial) {
+        Mode& m = held_modes_[static_cast<size_t>(first + partial)];
+        const float y = m.a1 * m.y1 + m.a2 * m.y2 + m.gain * drive;
+        m.y2 = m.y1;
+        m.y1 = y;
+        held_sum += y;
+      }
+    }
+    // The pedal opens every string. Keep this as one flag write instead of
+    // writing every held_active_ slot on each rendered sample.
+    all_lifted_ = true;
+  } else {
+    if (active_notes_dirty_ || all_lifted_) {
+      active_note_count_ = 0;
+      for (int note = kHeldMinNote; note < held_note_hi_; ++note) {
+        const size_t note_index = static_cast<size_t>(note);
+        if (!all_lifted_ && !held_keys_[note_index] && !held_active_[note_index]) continue;
+        held_active_[note_index] = true;
+        active_notes_[active_note_count_++] = static_cast<uint8_t>(note);
+      }
+      active_notes_dirty_ = false;
+      all_lifted_ = false;
+    }
+    bool retired = false;
+    const auto update_active_note = [&](int note, auto open) noexcept {
+      const size_t note_index = static_cast<size_t>(note);
+      float& gate = held_gates_[note_index];
+      gate += (open ? gate_open_coeff_ : gate_close_coeff_) * ((open ? 1.0f : 0.0f) - gate);
+      if (!open && gate < 1.0e-5f) gate = 0.0f;
+      float& level = held_levels_[note_index];
+      level += gate_close_coeff_ * (held_target - level);
+      const float drive = bridge_in * gate * level;
+      const bool damping = !open && gate < 0.5f;
+      // Once the felt touches the string, it also suppresses new bridge
+      // excitation. Keep the original travel time and let stored modes
+      // ring down independently before retiring this key.
+      if (damping) gate *= ringout_;
+      const bool retiring = !open && gate == 0.0f;
+      float max_state = 0.0f;
+      const int first = (note - kHeldMinNote) * kHeldPartials;
+      for (int partial = 0; partial < kHeldPartials; ++partial) {
+        Mode& m = held_modes_[static_cast<size_t>(first + partial)];
+        const float y = m.a1 * m.y1 + m.a2 * m.y2 + m.gain * drive;
+        m.y2 = m.y1;
+        m.y1 = y;
+        held_sum += y;
+        if (retiring) max_state = std::max(max_state, std::max(std::fabs(m.y1), std::fabs(m.y2)));
+        if (damping) {
+          m.y1 *= ringout_;
+          m.y2 *= ringout_;
+        }
+      }
+      if (retiring && max_state < 1.0e-8f) {
+        for (int partial = 0; partial < kHeldPartials; ++partial) {
+          Mode& m = held_modes_[static_cast<size_t>(first + partial)];
+          m.y1 = 0.0f;
+          m.y2 = 0.0f;
+        }
+        held_active_[note_index] = false;
+        held_levels_[note_index] = held_target;
+        retired = true;
+      }
+    };
+    if (active_note_count_ == static_cast<size_t>(held_note_hi_ - kHeldMinNote) &&
+        held_keys_.none()) {
+      // Specialize the common pedal release so the inner loop needs no
+      // key lookup or open-gate branch. Each string keeps its own history.
+      for (int note = kHeldMinNote; note < held_note_hi_; ++note) {
+        update_active_note(note, std::false_type{});
+      }
+    } else {
+      for (size_t active = 0; active < active_note_count_; ++active) {
+        const uint8_t note = active_notes_[active];
+        update_active_note(static_cast<int>(note), held_keys_[static_cast<size_t>(note)]);
+      }
+    }
+    active_notes_dirty_ = retired;
+  }
+  return out_gain_ * sum + held_sum;
 }
 
 void PianoSoundboard::prepare(double sample_rate, float mix) noexcept {
@@ -353,8 +542,12 @@ void PianoSoundboard::prepare(double sample_rate, float mix) noexcept {
     diff_len_[d] =
         std::clamp<size_t>(static_cast<size_t>(kDiffuserMs[d] * 0.001f * sr), 4, kDiffuserCapacity);
     diff_buf_[d].fill(0.0f);
+    position_diff_buf_[d].fill(0.0f);
     diff_idx_[d] = 0;
+    position_diff_idx_[d] = 0;
   }
+  position_in1_ = 0.0f;
+  position_in2_ = 0.0f;
   // One decorrelator per leg. Longer than the diffusers and incommensurate
   // with them, so the two legs' phase fields separate at low frequencies too
   // rather than only where the diffusers act.
@@ -395,8 +588,11 @@ void PianoSoundboard::prepare(double sample_rate, float mix) noexcept {
     // mode's peak at the envelope level; modes without the DC zero pile up a >10 dB bass shelf.
     const float d_mag = bandpass_residue_magnitude(m.a1, m.a2, w);
     m.gain = tilt * formant * d_mag / std::max(2.0f * std::sin(w), 1.0e-6f);
+    m.position = 2.0f * u - 1.0f;
     m.y1 = 0.0f;
     m.y2 = 0.0f;
+    m.position_y1 = 0.0f;
+    m.position_y2 = 0.0f;
   }
   // Frame modes, log-spread over the plate/rim band. Same bandpass-residue
   // normalization as the board's, so the two sum without one of them piling a
@@ -526,6 +722,8 @@ void PianoSoundboard::reset() noexcept {
   for (Mode& m : modes_) {
     m.y1 = 0.0f;
     m.y2 = 0.0f;
+    m.position_y1 = 0.0f;
+    m.position_y2 = 0.0f;
   }
   for (Mode& m : frame_) {
     m.y1 = 0.0f;
@@ -533,8 +731,12 @@ void PianoSoundboard::reset() noexcept {
   }
   for (int d = 0; d < 2; ++d) {
     diff_buf_[d].fill(0.0f);
+    position_diff_buf_[d].fill(0.0f);
     diff_idx_[d] = 0;
+    position_diff_idx_[d] = 0;
   }
+  position_in1_ = 0.0f;
+  position_in2_ = 0.0f;
   for (int d = 0; d < 2; ++d) {
     side_buf_[d].fill(0.0f);
     side_idx_[d] = 0;
@@ -567,23 +769,30 @@ void PianoSoundboard::reset() noexcept {
   air_rng_ = 0x9E3779B9u;
 }
 
-float PianoSoundboard::process(float in) noexcept {
+float PianoSoundboard::process(float in, float position_drive) noexcept {
   // Radiate: diffuse the phases, then colour with the mode bank, preserving the overall level.
-  float d = in;
-  for (int st = 0; st < 2; ++st) {
-    if (diff_len_[st] == 0) break;
-    float* buf = diff_buf_[st].data();
-    size_t& idx = diff_idx_[st];
-    const float v = d + kDiffuserG * buf[idx];
-    const float y = buf[idx] - kDiffuserG * v;
-    buf[idx] = v;
-    idx = idx + 1 < diff_len_[st] ? idx + 1 : 0;
-    d = y;
-  }
+  // Both projections pass through the same allpass lengths with independent histories.
+  const auto diffuse = [&](float value, auto& buffers, auto& indices) {
+    for (int st = 0; st < 2 && diff_len_[st] != 0; ++st) {
+      float* buf = buffers[st].data();
+      size_t& idx = indices[st];
+      const float v = value + kDiffuserG * buf[idx];
+      value = buf[idx] - kDiffuserG * v;
+      buf[idx] = v;
+      idx = idx + 1 < diff_len_[st] ? idx + 1 : 0;
+    }
+    return value;
+  };
+  const float d = diffuse(in, diff_buf_, diff_idx_);
   const float bp = d - in2_;
   in2_ = in1_;
   in1_ = d;
+  const float position_d = diffuse(position_drive, position_diff_buf_, position_diff_idx_);
+  const float position_bp = position_d - position_in2_;
+  position_in2_ = position_in1_;
+  position_in1_ = position_d;
   float sum = 0.0f;
+  float position_sum = 0.0f;
   // Pending blow: tested rather than added, so with none the drive is `bp` exactly.
   float board_in = bp;
   if (board_strike_ != 0.0f || board_strike_lp_ != 0.0f) {
@@ -592,10 +801,16 @@ float PianoSoundboard::process(float in) noexcept {
     board_in += board_strike_lp_;
   }
   for (Mode& m : modes_) {
+    const float position_input = kBoardPositionCoupling * m.position * position_bp;
+    const float position_y = m.a1 * m.position_y1 + m.a2 * m.position_y2 + m.gain * position_input;
+    m.position_y2 = m.position_y1;
+    m.position_y1 = position_y;
     const float y = m.a1 * m.y1 + m.a2 * m.y2 + m.gain * board_in;
     m.y2 = m.y1;
     m.y1 = y;
     sum += y;
+    sum += position_y;
+    position_sum += m.position * position_y;
   }
   // Frame bank, off the same bandpass residue; tested rather than multiplied out, since
   // `0.0f * x` is not foldable and a zero level would still run the biquads.
@@ -704,7 +919,14 @@ float PianoSoundboard::process(float in) noexcept {
     }
     side_ = kBoardWidth * 0.5f * (leg[0] - leg[1]);
   }
+  side_ += out_gain_ * kBoardWidth * kBoardPositionSide * position_sum;
   return out;
+}
+
+float PianoSoundboard::bridge_position(uint8_t note) noexcept {
+  // The bridge extends across all 88 keys, including the damperless treble.
+  const float unit = (static_cast<float>(note) - 21.0f) / (108.0f - 21.0f);
+  return std::clamp(2.0f * unit - 1.0f, -1.0f, 1.0f);
 }
 
 }  // namespace sonare::midi::synth

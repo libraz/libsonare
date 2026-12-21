@@ -114,12 +114,37 @@
       "reason": "no point of the search kept every bound (switch field moved: bass_picked.filter_model)"
     },
     "bass_pop": {
-      "objective": "df80e5527f4fbedb",
-      "date": "2026-10-26",
+      "objective": "da0993771a5e44d6",
+      "date": "2026-12-21",
       "capture": "bass_pop",
       "timbre": "gm038",
-      "outcome": "kept",
-      "reason": "no point of the search kept every bound (switch field moved: bass_pop.filter_model)"
+      "corpora": [
+        {
+          "capture": "bass_pop",
+          "timbre": "gm038"
+        }
+      ],
+      "outcome": "adopted",
+      "weights": {
+        "arrival": 0.25,
+        "balance": 0.25,
+        "body": 0.25,
+        "bright": 1.0,
+        "cents": 0.5,
+        "crest": 1.0,
+        "dyn": 1.0,
+        "env": 1.0,
+        "harm": 1.0,
+        "hf": 0.5,
+        "hfdyn": 1.0,
+        "hfshare": 0.25,
+        "init": 1.5,
+        "level": 1.0,
+        "slope": 1.0,
+        "stiff": 0.5,
+        "tail": 1.0,
+        "velspan": 0.5
+      }
     },
     "bass_slap": {
       "objective": "df80e5527f4fbedb",
@@ -2288,12 +2313,37 @@
       }
     },
     "koto": {
-      "objective": "df80e5527f4fbedb",
-      "date": "2026-10-26",
+      "objective": "da0993771a5e44d6",
+      "date": "2026-12-20",
       "capture": "koto",
       "timbre": "gm108",
-      "outcome": "kept",
-      "reason": "no point of the search kept every bound (newly over its bound: koto:aftersound abs_median, koto:aftersound median, koto:aftersound p90, koto:centroid_pct abs_median, koto:centroid_pct median, koto:centroid_pct p90, koto:register p90, koto:vel_range abs_median, koto:vel_range median, koto:vel_range p90)"
+      "corpora": [
+        {
+          "capture": "koto",
+          "timbre": "gm108"
+        }
+      ],
+      "outcome": "adopted",
+      "weights": {
+        "arrival": 0.25,
+        "balance": 1.0,
+        "body": 1.0,
+        "bright": 1.0,
+        "cents": 0.5,
+        "crest": 1.0,
+        "dyn": 1.0,
+        "env": 1.0,
+        "harm": 1.0,
+        "hf": 0.5,
+        "hfdyn": 0.25,
+        "hfshare": 0.25,
+        "init": 1.5,
+        "level": 1.0,
+        "slope": 1.0,
+        "stiff": 0.5,
+        "tail": 1.0,
+        "velspan": 0.5
+      }
     },
     "lead_bass_lead": {
       "objective": "3bc465ccbf9a2d13",

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 
@@ -23,9 +24,11 @@ inline constexpr float kPianoDirectGain = 0.3f;
 /// 6 s after note-off (-98 at 9 s), i.e. below fourteen bits at the cut.
 inline constexpr float kPianoBodyRingS = 6.0f;
 
-/// Pedal-gated sympathetic resonance: a small shared bank of string-mode
-/// resonators driven by the bridge/voice mix while the dampers are lifted
-/// (sustain pedal down). A reduced model of the undamped strings re-radiating
+/// MIDI pitches whose keys are currently down or held by sostenuto.
+using PianoHeldKeys = std::bitset<128>;
+
+/// Sympathetic resonance: key, sostenuto and sustain lift individual
+/// dampers above a quiet duplex bed. A reduced model of the undamped strings re-radiating
 /// when the dampers are off (Lehtonen, Penttinen, Rauhala & Valimaki 2007).
 /// One bank is shared by the whole instrument (not per voice); the host feeds
 /// it the summed dry mix and adds the returned resonance back.
@@ -59,6 +62,14 @@ class PianoResonanceBank {
   void set_hand_damping(float damp_t60_s) noexcept;
   /// Clears the resonator state and the damper gate.
   void reset() noexcept;
+  /// Re-states the keys whose dampers are lifted by the key or sostenuto action.
+  /// The sustain pedal is supplied separately to process().
+  void set_held_keys(const PianoHeldKeys& keys) noexcept {
+    if (held_keys_ != keys) {
+      held_keys_ = keys;
+      active_notes_dirty_ = true;
+    }
+  }
   /// Adds the sympathetic resonance for one input sample. @p damper_open
   /// (sustain pedal down) gates the excitation through a smoothed envelope;
   /// with @p hand_on false the stored ring also falls at the set_hand_damping() t60.
@@ -70,6 +81,10 @@ class PianoResonanceBank {
   /// `ungated_count_` (the undamped top) ring regardless of the pedal; the
   /// rest are the damped register the pedal lifts.
   static constexpr int kResonanceModes = 44;
+  static constexpr int kHeldMinNote = 21;
+  static constexpr int kHeldMaxNote = 120;
+  static constexpr int kHeldPartials = 3;
+  static constexpr int kHeldModeCapacity = (kHeldMaxNote - kHeldMinNote) * kHeldPartials;
   struct Mode {
     float a1 = 0.0f;
     float a2 = 0.0f;
@@ -78,6 +93,19 @@ class PianoResonanceBank {
     float y2 = 0.0f;
   };
   std::array<Mode, kResonanceModes> modes_{};
+  /// Chromatic modes for the keys below the damperless treble. Three modes per
+  /// note let a silently held chord answer to partials from other notes.
+  std::array<Mode, kHeldModeCapacity> held_modes_{};
+  std::array<float, 128> held_gates_{};
+  std::array<bool, 128> held_active_{};
+  /// Sorted held or ringing notes, rebuilt when the held-key set or pedal-wide state changes.
+  std::array<uint8_t, 128> active_notes_{};
+  size_t active_note_count_ = 0;
+  bool active_notes_dirty_ = false;
+  /// The sustain pedal has lifted every note, so the next pedal-up rebuild includes the full range.
+  bool all_lifted_ = false;
+  PianoHeldKeys held_keys_{};
+  int held_note_hi_ = kHeldMinNote;
   /// Closes the damper gate and derives its lift/fall and ring-out coefficients at @p sr.
   void init_gate(float sr) noexcept;
   int ungated_count_ = 0;
@@ -86,6 +114,8 @@ class PianoResonanceBank {
   float gate_close_coeff_ = 1.0f;
   float ringout_ = 1.0f;
   float out_gain_ = 0.0f;
+  /// Per-key excitation coupling; separate state keeps held-string self-coupling lower under pedal.
+  std::array<float, 128> held_levels_{};
   /// Drive gate level with the dampers down.
   float floor_ = 0.0f;
   /// Per-sample state scale while no hand holds the strings; 1 skips it.
@@ -115,7 +145,9 @@ class PianoSoundboard {
   void reset() noexcept;
   /// Radiates one summed input sample: returns the phase-diffused complement
   /// of the host's direct share plus the (mix-scaled) modal colour.
-  float process(float in) noexcept;
+  float process(float in, float position_drive = 0.0f) noexcept;
+  /// Position on the bridge, with A0 and C8 at its ends.
+  static float bridge_position(uint8_t note) noexcept;
   /// A blow's worth of energy into the case network from a note that has just
   /// started; accumulated and spent at the network's decimated rate.
   void strike(float amount) noexcept { case_strike_ += amount; }
@@ -139,6 +171,9 @@ class PianoSoundboard {
     float gain = 0.0f;
     float y1 = 0.0f;
     float y2 = 0.0f;
+    float position = 0.0f;
+    float position_y1 = 0.0f;
+    float position_y2 = 0.0f;
   };
   std::array<Mode, kSoundboardModes> modes_{};
   /// Pending strike_board() energy, cleared by the sample that spends it.
@@ -205,6 +240,10 @@ class PianoSoundboard {
   std::array<float, kDiffuserCapacity> diff_buf_[2]{};
   size_t diff_len_[2] = {0, 0};
   size_t diff_idx_[2] = {0, 0};
+  std::array<float, kDiffuserCapacity> position_diff_buf_[2]{};
+  size_t position_diff_idx_[2] = {0, 0};
+  float position_in1_ = 0.0f;
+  float position_in2_ = 0.0f;
   float in1_ = 0.0f;
   float in2_ = 0.0f;
   float out_gain_ = 0.0f;
