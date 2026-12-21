@@ -16,6 +16,7 @@
 #include "acoustic/room_model.h"
 #include "analysis/acoustic_analyzer.h"
 #include "support/float_roundoff.h"
+#include "util/constants.h"
 #include "util/resource_limits.h"
 
 using Catch::Matchers::WithinRel;
@@ -481,6 +482,37 @@ TEST_CASE("wall scattering biases the early/late energy balance and the RIR", "[
   REQUIRE(late_energy(rough_fixed, late_from) > late_energy(smooth_fixed, late_from));
 }
 
+TEST_CASE("late tail sits at the diffuse-field level wherever the listener is", "[acoustic][rir]") {
+  // A large room at a low ISM order: whether an image lands near the crossover flips with a
+  // few decimetres of listener travel, and the tail level must not follow it.
+  const int sr = 16000;
+  const ShoeboxRoom room = uniform_room(40.0f, 26.0f, 17.0f, 0.24f);
+  RirSynthConfig cfg;
+  cfg.air_absorption_enabled = false;
+  cfg.max_seconds = 1.0f;
+  const float rt60 = shoebox_reverb_time(room, cfg.late_model).rt60_bands.front();
+  const double volume = 40.0 * 26.0 * 17.0;
+  const size_t from = static_cast<size_t>(0.3f * sr);
+
+  for (const int order : {0, 2, 3}) {
+    for (const float distance : {3.0f, 3.5f, 3.9f, 4.5f, 9.0f}) {
+      cfg.ism_order = order;
+      const SourceListener pl{{6.0f, 13.0f, 1.2f}, {6.0f + distance, 13.0f, 1.2f}};
+      const Audio rir = synthesize_rir(room, pl, sr, cfg).rir;
+      REQUIRE(rir.size() > from);
+      // Diffuse energy per sample c / (4 pi V sr) relative to a direct amplitude 1 / (4 pi r).
+      double expected = 0.0;
+      for (size_t i = from; i < rir.size(); ++i) {
+        expected += std::exp(-2.0 * std::log(1000.0) * static_cast<double>(i) / sr / rt60);
+      }
+      expected *= kSoundSpeed / (4.0 * sonare::constants::kPiD * volume * sr);
+      const double level_db = 10.0 * std::log10(late_energy(rir, from) / expected);
+      INFO("ism_order " << order << " distance " << distance << " level " << level_db << " dB");
+      REQUIRE(std::fabs(level_db) < 1.5);
+    }
+  }
+}
+
 // A rigid room's RT60 == 0 bands are the unbounded-decay sentinel, so the RIR
 // carries the maximal clamped late tail rather than early reflections only.
 TEST_CASE("fully-rigid room synthesizes a real late tail instead of early-only silence",
@@ -770,17 +802,24 @@ TEST_CASE("mixed-material room reads back its per-band RT60", "[acoustic][rir]")
   }
 }
 
-TEST_CASE("a max_seconds cut inside the longest RT60 is warned and not measured",
+TEST_CASE("a max_seconds cut inside the longest RT60 is warned and never misread",
           "[acoustic][rir][.][slow]") {
   // A concrete hall cut at 12 s ends its 14-43 s bands on signal. The analyzer used to take
-  // the last 10% as noise and report 0.02-0.04 s for every band.
+  // the last 10% as noise and report 0.02-0.04 s for every band. A band whose missing energy
+  // sits far enough below its fit may still be read, and then it reads the design value.
   const SourceListener pl{{2.0f, 2.0f, 1.5f}, {14.0f, 9.0f, 1.5f}};
   // Geometry-only decays: the air term would shorten the 1-2 kHz bands past the cut.
   const MeasuredRir m = measure_rir(preset_room(24.0f, 16.0f, 12.0f, MaterialPreset::Concrete), pl,
                                     48000, 12.0f, false);
   REQUIRE(has_code(m.diagnostics, "acoustic.rir_tail_truncated"));
   CAPTURE(m.params.rt60_bands, m.design);
-  for (size_t b = 0; b + 1 < m.design.size(); ++b) REQUIRE(std::isnan(m.params.rt60_bands[b]));
+  bool any_refused = false;
+  for (size_t b = 0; b + 1 < m.design.size(); ++b) {
+    const float measured = m.params.rt60_bands[b];
+    any_refused = any_refused || std::isnan(measured);
+    if (!std::isnan(measured)) REQUIRE_THAT(measured, WithinRel(m.design[b], 0.10f));
+  }
+  REQUIRE(any_refused);
   // 4 kHz (14 s) is cut 51 dB down, enough for T30.
   REQUIRE_THAT(m.params.rt60_bands.back(), WithinRel(m.design.back(), 0.10f));
 

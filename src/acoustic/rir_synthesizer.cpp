@@ -32,22 +32,12 @@ constexpr float kMaxMixingMs = 150.0f;
 // and the mixing time never collapses to zero.
 constexpr float kScatterMixingShift = 0.4f;
 
-// Relative boost applied to the level-matched late tail per unit mean scattering
+// Relative boost applied to the diffuse-level late tail per unit mean scattering
 // (scale *= 1 + this * mean_scattering). Bounded so a fully-rough room adds at
 // most this fraction of diffuse energy; keeps the early/late balance monotonic
 // in scattering even when the mixing time is pinned or clamped to the direct
 // arrival.
 constexpr float kScatterLateBoost = 0.5f;
-
-// RMS over the half-open sample range [lo, hi), clamped to [0, n). Delegates to
-// the shared sonare::rms primitive over the clamped sub-range. Takes a raw
-// pointer + length so it reads the synthesized buffers in place (no copy).
-float rms_range(const float* x, int n, int lo, int hi) noexcept {
-  lo = std::max(0, lo);
-  hi = std::min(n, hi);
-  if (hi <= lo) return 0.0f;
-  return sonare::rms(x + lo, static_cast<size_t>(hi - lo));
-}
 
 // True if any image carries a frequency-dependent (non-flat across octave bands)
 // reflection product. A spectrally flat room's per-band reflection equals its
@@ -114,11 +104,10 @@ struct RirPlan {
   LateTailResolution late_resolution;
   std::size_t natural_tail_samples = 0;
   std::size_t natural_len = 0;
+  float volume = 0.0f;
   float mean_scattering = 0.0f;
   int half_xfade = 0;
   int t_mix = 0;
-  int level_half = 0;
-  int early_lo = 0;
 };
 
 // Geometry, configuration and sample-rate validation shared by the mono and pair entries.
@@ -249,58 +238,17 @@ RirPlan plan_rir(const ShoeboxRoom& room, const SourceListener& placement, int s
   // attenuate the direct impulse.
   plan.t_mix = static_cast<int>(std::lround(mixing_ms * 0.001f * sr));
   plan.t_mix = std::max(plan.t_mix, plan.direct_sample + plan.half_xfade);
-
-  // A wider window than the crossfade gives a stable estimate of the (sparse,
-  // decaying) early-reflection level. The early window must start strictly AFTER
-  // the direct tap: t_mix is clamped to direct_sample + half_xfade, so a symmetric
-  // window would otherwise capture the (loudest) direct impulse and inflate the
-  // early level, over-scaling the tail in small rooms. The direct tap is a
-  // windowed-sinc kernel early_half wide, so the window starts past its whole
-  // support or the leakage sets the tail level and moves DRR with rate and position.
-  plan.level_half = std::max(plan.half_xfade, static_cast<int>(std::lround(0.005f * sr)));
-  plan.early_lo = std::max(plan.t_mix - plan.level_half, plan.direct_sample + early_half + 1);
+  plan.volume = volume;
   return plan;
 }
 
-// Level-match the late tail to @p plan's early reflections across its crossover so the splice
-// has no energy discontinuity.
-float level_match_scale(const RirPlan& plan, const Audio& late_audio) {
-  const float sr = plan.sr;
-  const float* early = plan.early_audio.data();
-  const float* late = late_audio.data();
-  const int early_n = static_cast<int>(plan.early_audio.size());
-  const int late_n = static_cast<int>(late_audio.size());
-  const int t_mix = plan.t_mix;
-  const int level_half = plan.level_half;
-  const int early_lo = plan.early_lo;
-
-  const float early_ref = rms_range(early, early_n, early_lo, t_mix + level_half + 1);
-  const int late_center = late_n == 0 ? 0 : std::min(t_mix, late_n - 1);
-  const float late_ref =
-      rms_range(late, late_n, late_center - level_half, late_center + level_half + 1);
-  // No image arrival in the window: its sidelobes alone would set the tail ~90 dB low.
-  bool window_has_arrival = false;
-  for (const auto& im : plan.images) {
-    const float arrival = im.distance / kSoundSpeed * sr;
-    if (arrival >= static_cast<float>(early_lo) &&
-        arrival < static_cast<float>(t_mix + level_half + 1)) {
-      window_has_arrival = true;
-      break;
-    }
-  }
-  float scale = 1.0f;
-  if (late_ref > sonare::constants::kAmpEpsilon) {
-    if (window_has_arrival && early_ref > sonare::constants::kAmpEpsilon) {
-      scale = early_ref / late_ref;
-    } else {
-      // Sparse/absent early energy at the crossover: fall back to the physical
-      // diffuse level a reflection travelling c*t_mix would carry, 1/(4*pi*d).
-      const float d_mix = std::max(kSoundSpeed * static_cast<float>(t_mix) / sr, 0.1f);
-      scale = (1.0f / (4.0f * sonare::constants::kPi * d_mix)) / late_ref;
-    }
-  }
+// Gain putting the unit-variance late tail, whose decay runs from emission, at the diffuse-field
+// energy c / (4 pi V) per second against a direct tap of 1 / (4 pi r). Taken from the room, never
+// from the images near the crossover, whose presence flips with a decimetre of listener travel.
+float diffuse_tail_scale(const RirPlan& plan) {
+  float scale = std::sqrt(kSoundSpeed / (4.0f * sonare::constants::kPi * plan.volume * plan.sr));
   // Scattering bias: rough surfaces feed proportionally more energy into the
-  // diffuse late field, so boost the level-matched tail by up to
+  // diffuse late field, so boost the diffuse-level tail by up to
   // kScatterLateBoost at mean_scattering == 1 (1 + kScatterLateBoost * s). This
   // is the part of the scattering effect that survives an explicit/clamped
   // mixing time, keeping the early/late balance monotonic in mean_scattering.
@@ -501,7 +449,7 @@ RirSynthResult synthesize_rir(const ShoeboxRoom& room, const SourceListener& pla
                                 resource::kMaxAcousticRirSamples, result.diagnostics);
   const Audio late_audio =
       synthesize_late_tail(plan.rt, sample_rate, late_config_for(plan, config));
-  const float scale = level_match_scale(plan, late_audio);
+  const float scale = diffuse_tail_scale(plan);
   const ModalPlan modes = plan_room_modes(room, plan.rt, sample_rate, late_audio.size());
   const Audio modal_late =
       with_room_modes(late_audio, modes, room_mode_level(late_audio, modes, sample_rate), room,
@@ -663,9 +611,6 @@ RirPairResult synthesize_rir_pair(const ShoeboxRoom& room, const SourceListener&
   Audio left_rir;
   Audio right_rir;
   {
-    std::vector<Diagnostic> unused;
-    const RirPlan centre = plan_rir(room, placement, sample_rate, config,
-                                    resource::kMaxAcousticRirPairSamples, unused);
     const RirPlan left = plan_rir(room, left_placement, sample_rate, config,
                                   resource::kMaxAcousticRirPairSamples, left_diagnostics);
     const RirPlan right = plan_rir(room, right_placement, sample_rate, config,
@@ -675,8 +620,8 @@ RirPairResult synthesize_rir_pair(const ShoeboxRoom& room, const SourceListener&
 
     const LateTailPair late =
         synthesize_late_tail_pair(left.rt, sample_rate, late_config_for(left, config), spacing_m);
-    // One scale for both channels, taken at the centre listener against the mono-stream tail.
-    const float scale = level_match_scale(centre, late.left);
+    // The diffuse level is a property of the room, so both channels share one scale.
+    const float scale = diffuse_tail_scale(left);
     // One mode scale too; each receiver hears the modes through its own position.
     const ModalPlan modes = plan_room_modes(room, left.rt, sample_rate, late.left.size());
     const float mode_level = room_mode_level(late.left, modes, sample_rate);

@@ -14,7 +14,7 @@
 ///
 /// The level is set from the diffuse tail it replaces: averaged over positions, the modal band
 /// carries the same energy as the noise band it removes, so the early/late balance and the
-/// late tail's level matching are unchanged on average.
+/// late tail's diffuse level are unchanged on average.
 
 #include <cstddef>
 #include <vector>

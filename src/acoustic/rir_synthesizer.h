@@ -110,8 +110,9 @@ std::string first_error_text(const std::vector<Diagnostic>& diagnostics);
 /// returned `rir` is empty and `diagnostics` carries the errors. Otherwise
 /// Allen–Berkley image-source early reflections (to @p config.ism_order) are
 /// equal-power crossfaded into the noise-shaped late tail (per-band RT60 from
-/// the chosen model) at the mixing time. The late tail is level-matched to the
-/// early reflections across the crossover so there is no energy discontinuity.
+/// the chosen model) at the mixing time. The late tail carries the diffuse-field
+/// energy c / (4 pi V) of the room's volume against the direct sound's 1 / (4 pi r),
+/// so its level does not depend on where the listener sits or on the ISM order.
 /// Output length follows the longest band RT60, clamped to @p config.max_seconds
 /// (a Warning diagnostic is emitted when the clamp truncates the tail), and
 /// floored so the direct sound always fits: a @p config.max_seconds shorter than
@@ -200,9 +201,11 @@ struct RirPairResult {
 /// are empty. Each receiver gets its own image-source early reflections, mixing time and
 /// crossfade; the late tails come from `synthesize_late_tail_pair`, so the left tail is the
 /// mono stream and the right one carries the diffuse-field coherence per third-octave band.
-/// One level-match scale, taken at the centre listener against the left tail, serves both
-/// channels. Both RIRs are zero-padded to the longer length; diagnostics are the union of the
-/// two receivers' lists, deduplicated by code in the left receiver's order.
+/// Both tails take the room's one diffuse-field level. A pair placed mirror-symmetrically about
+/// a source on the room's centre line hears mirrored side-wall images, so its early responses
+/// correlate almost fully and only the late tails decorrelate it. Both RIRs are zero-padded to the
+/// longer length; diagnostics are the union of the two receivers' lists, deduplicated by code in
+/// the left receiver's order.
 RirPairResult synthesize_rir_pair(const ShoeboxRoom& room, const SourceListener& placement,
                                   float spacing_m, int sample_rate,
                                   const RirSynthConfig& config = {});
