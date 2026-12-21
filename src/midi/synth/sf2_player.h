@@ -945,6 +945,8 @@ class Sf2Player final : public MidiInstrument, private PartFxHost {
   /// the difference and that part's audio passes through untouched. Only used
   /// when the EQ is off flat and some part is switched out.
   std::vector<float> eq_bypass_bus_;
+  /// One chunk of output per pool voice, rendered ahead of the chunk's mix loop.
+  std::vector<float> voice_chunks_;
   /// Part buses, rig chains and GS insertion units. Built on the control thread
   /// and published to the audio thread; parts it does not buss add straight to
   /// the dry mix, so injecting a factory does not perturb an otherwise dry bounce.

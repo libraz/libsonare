@@ -512,6 +512,7 @@ void Sf2Player::prepare(double sample_rate, int /*max_block_size*/) {
   part_fx_.prepare(sample_rate_);
   body_residual_.assign(16 * kFallbackBodyKinds * 2 * static_cast<size_t>(kChunkFrames), 0.0f);
   eq_bypass_bus_.assign(2 * static_cast<size_t>(kChunkFrames), 0.0f);
+  voice_chunks_.assign(pool_.size() * static_cast<size_t>(kChunkFrames), 0.0f);
 #if defined(SONARE_MIDI_WITH_FX)
   if (effects_ != nullptr) effects_->prepare(sample_rate_);
 #endif

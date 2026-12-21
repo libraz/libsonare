@@ -31,6 +31,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 #include "midi/control_value.h"
 #include "midi/per_note_state.h"
@@ -443,6 +444,12 @@ struct Sf2Voice : VoiceState {
   // Cached stereo gains for (zone pan + channel pan); recomputed on change.
   // Seeded centred, which under the constant-power law is 1/sqrt(2) a side.
   float cached_pan_units = 1.0e9f;
+  /// The last cutoff and pitch ratio computed, each a pure function of its cents and reused
+  /// while those repeat. NaN keys never match, so the first render computes both.
+  float cached_fc_cents = std::numeric_limits<float>::quiet_NaN();
+  float cached_fc_hz = 0.0f;
+  float cached_pitch_cents = std::numeric_limits<float>::quiet_NaN();
+  double cached_pitch_ratio = 1.0;
   float gain_left = ::sonare::constants::kInvSqrt2;
   float gain_right = ::sonare::constants::kInvSqrt2;
 
@@ -452,6 +459,9 @@ struct Sf2Voice : VoiceState {
   /// the mixer via gain_left/right, refreshed from @p mod). Returns 0 and
   /// deactivates once the sample / envelope ends.
   float render(const Sf2ChannelMod& mod) noexcept;
+  /// render() for up to @p n consecutive samples into @p out, stopping at the first sample
+  /// the voice is no longer active for. Returns how many samples were written.
+  int render_block(const Sf2ChannelMod& mod, float* out, int n) noexcept;
   /// Note-off: release the envelopes; mode-3 loops stop looping.
   void release() noexcept;
   /// Silence immediately and leave both envelopes idle at zero, so the next

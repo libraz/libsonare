@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -278,6 +280,29 @@ bool Sf2Player::render_chunk(int n, const MidiInstrumentSourceOutput* source_out
     }
   }
 
+  // A sampled voice depends on nothing the mix loop below writes, so each renders its whole
+  // chunk first; the loop then sums every voice in the order rendering it inline would.
+  assert(voice_chunks_.size() >= pool_.size() * static_cast<size_t>(kChunkFrames));
+  std::array<uint8_t, kMaxSynthVoices> sampled{};
+  std::array<int, kMaxSynthVoices> sampled_frames{};
+  size_t sampled_count = 0;
+  for (size_t index = 0; index < pool_.size(); ++index) {
+    Sf2Voice& v = pool_.data()[index];
+    if (!v.active) continue;
+    float* out = voice_chunks_.data() + index * static_cast<size_t>(kChunkFrames);
+    sampled_frames[sampled_count] = v.render_block(mods[v.channel & 0x0Fu], out, n);
+    sampled[sampled_count++] = static_cast<uint8_t>(index);
+  }
+  // No voice starts inside a chunk, so the fallback voices active now are all it renders.
+  std::array<uint8_t, kMaxSynthVoices> fallback_active{};
+  size_t fallback_count = 0;
+  for (size_t index = 0; index < fallback_pool_.size(); ++index) {
+    if (fallback_pool_.data()[index].active) {
+      fallback_active[fallback_count++] = static_cast<uint8_t>(index);
+    }
+  }
+  float body_dry[16][kFallbackBodyKinds];
+
   for (int i = 0; i < n; ++i) {
     OrganWindSupply::State wind_state[16];
     if (any_wind) {
@@ -293,13 +318,15 @@ bool Sf2Player::render_chunk(int n, const MidiInstrumentSourceOutput* source_out
         }
       }
     }
-    for (Sf2Voice& v : pool_) {
-      if (!v.active) continue;
+    for (size_t k = 0; k < sampled_count; ++k) {
+      if (i >= sampled_frames[k]) continue;
+      Sf2Voice& v = pool_.data()[sampled[k]];
       const uint8_t part = v.channel & 0x0Fu;
       const Sf2ChannelMod& mod = mods[part];
       // Same non-finite scrub as the fallback loop below: this leg feeds the
       // insert bus and the system effect sends, which are persistent IIR state.
-      float s = v.render(mod);
+      float s = voice_chunks_[static_cast<size_t>(sampled[k]) * static_cast<size_t>(kChunkFrames) +
+                              static_cast<size_t>(i)];
       discarded |= resolve_non_finite(SampleDestination::kRecursiveState, s);
       const float l = s * v.gain_left;
       const float r = s * v.gain_right;
@@ -380,8 +407,9 @@ bool Sf2Player::render_chunk(int n, const MidiInstrumentSourceOutput* source_out
     }
     // Synth-fallback voices: same bus routing, channel-level (CC) sends only
     // (no zone send generators).
-    float body_dry[16][kFallbackBodyKinds] = {};
-    for (NativeSynthVoice& v : fallback_pool_) {
+    if (any_body) std::memset(body_dry, 0, sizeof(body_dry));
+    for (size_t f = 0; f < fallback_count; ++f) {
+      NativeSynthVoice& v = fallback_pool_.data()[fallback_active[f]];
       if (!v.active) continue;
       const uint8_t part = v.channel & 0x0Fu;
       const Sf2ChannelMod& mod = mods[part];

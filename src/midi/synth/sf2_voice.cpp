@@ -373,8 +373,11 @@ float Sf2Voice::render(const Sf2ChannelMod& mod) noexcept {
                             vib_lfo_value * (params.vib_lfo_to_pitch + mod.extra_vibrato_cents) +
                             glide_cents + per_note.cents;
   if (pitch_cents != 0.0f) {
-    reader.advance(params.pitch_increment *
-                   std::exp2(static_cast<double>(pitch_cents) / kCentsPerOctave));
+    if (pitch_cents != cached_pitch_cents) {
+      cached_pitch_cents = pitch_cents;
+      cached_pitch_ratio = std::exp2(static_cast<double>(pitch_cents) / kCentsPerOctave);
+    }
+    reader.advance(params.pitch_increment * cached_pitch_ratio);
   } else {
     reader.advance(params.pitch_increment);
   }
@@ -384,7 +387,11 @@ float Sf2Voice::render(const Sf2ChannelMod& mod) noexcept {
     const float fc_cents = params.filter_fc_cents + mod_env_level * params.mod_env_to_filter_fc +
                            mod_lfo_value * params.mod_lfo_to_filter_fc + mod.mod_cutoff_cents +
                            vib_lfo_value * mod.lfo_cutoff_cents;
-    filter.set(abs_cents_to_hz(fc_cents), params.filter_q);
+    if (fc_cents != cached_fc_cents) {
+      cached_fc_cents = fc_cents;
+      cached_fc_hz = abs_cents_to_hz(fc_cents);
+    }
+    filter.set(cached_fc_hz, params.filter_q);
     sample = filter.process(sample).lp;
   }
 
@@ -403,6 +410,14 @@ float Sf2Voice::render(const Sf2ChannelMod& mod) noexcept {
     gain *= 1.0f - mod.tremolo_depth01 * (1.0f - vib_lfo_value) * 0.5f;
   }
   return sample * gain;
+}
+
+int Sf2Voice::render_block(const Sf2ChannelMod& mod, float* out, int n) noexcept {
+  for (int i = 0; i < n; ++i) {
+    if (!active) return i;
+    out[i] = render(mod);
+  }
+  return n;
 }
 
 }  // namespace sonare::midi::synth
