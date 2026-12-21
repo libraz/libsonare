@@ -417,7 +417,9 @@ void TrackMixerRuntime::process_lane_strip(size_t lane_index, int num_channels, 
     lane_channel_ptrs_[static_cast<size_t>(ch)] = lane_channel(lane_index, ch);
   }
   // Capture the source before the strip mutates the lane buffers in place; kept for telemetry.
-  capture_input_peak_db(lane_channel_ptrs_.data(), num_channels, num_samples, lane.input_peak_db);
+  if (capture_input_peaks_) {
+    capture_input_peak_db(lane_channel_ptrs_.data(), num_channels, num_samples, lane.input_peak_db);
+  }
   lane_in_pdc_delays_[lane_index].process(lane_channel_ptrs_.data(), num_channels, num_samples);
   if (lane.strip) {
     deliver_lane_sidechains(lane_index, num_channels, num_samples);
@@ -473,6 +475,12 @@ void TrackMixerRuntime::advance_lane_gain(size_t lane_index, int num_samples,
   update_lane_gate_target(lane_index, any_solo);
   float* gain = lane_gain(lane_index);
   float* gate = lane_gate(lane_index);
+  if (lane.gate.settled() && lane.fader_gain.settled()) {
+    const float g = lane.gate.current();
+    std::fill(gate, gate + num_samples, g);
+    std::fill(gain, gain + num_samples, lane.fader_gain.current() * g);
+    return;
+  }
   for (int i = 0; i < num_samples; ++i) {
     const float g = lane.gate.process_snapping(kLaneGateSnap);
     gate[i] = g;
@@ -624,7 +632,10 @@ void TrackMixerRuntime::process_buses(float* const* channels, int master_channel
     // Capture after bus PDC but before trim, polarity, EQ, or inserts. The
     // telemetry record can then expose the signal entering the bus controls
     // alongside the post-insert bus meter and gain reduction.
-    capture_input_peak_db(lane_channel_ptrs_.data(), bus_channels, num_samples, bus_input_peak_db);
+    if (capture_input_peaks_) {
+      capture_input_peak_db(lane_channel_ptrs_.data(), bus_channels, num_samples,
+                            bus_input_peak_db);
+    }
     // Input trim (pre-insert), mirroring a strip. The smoother holds a linear
     // gain (like the strip's GainProcessor), so it rests at unity (1.0) and is
     // skipped there, leaving a never-trimmed bus bit-identical.
@@ -707,8 +718,11 @@ void TrackMixerRuntime::process_buses(float* const* channels, int master_channel
       bus_key_frames_[bus_index] = num_samples;
       bus_key_channels_[bus_index] = key_channels;
     }
-    for (int i = 0; i < num_samples; ++i) {
-      const float gain = bus.gain.process();
+    const bool gain_settled = bus.gain.settled();
+    // A gain resting at unity leaves every sample as it is.
+    const int gain_frames = gain_settled && bus.gain.current() == 1.0f ? 0 : num_samples;
+    for (int i = 0; i < gain_frames; ++i) {
+      const float gain = gain_settled ? bus.gain.current() : bus.gain.process();
       for (int ch = 0; ch < bus_channels; ++ch) {
         float* bus_channel_ptr = bus_channel(bus_index, ch);
         if (bus_channel_ptr) bus_channel_ptr[i] *= gain;
@@ -886,8 +900,10 @@ void TrackMixerRuntime::apply_lane_to_mix(size_t lane_index, float* const* chann
     // it back here rather than re-advancing the smoothers is what keeps this
     // stage and the lane's sends on exactly the same per-sample gain.
     const float* lane_fader_gate = lane_gain(lane_index);
+    const bool pan_settled = lane.pan.settled();
+    const float settled_pan = lane.pan.current();
     for (int i = 0; i < num_samples; ++i) {
-      const float pan = lane.pan.process();
+      const float pan = pan_settled ? settled_pan : lane.pan.process();
       float left_gain = lane_fader_gate[i];
       float right_gain = left_gain;
       // A centered lane is left at unity (no pan processing) so an unpanned lane

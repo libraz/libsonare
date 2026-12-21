@@ -543,6 +543,8 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
       mixing::detail::meter_unmeasured_array();
   float master_gain_reduction_db = 0.0f;
   bool master_gr_published = false;
+  MeterTelemetryTap* const meter_tap = meter_taps_enabled_ ? &meter_tap_ : nullptr;
+  ScopeTelemetryTap* const scope_tap = meter_taps_enabled_ ? &scope_tap_ : nullptr;
 #endif
   if (monitor_out && num_frames > 0 && offset >= 0) {
     for (int ch = 0; ch < scratch_channels; ++ch) {
@@ -569,8 +571,8 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
         }
       }
 #if defined(SONARE_WITH_MIXING)
-      if (capture_input) {
-        meter_tap_.process_lightweight(input_capture_channels_.data(), channels, num_frames,
+      if (capture_input && meter_tap != nullptr) {
+        meter_tap->process_lightweight(input_capture_channels_.data(), channels, num_frames,
                                        transport_.render_frame(), 0xFFFFu);
       }
 #endif
@@ -645,8 +647,8 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
         }
       } else if (transport_rolling && !track_mixer_runtime_.render_clips(
                                           clip_player_, clip_scratch_channels_.data(), channels,
-                                          num_frames, transport_.sample_position(), &meter_tap_,
-                                          transport_.render_frame(), &scope_tap_)) {
+                                          num_frames, transport_.sample_position(), meter_tap,
+                                          transport_.render_frame(), scope_tap)) {
         clip_player_.process_at(clip_scratch_channels_.data(), channels, num_frames,
                                 transport_.sample_position());
       }
@@ -663,7 +665,7 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
         bool routed_through_lane = false;
         track_mixer_runtime_.mix_source_into_lane(
             0, clip_scratch_channels_.data(), sub_channels.data(), channels, num_frames,
-            routed_through_lane, &meter_tap_, transport_.render_frame(), &scope_tap_);
+            routed_through_lane, meter_tap, transport_.render_frame(), scope_tap);
       } else
 #endif
       {
@@ -684,8 +686,8 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
                                                      num_frames, transport_.sample_position());
       } else if (!track_mixer_runtime_.render_clips(clip_player_, sub_channels.data(), channels,
                                                     num_frames, transport_.sample_position(),
-                                                    &meter_tap_, transport_.render_frame(),
-                                                    &scope_tap_)) {
+                                                    meter_tap, transport_.render_frame(),
+                                                    scope_tap)) {
         clip_player_.process_at(sub_channels.data(), channels, num_frames,
                                 transport_.sample_position());
       }
@@ -705,8 +707,8 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
     if (transport_rolling) {
 #if defined(SONARE_WITH_MIXING)
       if (!track_mixer_runtime_.render_clips(clip_player_, sub_channels.data(), channels,
-                                             num_frames, transport_.sample_position(), &meter_tap_,
-                                             transport_.render_frame(), &scope_tap_)) {
+                                             num_frames, transport_.sample_position(), meter_tap,
+                                             transport_.render_frame(), scope_tap)) {
         clip_player_.process_at(sub_channels.data(), channels, num_frames,
                                 transport_.sample_position());
       }
@@ -824,8 +826,8 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
               bool routed_through_lane = false;
               if (track_mixer_runtime_.mix_source_into_lane(
                       outputs[source].source_track_id, outputs[source].channels,
-                      sub_channels.data(), channels, num_frames, routed_through_lane, &meter_tap_,
-                      transport_.render_frame(), &scope_tap_)) {
+                      sub_channels.data(), channels, num_frames, routed_through_lane, meter_tap,
+                      transport_.render_frame(), scope_tap)) {
                 any_lane_routed = any_lane_routed || routed_through_lane;
                 continue;
               }
@@ -878,8 +880,8 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
           bool routed_through_lane = false;
           if (track_mixer_runtime_.mix_source_into_lane(
                   destination_id, midi_instrument_channels_.data(), sub_channels.data(), channels,
-                  num_frames, routed_through_lane, &meter_tap_, transport_.render_frame(),
-                  &scope_tap_)) {
+                  num_frames, routed_through_lane, meter_tap, transport_.render_frame(),
+                  scope_tap)) {
             any_lane_routed = any_lane_routed || routed_through_lane;
             return;
           }
@@ -900,8 +902,8 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
 #if defined(SONARE_WITH_MIXING)
       if (!block_open && lane_mix_ready && any_lane_routed) {
         // No block pass opened, so the rack-only source mix is closed here.
-        track_mixer_runtime_.finish_source_mix(sub_channels.data(), channels, num_frames,
-                                               &meter_tap_, transport_.render_frame(), &scope_tap_);
+        track_mixer_runtime_.finish_source_mix(sub_channels.data(), channels, num_frames, meter_tap,
+                                               transport_.render_frame(), scope_tap);
       }
 #endif
     }
@@ -919,8 +921,8 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
       // instrument contributions. Runs outside the rack branch so a block whose
       // rack ended up silent still closes the pass the clips opened.
       track_mixer_runtime_.finish_block(sub_channels.data(), channels, num_frames,
-                                        transport_.sample_position(), &meter_tap_,
-                                        transport_.render_frame(), &scope_tap_);
+                                        transport_.sample_position(), meter_tap,
+                                        transport_.render_frame(), scope_tap);
     }
 #endif
 #endif
@@ -928,7 +930,9 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
     if (source_layer_render_) return;
 #if defined(SONARE_WITH_MIXING)
     // The input meter reads the master's input, ahead of the master strip.
-    capture_input_peak_db(sub_channels.data(), channels, num_frames, master_input_peak_db);
+    if (meter_tap != nullptr) {
+      capture_input_peak_db(sub_channels.data(), channels, num_frames, master_input_peak_db);
+    }
     // Mixing channel-strip insert stage (fader/pan/width/EQ/inserts) runs
     // sample-accurately at the sub-block's timeline position when enabled.
     if (mixing_enabled_.load(std::memory_order_relaxed)) {
@@ -986,8 +990,10 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
 #endif
   if (channels > 0 && num_frames > 0) {
 #if defined(SONARE_WITH_MIXING)
-    meter_tap_.process(sub_channels.data(), channels, num_frames, transport_.render_frame(),
-                       master_input_peak_db.data(), master_gain_reduction_db);
+    if (meter_tap != nullptr) {
+      meter_tap->process(sub_channels.data(), channels, num_frames, transport_.render_frame(),
+                         master_input_peak_db.data(), master_gain_reduction_db);
+    }
 #endif
     const float* const* capture_channels =
         capture_input ? reinterpret_cast<const float* const*>(input_capture_channels_.data())
@@ -996,8 +1002,10 @@ void RealtimeEngine::process_subblock(float* const* io, float* const* monitor_ou
       capture_subblock(capture_channels, channels, num_frames);
     }
 #if defined(SONARE_WITH_MIXING)
-    scope_tap_.append_master_pre_metronome(sub_channels.data(), channels, num_frames,
-                                           transport_.render_frame());
+    if (scope_tap != nullptr) {
+      scope_tap->append_master_pre_metronome(sub_channels.data(), channels, num_frames,
+                                             transport_.render_frame());
+    }
 #endif
     // The metronome is a monitor/cue signal: render it after master metering,
     // scope capture, graph processing, and output capture so it remains audible

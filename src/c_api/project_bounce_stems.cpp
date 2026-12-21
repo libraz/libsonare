@@ -22,6 +22,8 @@ bool render_midi_source_stems(const arr::CompiledTimeline& timeline,
   const arr::CompiledTimeline midi_only = timeline.select_clips({}, false, true);
   sonare::engine::RealtimeEngine engine;
   engine.prepare(sample_rate, block_size);
+  // The engine is discarded after the render, so nothing would read its meters.
+  engine.set_meter_taps_enabled(false);
   const arr::ApplyResult applied = arr::apply_to_engine(midi_only, engine);
   // Out-of-memory keeps its own error code; every other refusal fails the bounce as before.
   if (applied.code == sonare::ErrorCode::OutOfMemory) {

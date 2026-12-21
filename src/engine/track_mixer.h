@@ -611,6 +611,9 @@ class TrackMixerRuntime final : public rt::ProcessorBase {
   void reset_processing() noexcept;
   /// Ends the signal for every lane strip's and bus's meters (MeterProcessor::flush_true_peak).
   void flush_meters() noexcept;
+  /// Off skips the lane and bus input-peak captures, whose only reader is the
+  /// meter telemetry; the audio is unchanged. Not concurrent with process().
+  void set_input_peak_capture(bool enabled) noexcept { capture_input_peaks_ = enabled; }
 
   bool render_clips(ClipPlayer& player, float* const* channels, int num_channels, int num_samples,
                     int64_t timeline_sample, MeterTelemetryTap* meter_tap = nullptr,
@@ -1212,6 +1215,7 @@ class TrackMixerRuntime final : public rt::ProcessorBase {
 
   double sample_rate_ = sonare::constants::kDefaultDawSampleRate;
   int max_block_size_ = 0;
+  bool capture_input_peaks_ = true;
   std::vector<float> scratch_;
   std::vector<float> bus_scratch_;
   // Post-strip, pre-lane-PDC snapshots of sidechain SOURCE lanes (the lane

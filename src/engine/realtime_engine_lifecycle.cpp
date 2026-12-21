@@ -480,6 +480,13 @@ void RealtimeEngine::prime_offline_parameters(int num_channels, int block_size) 
   if (was_playing) transport_.play();
 }
 
+void RealtimeEngine::set_meter_taps_enabled(bool enabled) noexcept {
+  meter_taps_enabled_ = enabled;
+#if defined(SONARE_WITH_MIXING)
+  track_mixer_runtime_.set_input_peak_capture(enabled);
+#endif
+}
+
 void RealtimeEngine::render_offline(float* const* out, int num_channels, int64_t total_frames,
                                     int block_size, bool finalize) {
   render_offline_span(out, num_channels, total_frames, block_size, finalize, total_frames);

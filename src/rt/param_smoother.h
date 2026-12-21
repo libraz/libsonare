@@ -4,6 +4,7 @@
 /// @brief One-pole parameter smoothing.
 
 #include <atomic>
+#include <cmath>
 
 #include "util/constants.h"
 
@@ -49,6 +50,12 @@ class ParamSmoother {
   float advance(int n);
 
   float current() const { return static_cast<float>(current_); }
+  /// True when the glide rests on a finite target, so process() and process_snapping()
+  /// would return current() unchanged on every sample until the target moves.
+  bool settled() const noexcept {
+    const double target = target_.load(std::memory_order_acquire);
+    return current_ == target && std::isfinite(target);
+  }
   float target() const { return target_.load(std::memory_order_acquire); }
 
  private:

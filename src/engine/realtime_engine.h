@@ -1218,6 +1218,11 @@ class RealtimeEngine : private ClipPageRequestSink {
   /// @throws SonareException(InvalidParameter) when @p block_size exceeds
   ///         @c max_block_size().
   void prime_offline_parameters(int num_channels, int block_size);
+  /// Off stops the master, lane and bus meter and scope taps and the input-peak
+  /// captures that feed them, so neither telemetry stream publishes; the rendered
+  /// audio is unchanged. For an engine whose telemetry nobody reads, such as a
+  /// project bounce's. Control-thread only, not concurrent with process().
+  void set_meter_taps_enabled(bool enabled) noexcept;
   /// Applies commands queued on an offline/control-only engine immediately.
   /// @warning Not safe concurrently with @ref process. This exists for hosts
   ///          that maintain a non-audio-thread mirror and must not let its
@@ -2003,6 +2008,7 @@ class RealtimeEngine : private ClipPageRequestSink {
   // Set for the duration of freeze_offline(): process_subblock() stops after the
   // source layer (track mixer) and leaves master, monitor, graph and capture out.
   bool source_layer_render_ = false;
+  bool meter_taps_enabled_ = true;
   // Packed in acceptance order, so same-time commands fire in the order they arrived.
   rt::BoundedStaging<rt::Command, kMaxPendingCommands> pending_{};
 #if defined(SONARE_WITH_GRAPH)

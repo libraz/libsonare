@@ -258,6 +258,8 @@ inline bool render_timeline(const arr::CompiledTimeline& timeline,
 
   sonare::engine::RealtimeEngine engine;
   engine.prepare(sample_rate, block_size);
+  // The engine is discarded after the render, so nothing would read its meters.
+  engine.set_meter_taps_enabled(false);
   const arr::ApplyResult applied = arr::apply_to_engine(filtered, engine);
   // Out-of-memory keeps its own error code; every other refusal fails the bounce as before.
   if (applied.code == sonare::ErrorCode::OutOfMemory) {
