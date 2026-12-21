@@ -84,7 +84,9 @@ typedef struct {
   /// Source position; must lie inside the room. All three components NaN means not given: the
   /// default placement scaled to the room. A position only partly NaN is refused.
   SonareRoomPlacement source;
-  /// Listener position, with the same rule as @c source.
+  /// Listener position, with the same rule as @c source. Two calls whose listeners mirror each
+  /// other about a source on the room's centre line get near-identical early reflections; only
+  /// @c seed decorrelates their tails.
   SonareRoomPlacement listener;
   /// Uniform wall absorption coefficient, clamped to [0, 0.999].
   float absorption;

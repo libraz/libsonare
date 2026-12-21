@@ -97,7 +97,7 @@ export interface RoomGeometry {
   materialPreset?: MaterialPresetName;
   /** Source position in metres, with finite `x`, `y` and `z`. Omitted: the default placement scaled to the room. */
   source?: RoomPlacement;
-  /** Listener position in metres, with finite `x`, `y` and `z`. Omitted: the default placement scaled to the room. */
+  /** Listener position in metres, with finite `x`, `y` and `z`. Omitted: the default placement scaled to the room. Two calls whose listeners mirror each other about a source on the room's centre line get near-identical early reflections; only `seed` decorrelates their tails. */
   listener?: RoomPlacement;
   /** Image-source reflection order; clamped to the safe maximum. */
   ismOrder?: number;

@@ -212,7 +212,10 @@ def synthesize_rir(
         length_m, width_m, height_m: Room dimensions in metres (default
             7 x 5 x 3, matching the other bindings).
         source, listener: (x, y, z) positions inside the room, in metres;
-            None = the default placement scaled to the room.
+            None = the default placement scaled to the room. Two calls whose
+            listeners mirror each other about a source on the room's centre
+            line get near-identical early reflections; only ``seed``
+            decorrelates their tails.
         absorption: Uniform wall absorption, clamped to [0, 0.999].
         band_absorption: Optional per-octave-band wall absorption
             (125/250/500/1k/2k/4k.. Hz). When given it overrides ``absorption``
