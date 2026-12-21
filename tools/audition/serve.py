@@ -969,13 +969,9 @@ def is_probe(path: Path) -> bool:
     version. The flag is in the manifest rather than in the path so a probe
     named explicitly on the command line is still skipped.
     """
-    manifest = path / "manifest.json"
-    if not manifest.exists():
+    if not (path / "manifest.json").exists():
         return False
-    try:
-        return bool(json.loads(manifest.read_text()).get("probe"))
-    except (OSError, ValueError):
-        return False
+    return bool(read_manifest(path).get("probe"))
 
 
 def assign_id(root: Path, taken: dict | set, scratch: Path | None = None) -> str:
@@ -992,14 +988,19 @@ def assign_id(root: Path, taken: dict | set, scratch: Path | None = None) -> str
     return ident
 
 
-def resolve_set(ident: str, scratch: Path | None = None) -> Path | None:
-    """The directory a set id names, by the naming `Sets` serves it under."""
+def resolve_sets(scratch: Path | None = None) -> dict[str, Path]:
+    """Resolve every served set id to its directory in one discovery pass."""
     taken: dict[str, Path] = {}
     for root in discover([], scratch):
         # Skipped as `Sets.load` skips it, or the suffixes would count differently.
         if root.is_dir() and read_manifest(root).get("items"):
             taken[assign_id(root, taken, scratch)] = root
-    return taken.get(ident)
+    return taken
+
+
+def resolve_set(ident: str, scratch: Path | None = None) -> Path | None:
+    """The directory a set id names, by the naming `Sets` serves it under."""
+    return resolve_sets(scratch).get(ident)
 
 
 #: Empty directories already reported, so a reload does not repeat the line.

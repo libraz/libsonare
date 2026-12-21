@@ -199,6 +199,13 @@ def test_a_probe_named_explicitly_is_still_skipped() -> None:
         assert serve.discover([str(probe)]) == []
 
 
+def test_non_object_manifest_does_not_abort_discovery(tmp_path: Path) -> None:
+    root = tmp_path.resolve()
+    (root / "manifest.json").write_text("[]")
+    assert serve.discover([str(root)]) == [root]
+    assert serve.read_manifest(root) == {}
+
+
 def test_an_ordinary_set_is_not_a_probe() -> None:
     """A guard that cannot go either way is worth nothing."""
     with tempfile.TemporaryDirectory() as tmp:

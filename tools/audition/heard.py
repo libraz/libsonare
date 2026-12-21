@@ -123,7 +123,15 @@ def logs(root: Path | None = None) -> dict[str, list[dict]]:
     return found
 
 
-def manifest_of(set_id: str) -> dict:
+def _read_set_manifest(root: Path) -> dict:
+    try:
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return manifest if isinstance(manifest, dict) else {}
+
+
+def manifest_of(set_id: str, resolved: dict[str, Path] | None = None) -> dict:
     """The page's manifest as it stands now, empty when there is none.
 
     The directory is the one the server serves under this id, so a set the
@@ -132,24 +140,22 @@ def manifest_of(set_id: str) -> dict:
     # Imported here: serve imports this module, so a top-level import would cycle.
     import serve
 
-    root = serve.resolve_set(set_id, AUDITION_ROOT.parent.resolve())
+    if resolved is None:
+        resolved = serve.resolve_sets(AUDITION_ROOT.parent.resolve())
+    root = resolved.get(set_id)
     if root is None:
         return {}
-    try:
-        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return manifest if isinstance(manifest, dict) else {}
+    return _read_set_manifest(root)
 
 
-def voice_of(set_id: str) -> dict:
+def voice_of(set_id: str, manifest: dict | None = None) -> dict:
     """What the page said it was of, from the render's own manifest.
 
     Read from the render rather than derived from the name: a set is a
     directory of audio, and which patch answers a program is a fallback-table
     decision that moves.
     """
-    voice = manifest_of(set_id).get("voice")
+    voice = (manifest if manifest is not None else manifest_of(set_id)).get("voice")
     return voice if isinstance(voice, dict) else {}
 
 
@@ -160,9 +166,9 @@ DEFAULT_COMPARISON = {
 }
 
 
-def roles_of(set_id: str) -> dict[str, str]:
+def roles_of(set_id: str, manifest: dict | None = None) -> dict[str, str]:
     """Each version's role on the page -- `model`, `reference` or `comparison` -- by key."""
-    sources = manifest_of(set_id).get("sources")
+    sources = (manifest if manifest is not None else manifest_of(set_id)).get("sources")
     if not isinstance(sources, dict):
         return {}
     return {k: str(v.get("role") or "") for k, v in sources.items() if isinstance(v, dict)}
@@ -479,11 +485,11 @@ def populations(notes: list[dict]) -> list[dict]:
     )
 
 
-def digest(set_id: str, entries: list[dict]) -> dict:
+def digest(set_id: str, entries: list[dict], manifest: dict | None = None) -> dict:
     """One voice's notes, with what is known about the voice around them."""
-    manifest = manifest_of(set_id)
-    voice = voice_of(set_id)
-    roles = roles_of(set_id)
+    manifest = manifest if manifest is not None else manifest_of(set_id)
+    voice = voice_of(set_id, manifest)
+    roles = roles_of(set_id, manifest)
     facts = unit_facts()
     notes = []
     for ordinal, entry in enumerate(entries):
@@ -718,7 +724,14 @@ def collect(only: list[str], grade: str) -> list[dict]:
     found = logs()
     if only:
         found = {k: v for k, v in found.items() if k in only}
-    out = [digest(k, v) for k, v in sorted(found.items())]
+    if not found:
+        return []
+    # A single fresh resolution per collection keeps the picker IDs authoritative
+    # without rescanning every audition directory once per logged voice.
+    import serve
+
+    resolved = serve.resolve_sets(AUDITION_ROOT.parent.resolve())
+    out = [digest(k, v, manifest_of(k, resolved)) for k, v in sorted(found.items())]
     if grade:
         for voice in out:
             voice["notes"] = [n for n in voice["notes"] if n["grade"] == grade]

@@ -294,4 +294,102 @@ uv run --locked --project bindings/python python \
 
 One subdirectory per voice is written under `.cache/voicematch/audition/`, which is the scratch root, which is what lets `serve.py` find them with no argument.
 
-Most voices have no captured reference — there are four captures and a hundred and twenty-eight programs — and those pages hold the model alone and play rather than compare, which needs no plugin and works from a plain clone. `--model-only` forces that for a voice which does have one. The full set of flags is `make_audition.py --help`.
+Reference audio depends on the local capture and the take. Use `--model-only` to listen without a reference plugin. See `make_audition.py --help` for the available sources and variants.
+
+## Comparing a phrase before and after a change
+
+Render the two settings and their reference together in one audition set. For example, if the model is the new setting and the old setting was rendered with `--variant previous=...`, run this from the repository root.
+
+```sh
+uv run --locked --project bindings/python python tools/audition/phrase_distance.py \
+    "$audition_dir" --before previous --after model --json
+```
+
+Pass several directories or their parent to compare sets in one run. Omit `--json` for a summary with skip reasons. Each set is scored separately. With more than one set, the JSON groups results under `sets` and reports incompatible sets under `skipped_sets`. The command exits with status 2 if no take can be scored.
+
+Choose both model sources from the same comparison in the manifest. For a direct-input recording, use the direct renders (for example, `--before previous-di --after model-di`). When the same dry renders serve both comparisons, select `--comparison instrument_di` to compare them with the direct recording. Use `--reference` to choose among recordings listed for that comparison. Check the reported comparison status and reasons before interpreting the score. A contextual or unverified reference can still yield a number.
+
+The comparison measures the distribution of energy across third-octave bands in each frame. It normalizes each frame to remove overall gain, then takes the median Hellinger distance to the reference over frames where the reference is active. Zero means the band proportions match. A negative change means the second setting is closer. Review the skipped takes alongside the scores.
+
+When a reference continues ringing after a model has stopped, the median distance can reach 1 even when the two attacks sound alike. Check `common_spectrum` alongside the full score. Its `frames` count includes only reference-active frames where the baseline and **every** selected candidate are above −40 dB relative to their own peak frame in the take. The report pools these frames across takes for the set median. With no overlap the count is zero and the distances are null.
+
+Keep the same candidates when comparing these medians. Adding a short-lived candidate can change which frames count for everyone. Ranking still uses the full score, so a shorter release cannot hide behind a good match at the onset.
+
+The separate `envelope_mae_db` result measures how closely the volume rises and falls. Over the full reference-active interval, it sets each track's peak in that take to 0 dB and averages the absolute level differences from the reference. A render that dies early still contributes to the error. The report counts frames floored at −60 dB. The set mean gives each active frame equal weight, so longer takes contribute more.
+
+Listen to the attacks and releases and compare the original levels on the page. Both scores remove overall gain, and the reference activity threshold can omit a lingering tail. This diagnostic does not update a gate, fit, or listening verdict.
+
+### Comparing several candidates on the same takes
+
+The two slap bass programs have experimental settings in `tools/voicematch/calibrations.json`. Render both with a tuning build and the local reference captures. Use a fresh directory for the comparison.
+
+```sh
+audition_dir=$(mktemp -d)
+uv run --locked --project bindings/python python tools/voicematch/make_audition.py \
+    --lib "$tuning_library" --programs 36,37 --banks 0 --calibrations --out "$audition_dir"
+uv run --locked --project bindings/python python tools/audition/phrase_distance.py \
+    "$audition_dir" --before model --after contact --after round --rank-by envelope
+```
+
+Repeat `--after` for each candidate in the same manifest comparison. If any selected track is missing, unreadable or on a different sample grid, every candidate skips that take. The baseline and reference spectra are computed once per take. Each set's JSON contains a `variants` array ordered by spectral distance, with envelope error breaking ties. Use `--rank-by envelope` to reverse the priority. The final tie-breaker is the source key. A single `--after` retains the original pair report.
+
+In the text report, each ranked candidate lists the take with the largest increase in spectral distance and the take with the largest increase in envelope error. These can be different takes. An increase that rounds to zero is omitted. Use the take names to replay passages that got worse even when the overall score improved. The JSON report gives the individual changes in each variant's `scored_takes`.
+
+Both candidates inherit each program's stock gain. Listen at matched levels for the string tone and at original levels for mix balance. Check the note-off measurements separately before considering a bank change.
+
+### Screening a family of instruments
+
+Use `--take-set plucked` to play strums, repeated notes and arpeggios across the five guitars. Omitting the option keeps each voice's usual takes. Choose a fresh output directory so the original pages stay available. A drum take set requires a kit, and a melodic set requires a melodic voice.
+
+```sh
+audition_dir=$(mktemp -d)
+uv run --locked --project bindings/python python tools/voicematch/make_audition.py \
+    --lib "$tuning_library" --programs 24-28 --banks 0 --take-set plucked \
+    --calibrations --out "$audition_dir"
+uv run --locked --project bindings/python python tools/audition/phrase_distance.py \
+    "$audition_dir" --all-variants --json > "$audition_dir/scores.json"
+```
+
+`--all-variants` reads each v2 manifest's comparisons. Within each comparison it scores the candidate model tracks against the listed baseline (`model` or `model-di`) and reports each reference separately. The JSON always includes `sets`, with a `variants` array per result, and `skipped_sets`. A guitar can have a usable direct recording and no reference for its amplified output. Check both arrays.
+
+For a shorter listening session, add `--only single-mid,strum,repeated-note,muted-stroke` to the render command. The clean reference switches articulations at extreme velocities, so inspect the dynamics take separately when judging ordinary plucks.
+
+### Checking a drum kit in a groove
+
+The `kick`, `snare`, `electric-snare` and `closed-hat` takes each play four strikes at velocities 48, 80, 100 and 120. Compare the kick, acoustic snare and hats in `groove` and `break`. The latter adds offbeat kicks, quiet snare notes and an open hat followed by a closed one. Keep `hh-choke`, `hh-sixteenths` and `snare-flam` in the comparison to catch changes between closely spaced hits.
+
+Use `hh-held` to compare three identical open strikes. The first rings alone. After 500 ms the second meets a closed stick strike and the third meets the pedal. The open note stays held across each closure so its own note-off cannot hide a failed choke. Listen to the pedal alone in `hh-pedal` before judging the combined sound.
+
+Check the reference itself on `hh-held`. Some renders let the open hat ring through both closures. When that happens, use this take to check that the model actually cuts the ring. Matching the reference envelope on this take would reward a missing choke. Use `hh-pedal` to compare the pedal envelope.
+
+Compare `snare` and `snare-ring` at the first three velocities. The first sends note-off after 50 ms, which can damp the reference. The second holds each note for 700 ms so you can hear the wires decay, then ends with a maximum-velocity strike.
+
+```sh
+kit_dir=$(mktemp -d)
+uv run --locked --project bindings/python python tools/voicematch/make_audition.py \
+    --lib "$tuning_library" --kits 0 --timbres t0 \
+    --only kick,snare,electric-snare,snare-ring,closed-hat,break,groove,hh-choke,hh-held,hh-pedal,hh-sixteenths,snare-flam \
+    --variant shorter=d036.percussion.mode_decay_s=0.22,d038.percussion.mode_decay_s=0.45,d042.percussion.noise_decay_ms=18 \
+    --out "$kit_dir"
+uv run --locked --project bindings/python python tools/audition/phrase_distance.py \
+    "$kit_dir" --all-variants
+```
+
+### Does the change hold across references?
+
+The clean guitar can play the same pitch on different strings. Render two shorter damping times against the stock setting on both fingerings. Explicit string settings give this comparison direct audio even when all registered candidates change only the amp.
+
+```sh
+clean_dir=$(mktemp -d)
+uv run --locked --project bindings/python python tools/voicematch/make_audition.py \
+    --lib "$tuning_library" --programs 27 --banks 0 --take-set plucked \
+    --variant short=clean_guitar.ks.release_damp_s=0.08 \
+    --variant middle=clean_guitar.ks.release_damp_s=0.2 --out "$clean_dir"
+uv run --locked --project bindings/python python tools/audition/phrase_distance.py \
+    "$clean_dir/p027-electric-guitar-clean" --all-variants \
+    --comparison instrument_di --across-references --json
+```
+
+Read `reference_summaries` alongside the individual reports in `sets`. Each comparison keeps its own baseline and list of references. The ranking uses the largest spectral change across those references, then the largest envelope change. With `--rank-by envelope` the order of the two criteria reverses. A negative worst change means every reference improved on that measure. The first candidate can still be worse than the baseline.
+
+Check coverage first. A missing recording, an unmatched comparison, a skipped take or an empty common interval can leave the summary incomplete. Use the individual reports to find the gap. To isolate the low-string recording, replace `--across-references` with `--reference low_string`.

@@ -1128,6 +1128,56 @@ def test_a_set_is_found_by_the_id_the_server_gives_it() -> None:
         assert heard.manifest_of("audition") == {}
 
 
+@_with_scratch
+def test_collect_resolves_sets_and_reads_each_manifest_once_per_pass() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        heard.AUDITION_ROOT = root / "audition"
+        heard.FEEDBACK_ROOT = root / "feedback"
+        _bank(root, {"violin": {"2026-09-20": 2}})
+        page = root / "audition" / "harp"
+        page.mkdir(parents=True)
+        manifest = {
+            "voice": {"patch": "violin"},
+            "sources": {"model": {"role": "model"}},
+            "items": [{"id": "single"}],
+        }
+        manifest_path = page / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        _log(heard.FEEDBACK_ROOT, "harp", [_note("2026-09-25T10:00:00+00:00", "ok")])
+
+        import serve
+
+        original_resolve = serve.resolve_sets
+        original_read = heard._read_set_manifest
+        resolved: list[Path | None] = []
+        read: list[Path] = []
+
+        def count_resolve(scratch=None):
+            resolved.append(scratch)
+            return original_resolve(scratch)
+
+        def count_read(path: Path):
+            read.append(path)
+            return original_read(path)
+
+        serve.resolve_sets = count_resolve
+        heard._read_set_manifest = count_read
+        try:
+            first = heard.collect([], "")[0]["notes"][0]
+            assert first["scope"] == "product", first
+            assert len(resolved) == 1 and read == [page.resolve()], (resolved, read)
+
+            manifest["sources"]["model"]["path"] = "direct"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            second = heard.collect([], "")[0]["notes"][0]
+            assert second["scope"] == "instrument", second
+            assert len(resolved) == 2 and read == [page.resolve(), page.resolve()], (resolved, read)
+        finally:
+            serve.resolve_sets = original_resolve
+            heard._read_set_manifest = original_read
+
+
 def _blind_or_preference(root: Path, note: dict) -> dict:
     heard.FEEDBACK_ROOT = root / "feedback"
     digest = _bank(root, {"violin": {"2026-09-11": 1}})
