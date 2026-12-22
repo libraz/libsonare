@@ -361,6 +361,19 @@ def drum_takes(program: int = 0) -> list[Take]:
     """
     out: list[Take] = []
 
+    def make_ring_notes(note_number: int) -> list[Note]:
+        return [
+            Note(note_number, velocity, 0.25 + i * 0.8, 0.7)
+            for i, velocity in enumerate((48, 80, 100, 127))
+        ]
+
+    def make_basic_groove_notes(snare_note: int) -> list[Note]:
+        return (
+            [Note(42, 92 if i % 2 else 104, 0.3 + i * 0.3, 0.05) for i in range(8)]
+            + [Note(36, 110, 0.3, 0.05), Note(36, 100, 1.5, 0.05)]
+            + [Note(snare_note, 108, 0.9, 0.05), Note(snare_note, 108, 2.1, 0.05)]
+        )
+
     # The mute group. 42, 44 and 46 share a GM exclusive class, so an open hat
     # left ringing is cut the instant a closed one or the pedal arrives. The
     # pedal velocity sweep and the held open hat below let those events be heard.
@@ -419,6 +432,17 @@ def drum_takes(program: int = 0) -> list[Take]:
         (38, "snare", "Snare — four strikes"),
         (40, "electric-snare", "Electric Snare — four strikes"),
         (42, "closed-hat", "Closed hi-hat — four strikes"),
+        (37, "side-stick", "Side Stick — four strikes"),
+        (39, "hand-clap", "Hand Clap — four strikes"),
+        (60, "high-bongo", "High Bongo — four strikes"),
+        (61, "low-bongo", "Low Bongo — four strikes"),
+        (62, "mute-high-conga", "Mute High Conga — four strikes"),
+        (63, "open-high-conga", "Open High Conga — four strikes"),
+        (64, "low-conga", "Low Conga — four strikes"),
+        (65, "high-timbale", "High Timbale — four strikes"),
+        (66, "low-timbale", "Low Timbale — four strikes"),
+        (76, "high-wood-block", "High Wood Block — four strikes"),
+        (77, "low-wood-block", "Low Wood Block — four strikes"),
     ):
         out.append(
             Take(
@@ -434,15 +458,59 @@ def drum_takes(program: int = 0) -> list[Take]:
                 channel=DRUM_CHANNEL,
             )
         )
+    for note_number, take_id, label in (
+        (38, "snare-ring", "Snare — natural decay"),
+        (36, "kick-ring", "Kick — natural decay"),
+        (40, "electric-snare-ring", "Electric Snare — natural decay"),
+        (37, "side-stick-ring", "Side Stick — natural decay"),
+        (39, "hand-clap-ring", "Hand Clap — natural decay"),
+    ):
+        out.append(
+            Take(
+                take_id,
+                label,
+                "Dynamics",
+                "velocities 48, 80, 100 and 127, held for 700 ms",
+                make_ring_notes(note_number),
+                tail_s=1.0,
+                channel=DRUM_CHANNEL,
+            )
+        )
+
+    for take_id, label, keys in (
+        ("bongo-pair", "Bongos — high then low", (60, 61)),
+        ("conga-pair", "Congas — mute high, open high and low", (62, 63, 64)),
+        ("timbale-pair", "Timbales — high then low", (65, 66)),
+        ("agogo-pair", "Agogos — high then low", (67, 68)),
+        ("wood-block-pair", "Wood blocks — high then low", (76, 77)),
+    ):
+        out.append(
+            Take(
+                take_id,
+                label,
+                "Dynamics",
+                "all keys in order at 64, then 100, then 120",
+                [
+                    Note(key, velocity, 0.25 + i * 0.6, 0.45)
+                    for i, (key, velocity) in enumerate(
+                        (key, velocity) for velocity in (64, 100, 120) for key in keys
+                    )
+                ],
+                tail_s=1.0,
+                channel=DRUM_CHANNEL,
+            )
+        )
+
     out.append(
         Take(
-            "snare-ring",
-            "Snare — natural decay",
+            "timbale-length",
+            "Timbales — note length",
             "Dynamics",
-            "velocities 48, 80, 100 and 127, held for 700 ms",
+            "50, 150, 450 ms",
             [
-                Note(38, velocity, 0.25 + i * 0.8, 0.7)
-                for i, velocity in enumerate((48, 80, 100, 127))
+                Note(key, 100, 0.25 + 0.8 * (i + 3 * j), duration)
+                for j, key in enumerate((65, 66))
+                for i, duration in enumerate((0.05, 0.15, 0.45))
             ],
             tail_s=1.0,
             channel=DRUM_CHANNEL,
@@ -463,6 +531,27 @@ def drum_takes(program: int = 0) -> list[Take]:
             channel=DRUM_CHANNEL,
         )
     )
+    roll_velocities = [105, 65, 84, 62, 110, 76, 90, 70, 115, 82, 97, 68, 120, 78, 96, 80]
+    for take_id, label, sub, keys in (
+        ("wood-block-roll", "Wood block roll", "alternating sixteenths", (76, 77)),
+        ("bongo-roll", "Bongo roll", "alternating sixteenths", (60, 61)),
+        ("conga-roll", "Conga roll", "muted and open sixteenths", (63, 62, 62, 64, 63, 62, 64, 63)),
+        ("timbale-roll", "Timbale roll", "alternating sixteenths", (65, 66)),
+    ):
+        out.append(
+            Take(
+                take_id,
+                label,
+                "at speed",
+                sub,
+                [
+                    Note(keys[i % len(keys)], velocity, 0.25 + i * 0.125, 0.05)
+                    for i, velocity in enumerate(roll_velocities)
+                ],
+                tail_s=1.0,
+                channel=DRUM_CHANNEL,
+            )
+        )
 
     # Two strikes close enough to fuse into one event. The ear hears a flam as
     # thickness rather than as two notes, and whether it does depends entirely
@@ -499,10 +588,9 @@ def drum_takes(program: int = 0) -> list[Take]:
         )
     )
 
-    # The hand percussion, which every other take here leaves out. These are the
-    # instruments whose whole character is their rise time — a shaker and a
-    # scraper are a gesture rather than a strike — so each speaks more than once
-    # and they are close enough together that a swell shows up as one.
+    # The remaining hand percussion has a different motion from the strike
+    # pairs above. A shaker and scraper are a gesture rather than a strike, so
+    # each speaks more than once and close together to show the whole swell.
     out.append(
         Take(
             "hand-perc",
@@ -557,6 +645,46 @@ def drum_takes(program: int = 0) -> list[Take]:
         )
     )
 
+    out.append(
+        Take(
+            "crash-ring",
+            "Crash — natural decay",
+            "the long tail",
+            "49 and 57, held for three seconds",
+            [Note(49, 100, 0.3, 3.0), Note(57, 100, 3.8, 3.0)],
+            tail_s=1.2,
+            channel=DRUM_CHANNEL,
+        )
+    )
+
+    out.append(
+        Take(
+            "ride-pattern",
+            "Ride — accented eighths",
+            "the long tail",
+            "51 then 59, eight strokes each",
+            [
+                Note(key, 108 if i % 4 == 0 else 78, 0.3 + key_index * 3.5 + i * 0.25, 0.2)
+                for key_index, key in enumerate((51, 59))
+                for i in range(8)
+            ],
+            tail_s=2.0,
+            channel=DRUM_CHANNEL,
+        )
+    )
+
+    out.append(
+        Take(
+            "ride-ring",
+            "Ride — natural decay",
+            "the long tail",
+            "51 and 59, held for three seconds",
+            [Note(51, 100, 0.3, 3.0), Note(59, 100, 3.8, 3.0)],
+            tail_s=1.2,
+            channel=DRUM_CHANNEL,
+        )
+    )
+
     # A short backbeat with ghost notes and offbeat kicks exposes the level and
     # tail relationships that isolated strikes do not measure.
     break_notes: list[Note] = []
@@ -582,23 +710,77 @@ def drum_takes(program: int = 0) -> list[Take]:
         )
     )
 
-    # The kit's musical take: no Bach excerpt fits a kit, so a bar of eights is
-    # what stands in. Its own group, both because that is what the melodic
-    # voices' musical take gets and because a group repeated after another one
-    # has intervened prints its heading twice in the take list.
+    ride_groove_notes = [
+        Note(42 if i < 8 else 51, 100 if i % 2 == 0 else 74, 0.3 + i * 0.25, 0.20)
+        for i in range(16)
+    ]
+    ride_groove_notes += [
+        Note(36, 106, 0.3 + i * 0.25, 0.05) for i in range(16) if i % 8 in (0, 3, 4)
+    ]
+    ride_groove_notes += [Note(38, 104, 0.3 + i * 0.25, 0.05) for i in range(16) if i % 8 in (2, 6)]
     out.append(
         Take(
-            "groove",
-            "Groove — a bar of eights",
-            "a real line",
-            "kick, snare, closed hat, 100 bpm",
-            [Note(42, 92 if i % 2 else 104, 0.3 + i * 0.3, 0.05) for i in range(8)]
-            + [Note(36, 110, 0.3, 0.05), Note(36, 100, 1.5, 0.05)]
-            + [Note(38, 108, 0.9, 0.05), Note(38, 108, 2.1, 0.05)],
-            tail_s=3.5,
+            "ride-groove",
+            "Groove — hats to ride",
+            "Groove",
+            "kick and snare, hats then ride, 120 bpm",
+            ride_groove_notes,
+            tail_s=2.0,
             channel=DRUM_CHANNEL,
         )
     )
+    backbeat_notes = [
+        Note(note.note, note.velocity, note.start, note.dur)
+        for note in ride_groove_notes
+        if note.note in (36, 38)
+    ]
+    out.append(
+        Take(
+            "backbeat",
+            "Backbeat — kick and snare",
+            "Groove",
+            "kick and snare alone, 120 bpm",
+            backbeat_notes,
+            tail_s=2.0,
+            channel=DRUM_CHANNEL,
+        )
+    )
+
+    # Every version uses one pattern; only the snare-family key and its name
+    # vary, and the standard kit remains the final take.
+    for take_id, label, sub, snare_note in (
+        (
+            "side-stick-groove",
+            "Groove — side stick",
+            "kick, side stick, closed hat, 100 bpm",
+            37,
+        ),
+        (
+            "hand-clap-groove",
+            "Groove — hand clap",
+            "kick, hand clap, closed hat, 100 bpm",
+            39,
+        ),
+        (
+            "electric-groove",
+            "Groove — electric snare",
+            "kick, electric snare, closed hat, 100 bpm",
+            40,
+        ),
+        ("groove", "Groove — a bar of eights", "kick, snare, closed hat, 100 bpm", 38),
+    ):
+        out.append(
+            Take(
+                take_id,
+                label,
+                "a real line",
+                sub,
+                make_basic_groove_notes(snare_note),
+                tail_s=3.5,
+                channel=DRUM_CHANNEL,
+            )
+        )
+
     return out
 
 
