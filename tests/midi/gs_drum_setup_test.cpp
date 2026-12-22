@@ -310,7 +310,7 @@ TEST_CASE("41 m1 rr sounds another note and still hangs on the struck key", "[mi
 
   // The struck key still holds the voice, so a note-off addressed to the note
   // that SOUNDS releases nothing. Only on the SoundFont bank: the model floor's
-  // kit pieces are one-shots, which no note-off releases either way.
+  // pieces used here are one-shots, which no note-off releases either way.
   const StereoRender released = render_one(kNoteA, kNoteA, true, play_b);
   const StereoRender hanging = render_one(kNoteA, kNoteB, true, play_b);
   CHECK_FALSE(identical(released, hanging));

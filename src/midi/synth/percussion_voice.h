@@ -14,8 +14,8 @@
 ///   - NOISE: a seeded noise burst with an exponential level decay through a
 ///     dedicated TPT SVF band (snare wires = band-pass crack, hats/cymbals =
 ///     high-pass shimmer).
-/// Pieces are config PODs in the GM fallback drum map; voices play one-shot
-/// (the patch's one_shot flag) so note-off never chokes a strike.
+/// Most GM fallback pieces play one-shot. The timbales clear the patch's
+/// one_shot flag so note-off damps the strike through the amplitude envelope.
 ///
 /// RT contract: start()/render() are allocation-free. Determinism: noise is
 /// the counter-based (voice_index, note, age) stream — every bounce is

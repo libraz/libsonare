@@ -247,7 +247,7 @@ struct BrassPatchParams {
 
 /// Per-voice brass state, embedded in NativeSynthVoice. The voice's amplitude
 /// envelope / filter / mod matrix and the shared BodyResonator wrap around this
-/// core; render() returns the raw bore pressure.
+/// core. With either bell corner enabled, render() includes bell radiation.
 class BrassVoiceCore {
  public:
   /// CONTROL-thread wiring (or audio-thread pointer assignment before start()):

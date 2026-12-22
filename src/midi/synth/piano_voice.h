@@ -166,6 +166,41 @@ class PianoVoiceCore {
   /// set the decay at a geometrically interpolated t60. A later call replaces
   /// an earlier one; energy already lost stays lost.
   void damp(float strength) noexcept;
+  /// Weight of the note's direct attack share while its hammer onset is active.
+  float attack_weight(double sample_rate, bool extended, float fill = 0.0f) const noexcept {
+    const int factor = oversample();
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0 || factor <= 0 || noise_samples_ <= 0 ||
+        noise_pos_ >= noise_samples_) {
+      return 0.0f;
+    }
+    const double elapsed =
+        static_cast<double>(noise_pos_) / (sample_rate * static_cast<double>(factor));
+    const double kHoldSeconds = extended ? 0.014 : 0.010;
+    const double kFadeSeconds = extended ? 0.024 : 0.021;
+    float base_weight = 0.0f;
+    if (elapsed <= kHoldSeconds) {
+      base_weight = 1.0f;
+    } else if (elapsed < kFadeSeconds) {
+      const float t = static_cast<float>((elapsed - kHoldSeconds) / (kFadeSeconds - kHoldSeconds));
+      base_weight = 1.0f - t * t * (3.0f - 2.0f * t);
+    }
+    if (!extended || fill == 0.0f) return base_weight;
+
+    constexpr double kFillRiseSeconds = 0.008;
+    constexpr double kFillPeakSeconds = 0.0125;
+    constexpr double kFillFallSeconds = 0.0165;
+    float bump = 0.0f;
+    if (elapsed > kFillRiseSeconds && elapsed < kFillPeakSeconds) {
+      const float t =
+          static_cast<float>((elapsed - kFillRiseSeconds) / (kFillPeakSeconds - kFillRiseSeconds));
+      bump = t * t * (3.0f - 2.0f * t);
+    } else if (elapsed >= kFillPeakSeconds && elapsed < kFillFallSeconds) {
+      const float t =
+          static_cast<float>((elapsed - kFillPeakSeconds) / (kFillFallSeconds - kFillPeakSeconds));
+      bump = 1.0f - t * t * (3.0f - 2.0f * t);
+    }
+    return base_weight * (1.0f + fill * bump);
+  }
   /// Immediate silence.
   void kill() noexcept;
   /// The factor the strings run at per host sample, settled at start(); 1 when none is short.
@@ -466,6 +501,7 @@ class PianoVoiceCore {
   // Two high-shelf sections on the injected scrub, half of this blow's gain each.
   float scrub_hf_gain_ = 1.0f;
   rt::BiquadState scrub_hi_[2]{};
+  rt::BiquadState impact_radiation_{};
   uint32_t noise_rng_ = 1u;
   // What the strings are injected with: an impulse through the noise's poles and seeded allpass
   // delays.

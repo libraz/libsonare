@@ -251,6 +251,7 @@ bool Sf2Player::render_chunk(int n, const MidiInstrumentSourceOutput* source_out
   bool body_has_voice[16][kFallbackBodyKinds] = {};
   std::array<PianoHeldKeys, 16> piano_held_by_part{};
   std::array<float, kMaxSynthVoices> piano_position_by_voice{};
+  std::array<float, kMaxSynthVoices> piano_color_by_voice{};
   // A halo voice whose key is still held keeps the hand off the part's open strings.
   bool halo_held[16] = {};
   for (size_t voice_index = 0; voice_index < fallback_pool_.size(); ++voice_index) {
@@ -263,7 +264,13 @@ bool Sf2Player::render_chunk(int n, const MidiInstrumentSourceOutput* source_out
       if (kind == FallbackBodyKind::kGuitarHalo && !v.releasing) halo_held[part] = true;
       if (kind == FallbackBodyKind::kPiano) {
         const uint8_t note = v.current_voiced_note();
-        piano_position_by_voice[voice_index] = PianoSoundboard::bridge_position(note);
+        const float position = PianoSoundboard::bridge_position(note);
+        const float treble = std::clamp((static_cast<float>(note) - 60.0f) / 12.0f, 0.0f, 1.0f);
+        // Fade only the midrange boost out from C4 to C5. The spatial drive
+        // continues to follow the physical bridge position through the treble.
+        piano_position_by_voice[voice_index] = position;
+        piano_color_by_voice[voice_index] =
+            position + (1.0f - position) * treble * treble * (3.0f - 2.0f * treble);
         if (!v.releasing && (v.key_down || v.sostenuto)) piano_held_by_part[part].set(note);
       }
     }
@@ -315,6 +322,9 @@ bool Sf2Player::render_chunk(int n, const MidiInstrumentSourceOutput* source_out
   }
   float body_dry[16][kFallbackBodyKinds];
   float body_position_drive[16];
+  float body_color_drive[16];
+  float body_attack[16];
+  float plain_attack[16];
 
   for (int i = 0; i < n; ++i) {
     OrganWindSupply::State wind_state[16];
@@ -423,6 +433,9 @@ bool Sf2Player::render_chunk(int n, const MidiInstrumentSourceOutput* source_out
     if (any_body) {
       std::memset(body_dry, 0, sizeof(body_dry));
       std::memset(body_position_drive, 0, sizeof(body_position_drive));
+      std::memset(body_color_drive, 0, sizeof(body_color_drive));
+      std::memset(body_attack, 0, sizeof(body_attack));
+      std::memset(plain_attack, 0, sizeof(plain_attack));
     }
     for (size_t f = 0; f < fallback_count; ++f) {
       NativeSynthVoice& v = fallback_pool_.data()[fallback_active[f]];
@@ -463,6 +476,15 @@ bool Sf2Player::render_chunk(int n, const MidiInstrumentSourceOutput* source_out
         body_dry[part][k] += body_drive;
         if (body_kind == FallbackBodyKind::kPiano) {
           body_position_drive[part] += piano_position_by_voice[fallback_active[f]] * body_drive;
+          body_color_drive[part] += piano_color_by_voice[fallback_active[f]] * body_drive;
+          const int key = v.current_voiced_note();
+          const float u =
+              std::clamp(static_cast<float>(std::min(key - 30, 90 - key)) / 6.0f, 0.0f, 1.0f);
+          const float blend = u * u * (3.0f - 2.0f * u);
+          const float fill = std::clamp((72.0f - key) / 24.0f, 0.0f, 1.0f);
+          body_attack[part] += blend * body_drive * v.piano.attack_weight(sample_rate_, true, fill);
+          plain_attack[part] +=
+              (1.0f - blend) * body_drive * v.piano.attack_weight(sample_rate_, false);
         }
         // Keep body ownership independent of its current bus assignment.
         if (source_render) {
@@ -561,11 +583,14 @@ bool Sf2Player::render_chunk(int n, const MidiInstrumentSourceOutput* source_out
           float side = 0.0f;
           if (static_cast<FallbackBodyKind>(k) == FallbackBodyKind::kPiano) {
             PianoSoundboard& board = fallback_board_[static_cast<size_t>(part)];
-            const float body = board.process(dry, body_position_drive[part]);
+            const float body =
+                board.process_projected(dry, body_position_drive[part], body_color_drive[part]);
             const float symp = fallback_reso_[static_cast<size_t>(part)].process(
                 board.last_diffused(), channels_[static_cast<size_t>(part)].sustain);
-            add = body + symp;
-            side = board.last_side();
+            float lateral = 0.0f;
+            const float prompt = board.early_radiation(body_attack[part], lateral);
+            add = body + symp + (1.0f - kPianoDirectGain) * (prompt + plain_attack[part]);
+            side = board.last_side() + (1.0f - kPianoDirectGain) * 0.8f * lateral;
           } else {
             // Plucked-string halo: damped exactly like the piano's bank above,
             // by whichever channel on this part is holding the sustain pedal.

@@ -7,6 +7,7 @@
 
 #include "midi/synth/piano_voice.h"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -65,6 +66,16 @@ float rms(const std::vector<float>& buf, size_t from, size_t to) {
 constexpr int kFft = 32768;
 std::vector<double> power_spectrum(const std::vector<float>& buf, size_t from) {
   return sonare::test::power_spectrum(buf, from, kFft);
+}
+
+double band_power(const std::vector<double>& power, double frequency_lo, double frequency_hi,
+                  int fft_size) {
+  const int lo = std::max(1, static_cast<int>(std::ceil(frequency_lo / kRate * fft_size)));
+  const int hi = std::min(static_cast<int>(power.size()),
+                          static_cast<int>(std::ceil(frequency_hi / kRate * fft_size)));
+  double energy = 0.0;
+  for (int bin = lo; bin < hi; ++bin) energy += power[static_cast<size_t>(bin)];
+  return energy;
 }
 
 /// Strongest spectral peak within [freq_lo, freq_hi], refined parabolically.
@@ -434,6 +445,30 @@ TEST_CASE("piano modal drive gain follows the bent physical period", "[midi][syn
   }
 }
 
+TEST_CASE("piano strike reflection weight follows contact overlap", "[midi][synth][piano]") {
+  using sonare::midi::synth::piano_detail::piano_reflection_weight;
+
+  const float before_peak = piano_reflection_weight(5.0f, 20.0f, 1.0f);
+  const float near_peak = piano_reflection_weight(10.0f, 20.0f, 1.0f);
+  const float after_peak = piano_reflection_weight(15.0f, 20.0f, 1.0f);
+  const float ended = piano_reflection_weight(21.0f, 20.0f, 1.0f);
+
+  CHECK(before_peak > 0.0f);
+  CHECK(before_peak < near_peak);
+  CHECK(after_peak > 0.0f);
+  CHECK(after_peak < near_peak);
+  CHECK(ended == 0.0f);
+
+  // The timing ratio is unchanged if both the return and the contact are
+  // measured at a different sample rate or in a different time unit.
+  CHECK(std::fabs(piano_reflection_weight(500.0f, 2000.0f, 1.0f) - before_peak) < 1.0e-6f);
+
+  // A slower blow carries less incident energy into the returning wave.
+  const float slower_blow = piano_reflection_weight(10.0f, 20.0f, 0.5f);
+  CHECK(slower_blow > 0.0f);
+  CHECK(slower_blow < near_peak);
+}
+
 TEST_CASE("a live pitch-ratio update retunes the top modal fundamental", "[midi][synth][piano]") {
   const PianoPatchParams params = gm_fallback_patch(0, 0).piano;
   constexpr uint8_t kNote = 100;
@@ -574,6 +609,23 @@ TEST_CASE("the felt hammer maps velocity to brightness", "[midi][synth][piano]")
   const double forte_overtones = overtone_fraction(forte);
   const double soft_overtones = overtone_fraction(piano_dyn);
   REQUIRE(forte_overtones > 1.8 * soft_overtones);
+}
+
+TEST_CASE("the hammer transient keeps the strike band above the high click band",
+          "[midi][synth][piano]") {
+  constexpr size_t kStrikeSamples = static_cast<size_t>(0.030 * kRate);
+  constexpr int kAttackFft = static_cast<int>(kStrikeSamples);
+  const std::vector<float> attack =
+      render_patch(gm_fallback_patch(0, 0), 60, 88, static_cast<int>(kStrikeSamples));
+  const std::vector<double> power = sonare::test::power_spectrum(attack, 0, kAttackFft);
+  const double strike_band = band_power(power, 2560.0, 4000.0, kAttackFft);
+  const double high_click_band = band_power(power, 12000.0, 20000.0, kAttackFft);
+
+  REQUIRE(strike_band > 0.0);
+  REQUIRE(high_click_band > 0.0);
+  const double separation_db = 10.0 * std::log10(strike_band / high_click_band);
+  INFO("2.56-4 kHz over 12-20 kHz in the first 30 ms: " << separation_db << " dB");
+  REQUIRE(separation_db > 30.0);
 }
 
 TEST_CASE("the velocity felt-dynamics gate is off by default and widens the pp<->ff spread",
@@ -1360,4 +1412,171 @@ TEST_CASE("Soundboard prepare discards a strike still pending from before",
   }
   const bool identical = a == b;
   REQUIRE(identical);
+}
+
+TEST_CASE("piano early radiation filters the strike and delays its lateral copy",
+          "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoSoundboard;
+
+  for (const double sample_rate : {44100.0, 48000.0, 96000.0}) {
+    PianoSoundboard board;
+    board.prepare(sample_rate, 1.0f);
+
+    const size_t delay = static_cast<size_t>(std::lround(0.0023 * sample_rate));
+    const size_t sample_count = 2 * delay + 64;
+    const auto hill =
+        sonare::rt::rbj_peak(sonare::rt::frequency_to_w0(2200.0f, sample_rate), 1.6f, -9.0f);
+    const auto mid =
+        sonare::rt::rbj_peak(sonare::rt::frequency_to_w0(840.0f, sample_rate), 1.0f, 4.5f);
+    sonare::rt::BiquadState expected_hill{hill};
+    sonare::rt::BiquadState expected_mid{mid};
+    std::vector<float> expected(sample_count, 0.0f);
+    bool differs_from_unfiltered = false;
+
+    for (size_t i = 0; i < sample_count; ++i) {
+      const float input = i == 0 ? 1.0f : 0.0f;
+      expected[i] = expected_mid.process(expected_hill.process(input));
+
+      float lateral = 0.0f;
+      const float output = board.early_radiation(input, lateral);
+      INFO("sample rate=" << sample_rate << " sample=" << i);
+      REQUIRE(std::fabs(output - expected[i]) < 1.0e-6f);
+      differs_from_unfiltered = differs_from_unfiltered || std::fabs(output - input) > 1.0e-5f;
+
+      const float delayed = i >= delay ? expected[i - delay] : 0.0f;
+      REQUIRE(std::fabs(lateral - delayed) < 1.0e-6f);
+    }
+    REQUIRE(differs_from_unfiltered);
+  }
+}
+
+TEST_CASE("piano early radiation clears its filter and delay on reset and prepare",
+          "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoSoundboard;
+
+  for (const bool reprepare : {false, true}) {
+    PianoSoundboard board;
+    board.prepare(kRate, 1.0f);
+    float lateral = 0.0f;
+    static_cast<void>(board.early_radiation(1.0f, lateral));
+    for (int i = 0; i < 8; ++i) static_cast<void>(board.early_radiation(0.0f, lateral));
+
+    if (reprepare) {
+      board.prepare(96000.0, 1.0f);
+    } else {
+      board.reset();
+    }
+
+    for (int i = 0; i < 256; ++i) {
+      const float output = board.early_radiation(0.0f, lateral);
+      INFO("reprepare=" << reprepare << " sample=" << i);
+      REQUIRE(std::fabs(output) < 1.0e-8f);
+      REQUIRE(std::fabs(lateral) < 1.0e-8f);
+    }
+  }
+}
+
+TEST_CASE("piano direct strike fills the middle of the attack then fades out",
+          "[midi][synth][piano]") {
+  PianoVoiceCore core;
+  std::vector<float> slab(static_cast<size_t>(sonare::midi::synth::piano_slab_capacity(kRate)));
+  core.attach(slab.data(), sonare::midi::synth::piano_string_capacity(kRate));
+  core.start(gm_fallback_patch(0, 0).piano, kRate, 48, sonare::midi::Velocity16::from7(88), 42);
+  render_core(core, 384);  // 8 ms
+  REQUIRE(std::fabs(core.attack_weight(kRate, true, 1.0f) - 1.0f) < 1.0e-5f);
+  render_core(core, 216);  // 12.5 ms
+  REQUIRE(std::fabs(core.attack_weight(kRate, true, 1.0f) - 2.0f) < 1.0e-5f);
+  REQUIRE(std::fabs(core.attack_weight(kRate, true) - 1.0f) < 1.0e-5f);
+  render_core(core, 408);  // 21 ms
+  REQUIRE(std::fabs(core.attack_weight(kRate, false)) < 1.0e-5f);
+  REQUIRE(core.attack_weight(kRate, true) > 0.1f);
+  render_core(core, 144);  // 24 ms
+  REQUIRE(std::fabs(core.attack_weight(kRate, true, 1.0f)) < 1.0e-5f);
+}
+
+TEST_CASE("soundboard colour projection preserves the native process when it matches the input",
+          "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoSoundboard;
+
+  for (const double sample_rate : {44100.0, 48000.0, 96000.0, 192000.0}) {
+    PianoSoundboard native;
+    PianoSoundboard projected;
+    native.prepare(sample_rate, 1.0f);
+    projected.prepare(sample_rate, 1.0f);
+
+    for (int i = 0; i < 4096; ++i) {
+      const float input = 0.001f * std::sin(2.0f * sonare::constants::kPi * 913.0f * i /
+                                            static_cast<float>(sample_rate));
+      const float position = 0.37f * input;
+      const float expected = native.process(input, position);
+      const float actual = projected.process_projected(input, position, input);
+      INFO("sample rate=" << sample_rate << " sample=" << i);
+      REQUIRE(std::fabs(actual - expected) < 1.0e-7f);
+      REQUIRE(std::fabs(projected.last_side() - native.last_side()) < 1.0e-7f);
+      REQUIRE(std::fabs(projected.last_diffused() - native.last_diffused()) < 1.0e-7f);
+    }
+  }
+}
+
+TEST_CASE("soundboard colour projection adds a midrange resonance at every supported rate",
+          "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoSoundboard;
+
+  for (const double sample_rate : {44100.0, 48000.0, 96000.0, 192000.0}) {
+    PianoSoundboard uncoloured;
+    PianoSoundboard coloured;
+    uncoloured.prepare(sample_rate, 1.0f);
+    coloured.prepare(sample_rate, 1.0f);
+
+    const int samples = static_cast<int>(sample_rate * 0.32);
+    double uncoloured_power = 0.0;
+    double coloured_power = 0.0;
+    size_t measured = 0;
+    for (int i = 0; i < samples; ++i) {
+      const float colour = 0.001f * std::sin(2.0f * sonare::constants::kPi * 1150.0f * i /
+                                             static_cast<float>(sample_rate));
+      const float reference = uncoloured.process(colour, 0.0f);
+      const float output = coloured.process_projected(colour, 0.0f, 0.0f);
+      if (i >= samples / 2) {
+        uncoloured_power += static_cast<double>(reference) * reference;
+        coloured_power += static_cast<double>(output) * output;
+        ++measured;
+      }
+    }
+    INFO("sample rate=" << sample_rate);
+    REQUIRE(measured > 0);
+    REQUIRE(coloured_power > uncoloured_power * 1.10);
+  }
+}
+
+TEST_CASE("soundboard colour projection clears its private histories on reset and prepare",
+          "[midi][synth][piano]") {
+  using sonare::midi::synth::PianoSoundboard;
+
+  for (const double sample_rate : {48000.0, 192000.0}) {
+    for (const bool reprepare : {false, true}) {
+      PianoSoundboard used;
+      PianoSoundboard fresh;
+      used.prepare(sample_rate, 1.0f);
+      fresh.prepare(sample_rate, 1.0f);
+      for (int i = 0; i < 4096; ++i) {
+        const float input = 0.001f * std::sin(2.0f * sonare::constants::kPi * 1150.0f * i /
+                                              static_cast<float>(sample_rate));
+        static_cast<void>(used.process_projected(input, 0.25f * input, 0.1f * input));
+      }
+      if (reprepare) {
+        used.prepare(sample_rate, 1.0f);
+      } else {
+        used.reset();
+      }
+      for (int i = 0; i < 8192; ++i) {
+        const float actual = used.process_projected(0.0f, 0.0f, 0.0f);
+        const float expected = fresh.process_projected(0.0f, 0.0f, 0.0f);
+        INFO("sample rate=" << sample_rate << " reprepare=" << reprepare << " sample=" << i);
+        REQUIRE(std::fabs(actual - expected) < 1.0e-7f);
+        REQUIRE(std::fabs(used.last_side() - fresh.last_side()) < 1.0e-7f);
+        REQUIRE(std::fabs(used.last_diffused() - fresh.last_diffused()) < 1.0e-7f);
+      }
+    }
+  }
 }

@@ -5,6 +5,7 @@
 #include <type_traits>
 
 #include "midi/synth/piano_voice.h"
+#include "midi/synth/piano_voice_calibration.h"
 #include "midi/synth/pitch.h"
 #include "midi/synth/string_loop.h"
 #include "util/constants.h"
@@ -57,7 +58,7 @@ SONARE_TUNABLE(kPedalSympCoupling, 0.11f);
 /// duplex segments. Fit this decay and bass response on a pedalled phrase
 /// without lengthening the background resonance of every released note.
 SONARE_TUNABLE(kOpenStringT60S, 2.0f);
-SONARE_TUNABLE(kOpenStringBassTaperOct, 1.35f);
+SONARE_TUNABLE(kOpenStringBassTaperOct, 1.9f);
 
 /// Halvings of duplex coupling per octave below the shared anchor.
 SONARE_TUNABLE(kSympBassTaperOct, 1.0f);
@@ -93,19 +94,19 @@ SONARE_TUNABLE(kFrameLevel, 0.0f);
 SONARE_TUNABLE(kFrameSplitCents, 8.0f);
 
 /// Soundboard phase diffusion coefficient (both allpass stages).
-SONARE_TUNABLE(kDiffuserG, 0.22f);
+SONARE_TUNABLE(kDiffuserG, 0.15f);
 
 /// Air/sizzle noise gain, envelope-followed off the radiated signal; reference renders measure
 /// 20-40 dB tone-to-noise.
-/// A quieter layer with a slower release fills the gaps between the ringing
-/// partials after key-up while keeping the held sound clear.
-SONARE_TUNABLE(kAirGain, 0.005f);
+/// A slow attack limits the noise under short treble notes. The longer release
+/// fills the gaps between ringing partials through the end of a held chord.
+SONARE_TUNABLE(kAirGain, 0.009f);
 
 /// Air attack/release, in milliseconds: the release must outlast the string, since the grands'
 /// 2-8 kHz tonality fills in ~20 dB between a held C4 and its tail (36.4..39.4 vs 11.9..19.6),
 /// where this voice became 7.5 dB purer.
-SONARE_TUNABLE(kAirAttackMs, 30.0f);
-SONARE_TUNABLE(kAirReleaseMs, 720.0f);
+SONARE_TUNABLE(kAirAttackMs, 210.0f);
+SONARE_TUNABLE(kAirReleaseMs, 1000.0f);
 
 /// Share of the air excitation taken from the air band of the drive; zero is broadband. Broadband,
 /// a C8 drives the layer like a C4: a 1500 ms release slowed its decay 7.8 dB/s against the grands
@@ -114,9 +115,9 @@ SONARE_TUNABLE(kAirDriveBandMix, 0.0f);
 
 /// Board width: how much of the board's return is radiated differently to the two legs, via
 /// allpasses (same magnitude, different phase). Grands' channel correlation runs 0.09-0.92 and side
-/// energy 0-12 dB under mid; 0.8 sits inside their 0.29-0.85 (C6) and -0.35-0.13 (C7) spread.
-SONARE_TUNABLE(kBoardWidth, 0.8f);
-SONARE_TUNABLE(kBoardWidthG, 0.62f);
+/// energy 0-12 dB under mid; the side return preserves the mono sum.
+SONARE_TUNABLE(kBoardWidth, 1.0f);
+SONARE_TUNABLE(kBoardWidthG, 0.32f);
 /// First spatial moment of the bridge input, coupling string position into the modal board field.
 SONARE_TUNABLE(kBoardPositionCoupling, 0.18f);
 /// Share of the position-driven modal field radiated directly between the stereo legs.
@@ -535,6 +536,15 @@ void PianoSoundboard::prepare(double sample_rate, float mix) noexcept {
                        ? static_cast<float>(sample_rate)
                        : static_cast<float>(::sonare::constants::kDefaultDawSampleRate);
   out_gain_ = std::clamp(mix, 0.0f, 1.0f);
+  early_hill_.set(rt::rbj_peak(rt::frequency_to_w0(piano_detail::kBridgeHillHz, sr),
+                               piano_detail::kBridgeHillQ, -piano_detail::kBridgeHillGainDb));
+  early_mid_.set(rt::rbj_peak(rt::frequency_to_w0(840.0f, sr), 1.0f, 4.5f));
+  early_hill_.reset();
+  early_mid_.reset();
+  early_delay_samples_ = static_cast<size_t>(
+      std::clamp(0.0023f * sr + 0.5f, 1.0f, static_cast<float>(kEarlyRadiationDelayCapacity)));
+  early_delay_.fill(0.0f);
+  early_delay_idx_ = 0;
   // Two Schroeder allpasses stand in for the board's dense mode lattice; sized in ms, with
   // incommensurate lengths to avoid a combined echo.
   constexpr float kDiffuserMs[2] = {4.1f, 9.7f};
@@ -542,10 +552,14 @@ void PianoSoundboard::prepare(double sample_rate, float mix) noexcept {
     diff_len_[d] =
         std::clamp<size_t>(static_cast<size_t>(kDiffuserMs[d] * 0.001f * sr), 4, kDiffuserCapacity);
     diff_buf_[d].fill(0.0f);
+    color_diff_buf_[d].fill(0.0f);
     position_diff_buf_[d].fill(0.0f);
     diff_idx_[d] = 0;
+    color_diff_idx_[d] = 0;
     position_diff_idx_[d] = 0;
   }
+  color_in1_ = 0.0f;
+  color_in2_ = 0.0f;
   position_in1_ = 0.0f;
   position_in2_ = 0.0f;
   // One decorrelator per leg. Longer than the diffusers and incommensurate
@@ -588,6 +602,14 @@ void PianoSoundboard::prepare(double sample_rate, float mix) noexcept {
     // mode's peak at the envelope level; modes without the DC zero pile up a >10 dB bass shelf.
     const float d_mag = bandpass_residue_magnitude(m.a1, m.a2, w);
     m.gain = tilt * formant * d_mag / std::max(2.0f * std::sin(w), 1.0e-6f);
+    const double mode_u = static_cast<double>(i) / static_cast<double>(kSoundboardModes - 1);
+    const double mode_low = static_cast<double>(kFLow);
+    const double mode_high = static_cast<double>(kFHigh);
+    const double mode_jit = (static_cast<double>((h >> 9) & 0xFFFFu) / 65535.0 - 0.5) * 0.08;
+    const double mode_frequency =
+        mode_low * std::pow(mode_high / mode_low, mode_u) * (1.0 + mode_jit);
+    const double mode_width = std::log(mode_frequency / 1150.0) / 0.32;
+    m.color_gain = static_cast<float>(4.3 * std::exp(-0.5 * mode_width * mode_width));
     m.position = 2.0f * u - 1.0f;
     m.y1 = 0.0f;
     m.y2 = 0.0f;
@@ -718,6 +740,19 @@ void PianoSoundboard::prepare(double sample_rate, float mix) noexcept {
   air_hp_a_ = 1.0f - std::exp(-kTwoPi * kAirHpHz / sr);
 }
 
+float PianoSoundboard::early_radiation(float x, float& lateral) noexcept {
+  if (early_delay_samples_ == 0) {
+    lateral = 0.0f;
+    return x;
+  }
+
+  const float output = early_mid_.process(early_hill_.process(x));
+  lateral = kBoardWidth * early_delay_[early_delay_idx_];
+  early_delay_[early_delay_idx_] = output;
+  early_delay_idx_ = early_delay_idx_ + 1 < early_delay_samples_ ? early_delay_idx_ + 1 : 0;
+  return output;
+}
+
 void PianoSoundboard::reset() noexcept {
   for (Mode& m : modes_) {
     m.y1 = 0.0f;
@@ -731,10 +766,18 @@ void PianoSoundboard::reset() noexcept {
   }
   for (int d = 0; d < 2; ++d) {
     diff_buf_[d].fill(0.0f);
+    color_diff_buf_[d].fill(0.0f);
     position_diff_buf_[d].fill(0.0f);
     diff_idx_[d] = 0;
+    color_diff_idx_[d] = 0;
     position_diff_idx_[d] = 0;
   }
+  early_hill_.reset();
+  early_mid_.reset();
+  early_delay_.fill(0.0f);
+  early_delay_idx_ = 0;
+  color_in1_ = 0.0f;
+  color_in2_ = 0.0f;
   position_in1_ = 0.0f;
   position_in2_ = 0.0f;
   for (int d = 0; d < 2; ++d) {
@@ -770,8 +813,13 @@ void PianoSoundboard::reset() noexcept {
 }
 
 float PianoSoundboard::process(float in, float position_drive) noexcept {
+  return process_projected(in, position_drive, in);
+}
+
+float PianoSoundboard::process_projected(float in, float position_drive,
+                                         float color_drive) noexcept {
   // Radiate: diffuse the phases, then colour with the mode bank, preserving the overall level.
-  // Both projections pass through the same allpass lengths with independent histories.
+  // All three projections use the same allpass lengths with independent histories.
   const auto diffuse = [&](float value, auto& buffers, auto& indices) {
     for (int st = 0; st < 2 && diff_len_[st] != 0; ++st) {
       float* buf = buffers[st].data();
@@ -791,6 +839,10 @@ float PianoSoundboard::process(float in, float position_drive) noexcept {
   const float position_bp = position_d - position_in2_;
   position_in2_ = position_in1_;
   position_in1_ = position_d;
+  const float color_d = diffuse(color_drive, color_diff_buf_, color_diff_idx_);
+  const float color_bp = color_d - color_in2_;
+  color_in2_ = color_in1_;
+  color_in1_ = color_d;
   float sum = 0.0f;
   float position_sum = 0.0f;
   // Pending blow: tested rather than added, so with none the drive is `bp` exactly.
@@ -805,7 +857,8 @@ float PianoSoundboard::process(float in, float position_drive) noexcept {
     const float position_y = m.a1 * m.position_y1 + m.a2 * m.position_y2 + m.gain * position_input;
     m.position_y2 = m.position_y1;
     m.position_y1 = position_y;
-    const float y = m.a1 * m.y1 + m.a2 * m.y2 + m.gain * board_in;
+    const float mid_drive = m.color_gain * (bp - color_bp);
+    const float y = m.a1 * m.y1 + m.a2 * m.y2 + m.gain * (board_in + mid_drive);
     m.y2 = m.y1;
     m.y1 = y;
     sum += y;

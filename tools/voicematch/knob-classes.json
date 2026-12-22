@@ -534,6 +534,11 @@
       "basis": "0 = no tonehole lattice cutoff",
       "family": "sustained"
     },
+    "flute.radiation_hz": {
+      "class": "stage_enable",
+      "basis": "0 = no open-hole radiation filter",
+      "family": "sustained"
+    },
     "flute.onset_breath_overshoot_db": {
       "class": "stage_enable",
       "basis": "0 = no onset overshoot (gate)",
@@ -1026,6 +1031,27 @@
       "family": "keyed",
       "group": "piano.excitation_chain",
       "evidence": "code reading"
+    },
+    "piano_voice.kDirectRadiationHz": {
+      "class": "compensating_group",
+      "basis": "the impact resonance shapes the direct felt tap together with its level and the felt cutoff",
+      "family": "keyed",
+      "group": "piano.excitation_chain",
+      "evidence": "code reading"
+    },
+    "piano_voice.kDirectRadiationQ": {
+      "class": "compensating_group",
+      "basis": "the resonance peak and direct felt level both set the attack energy near the impact frequency",
+      "family": "keyed",
+      "group": "piano.excitation_chain",
+      "evidence": "code reading"
+    },
+    "piano_voice.kKnockReflectionTrimOct": {
+      "class": "compensating_group",
+      "basis": "the direct knock and the reflected-string return jointly shape the transient while the felt is loaded",
+      "family": "keyed",
+      "group": "piano.excitation_chain",
+      "evidence": "measured"
     },
     "piano_voice.kStrikeNoiseCutoffScale": {
       "class": "compensating_group",

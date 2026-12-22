@@ -22,6 +22,11 @@ using sonare::constants::kCentsPerOctave;
 using sonare::constants::kCentsPerSemitone;
 using sonare::constants::kSemitonesPerOctave;
 
+// A descending clarinet slur lengthens its negative-feedback bore immediately.
+// A short transition lets the old oscillation settle instead of holding an
+// upper odd mode in the longer tube.
+SONARE_TUNABLE(kReedSlurSettleMs, 6.0f);
+
 /// Hands @p base to whichever engine the voice is running, optionally snapping
 /// the smoothing to it. The accept set is engine_axis_capability()
 /// (excitation_axes.h); no `default:` here either, so an engine added without a
@@ -1091,9 +1096,15 @@ void NativeSynthVoice::retune(uint8_t new_note, uint8_t voiced_note, float per_n
       refer_drive(drive_source_gain, &drive_gain, &drive_makeup);
     }
   }
-  if (patch->glide_ms > 0.0f) {
-    glide_cents = sounding - target - per_note_shift_cents;
-    glide_coeff = glide_coefficient(patch->glide_ms, sample_rate);
+  const float slur_delta = sounding - target - per_note_shift_cents;
+  float glide_ms = patch->glide_ms;
+  if (glide_ms <= 0.0f && patch->mode == SynthEngineMode::kReed && !patch->reed.conical &&
+      slur_delta > 0.0f) {
+    glide_ms = kReedSlurSettleMs;
+  }
+  if (glide_ms > 0.0f) {
+    glide_cents = slur_delta;
+    glide_coeff = glide_coefficient(glide_ms, sample_rate);
   } else {
     // No portamento: the new pitch is reached on this sample. Left at zero
     // rather than decayed, because a coefficient of zero never runs the decay

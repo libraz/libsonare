@@ -30,6 +30,8 @@ namespace {
 
 using sonare::midi::MidiEvent;
 using sonare::midi::Velocity16;
+using sonare::midi::synth::ExcitationAxes;
+using sonare::midi::synth::kAxisForce;
 using sonare::midi::synth::NativeSynth;
 using sonare::midi::synth::NativeSynthConfig;
 using sonare::midi::synth::NativeSynthPatch;
@@ -133,11 +135,11 @@ std::vector<float> render_reed_core(const ReedPatchParams& params, uint8_t note,
 std::vector<float> render_live_reed_ratio(const ReedPatchParams& params, uint8_t note,
                                           float initial_ratio, float settled_ratio,
                                           int initial_samples, int settle_samples,
-                                          int measured_samples) {
+                                          int measured_samples, uint8_t velocity = 110) {
   std::vector<float> bore(static_cast<size_t>(sonare::midi::synth::reed_slab_capacity(kRate)));
   ReedVoiceCore core;
   core.attach(bore.data(), sonare::midi::synth::reed_buffer_capacity(kRate));
-  core.start(params, kRate, note, Velocity16::from7(110), 0x52454544ULL);
+  core.start(params, kRate, note, Velocity16::from7(velocity), 0x52454544ULL);
   for (int i = 0; i < initial_samples; ++i) static_cast<void>(core.render(initial_ratio));
   for (int i = 0; i < settle_samples; ++i) static_cast<void>(core.render(settled_ratio));
   std::vector<float> out(static_cast<size_t>(measured_samples));
@@ -148,14 +150,14 @@ std::vector<float> render_live_reed_ratio(const ReedPatchParams& params, uint8_t
 /// The bare core held at ratio 1 for @p num_samples, released at @p release_at when it is not
 /// negative. No voice wraps it, so no saturator stands between the loop and the reading.
 std::vector<float> render_reed_hold(const ReedPatchParams& params, uint8_t note, uint8_t velocity,
-                                    int num_samples, int release_at = -1) {
+                                    int num_samples, int release_at = -1, int repeat_at = -1) {
   std::vector<float> bore(static_cast<size_t>(sonare::midi::synth::reed_slab_capacity(kRate)));
   ReedVoiceCore core;
   core.attach(bore.data(), sonare::midi::synth::reed_buffer_capacity(kRate));
   core.start(params, kRate, note, Velocity16::from7(velocity), 0x52454544ULL);
   std::vector<float> out(static_cast<size_t>(num_samples));
   for (int i = 0; i < num_samples; ++i) {
-    if (i == release_at) core.release();
+    if (i == release_at || i == repeat_at) core.release();
     out[static_cast<size_t>(i)] = core.render(1.0f);
   }
   return out;
@@ -1332,6 +1334,338 @@ TEST_CASE("reed coupled bell changes the render and keeps its measured pitch acc
       CHECK(std::fabs(on_cents) <= std::max(4.5, std::fabs(off_cents)));
     }
   }
+}
+
+TEST_CASE("clarinet reed motion restores upper even partials at radiation", "[midi][synth][reed]") {
+  constexpr int kWarmup = 32768;
+  const auto& clarinet = sonare::midi::synth::gm_fallback_patch(0, 71).reed;
+  REQUIRE(clarinet.closing_pressure > 0.0f);
+  REQUIRE(clarinet.bell_radiation_hz > 0.0f);
+
+  ReedPatchParams radiated = clarinet;
+  radiated.breath_noise = 0.0f;
+  radiated.chiff = 0.0f;
+  ReedPatchParams bore_only = radiated;
+  bore_only.bell_radiation_hz = 0.0f;
+
+  // A linear high-pass at 175 Hz alone gives under 1 dB of H2 lift at the upper notes.
+  for (const uint8_t note : {uint8_t{50}, uint8_t{74}, uint8_t{82}}) {
+    const double nominal = 440.0 * std::pow(2.0, (static_cast<int>(note) - 69) / 12.0);
+    const std::vector<float> bore = render_reed_core(bore_only, note, 1.0f, kWarmup, kFft);
+    const std::vector<float> outside = render_reed_core(radiated, note, 1.0f, kWarmup, kFft);
+    INFO("clarinet note " << static_cast<int>(note));
+    REQUIRE(peak(bore) > 0.0f);
+    REQUIRE(peak(outside) > 0.0f);
+
+    const double f_bore = fft_fundamental(bore, 0, nominal);
+    const double f_outside = fft_fundamental(outside, 0, nominal);
+    const double pitch_shift_cents = cents_between(f_outside, f_bore);
+    CAPTURE(f_bore, f_outside, pitch_shift_cents);
+    CHECK(std::fabs(pitch_shift_cents) < 0.5);
+
+    const std::vector<double> bore_power = power_spectrum(bore, 0);
+    const std::vector<double> outside_power = power_spectrum(outside, 0);
+    const double h1_bore = harmonic_power(bore_power, f_bore, 1);
+    const double h2_bore = harmonic_power(bore_power, f_bore, 2);
+    const double h1_outside = harmonic_power(outside_power, f_outside, 1);
+    const double h2_outside = harmonic_power(outside_power, f_outside, 2);
+    REQUIRE(h1_bore > 0.0);
+    REQUIRE(h2_bore > 0.0);
+    REQUIRE(h1_outside > 0.0);
+    REQUIRE(h2_outside > 0.0);
+    const double h2_change_db = 10.0 * std::log10((h2_outside / h1_outside) / (h2_bore / h1_bore));
+    CAPTURE(h2_change_db);
+
+    if (note == 50) {
+      const double h3_outside = harmonic_power(outside_power, f_outside, 3);
+      REQUIRE(h3_outside > 0.0);
+      CHECK(h3_outside > h2_outside);
+    } else {
+      CHECK(h2_change_db > 5.0);
+    }
+  }
+}
+
+TEST_CASE("clarinet radiation changes harmonic balance across the clarion", "[midi][synth][reed]") {
+  constexpr int kSettle = 32768;
+  const auto& patch = sonare::midi::synth::gm_fallback_patch(0, 71).reed;
+  REQUIRE(patch.closing_pressure > 0.0f);
+
+  ReedPatchParams params = patch;
+  params.breath_noise = 0.0f;
+  params.chiff = 0.0f;
+
+  struct Balance {
+    double h2_h1_db;
+    double h3_h1_db;
+  };
+  const auto measure = [](const std::vector<float>& tone, uint8_t note) {
+    const double nominal = 440.0 * std::pow(2.0, (static_cast<int>(note) - 69) / 12.0);
+    const double f0 = fft_fundamental(tone, 0, nominal);
+    const auto spectrum = power_spectrum(tone, 0);
+    const double h1 = harmonic_power(spectrum, f0, 1);
+    const double h2 = harmonic_power(spectrum, f0, 2);
+    const double h3 = harmonic_power(spectrum, f0, 3);
+    REQUIRE(h1 > 0.0);
+    REQUIRE(h2 > 0.0);
+    REQUIRE(h3 > 0.0);
+    return Balance{10.0 * std::log10(h2 / h1), 10.0 * std::log10(h3 / h1)};
+  };
+  const auto fresh = [&](uint8_t note) {
+    return measure(render_live_reed_ratio(params, note, 1.0f, 1.0f, 0, kSettle, kFft, 92), note);
+  };
+  const auto low = fresh(62);
+  for (const uint8_t note : {uint8_t{74}, uint8_t{82}}) {
+    const auto high = fresh(note);
+    CAPTURE(note, low.h2_h1_db, low.h3_h1_db, high.h2_h1_db, high.h3_h1_db);
+    CHECK(high.h2_h1_db - low.h2_h1_db > 8.0);
+    CHECK(low.h3_h1_db - high.h3_h1_db > 1.0);
+  }
+
+  // A bend through the break must use the sounding pitch, even without a new attack.
+  const auto bent =
+      measure(render_live_reed_ratio(params, 62, 1.0f, 2.0f, kSettle, kSettle, kFft, 92), 74);
+  const auto target = fresh(74);
+  CHECK(std::fabs(bent.h2_h1_db - target.h2_h1_db) < 2.0);
+  CHECK(std::fabs(bent.h3_h1_db - target.h3_h1_db) < 2.0);
+}
+
+TEST_CASE("clarinet upper harmonics bloom after the attack", "[midi][synth][reed]") {
+  constexpr size_t kWindow = static_cast<size_t>(kRate / 50);    // 20 ms, about 12 periods at D5.
+  constexpr size_t kEarly = static_cast<size_t>(kRate / 50);     // 20–40 ms after note-on.
+  constexpr size_t kHeld = static_cast<size_t>(kRate / 4);       // 250–270 ms after note-on.
+  constexpr size_t kLater = static_cast<size_t>(kRate * 3 / 8);  // 375–395 ms.
+  const auto& patch = sonare::midi::synth::gm_fallback_patch(0, 71).reed;
+  REQUIRE(patch.tongue_step > 0.0f);
+
+  ReedPatchParams params = patch;
+  params.breath_noise = 0.0f;
+  params.chiff = 0.0f;
+  const std::vector<float> tone = render_reed_hold(params, 74, 92, static_cast<int>(kRate / 2));
+  const double fundamental = 440.0 * std::pow(2.0, (74.0 - 69.0) / 12.0);
+
+  // A short coherent projection avoids the long FFT window hiding the first
+  // tens of milliseconds. The Hann taper limits leakage from the attack edge.
+  const auto partial_power = [&](size_t start, int harmonic) {
+    double real = 0.0;
+    double imag = 0.0;
+    for (size_t i = 0; i < kWindow; ++i) {
+      const double phase = sonare::constants::kTwoPiD * harmonic * fundamental *
+                           static_cast<double>(i) / static_cast<double>(kRate);
+      const double window =
+          0.5 * (1.0 - std::cos(sonare::constants::kTwoPiD * static_cast<double>(i) /
+                                static_cast<double>(kWindow - 1)));
+      const double sample = static_cast<double>(tone[start + i]) * window;
+      real += sample * std::cos(phase);
+      imag -= sample * std::sin(phase);
+    }
+    return real * real + imag * imag;
+  };
+  const auto harmonic_ratio_db = [&](size_t start, int harmonic) {
+    const double h1 = partial_power(start, 1);
+    const double partial = partial_power(start, harmonic);
+    REQUIRE(h1 > 0.0);
+    REQUIRE(partial > 0.0);
+    return 10.0 * std::log10(partial / h1);
+  };
+  const double early_h1 = partial_power(kEarly, 1);
+  const double held_h1 = partial_power(kHeld, 1);
+  REQUIRE(held_h1 > 0.0);
+  INFO("early fundamental power relative to held " << early_h1 / held_h1);
+  CHECK(early_h1 > 0.5 * held_h1);
+
+  const double early_h3 = harmonic_ratio_db(kEarly, 3);
+  const double held_h3 = harmonic_ratio_db(kHeld, 3);
+  const double early_h5 = harmonic_ratio_db(kEarly, 5);
+  const double held_h5 = harmonic_ratio_db(kHeld, 5);
+  INFO("early H3/H1 -> held H3/H1 " << early_h3 << " -> " << held_h3 << " dB; H5/H1 " << early_h5
+                                    << " -> " << held_h5 << " dB");
+  CHECK(held_h3 - early_h3 > 2.0);
+  CHECK(held_h5 - early_h5 > 2.0);
+
+  const double later_h1 = partial_power(kLater, 1);
+  REQUIRE(later_h1 > 0.0);
+  const double sustained_level_change = 10.0 * std::log10(later_h1 / held_h1);
+  const double sustained_h3_change = harmonic_ratio_db(kLater, 3) - held_h3;
+  const double sustained_h5_change = harmonic_ratio_db(kLater, 5) - held_h5;
+  INFO("held level and H3/H5 balance changes over 125 ms "
+       << sustained_level_change << " / " << sustained_h3_change << " / " << sustained_h5_change
+       << " dB");
+  CHECK(std::fabs(sustained_level_change) < 1.5);
+  CHECK(std::fabs(sustained_h3_change) < 1.5);
+  CHECK(std::fabs(sustained_h5_change) < 1.5);
+
+  // A short note follows the same attack up to note-off, then its reed drive
+  // and radiated tail decay with the breath gate.
+  constexpr size_t kNoteOff = static_cast<size_t>(kRate * 40 / 1000);
+  const std::vector<float> short_note = render_reed_hold(
+      params, 74, 92, static_cast<int>(kRate * 320 / 1000), static_cast<int>(kNoteOff));
+  double prefix_error = 0.0;
+  for (size_t i = 0; i < kNoteOff; ++i) {
+    prefix_error = std::max(prefix_error, static_cast<double>(std::fabs(short_note[i] - tone[i])));
+  }
+  INFO("short-note prefix max error before note-off " << prefix_error);
+  CHECK(prefix_error < 1.0e-7);
+
+  const float before_note_off = rms(short_note, kRate * 30 / 1000, kNoteOff);
+  const float release_tail = rms(short_note, kRate * 65 / 1000, kRate * 85 / 1000);
+  const float late_tail = rms(short_note, kRate * 250 / 1000, kRate * 270 / 1000);
+  REQUIRE(before_note_off > 0.0f);
+  INFO("short-note RMS before note-off / early tail / late tail "
+       << before_note_off << " / " << release_tail << " / " << late_tail);
+  CHECK(release_tail < 0.5f * before_note_off);
+  CHECK(late_tail < 0.1f * before_note_off);
+}
+
+TEST_CASE("clarinet short tongued releases close the early burst", "[midi][synth][reed]") {
+  const auto& patch = sonare::midi::synth::gm_fallback_patch(0, 71).reed;
+  REQUIRE(patch.tongue_step > 0.0f);
+
+  ReedPatchParams params = patch;
+  params.breath_noise = 0.0f;
+  params.chiff = 0.0f;
+
+  constexpr uint8_t kNote = 74;
+  constexpr uint8_t kVelocity = 92;
+  constexpr int kNoteOff = static_cast<int>(kRate * 20 / 1000);
+  constexpr int kRepeatedRelease = kNoteOff + static_cast<int>(kRate * 5 / 1000);
+  constexpr int kRenderSamples = static_cast<int>(kRate / 10);
+  const auto held = render_reed_hold(params, kNote, kVelocity, kRenderSamples);
+  const auto released = render_reed_hold(params, kNote, kVelocity, kRenderSamples, kNoteOff);
+  const auto repeated =
+      render_reed_hold(params, kNote, kVelocity, kRenderSamples, kNoteOff, kRepeatedRelease);
+
+  float prefix_error = 0.0f;
+  float repeat_error = 0.0f;
+  for (size_t i = 0; i < released.size(); ++i) {
+    if (i < static_cast<size_t>(kNoteOff)) {
+      prefix_error = std::max(prefix_error, std::fabs(released[i] - held[i]));
+    }
+    repeat_error = std::max(repeat_error, std::fabs(released[i] - repeated[i]));
+  }
+  CHECK(prefix_error < 1.0e-7f);
+  CHECK(repeat_error < 1.0e-7f);
+
+  const float before = rms(released, kRate * 10 / 1000, kNoteOff);
+  const float after = rms(released, kRate * 35 / 1000, kRate * 45 / 1000);
+  const float tail = rms(released, kRate * 55 / 1000, kRate * 65 / 1000);
+  REQUIRE(before > 0.0f);
+  CAPTURE(before, after, tail);
+  CHECK(after < 0.6f * before);
+  CHECK(tail < 0.15f * before);
+}
+
+TEST_CASE("clarinet blowing harder brightens the held note", "[midi][synth][reed]") {
+  constexpr int kSettle = 24000;
+  const auto& params = sonare::midi::synth::gm_fallback_patch(0, 71).reed;
+  REQUIRE(params.closing_pressure > 0.0f);
+  REQUIRE(params.bell_radiation_hz > 0.0f);
+
+  std::vector<float> bore(static_cast<size_t>(sonare::midi::synth::reed_slab_capacity(kRate)));
+  ReedVoiceCore core;
+  core.attach(bore.data(), sonare::midi::synth::reed_buffer_capacity(kRate));
+  core.start(params, kRate, 62, Velocity16::from7(110), 0x434332ULL);
+
+  // Drive the live, smoothed CC2 path without retriggering the note.
+  const auto held_at = [&](float pressure) {
+    ExcitationAxes axes{};
+    axes.force = pressure;
+    core.set_excitation_base(axes, kAxisForce);
+    for (int i = 0; i < kSettle; ++i) static_cast<void>(core.render(1.0f));
+    std::vector<float> tone(static_cast<size_t>(kFft));
+    for (float& sample : tone) sample = core.render(1.0f);
+    return tone;
+  };
+  const auto soft = held_at(0.0f);
+  const auto loud = held_at(1.0f);
+  const auto soft_again = held_at(0.0f);
+  for (const auto* tone : {&soft, &loud, &soft_again}) {
+    REQUIRE(std::all_of(tone->begin(), tone->end(), [](float x) { return std::isfinite(x); }));
+  }
+
+  const double nominal = 440.0 * std::pow(2.0, (62.0 - 69.0) / 12.0);
+  const double f_soft = fft_fundamental(soft, 0, nominal);
+  const double f_loud = fft_fundamental(loud, 0, nominal);
+  const double pitch_shift = cents_between(f_loud, f_soft);
+  const double c_soft = swell_centroid(soft, 0);
+  const double c_loud = swell_centroid(loud, 0);
+  const auto ps_soft = power_spectrum(soft, 0);
+  const auto ps_loud = power_spectrum(loud, 0);
+  const double h1_soft = harmonic_power(ps_soft, f_soft, 1);
+  const double h1_loud = harmonic_power(ps_loud, f_loud, 1);
+  REQUIRE(h1_soft > 0.0);
+  REQUIRE(h1_loud > 0.0);
+  const double fundamental_change_db = 10.0 * std::log10(h1_loud / h1_soft);
+  INFO("centroid " << c_soft << " -> " << c_loud << ", pitch shift " << pitch_shift
+                   << " cents, fundamental change " << fundamental_change_db << " dB");
+  CHECK(c_loud > 1.25 * c_soft);
+  CHECK(std::fabs(swell_centroid(soft_again, 0) - c_soft) < 0.05 * c_soft);
+  CHECK(std::fabs(pitch_shift) < 5.0);
+  CHECK(std::fabs(fundamental_change_db) < 1.0);
+}
+
+TEST_CASE("clarinet breath wander moves held radiated partials", "[midi][synth][reed]") {
+  constexpr size_t kWindow = kFft;
+  constexpr size_t kFirstWindow = 21600;  // 450 ms after the attack.
+  constexpr size_t kWindowStep = 12000;   // A quarter-second between measurements.
+  constexpr size_t kWindowCount = 8;      // Through 2.37 s of the held note.
+  constexpr size_t kRenderSamples = kFirstWindow + (kWindowCount - 1) * kWindowStep + kWindow;
+
+  ReedPatchParams params = sonare::midi::synth::gm_fallback_patch(0, 71).reed;
+  REQUIRE(params.breath_noise > 0.0f);
+  const std::vector<float> tone =
+      render_reed_hold(params, 62, 92, static_cast<int>(kRenderSamples));
+  const std::vector<float> repeated =
+      render_reed_hold(params, 62, 92, static_cast<int>(kRenderSamples));
+  REQUIRE(tone == repeated);
+
+  const double nominal = 440.0 * std::pow(2.0, (62.0 - 69.0) / 12.0);
+  const auto h3_h1_db = [&](const std::vector<float>& samples) {
+    std::array<double, kWindowCount> levels{};
+    for (size_t i = 0; i < kWindowCount; ++i) {
+      const size_t from = kFirstWindow + i * kWindowStep;
+      const std::vector<double> spectrum = power_spectrum(samples, from, static_cast<int>(kWindow));
+      const double h1 = harmonic_power(spectrum, nominal, 1);
+      const double h3 = harmonic_power(spectrum, nominal, 3);
+      REQUIRE(h1 > 0.0);
+      REQUIRE(h3 > 0.0);
+      levels[i] = 10.0 * std::log10(h3 / h1);
+    }
+    return levels;
+  };
+  const auto span_db = [](const std::array<double, kWindowCount>& values) {
+    const auto bounds = std::minmax_element(values.begin(), values.end());
+    return *bounds.second - *bounds.first;
+  };
+
+  const std::array<double, kWindowCount> moving_levels = h3_h1_db(tone);
+  const double moving_span_db = span_db(moving_levels);
+  INFO("GM71 held-note H3/H1 span " << moving_span_db << " dB");
+  CHECK(moving_span_db > 0.15);
+  CHECK(moving_span_db < 4.0);
+
+  params.breath_noise = 0.0f;
+  const std::vector<float> still_tone =
+      render_reed_hold(params, 62, 92, static_cast<int>(kRenderSamples));
+  const double still_span_db = span_db(h3_h1_db(still_tone));
+  INFO("breath-noise-off held-note H3/H1 span " << still_span_db << " dB");
+  CHECK(still_span_db < 0.1);
+}
+
+TEST_CASE("a passive clarinet valve cannot radiate breath noise", "[midi][synth][reed]") {
+  ReedPatchParams params = sonare::midi::synth::gm_fallback_patch(0, 71).reed;
+  params.zeta = 0.0f;
+  params.tongue_step = 0.0f;
+  params.breath_noise = 0.0f;
+  const auto quiet = render_reed_hold(params, 74, 100, 8192);
+  params.breath_noise = 1.0f;
+  const auto noisy = render_reed_hold(params, 74, 100, 8192);
+  // The same initial bore seed rings down in both renders.
+  double error = 0.0;
+  for (size_t i = 0; i < quiet.size(); ++i) {
+    error += std::abs(quiet[i] - noisy[i]);
+  }
+  CHECK(error / quiet.size() < 1.0e-7);
 }
 
 TEST_CASE("reed coupled bell corner follows brightness", "[midi][synth][reed]") {

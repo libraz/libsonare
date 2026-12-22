@@ -72,6 +72,43 @@ SONARE_TUNABLE(kBellRadiationNorm, 0.35f);
 // this restores. Loudness only; the patch gain carries the rest.
 SONARE_TUNABLE(kBellRadiationMakeup, 1.54f);
 
+// Zc * effective reed area * rest aperture / closing pressure, in seconds.
+// Multiplying by the normalized closure velocity gives a pressure fraction.
+SONARE_TUNABLE(kReedSweepSeconds, 0.000018f);
+constexpr float kReedSweepBandwidthHz = 2500.0f;
+// Approximate the change in radiated balance across the clarion break.
+// Sounding frequency is a proxy for fingering. It only weights the output,
+// so even an octave bend leaves the valve and bore feedback untouched.
+SONARE_TUNABLE(kReedEvenSweep, 5.0f);
+SONARE_TUNABLE(kReedRegisterTilt, 0.90f);
+constexpr float kReedRegisterBlendLowHz = 330.0f;
+constexpr float kReedRegisterBlendHighHz = 590.0f;
+constexpr float kReedForteStart = 0.70f;
+constexpr float kReedForteSpan = 0.22f;
+
+// A stronger clarinet blow raises the upper partials faster than the fundamental.
+// This bounded radiation-side tilt follows the smoothed breath level.
+SONARE_TUNABLE(kReedTiltDepth, 5.0f);
+SONARE_TUNABLE(kReedTiltHz, 2500.0f);
+// Slow breath movement reaches its full depth at the voiced turbulence level.
+// Unlike broadband noise its amplitude is independent of the sample rate.
+SONARE_TUNABLE(kReedBreathWander, 0.08f);
+constexpr float kReedWanderNoiseReference = 0.0015f;
+constexpr double kReedBreathWanderRateHz = 3.5;
+constexpr uint64_t kReedBreathWanderStream = 0x5245454457414E44ULL;
+// The reed's upper partials speak after the fundamental as the mouthpiece
+// transient settles. Start its radiated tilt near the fundamental, then open
+// the filter over the first part of a tongued note.
+SONARE_TUNABLE(kReedBloomMs, 150.0f);
+// Shorter air columns settle in fewer milliseconds.
+SONARE_TUNABLE(kReedBloomHighMs, 80.0f);
+SONARE_TUNABLE(kReedBloomCornerFraction, 0.65f);
+// Compensate part of the onset low-pass loss at the sounding fundamental.
+SONARE_TUNABLE(kReedBloomMakeup, 0.60f);
+SONARE_TUNABLE(kReedBloomRiseMs, 40.0f);
+// Time to shed 95% of the drive when the tongue stops a still-forming note.
+SONARE_TUNABLE(kReedTongueStopMs, 18.0f);
+
 // Live-control smoothing time (ms): the per-sample ramp of breath / brightness
 // toward their CC targets — fast enough to feel immediate, slow enough to never
 // zipper.
@@ -193,6 +230,13 @@ SONARE_TUNABLE(kToneholeAreaRatio, 0.5f);
 // Samples the hole keeps clear of the bore read, whose stencil has to lie past both shunts.
 constexpr float kToneholeReadMargin = 4.0f;
 
+float clarion_weight(float hz) noexcept {
+  const float position = std::clamp(
+      (hz - kReedRegisterBlendLowHz) / (kReedRegisterBlendHighHz - kReedRegisterBlendLowHz), 0.0f,
+      1.0f);
+  return position * position * (3.0f - 2.0f * position);
+}
+
 /// The reed's own natural frequency (Hz) from the patch knob, held below
 /// Nyquist. Shared by the two roles the reed plays so they cannot drift apart.
 float reed_natural_hz(float resonance01, float srf) noexcept {
@@ -219,12 +263,22 @@ LoopBudget ReedVoiceCore::configure(const ReedPatchParams& params, double sr, ui
   noise_ = VoiceRandomSequence(seed);
   killed_ = false;
   drive_index_ = 0;
+  release_drive_index_ = 0;
   lp_state_ = 0.0f;
   bell_lp_.reset();
   bell_hp_.reset();
   bore_.out = 0.0f;
   dc_x1_ = 0.0f;
   dc_y1_ = 0.0f;
+  reed_sweep_alpha_ = 0.0f;
+  reed_sweep_closure_ = 0.0f;
+  reed_sweep_velocity_ = 0.0f;
+  reed_even_closure_ = 0.0f;
+  reed_even_velocity_ = 0.0f;
+  reed_tilt_alpha_ = 0.0f;
+  reed_tilt_lp_state_ = 0.0f;
+  reed_tilt_h0_real_ = 0.0f;
+  reed_tilt_h0_mag_sq_ = 0.0f;
 
   const float f0 = note_to_hz(note);
   const float period = srf / std::max(1.0f, f0);
@@ -405,12 +459,22 @@ LoopBudget ReedVoiceCore::configure(const ReedPatchParams& params, double sr, ui
   rad_alpha_ = 0.0f;
   rad_ratio_ = 1.0f;
   rad_scale_ = 1.0f;
-  if (bell_cutoff_hz_ > 0.0f) {
-    refresh_radiation_scale();
-  } else if (params.bell_radiation_hz > 0.0f) {
+  if (bell_cutoff_hz_ == 0.0f && params.bell_radiation_hz > 0.0f) {
     rad_alpha_ = 1.0f - std::exp(-kTwoPi * std::min(params.bell_radiation_hz, 0.45f * srf) / srf);
-    refresh_radiation_scale();
   }
+  // A cylindrical Bernoulli reed has the sweep-flow source that fills in the
+  // clarinet's radiated even partials. Keep it outside the resonator and only
+  // alongside the output-side bell radiation path. The coupled bell already
+  // has its own radiation model and stays unchanged.
+  if (!params.conical && closing_pressure_ > 0.0f && zeta_ > 0.0f && rad_alpha_ > 0.0f) {
+    reed_wander_depth_ =
+        kReedBreathWander * std::clamp(params.breath_noise / kReedWanderNoiseReference, 0.0f, 1.0f);
+    const float tilt_corner = std::clamp(kReedTiltHz, 1.0f, 0.45f * srf);
+    reed_tilt_alpha_ = 1.0f - std::exp(-kTwoPi * tilt_corner / srf);
+    const float corner = std::min(kReedSweepBandwidthHz, 0.45f * srf);
+    reed_sweep_alpha_ = 1.0f - std::exp(-kTwoPi * corner / srf);
+  }
+  if (bell_cutoff_hz_ > 0.0f || rad_alpha_ > 0.0f) refresh_radiation_scale();
 
   // Prompt speech: pre-fill the bore with a low-level seeded noise burst (the
   // Karplus-Strong trick) so the reed locks onto a resonating column quickly
@@ -487,6 +551,7 @@ float ReedVoiceCore::render_internal(float pitch_ratio) noexcept {
   if (killed_) return 0.0f;
   if (bore_.buffer == nullptr || bore_.capacity < 8) return 0.0f;
   const float ratio = pitch_ratio > 0.01f ? pitch_ratio : 0.01f;
+  const float register_weight = reed_sweep_alpha_ > 0.0f ? clarion_weight(f0_ * ratio) : 0.0f;
 
   // Live control: ramp the steady breath / bell pole / bell loss toward their
   // CC targets (control-rate host updates, audio-rate smoothing -> no
@@ -565,6 +630,7 @@ float ReedVoiceCore::render_internal(float pitch_ratio) noexcept {
   if (reed_dyn_ && closing_pressure_ == 0.0f) reed += reed_couple_ * reed_resonator(dp_now);
   if (reed > 1.0f) reed = 1.0f;
   if (reed < -1.0f) reed = -1.0f;
+  float sweep_pressure = 0.0f;
   float inj = breath + dp * reed;
   // Tonguing: the reed is pinned shut against the lay until the mouth pressure has risen
   // through the release level.
@@ -607,6 +673,41 @@ float ReedVoiceCore::render_internal(float pitch_ratio) noexcept {
       if (reed_dyn_) reed_resonator(1.0f - junction.drop / pc);
       // The gate rides on zeta, so this is WindBore::injection(refl, active, gate) already.
       inj = junction.injection;
+      if (reed_sweep_alpha_ > 0.0f) {
+        // Euphonics' swept-flow term is +A_r*y_dot when y is reed closure. Use
+        // the actual clamped junction opening, differentiate it in seconds,
+        // then band-limit the velocity before converting it to pressure. This
+        // weak feed-forward term omits the reed's return loading and travel
+        // delay. Reset the onset edge at tongue release so it cannot make a
+        // spurious impulse on top of the tongue transient.
+        const float normalized_drop = junction.drop / pc;
+        const float closure = 1.0f - PassiveCoupling::opening(normalized_drop, law);
+        const float rest_ratio = mouth / pc;
+        const float mirrored_closure =
+            1.0f - PassiveCoupling::opening(2.0f * rest_ratio - normalized_drop, law);
+        const float rest_closure = 1.0f - PassiveCoupling::opening(rest_ratio, law);
+        // The symmetric component is zero for an unclipped linear aperture.
+        // The reed's one-sided opening clamp makes it nonzero near closure, which
+        // supplies the even flow component absent from a purely odd cylinder.
+        const float even_closure = 0.5f * (closure + mirrored_closure) - rest_closure;
+        if (tongue_was_held || drive_index_ == static_cast<uint64_t>(bore_.prefill_span)) {
+          reed_sweep_closure_ = closure;
+          reed_sweep_velocity_ = 0.0f;
+          reed_even_closure_ = even_closure;
+          reed_even_velocity_ = 0.0f;
+        } else {
+          const float velocity = (closure - reed_sweep_closure_) * static_cast<float>(sample_rate_);
+          const float even_velocity =
+              (even_closure - reed_even_closure_) * static_cast<float>(sample_rate_);
+          reed_sweep_closure_ = closure;
+          reed_even_closure_ = even_closure;
+          reed_sweep_velocity_ += reed_sweep_alpha_ * (velocity - reed_sweep_velocity_);
+          reed_even_velocity_ += reed_sweep_alpha_ * (even_velocity - reed_even_velocity_);
+          const float swept_velocity =
+              reed_sweep_velocity_ + kReedEvenSweep * register_weight * reed_even_velocity_;
+          sweep_pressure = pc * kReedSweepSeconds * swept_velocity * breath_.gate();
+        }
+      }
     }
   } else if (tongue_held_) {
     inj = refl;
@@ -619,7 +720,10 @@ float ReedVoiceCore::render_internal(float pitch_ratio) noexcept {
     tongue_step_left_ = tongue_step_span_;
   }
   if (tongue_step_left_ > 0) {
-    inj += tongue_step_amp_ * static_cast<float>(tongue_step_left_) * tongue_step_inv_span_;
+    const float step = breath_.releasing && reed_sweep_alpha_ > 0.0f
+                           ? tongue_step_amp_ * std::clamp(breath_.gate(), 0.0f, 1.0f)
+                           : tongue_step_amp_;
+    inj += step * static_cast<float>(tongue_step_left_) * tongue_step_inv_span_;
     --tongue_step_left_;
   }
 
@@ -654,6 +758,97 @@ float ReedVoiceCore::render_internal(float pitch_ratio) noexcept {
     // What the open holes radiate below the lattice cutoff: a first-order rise on the same corner.
     out = rad_scale_ * bell_hp_.process(out);
   } else if (rad_alpha_ > 0.0f) {
+    out += sweep_pressure;
+    // Blowing harder redistributes pressure toward higher partials. Shape only
+    // the radiated field, using the smoothed mouth-pressure control as the
+    // strength proxy, and normalize the complex gain at the sounding f0.
+    if (reed_sweep_alpha_ > 0.0f) {
+      float tilt_alpha = reed_tilt_alpha_;
+      float bloom_mix = 1.0f;
+      const uint64_t prefill_span = static_cast<uint64_t>(bore_.prefill_span);
+      const uint64_t elapsed_samples = drive_index_ - prefill_span;
+      // Stop opening the radiation filter at note-off. Turbulence and breath
+      // wander still advance on the running sample clock during the decay.
+      const uint64_t bloom_elapsed_samples =
+          breath_.releasing ? release_drive_index_ - prefill_span : elapsed_samples;
+      // Use the initial fingering for timing so a bend cannot rewind the
+      // attack. Only the filter corner follows the live pitch.
+      if (tongue_step_ > 0.0f &&
+          static_cast<double>(bloom_elapsed_samples) <
+              std::max(kReedBloomMs, kReedBloomHighMs) * 0.001 * sample_rate_) {
+        const float duration_ms =
+            kReedBloomMs + clarion_weight(f0_) * (kReedBloomHighMs - kReedBloomMs);
+        const double bloom_samples =
+            std::max(1.0, static_cast<double>(duration_ms) * 0.001 * sample_rate_);
+        if (static_cast<double>(bloom_elapsed_samples) < bloom_samples) {
+          const float progress =
+              static_cast<float>(static_cast<double>(bloom_elapsed_samples) / bloom_samples);
+          const float eased = progress * progress * (3.0f - 2.0f * progress);
+          bloom_mix = eased * eased;
+          const float onset_corner = std::clamp(kReedBloomCornerFraction * f0_ * ratio, 1.0f,
+                                                0.45f * static_cast<float>(sample_rate_));
+          const float x = kTwoPi * onset_corner / static_cast<float>(sample_rate_);
+          const float onset_alpha = x / (1.0f + x);
+          tilt_alpha = onset_alpha + (reed_tilt_alpha_ - onset_alpha) * bloom_mix;
+        }
+      }
+      reed_tilt_lp_state_ += tilt_alpha * (out - reed_tilt_lp_state_);
+      const float force01 =
+          std::clamp((breath_target_ - kBreathBase) / std::max(kBreathSpan, 1.0e-6f), 0.0f, 1.0f);
+      float tilt_force01 = force01;
+      const float breath_gate = breath_.gate();
+      if (reed_wander_depth_ > 0.0f && breath_gate > 0.0f) {
+        // A slow, seeded pressure wander adds a little held-note motion. Keep
+        // the knots on the voice's sample timeline so changing rate changes
+        // only their spacing in samples, not their cadence in seconds.
+        const double knot_position =
+            static_cast<double>(elapsed_samples) * (kReedBreathWanderRateHz / sample_rate_);
+        const uint64_t knot_index = static_cast<uint64_t>(knot_position);
+        const float knot_fraction =
+            static_cast<float>(knot_position - static_cast<double>(knot_index));
+        const float smooth_fraction = knot_fraction * knot_fraction * (3.0f - 2.0f * knot_fraction);
+        const float target0 = noise_.bipolar_at(kReedBreathWanderStream + knot_index);
+        const float target1 = noise_.bipolar_at(kReedBreathWanderStream + knot_index + 1u);
+        const float wander = target0 + (target1 - target0) * smooth_fraction;
+        const float interior_weight = 4.0f * force01 * (1.0f - force01);
+        tilt_force01 = std::clamp(
+            force01 + reed_wander_depth_ * breath_gate * interior_weight * wander, 0.0f, 1.0f);
+      }
+      // A hard blow restores brilliance even in the upper register. Fade
+      // the extra attenuation as the valve approaches its closing pressure.
+      const float forte = std::clamp((tilt_force01 - kReedForteStart) / kReedForteSpan, 0.0f, 1.0f);
+      const float shade = 1.0f - forte * forte * (3.0f - 2.0f * forte);
+      const float register_tilt =
+          std::clamp(1.0f - kReedRegisterTilt * register_weight * shade, 0.0f, 1.0f);
+      const float depth =
+          kReedTiltDepth * tilt_force01 * tilt_force01 * tilt_force01 * register_tilt;
+      const float norm_sq = std::max(
+          1.0f + 2.0f * depth * reed_tilt_h0_real_ + depth * depth * reed_tilt_h0_mag_sq_, 1.0e-6f);
+      const float lowpass = reed_tilt_lp_state_;
+      const float normal = (out + depth * (out - lowpass)) / std::sqrt(norm_sq);
+      out = bloom_mix < 1.0f ? lowpass + bloom_mix * (normal - lowpass) : normal;
+      if (bloom_mix < 1.0f && breath_.level > 0.0f) {
+        const float w0 = kTwoPi * f0_ * ratio / static_cast<float>(sample_rate_);
+        const float sin_half = std::sin(0.5f * w0);
+        const float alpha = std::max(tilt_alpha, 1.0e-6f);
+        const float inverse_lp =
+            std::sqrt(1.0f + 4.0f * (1.0f - alpha) * sin_half * sin_half / (alpha * alpha));
+        const float recovered_loss = std::clamp(inverse_lp - 1.0f, 0.0f, 1.0f);
+        // A scalar restores some fundamental level lost to the onset low-pass
+        // while leaving its instantaneous harmonic ratios unchanged.
+        const float level = std::clamp(breath_.level, 0.0f, 1.0f);
+        // Leave the initial tongue transient alone while the resonant
+        // fundamental grows into the filter's passband.
+        const float t = std::min(
+            1.0f, static_cast<float>(bloom_elapsed_samples /
+                                     std::max(1.0, 0.001 * sample_rate_ * kReedBloomRiseMs)));
+        const float growth = t * t * (3.0f - 2.0f * t);
+        out *= 1.0f + kReedBloomMakeup * growth * level * (1.0f - bloom_mix) * recovered_loss;
+      }
+      // Let the small pressure excursion scale the field as well as its tilt.
+      // Nominal breath and overall dynamics remain under the player's control.
+      out *= 1.0f + (tilt_force01 - force01) * kBreathSpan / std::max(breath_target_, 1.0e-6f);
+    }
     rad_state_ += rad_alpha_ * (out - rad_state_);
     out = rad_scale_ * (out - rad_state_);
   }
@@ -661,16 +856,27 @@ float ReedVoiceCore::render_internal(float pitch_ratio) noexcept {
 }
 
 void ReedVoiceCore::refresh_radiation_scale() noexcept {
+  const float w0 = kTwoPi * f0_ * rad_ratio_ / static_cast<float>(sample_rate_);
+  const float sin_half =
+      reed_sweep_alpha_ > 0.0f || bell_cutoff_hz_ == 0.0f ? std::sin(0.5f * w0) : 0.0f;
+  if (reed_sweep_alpha_ > 0.0f) {
+    const float tilt_pole = 1.0f - reed_tilt_alpha_;
+    const float sin_half_sq = sin_half * sin_half;
+    const float den =
+        std::max(reed_tilt_alpha_ * reed_tilt_alpha_ + 4.0f * tilt_pole * sin_half_sq, 1.0e-12f);
+    const float t = 2.0f * sin_half_sq / den;
+    reed_tilt_h0_real_ = tilt_pole * (1.0f + tilt_pole) * t;
+    reed_tilt_h0_mag_sq_ = 2.0f * tilt_pole * tilt_pole * t;
+  }
+
   if (bell_cutoff_hz_ > 0.0f) {
-    const float w0 = kTwoPi * f0_ * rad_ratio_ / static_cast<float>(sample_rate_);
     const float gain = std::abs(rt::biquad_response(bell_hp_.c, w0));
     rad_scale_ =
         kBellRadiationMakeup * std::pow(1.0f / std::max(gain, 1.0e-6f), kBellRadiationNorm);
     return;
   }
   const float pole = 1.0f - rad_alpha_;
-  const float w0 = kTwoPi * f0_ * rad_ratio_ / static_cast<float>(sample_rate_);
-  const float num = pole * 2.0f * std::fabs(std::sin(0.5f * w0));
+  const float num = pole * 2.0f * std::fabs(sin_half);
   const float den = std::sqrt(1.0f - 2.0f * pole * std::cos(w0) + pole * pole);
   rad_scale_ = kBellRadiationMakeup * std::pow(den / std::max(num, 1.0e-6f), kBellRadiationNorm);
 }
@@ -778,10 +984,28 @@ void ReedVoiceCore::snap_excitation() noexcept {
   loss_gain_ = loss_gain_target_;
 }
 
-void ReedVoiceCore::release() noexcept { breath_.release(); }
+void ReedVoiceCore::release() noexcept {
+  if (breath_.releasing) return;
+  release_drive_index_ = drive_index_;
+  if (reed_sweep_alpha_ > 0.0f && tongue_step_ > 0.0f && kReedTongueStopMs > 0.0f) {
+    // A short tongue stroke interrupts the drive while the column is still
+    // building. Leave its stored energy in the bore and keep the patch's
+    // normal release once the initial rise has completed.
+    const uint64_t age = drive_index_ - static_cast<uint64_t>(bore_.prefill_span);
+    const double rise_samples = std::max(1.0, 0.001 * sample_rate_ * kReedBloomRiseMs);
+    if (static_cast<double>(age) < rise_samples) {
+      const float t = static_cast<float>(static_cast<double>(age) / rise_samples);
+      const float remaining = 1.0f - t * t * (3.0f - 2.0f * t);
+      const float fast_release = ramp_coeff(kReedTongueStopMs, sample_rate_);
+      breath_.release_coeff += remaining * std::max(0.0f, fast_release - breath_.release_coeff);
+    }
+  }
+  breath_.release();
+}
 
 void ReedVoiceCore::kill() noexcept {
   killed_ = true;
+  release_drive_index_ = drive_index_;
   decimator_.reset();
   breath_.kill();
   lp_state_ = 0.0f;
@@ -797,6 +1021,15 @@ void ReedVoiceCore::kill() noexcept {
   reg_lp_state_ = 0.0f;
   throat_state_ = 0.0f;
   rad_state_ = 0.0f;
+  reed_sweep_alpha_ = 0.0f;
+  reed_sweep_closure_ = 0.0f;
+  reed_sweep_velocity_ = 0.0f;
+  reed_even_closure_ = 0.0f;
+  reed_even_velocity_ = 0.0f;
+  reed_tilt_alpha_ = 0.0f;
+  reed_tilt_lp_state_ = 0.0f;
+  reed_tilt_h0_real_ = 0.0f;
+  reed_tilt_h0_mag_sq_ = 0.0f;
   bell_lp_.reset();
   bell_hp_.reset();
 }

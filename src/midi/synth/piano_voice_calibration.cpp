@@ -173,10 +173,10 @@ SONARE_TUNABLE_SCOPED("piano_voice", kContactPeriodsPerBlowMax, 1.0f);
 /// and it is worth 16 dB more than the family gain can even express (that field
 /// clamps at 4).
 ///
-/// Allow 1.86 dB of headroom for repeated fortissimo chords. The independent
+/// Trim 2.97 dB from the 5.7 reference for repeated fortissimo chords. The
 /// case and board impulses below follow the same trim. The longitudinal drive
 /// squares the string signal, so its gain takes the reciprocal trim once.
-SONARE_TUNABLE_SCOPED("piano_voice", kOutputLevel, 4.6f);
+SONARE_TUNABLE_SCOPED("piano_voice", kOutputLevel, 4.05f);
 /// Where the aftersound taper starts, in octaves above C4. Read on the note's
 /// own partial rows, three concert grands hold a flat -4.5 to -6.3 dB/s from A0
 /// to C5 and steepen past it. The broadband envelope this was first taken from
@@ -225,8 +225,9 @@ SONARE_TUNABLE_SCOPED("piano_voice", kTrebleDecayFloorOct, 3.0f);
 /// disappears. With the drain limited and the centre free, the profile widens
 /// to something the size of the instrument and the keyboard's crest error falls
 /// from 9.6 dB to 6.0 while the sustained band profile improves alongside it
-/// instead of paying for it.
-SONARE_TUNABLE_SCOPED("piano_voice", kTwoStageWidthOct, 2.0f);
+/// instead of paying for it. At 1.80 octaves the prompt loss still covers the
+/// treble while the middle register retains more energy through the first second.
+SONARE_TUNABLE_SCOPED("piano_voice", kTwoStageWidthOct, 1.80f);
 /// Where that profile peaks, in octaves from C4. Zero is the identity and is
 /// where it had always been, but only because C4 is the pivot every other
 /// keytrack in this file measures from — the contrast was given the same origin
@@ -317,6 +318,10 @@ SONARE_TUNABLE_SCOPED("piano_voice", kUnisonRadSpread, 0.5f);
 SONARE_TUNABLE_SCOPED("piano_voice", kStrikeNoiseGain, 0.75f);
 SONARE_TUNABLE_SCOPED("piano_voice", kStrikeNoiseTauMs, 8.0f);
 SONARE_TUNABLE_SCOPED("piano_voice", kStrikeNoiseMaxMs, 30.0f);
+/// The direct felt-noise tap excites a resonance in the 2.56-4 kHz band
+/// that strengthens the initial strike without opening the string's noise path.
+SONARE_TUNABLE_SCOPED("piano_voice", kDirectRadiationHz, 3250.0f);
+SONARE_TUNABLE_SCOPED("piano_voice", kDirectRadiationQ, 4.6f);
 /// The string-injected sequence: its level against the burst's expected energy, and the
 /// allpass delays that spread it in time (feedback gain, shortest delay, each delay's drawn part).
 SONARE_TUNABLE_SCOPED("piano_voice", kInjectSequenceLevel, 1.0f);
@@ -334,10 +339,10 @@ SONARE_TUNABLE_SCOPED("piano_voice", kInjectAllpassSpread, 0.5f);
 /// far enough it takes the spectral centroid to more than three times the
 /// reference's, and the note is audibly hissy long before the ladder complains.
 /// Read the two together or this constant will fit itself into noise.
-SONARE_TUNABLE_SCOPED("piano_voice", kStrikeNoiseCutoffScale, 0.56f);
+SONARE_TUNABLE_SCOPED("piano_voice", kStrikeNoiseCutoffScale, 0.58f);
 /// Halvings of the noise cutoff per octave below C4 (see noise_cutoff).
 /// Grade this together with the wider impact bandwidth. At C3 the effective
-/// scale stays near 0.49, so opening the middle register leaves the low bass
+/// scale stays near 0.51, so opening the middle register leaves the low bass
 /// darker. A steeper slope of 0.5 starved the C2 attack around 500 Hz to 1 kHz.
 /// The sustained 2.56-10.24 kHz share fell in the register sweep and rose in
 /// both the ballad and the arpeggio. Check all three when adjusting this pair.
@@ -517,6 +522,10 @@ SONARE_TUNABLE_SCOPED("piano_voice", kYieldTrebleOct, 2.0f);
 /// down there. With the pulse reaching the register it drives, half the knock
 /// comes out and the note keeps its weight.
 SONARE_TUNABLE_SCOPED("piano_voice", kKnockBassBoostOct, 0.3f);
+/// Amount of the direct knock removed when the near-end string reflection
+/// returns during hammer contact, in octaves. The overlap shape follows strike
+/// position, key, and velocity through the string round-trip time and felt dwell.
+SONARE_TUNABLE_SCOPED("piano_voice", kKnockReflectionTrimOct, 0.85f);
 /// ...and DOES shrink above C4, but by a third of what a ratio reading asks
 /// for, and for a reason the ratio reading gets wrong.
 ///
@@ -589,7 +598,7 @@ SONARE_TUNABLE_SCOPED("piano_voice", kKnockTrebleTaperOct, 1.4f);
 /// that constant is derived from doing its job. Two radiators are sharing one
 /// network: a blow into the rim is over in a fraction of a second and the low
 /// field it feeds rings for four, and no single level and decay is both.
-SONARE_TUNABLE_SCOPED("piano_voice", kCaseStrikeGain, 0.0161f);
+SONARE_TUNABLE_SCOPED("piano_voice", kCaseStrikeGain, 0.0142f);
 /// The same blow into the board bank, which answers over a fraction of a
 /// second where the case network answers over four. Quoted the same way as
 /// kCaseStrikeGain and independent of it; zero renders exactly as a build
@@ -616,7 +625,7 @@ SONARE_TUNABLE_SCOPED("piano_voice", kCaseStrikeGain, 0.0161f);
 /// short, so filling one breaks it. The other half is the note, and
 /// kModalLevel at 0.4 puts the ratio back within 1.5 dB -- at a cost to the
 /// sustained windows, which is where that thread continues.
-SONARE_TUNABLE_SCOPED("piano_voice", kBoardStrikeGain, 0.097f);
+SONARE_TUNABLE_SCOPED("piano_voice", kBoardStrikeGain, 0.0853f);
 /// How the board's share of the blow GROWS into the treble (doublings per
 /// octave above C4). Zero is flat, which is what a blow into a structure would
 /// be if the string took the same share of it everywhere.
@@ -710,7 +719,7 @@ SONARE_TUNABLE_SCOPED("piano_voice", kLongFirstOct, 0.6f);
 /// wider band adds low products without removing the high ones, and the 8 kHz
 /// excess measured slightly WORSE at every corner from 2.5 kHz down. The corner
 /// stays where the scale length puts it.
-SONARE_TUNABLE_SCOPED("piano_voice", kLongLevel, 619.5652f);
+SONARE_TUNABLE_SCOPED("piano_voice", kLongLevel, 703.7037f);
 SONARE_TUNABLE_SCOPED("piano_voice", kLongTrebleTaperOct, 1.5f);
 SONARE_TUNABLE_SCOPED("piano_voice", kLongT60S, 0.35f);
 /// Band limit on the slope operator the drive passes through before it is
@@ -749,15 +758,13 @@ SONARE_TUNABLE_SCOPED("piano_voice", kLongSplitLevelFloor, 0.22f);
 /// literally vibrating string (a guitar with its Helmholtz-supported lows),
 /// an octave darker than a piano radiates.
 SONARE_TUNABLE_SCOPED("piano_voice", kRadiationHpHz, 60.8f);
-/// Bridge-hill radiation emphasis (RBJ peaking biquad). The bridge/board
-/// mobility of a grand peaks broadly around 1-2 kHz (the "bridge hill"),
-/// lifting whichever partials land in that fixed band: the bass h9-h12
-/// partial crown, the mid-register presence, and the treble's h2-h3 body all
-/// radiate from this resonance, not from the strings. Without it every
-/// register reads mid-heavy and boxed-in regardless of the hammer spectrum.
-SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHillHz, 1856.4375f);
-SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHillGainDb, 15.863776f);
-SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHillQ, 2.40983f);
+/// A broad approximation of bridge and soundboard radiation. The previous
+/// narrow peak favoured C4's seventh partial over its upper neighbours. Fit
+/// the wider response to the held tone and trim the direct impact separately
+/// since both paths pass through this section.
+SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHillHz, 2200.0f);
+SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHillGainDb, 9.0f);
+SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHillQ, 1.6f);
 
 /// How far up the partial series the prompt-decay drain is allowed to reach,
 /// in multiples of the fundamental. 0 leaves it broadband, which is where it
@@ -825,7 +832,7 @@ SONARE_TUNABLE_SCOPED("piano_voice", kTwoStageDrainPartials, 4.0f);
 /// is already too quiet and the lower lobe's only action there is to make it
 /// quieter. It is a correct mechanism whose paired defect is elsewhere, so it
 /// is not here.
-SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHfDrain, 6.0f);
+SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHfDrain, 7.8f);
 SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHfHz, 1600.0f);
 SONARE_TUNABLE_SCOPED("piano_voice", kBridgeHfRefHz, 261.6256f);
 /// Ceiling on the second band's share of the loop gain, as a fraction. The

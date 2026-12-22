@@ -26,9 +26,9 @@
 /// approximation, not a true apex junction.
 ///
 /// The delay buffer is not owned here — the host attaches one bore span per
-/// voice slot before start(). The core emits raw bore pressure unless
-/// @c bell_radiation_hz names the bell's radiation corner, in which case it
-/// emits what the bell radiates. Both valves are bounded (the table to [-1,1],
+/// voice slot before start(). Either @c bell_cutoff_hz or @c bell_radiation_hz
+/// enables radiation on the output. With both off the core emits bore pressure.
+/// Both valves are bounded (the table to [-1,1],
 /// the flow by an opening that closes to zero), the bell loss gain is held
 /// under what the bell lowpass and the DC blocker leave below unity, and the
 /// tonehole junction is contractive, so it adds no gain to the loop.
@@ -105,13 +105,14 @@ struct ReedPatchParams {
   /// breath replenishes the loss either way (the note is sustained).
   float damping = 0.4f;
   /// Bell radiation corner (Hz): above 0 the core emits the radiated field — a
-  /// one-pole highpass at this frequency on the bore pressure, normalised so the
-  /// fundamental keeps its level — instead of the bore pressure. Output-side
+  /// one-pole highpass on the bore pressure with partial compensation for
+  /// attenuation at the fundamental and a fixed makeup gain. Output-side
   /// only, unlike brass's @c bell_cutoff_hz: a one-pole loop lowpass at a
   /// lattice-cutoff corner pulled the pitch 5-15 cents and broke registers,
   /// where the bell's own loop filter stays as voiced. With @c cone_growth on,
-  /// the throat term shapes the bore pressure before it radiates. 0 = off ->
-  /// the render is bit-identical.
+  /// the throat term shapes the bore pressure before it radiates. A cylindrical
+  /// Bernoulli valve also contributes the flow swept by the moving reed.
+  /// Zero bypasses both the radiation filter and this flow contribution.
   float bell_radiation_hz = 0.0f;
   /// Bell corner frequency (Hz) of the open tone-hole lattice: above 0 the loop
   /// reflection is a Butterworth lowpass on this corner and the radiated field a
@@ -382,6 +383,21 @@ class ReedVoiceCore {
   float rad_scale_ = 1.0f;
   // Pitch ratio rad_scale_ was normalized at.
   float rad_ratio_ = 1.0f;
+  // Weak reed swept-flow radiation on a cylindrical Bernoulli reed. The
+  // closure velocity is band-limited at the internal sample rate and never
+  // enters the bore feedback.
+  float reed_sweep_alpha_ = 0.0f;
+  float reed_sweep_closure_ = 0.0f;
+  float reed_sweep_velocity_ = 0.0f;
+  float reed_even_closure_ = 0.0f;
+  float reed_even_velocity_ = 0.0f;
+  // Pressure-driven spectral tilt on the radiated reed field. The two response
+  // terms are cached at f0 and follow the same live pitch ratio as bell makeup.
+  float reed_wander_depth_ = 0.0f;
+  float reed_tilt_alpha_ = 0.0f;
+  float reed_tilt_lp_state_ = 0.0f;
+  float reed_tilt_h0_real_ = 0.0f;
+  float reed_tilt_h0_mag_sq_ = 0.0f;
   // Coupled bell (bell_cutoff_hz_ > 0): the loop reflection lowpass and the open holes'
   // first-order radiation highpass, both on the corner lp_alpha_ names.
   float bell_cutoff_hz_ = 0.0f;
@@ -445,6 +461,7 @@ class ReedVoiceCore {
 
   VoiceRandomSequence noise_;
   uint64_t drive_index_ = 0;
+  uint64_t release_drive_index_ = 0;
 
   // --- off-by-default advanced physics (Phase 4; skipped entirely when off, so
   // the render path is bit-identical to the memoryless model). ---

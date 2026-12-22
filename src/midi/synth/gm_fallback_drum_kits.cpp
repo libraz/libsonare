@@ -37,7 +37,8 @@ float apply_gs_drum_kit(PercussionPatchParams& perc, DahdsrConfig& amp, uint8_t 
         perc.base_freq_hz *= 0.86f;
         perc.mode_decay_s *= 1.4f;
         amp.decay_ms *= 1.4f;
-        gain = 1.2f;
+        // Acoustic snare contact needs headroom at velocity 127.
+        gain = note == 38 ? 1.05f : 1.2f;
       }
       break;
     case 3:  // Electronic: sine-ify the membranes and dry them out.

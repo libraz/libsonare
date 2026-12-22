@@ -393,6 +393,7 @@ constexpr FlutePatchParams blank_flute() noexcept {
   z.jet_drive = false;
   z.jet_offset = 0.0f;
   z.lattice_cutoff_hz = 0.0f;
+  z.radiation_hz = 0.0f;
   z.jet_centring_per_octave = 0.0f;
   z.jet_receptivity_window = 0.0f;
   z.jet_cycle_mean = false;

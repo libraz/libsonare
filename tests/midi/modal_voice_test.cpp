@@ -760,6 +760,52 @@ TEST_CASE("GM drum strikes are one-shot and deterministic", "[midi][synth][percu
   }
 }
 
+TEST_CASE("GM timbales release short strokes and ring while held", "[midi][synth][percussion]") {
+  constexpr int kShortGateSamples = kRate * 50 / 1000;
+  constexpr int kHeldGateSamples = kRate * 450 / 1000;
+  constexpr int kObservationSamples = kHeldGateSamples + kRate * 50 / 1000;
+  constexpr size_t kAttackStart = static_cast<size_t>(kRate * 10 / 1000);
+  constexpr size_t kAttackEnd = static_cast<size_t>(kRate * 40 / 1000);
+  constexpr size_t kLateStart = static_cast<size_t>(kRate * 150 / 1000);
+  constexpr size_t kLateEnd = static_cast<size_t>(kRate * 200 / 1000);
+
+  for (const uint8_t note : {65, 66}) {
+    const NativeSynthPatch& patch = gm_fallback_drum_patch(note);
+    REQUIRE(patch.mode == SynthEngineMode::kPercussion);
+    REQUIRE_FALSE(patch.one_shot);
+
+    const auto render_released = [&](int gate_samples) {
+      NativeSynthConfig cfg;
+      cfg.patch = patch;
+      NativeSynth synth(cfg);
+      synth.prepare(kRate, 256);
+      synth.on_event(0, event(sonare::midi::make_midi1_note_on(0, 9, note, 100)));
+
+      std::vector<float> output = render_left(synth, gate_samples);
+      synth.on_event(0, event(sonare::midi::make_midi1_note_off(0, 9, note, 0)));
+      std::vector<float> tail = render_left(synth, kObservationSamples - gate_samples);
+      output.insert(output.end(), tail.begin(), tail.end());
+      return output;
+    };
+
+    const std::vector<float> short_hit = render_released(kShortGateSamples);
+    const std::vector<float> held_hit = render_released(kHeldGateSamples);
+    const float short_attack = rms(short_hit, kAttackStart, kAttackEnd);
+    const float held_attack = rms(held_hit, kAttackStart, kAttackEnd);
+    REQUIRE(short_attack > 0.0f);
+    REQUIRE(held_attack > 0.0f);
+    REQUIRE(short_attack > 0.8f * held_attack);
+    REQUIRE(short_attack < 1.2f * held_attack);
+
+    const float short_late = rms(short_hit, kLateStart, kLateEnd);
+    const float held_late = rms(held_hit, kLateStart, kLateEnd);
+    INFO("GM timbale note " << static_cast<int>(note) << ": short late RMS " << short_late
+                            << ", held late RMS " << held_late);
+    REQUIRE(held_late > 0.0f);
+    REQUIRE(short_late < 0.2f * held_late);
+  }
+}
+
 TEST_CASE("the promoted chromatic-percussion programs voice their physical cores",
           "[midi][synth][modal]") {
   // Celesta (8), Music Box (10), Tubular Bells (14) resolve to the modal bank;

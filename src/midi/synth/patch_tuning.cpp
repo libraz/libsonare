@@ -496,6 +496,7 @@ void apply_flute(NativeSynthPatch& p, const Fields& f) {
   I_TYPED(flute.jet_drive, 0, 1);
   F(flute.jet_offset);
   F(flute.lattice_cutoff_hz);
+  F(flute.radiation_hz);
   F(flute.jet_centring_per_octave);
   F(flute.jet_receptivity_window);
   I_TYPED(flute.jet_cycle_mean, 0, 1);

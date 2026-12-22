@@ -17,9 +17,10 @@
 /// silent.
 ///
 /// The delay buffers are not owned here — the host attaches a bore span plus a
-/// jet span per voice slot before start(), and radiation voicing is the shared
-/// BodyResonator, so the core emits raw bore pressure. Self-oscillating but
-/// bounded: the jet cubic clamps to [-1,1] and the reflection magnitudes are < 1.
+/// jet span per voice slot before start(). The shared BodyResonator and an
+/// optional open-hole radiation filter shape the emitted bore signal. Self-
+/// oscillating but bounded: the jet cubic clamps to [-1,1] and the reflection
+/// magnitudes are < 1.
 ///
 /// RT contract: attach()/start()/render() are allocation-free. Determinism: jet
 /// turbulence and onset chiff come from the counter-based
@@ -166,6 +167,12 @@ struct FlutePatchParams {
   /// A Butterworth section on the returning pressure; 0 = off.
   float lattice_cutoff_hz = 0.0f;
 
+  /// Open-hole radiation corner (Hz): far-field pressure is proportional to the
+  /// time derivative of volume flow, giving a first-order rise below this corner.
+  /// The high-pass applies to the bore output and is normalised at the note's
+  /// fundamental with at most 8x makeup gain. 0 = off.
+  float radiation_hz = 0.0f;
+
   /// Share of the jet's rest offset taken off per octave above the first register,
   /// floored at centred: overblown registers are blown on the labium's line, so their
   /// even harmonics fall away (Fletcher 1975). 0 = off.
@@ -212,7 +219,7 @@ struct FlutePatchParams {
 
 /// Per-voice flute state, embedded in NativeSynthVoice. The voice's amplitude
 /// envelope / filter / mod matrix and the shared BodyResonator wrap around this
-/// core; render() returns the raw bore pressure.
+/// core; render() returns the bore output after its optional radiation filter.
 class FluteVoiceCore {
  public:
   /// CONTROL-thread wiring (or audio-thread pointer assignment before start()):
@@ -328,6 +335,11 @@ class FluteVoiceCore {
   float lattice_hz_ = 0.0f;
   rt::BiquadState lattice_{};
   float lattice_comp_ = 0.0f;
+  // Open-hole radiation is output-only: the bore pressure feeds its own loop,
+  // then this first-order rise shapes the pressure sent to the output.
+  float radiation_hz_ = 0.0f;
+  rt::BiquadState radiation_{};
+  float radiation_scale_ = 1.0f;
   // Jet / end reflection coefficients (the two feedback taps of the jet-drive
   // model).
   float jet_reflection_ = 0.5f;
@@ -356,6 +368,7 @@ class FluteVoiceCore {
   // pressure (live-smoothed toward breath_ctrl_target_).
   float breath_target_ = 0.55f;
   OnsetContour breath_{};
+  float release_pressure_ = 0.0f;
   bool killed_ = true;
 
   // Live-control smoothing: the render ramps breath_target_ / lp_alpha_ toward
@@ -439,10 +452,11 @@ class FluteVoiceCore {
   // Receptivity window: half-width (samples) of the triangular average read off the jet line in
   // place of the point read, centred on the jet delay. 0 = the point read.
   int jet_window_half_ = 0;
-  // Cycle mean of the displacement: its length (samples, one period), the running count and
-  // sum; at each boundary the mean is taken off the integrator's state. 0 = off.
-  int jet_cycle_ = 0;
-  int jet_cycle_count_ = 0;
+  // Cycle mean of the displacement: phase in [0,1) and phase-weighted integral. At each actual
+  // bore-period boundary, the mean is taken off the integrator's state. The pitch ratio
+  // used for loop compensation at the last boundary is zero when cycle averaging is off.
+  float jet_cycle_ratio_ = 0.0f;
+  float jet_cycle_phase_ = 0.0f;
   float jet_cycle_acc_ = 0.0f;
   // Swing limit (half-widths) of the displacement the split reads, the period peak it is taken
   // against, and the gain holding the swing at the limit; 0 / 1 = unbounded.
@@ -450,11 +464,14 @@ class FluteVoiceCore {
   float jet_cycle_peak_ = 0.0f;
   float jet_limit_gain_ = 1.0f;
 
-  // Direct breath-noise radiation: its level (bore pressure per unit mouth pressure, rate-
-  // corrected) and the one-pole at kBreathRadiationCornerHz it leaves through. 0 -> skipped.
+  // Direct breath radiation. A one-pole splits slow pressure from edge turbulence.
+  // The lowpass sets the reference noise level, the residual has its own rate correction.
   float breath_rad_ = 0.0f;
   float breath_rad_alpha_ = 0.0f;
   float breath_rad_state_ = 0.0f;
+  // Coherent edge radiation follows the uncorrected patch level, independent of noise bandwidth.
+  float jet_edge_gain_ = 0.0f;
+  float jet_air_gain_ = 0.0f;
 
   // Loop phase servo (cubic path): the blocker's f0 lead (samples) and the servo whose measured
   // lead the bore follows.

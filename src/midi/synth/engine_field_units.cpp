@@ -153,6 +153,7 @@ constexpr UnitRow kEngineUnits[] = {
     {"flute.jet_drive", Unit::None},
     {"flute.jet_offset", Unit::None},
     {"flute.lattice_cutoff_hz", Unit::Hz},
+    {"flute.radiation_hz", Unit::Hz},
     {"flute.jet_centring_per_octave", Unit::None},
     {"flute.jet_receptivity_window", Unit::None},
     {"flute.jet_cycle_mean", Unit::None},

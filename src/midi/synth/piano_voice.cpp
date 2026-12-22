@@ -14,8 +14,8 @@ namespace sonare::midi::synth {
 
 namespace {
 
-/// Share of the strike noise that reaches the air directly, alongside the
-/// share the board radiates through the knock's thud filter.
+/// Share of the strike noise that reaches the air through the short resonant
+/// impact filter, alongside the share the board radiates through the thud.
 ///
 /// Sending all of it through the thud was a correction for raw noise leaving
 /// the 3-12 kHz attack octaves 20-45 dB hot, and it overshot: the thud corner
@@ -26,10 +26,10 @@ namespace {
 /// whose hammers never land. The sustained partial ladder cannot see this;
 /// it is measured after the attack is over.
 ///
-/// The noise is a 30 ms event with an 8 ms decay, so this path touches the
-/// attack only. What rings on is the scrub the strings are injected with,
-/// which is kStrikeNoiseInject and is not affected by this.
-SONARE_TUNABLE(kStrikeNoiseDirect, 0.6f);
+/// The impact filter shapes the radiated noise around 3 kHz during
+/// the 30 ms event. What rings on is the separate scrub injected into the
+/// strings, controlled by kStrikeNoiseInject.
+SONARE_TUNABLE(kStrikeNoiseDirect, 0.49f);
 
 /// How much of the knock is taken from the blow itself rather than from the
 /// wave injected into the string. 0 keeps the injected copy, 1 takes the blow.
@@ -179,34 +179,17 @@ float PianoVoiceCore::render_internal(float pitch_ratio) noexcept {
     ++noise_pos_;
     noise_rng_ = noise_rng_ * 1664525u + 1013904223u;
     const float white = static_cast<float>(noise_rng_ >> 8) * (1.0f / 8388608.0f) - 1.0f;
-    // Two-pole felt-noise lowpass, and the noise radiates ONLY through the
-    // knock's thud filter (below): a felt hammer puts almost nothing above a
-    // few kHz into the air at normal dynamics. The previous one-pole noise
-    // radiated raw left the 3-12 kHz attack octaves 20-45 dB hotter than the
-    // reference — a plectrum/jack click the ear keys on as "plucked string"
-    // no matter how accurate the sustain is.
+    // The first two felt poles feed the direct impact. The third pole
+    // narrows the excitation passed to the low-frequency thud filter.
     noise_lp_ += noise_alpha_ * (white - noise_lp_);
     noise_lp2_ += noise_alpha_ * (noise_lp_ - noise_lp2_);
     noise_lp3_ += noise_alpha3_ * (noise_lp2_ - noise_lp3_);
     const float noise = noise_env_ * noise_lp3_;
     noise_env_ *= noise_decay_;
     thud_in += noise;
-    // The direct path is tapped two poles in, not three: the third pole belongs
-    // to the contact footprint, which is what the STRING is injected through,
-    // and the air does not hear the strike through the string's window. Tapped
-    // at the same point the direct path carries nothing above a few hundred
-    // hertz and cannot fill the attack it exists to fill.
-    //
-    // Two, not one. A single pole falls at 6 dB/octave, which no radiating
-    // mechanism does and which leaves the burst still 23 dB up at 16 kHz —
-    // exactly the plectrum click the cascade above was widened to two poles to
-    // remove, arriving by the other route. Measured against the dry concert
-    // grand a one-pole tap ran +32 dB at 12-20 kHz and +53 dB at 20-24 kHz over
-    // the first 43 ms of every note, on top of a midband that already matched
-    // inside half a dB; the ear reads that as a tick on the note, not as
-    // brightness. Two poles put the same corner 45 dB down at 16 kHz against a
-    // measured 44, and cost nothing — the tap already exists for the cascade.
-    noise_direct = noise_env_ * noise_lp2_;
+    // Keep the upper-mid resonance on the direct path. Applying it to
+    // the injected pulse below would brighten the entire string decay.
+    noise_direct = impact_radiation_.process(noise_env_ * noise_lp2_);
     // The strings take the burst's expected spectrum from one impulse: no partial's level is drawn.
     inject_lp_[0] += noise_alpha_ * ((noise_pos_ == 1 ? inject_area_ : 0.0f) - inject_lp_[0]);
     inject_lp_[1] += noise_alpha_ * (inject_lp_[0] - inject_lp_[1]);
@@ -506,6 +489,7 @@ void PianoVoiceCore::damp(float strength) noexcept {
 
 void PianoVoiceCore::kill() noexcept {
   decimator_.reset();
+  impact_radiation_.reset();
   for (String& s : strings_) s = String{};
   num_strings_ = 0;
   hammer_amp_ = 0.0f;

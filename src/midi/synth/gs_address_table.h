@@ -743,7 +743,7 @@ inline constexpr std::array<GsAddressEntry, 178> kGsAddressTable = {{
     {0x410600, 0x00F07F, GsParam::kDrumChorusSend, GsLevel::kAudible, 1, 0x00, 0x7F, 0x7F, nullptr},
     // RX NOTE OFF is the one drum-setup parameter the two voice banks disagree
     // about with nothing written: a sampled kit piece releases on note-off and a
-    // modelled one is a one-shot that never does. A written value cannot mean
+    // modelled one usually plays one-shot (except timbales). A written value cannot mean
     // one thing until that is settled, so it is received and dropped.
     {0x410700, 0x00F07F, GsParam::kDrumRxNoteOff, GsLevel::kAccept, 1, 0x00, 0x01, 0x01,
      "the SoundFont and model banks differ on what an unwritten value means, so a written one "

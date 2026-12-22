@@ -3,6 +3,7 @@
 
 #include "midi/synth/piano_voice.h"
 #include "midi/synth/piano_voice_calibration.h"
+#include "midi/synth/piano_voice_math.h"
 #include "midi/synth/pitch.h"
 // Only for solve_string_loop_filter(): this voice keeps its own loop (it has an
 // in-loop dispersion cascade and a two-stage feedback the shared one does not
@@ -510,12 +511,9 @@ LoopBudget PianoVoiceCore::configure(const PianoPatchParams& params, double sr, 
   const float tilt_span = std::max(0.0f, kInjTiltOctSpan);
   ham_force_norm_ *=
       std::exp2(kInjTiltDbOct * std::clamp(octaves_from_c4, -tilt_span, tilt_span) / 6.0206f);
-  // String yield under the blow: the strike point recedes with a velocity
-  // proportional to the net force through the string's wave admittance, and
-  // the inverted reflection from the NEAR end (agraffe side, back after
-  // 2 * strike_position * period = comb_delay_ samples) cancels that recess
-  // — the felt is recompressed and the measured multi-hump piano force
-  // curve (and the treble's full-period dwell) emerges.
+  // String yield under the blow: the strike point recedes according to the
+  // string admittance. The near-end reflection enters the injection comb
+  // and the knock estimate below, outside the hammer integrator.
   const float yield_kt =
       kStringYield * std::exp2(-kYieldTrebleOct * std::max(0.0f, octaves_from_c4));
   // The admittance is the STRING's (force in, transverse velocity out), so it
@@ -539,7 +537,15 @@ LoopBudget PianoVoiceCore::configure(const PianoPatchParams& params, double sr, 
   // below the bridge-hill crown — the reference bass ladder's signature dip.
   const float strike_pos = std::clamp(params.strike_position, 0.0f, 0.5f) *
                            std::exp2(kStrikePosBassOct * std::max(0.0f, -octaves_from_c4));
-  comb_delay_ = static_cast<int>(std::min(strike_pos, 0.5f) * period + 0.5f);
+  // Approximate how strongly the near-end reflection affects the felt during
+  // contact, using the unrounded strike-position delay from the comb below.
+  // This note-on proxy shapes the force path without adding a second
+  // reflected-force integrator to the sample loop.
+  const float return_time_samples = std::min(strike_pos, 0.5f) * period;
+  const float contact_samples = std::min(tau_blow, dwell_cap);
+  const float reflection_weight =
+      piano_reflection_weight(return_time_samples, contact_samples, ham_v_);
+  comb_delay_ = static_cast<int>(return_time_samples + 0.5f);
   comb_delay_ = std::min(comb_delay_, kHammerCombCapacity - 1);
   comb_idx_ = 0;
   comb_tail_ = 0;
@@ -592,6 +598,7 @@ LoopBudget PianoVoiceCore::configure(const PianoPatchParams& params, double sr, 
   const float blow_vel = std::pow(std::max(vel01, 1.0e-4f), kKnockVelExp);
   knock_gain_ = kKnockGain * blow_vel *
                 std::exp2(kKnockBassBoostOct * std::max(0.0f, -octaves_from_c4) -
+                          kKnockReflectionTrimOct * reflection_weight -
                           kKnockTrebleTaperOct * std::max(0.0f, octaves_from_c4));
   // The same blow, told to the structure instead of to the listener. It carries
   // the knock's whole velocity law -- the blow itself, which the knock gets
@@ -674,6 +681,19 @@ LoopBudget PianoVoiceCore::configure(const PianoPatchParams& params, double sr, 
   noise_lp2_ = 0.0f;
   noise_lp3_ = 0.0f;
   noise_low_ = 0.0f;
+  const float soft_strike_t = std::clamp((vel01 - 24.0f / 127.0f) / (76.0f / 127.0f), 0.0f, 1.0f);
+  const float soft_strike_smooth = soft_strike_t * soft_strike_t * (3.0f - 2.0f * soft_strike_t);
+  const float region =
+      std::clamp(std::min((note_f - 36.0f) / 6.0f, (78.0f - note_f) / 6.0f), 0.0f, 1.0f);
+  const float soft_strike_amount =
+      (1.0f - soft_strike_smooth) * region * region * (3.0f - 2.0f * region);
+  const float direct_radiation_hz = kDirectRadiationHz * (1.0f - 0.2f * soft_strike_amount);
+  const float direct_radiation_q =
+      kDirectRadiationQ + (0.7f - kDirectRadiationQ) * soft_strike_amount;
+  impact_radiation_.set(rt::rbj_lowpass(
+      rt::frequency_to_w0(std::min(direct_radiation_hz, 0.40f * static_cast<float>(sr)), sr),
+      direct_radiation_q));
+  impact_radiation_.reset();
   // An impulse of the burst's expected energy: the uniform draw's variance times the envelope's
   // energy.
   const float env_step = noise_decay_ * noise_decay_;

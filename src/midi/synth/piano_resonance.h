@@ -146,6 +146,9 @@ class PianoSoundboard {
   /// Radiates one summed input sample: returns the phase-diffused complement
   /// of the host's direct share plus the (mix-scaled) modal colour.
   float process(float in, float position_drive = 0.0f) noexcept;
+  /// Radiates the input while driving a separately coloured mode projection.
+  /// The physical position projection remains tied to @p position_drive.
+  float process_projected(float in, float position_drive, float color_drive) noexcept;
   /// Position on the bridge, with A0 and C8 at its ends.
   static float bridge_position(uint8_t note) noexcept;
   /// A blow's worth of energy into the case network from a note that has just
@@ -162,6 +165,10 @@ class PianoSoundboard {
   /// resonance banks from this (not the raw dry) so their returns share the
   /// radiated path's phase field instead of partially cancelling it.
   float last_diffused() const noexcept { return in1_; }
+  /// Filters the prompt strike radiation and returns its delayed lateral copy.
+  /// State advances on every call, including a zero input, so the short delay
+  /// and filter tails remain continuous across render blocks.
+  float early_radiation(float x, float& lateral) noexcept;
 
  private:
   static constexpr int kSoundboardModes = 40;
@@ -169,6 +176,7 @@ class PianoSoundboard {
     float a1 = 0.0f;
     float a2 = 0.0f;
     float gain = 0.0f;
+    float color_gain = 0.0f;
     float y1 = 0.0f;
     float y2 = 0.0f;
     float position = 0.0f;
@@ -240,6 +248,16 @@ class PianoSoundboard {
   std::array<float, kDiffuserCapacity> diff_buf_[2]{};
   size_t diff_len_[2] = {0, 0};
   size_t diff_idx_[2] = {0, 0};
+  std::array<float, kDiffuserCapacity> color_diff_buf_[2]{};
+  size_t color_diff_idx_[2] = {0, 0};
+  float color_in1_ = 0.0f;
+  float color_in2_ = 0.0f;
+  static constexpr size_t kEarlyRadiationDelayCapacity = 2048;
+  rt::BiquadState early_hill_{};
+  rt::BiquadState early_mid_{};
+  std::array<float, kEarlyRadiationDelayCapacity> early_delay_{};
+  size_t early_delay_samples_ = 0;
+  size_t early_delay_idx_ = 0;
   std::array<float, kDiffuserCapacity> position_diff_buf_[2]{};
   size_t position_diff_idx_[2] = {0, 0};
   float position_in1_ = 0.0f;

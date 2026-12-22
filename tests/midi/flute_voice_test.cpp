@@ -293,6 +293,7 @@ TEST_CASE("flute advanced-physics gates are off by default (bit-identical)",
   zeroed.flute.jet_turbulence = 0.0f;
   zeroed.flute.edge_hysteresis = 0.0f;
   zeroed.flute.vortex = 0.0f;
+  zeroed.flute.radiation_hz = 0.0f;
   const std::vector<float> also = render_patch(zeroed, 72, 100, 16384);
   REQUIRE(base == also);
 }
@@ -336,6 +337,99 @@ TEST_CASE("flute advanced-physics gates change the tone and stay bounded", "[mid
     const std::vector<float> tone = render_patch(patch, note, 120, 48000);
     REQUIRE(peak(tone) < 4.0f);
     REQUIRE(std::isfinite(tone.back()));
+  }
+}
+
+TEST_CASE("flute radiation filters only the bore, leaving direct breath and feedback intact",
+          "[midi][synth][flute]") {
+  struct Case {
+    double rate;
+    uint8_t note;
+    float corner;
+  };
+  for (const auto& [rate, note, corner] : {Case{24000, 72, 1800}, Case{48000, 72, 1800},
+                                           Case{96000, 72, 1800}, Case{48000, 36, 20000}}) {
+    CAPTURE(rate, note, corner);
+    const int capacity = sonare::midi::synth::flute_buffer_capacity(rate);
+    std::vector<float> slab(static_cast<size_t>(sonare::midi::synth::flute_slab_capacity(rate)));
+    FluteVoiceCore core;
+    core.attach(slab.data(), capacity);
+    const auto render = [&core, rate = rate, note = note](float hz, float breath) {
+      FlutePatchParams params;
+      params.radiation_hz = hz;
+      params.breath_radiation = breath;
+      core.start(params, rate, note, Velocity16::from7(100), 1234);
+      std::vector<float> tone(static_cast<size_t>(0.4 * rate));
+      for (float& sample : tone) sample = core.render(1.0f);
+      return tone;
+    };
+    const auto bore = render(0, 0);
+    const auto direct = render(0, 0.1f);
+    const auto emitted = render(corner, 0.1f);
+    core.kill();
+    REQUIRE(render(corner, 0.1f) == emitted);
+    REQUIRE(peak(bore) > 0.01f);
+    REQUIRE(direct != bore);
+
+    // These notes run at the host rate. Reconstruct the full waveform from the
+    // dry tap using the bilinear transform of s/(s + wc), with capped makeup at f0.
+    const double k = std::tan(sonare::constants::kPiD * corner / rate);
+    const double u = std::tan(sonare::constants::kPiD * note_hz(note) / rate);
+    const double scale = std::min(8.0, std::hypot(k, u) / u);
+    double prev = 0.0, filtered = 0.0, error = 0.0;
+    for (size_t i = 0; i < bore.size(); ++i) {
+      filtered = (bore[i] - prev + (1.0 - k) * filtered) / (1.0 + k);
+      prev = bore[i];
+      const double expected = scale * filtered + (direct[i] - bore[i]);
+      error = std::max(error, std::abs(expected - emitted[i]));
+    }
+    REQUIRE(std::all_of(emitted.begin(), emitted.end(), [](float x) { return std::isfinite(x); }));
+    CHECK(error < 2.0e-5 * peak(emitted));
+  }
+}
+
+TEST_CASE("flute zero-mean jet follows pitch bends without adding inharmonic energy",
+          "[midi][synth][flute]") {
+  constexpr int kWindow = 32768;
+  constexpr size_t kFrom = static_cast<size_t>(kRate);
+  FlutePatchParams params = gm_fallback_patch(0, 73).flute;
+  REQUIRE(params.jet_drive);
+  REQUIRE(params.jet_cycle_mean);
+  params.breath_noise = 0.0f;
+  params.breath_radiation = 0.0f;
+  params.chiff = 0.0f;
+
+  // A fixed note-on clock periodically recentres an incomplete wave after a bend.
+  // Its sidebands remain after the attack and even with the turbulence silenced.
+  // The wider bend at C6 also exercises the phase delay of the tone-hole lattice.
+  struct Bend {
+    uint8_t note;
+    int semitones;
+  };
+  for (const auto& [note, semitones] : {Bend{72, -2}, Bend{72, 2}, Bend{84, 5}}) {
+    CAPTURE(note, semitones);
+    const float ratio = std::exp2(static_cast<float>(semitones) / 12.0f);
+    std::vector<float> slab(static_cast<size_t>(sonare::midi::synth::flute_slab_capacity(kRate)));
+    FluteVoiceCore core;
+    core.attach(slab.data(), sonare::midi::synth::flute_buffer_capacity(kRate));
+    core.start(params, kRate, note, Velocity16::from7(100), 1234);
+    std::vector<float> tone(kFrom + kWindow);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = core.render(i < kFrom / 4 ? 1.0f : ratio);
+
+    const double expected = note_hz(note) * ratio;
+    const double f0 = fft_fundamental(tone, kFrom, expected);
+    REQUIRE(std::fabs(1200.0 * std::log2(f0 / expected)) < 3.0);
+    const auto spectrum = power_spectrum(tone, kFrom, kWindow);
+    double total = 0.0;
+    double outside = 0.0;
+    for (size_t bin = 0; bin < spectrum.size(); ++bin) {
+      const double hz = static_cast<double>(bin) * kRate / kWindow;
+      total += spectrum[bin];
+      if (hz < 0.5 * f0 || std::abs(std::remainder(hz, f0)) > 10.0) outside += spectrum[bin];
+    }
+    REQUIRE(total > 0.0);
+    // Allow -30 dB of power outside the harmonic bands. The fixed clock left about -20 dB.
+    CHECK(outside < 0.001 * total);
   }
 }
 
@@ -394,8 +488,8 @@ TEST_CASE("flute control hashes", "[.][midi][synth][flute][golden]") {
     uint64_t hash;
   };
   static const Row kRows[] = {
-      {72, 84, 100, 0x0a196d744ed30e6dull}, {73, 72, 100, 0x0a0fa3fd2e2419c4ull},
-      {74, 72, 64, 0x6439aa9d0fd98d7eull},  {75, 67, 127, 0x9c057fa59c8506b8ull},
+      {72, 84, 100, 0x0a196d744ed30e6dull}, {73, 72, 100, 0xd32c873857bb3f3bull},
+      {74, 72, 64, 0x3df2051ab4242745ull},  {75, 67, 127, 0x9c057fa59c8506b8ull},
       {76, 72, 100, 0xe5e294eb0dd6a65cull}, {77, 60, 90, 0xc312b1585f7ceb02ull},
       {78, 79, 110, 0x1c1a94c0020b5b51ull}, {79, 72, 80, 0x68c20546092696c8ull},
   };
@@ -408,9 +502,9 @@ TEST_CASE("flute control hashes", "[.][midi][synth][flute][golden]") {
   }
   const NativeSynthPatch& flute = gm_fallback_patch(0, 73);
   CHECK(sonare::test::fnv1a_quantized(render_cc_change(flute, 72, 100, 8000, 16000, 2, 20)) ==
-        0xdb47bec110d5ac07ull);
+        0x52b072c16299af9aull);
   CHECK(sonare::test::fnv1a_quantized(render_cc_change(flute, 72, 100, 8000, 16000, 74, 110)) ==
-        0xe7367281b891f414ull);
+        0x402ec588eb188251ull);
   CHECK(sonare::test::fnv1a_quantized(render_patch(flute_base_patch(), 60, 100, 24000)) ==
         0x5f90049eacc9ed68ull);
 }
@@ -481,6 +575,63 @@ TEST_CASE("flute jet-drive held level follows the breath", "[midi][synth][flute]
   CHECK(std::fabs(spread[0]) < 1.0);
   // Uj ~ sqrt(P) alone scales the source by 3.5 dB between the two breaths.
   CHECK(spread[1] > 3.0);
+}
+
+TEST_CASE("GM73 radiated jet changes its harmonic colour while pitch stays steady",
+          "[midi][synth][flute]") {
+  constexpr uint8_t kNote = 72;
+  constexpr uint8_t kVelocity = 92;
+  constexpr int kDuration = static_cast<int>(2.5 * kRate);
+  const NativeSynthPatch& patch = gm_fallback_patch(0, 73);
+  REQUIRE(patch.flute.jet_drive);
+  REQUIRE(patch.flute.radiation_hz > 0.0f);
+
+  // The offset wander belongs to the radiated jet colour: it should move the octave
+  // against the fundamental across short Hann windows without moving the bore pitch.
+  const std::vector<float> tone = render_patch(patch, kNote, kVelocity, kDuration);
+  // Fresh identical synths derive the same deterministic note/voice seed.
+  const std::vector<float> repeated = render_patch(patch, kNote, kVelocity, kDuration);
+  REQUIRE(tone == repeated);
+
+  std::vector<double> h2_h1_db;
+  std::vector<double> pitch_cents;
+  for (int i = 0; i <= 8; ++i) {
+    const size_t from = static_cast<size_t>(400 + 200 * i) * static_cast<size_t>(kRate) / 1000;
+    const double f0 = fft_fundamental(tone, from, note_hz(kNote));
+    REQUIRE(f0 > 0.0);
+    const std::vector<double> ps = power_spectrum(tone, from, kFft);
+    const double h1 = harmonic_power(ps, f0, 1);
+    const double h2 = harmonic_power(ps, f0, 2);
+    REQUIRE(h1 > 0.0);
+    REQUIRE(h2 > 0.0);
+    h2_h1_db.push_back(10.0 * std::log10(h2 / h1));
+    const double cents = 1200.0 * std::log2(f0 / note_hz(kNote));
+    REQUIRE(std::fabs(cents) < 50.0);
+    pitch_cents.push_back(cents);
+  }
+
+  const auto [h2_min, h2_max] = std::minmax_element(h2_h1_db.begin(), h2_h1_db.end());
+  const auto [pitch_min, pitch_max] = std::minmax_element(pitch_cents.begin(), pitch_cents.end());
+  const double colour_range = *h2_max - *h2_min;
+  const double pitch_range = *pitch_max - *pitch_min;
+  INFO("GM73 H2/H1 range " << colour_range << " dB, pitch range " << pitch_range << " cents");
+  CHECK(colour_range > 0.12);
+  CHECK(colour_range < 10.0);
+  CHECK(pitch_range < 2.0);
+}
+
+TEST_CASE("GM73 centred jet retains a radiated octave in the upper register",
+          "[midi][synth][flute]") {
+  constexpr uint8_t kNote = 86;
+  const auto& patch = gm_fallback_patch(0, 73);
+  const auto tone = render_patch(patch, kNote, 92, static_cast<int>(kRate));
+  REQUIRE(speaks_at(tone, kNote));
+  const double f0 = fft_fundamental(tone, static_cast<size_t>(0.5 * kRate), note_hz(kNote));
+  const double octave = harmonic_db(tone, f0, 2);
+  INFO("D6 octave relative to fundamental " << octave << " dB");
+  // With the split centred, the bore alone all but loses its even harmonics.
+  CHECK(octave > -40.0);
+  CHECK(octave < -6.0);
 }
 
 TEST_CASE("flute jet-drive delay shortens as the breath rises", "[midi][synth][flute]") {
@@ -795,6 +946,126 @@ double gap_floor_db(const std::vector<double>& ps, int fft, double f0, double lo
 }
 
 }  // namespace
+
+TEST_CASE("GM73 radiates jet air before the C5 tone has fully spoken", "[midi][synth][flute]") {
+  constexpr uint8_t kNote = 72;
+  constexpr uint8_t kVelocity = 92;
+  constexpr int kWindow = 1024;
+  const auto& patch = gm_fallback_patch(0, 73);
+  const auto tone = render_patch(patch, kNote, kVelocity, static_cast<int>(0.6 * kRate));
+  const size_t held_from = static_cast<size_t>(0.4 * kRate);
+  const double f0 = fft_fundamental(tone, held_from, note_hz(kNote));
+  REQUIRE(f0 > 0.0);
+
+  // Compare absolute interharmonic power in equal Hann windows. Normalizing by
+  // each window's fundamental would also reward a delayed or missing attack.
+  const auto air_power = [&](size_t from) {
+    const auto ps = power_spectrum(tone, from, kWindow);
+    double sum = 0.0;
+    for (size_t bin = 1; bin < ps.size(); ++bin) {
+      const double hz = static_cast<double>(bin) * kRate / kWindow;
+      const double order = hz / f0;
+      if (hz >= 2000.0 && hz < 6000.0 && std::fabs(order - std::round(order)) > 0.3) {
+        sum += ps[bin];
+      }
+    }
+    return sum;
+  };
+  const double early = air_power(static_cast<size_t>(0.012 * kRate));
+  const double held = air_power(held_from);
+  REQUIRE(held > 0.0);
+  CHECK(early > 10.0 * held);
+  CHECK(early < 1000.0 * held);
+}
+
+TEST_CASE("flute onset stays continuous as direct breath radiation tends to zero",
+          "[midi][synth][flute]") {
+  NativeSynthPatch dry = gm_fallback_patch(0, 73);
+  dry.flute.breath_radiation = 0.0f;
+  NativeSynthPatch trace = dry;
+  trace.flute.breath_radiation = 1.0e-6f;
+  const int length = static_cast<int>(0.06 * kRate);
+  const auto a = render_patch(dry, 72, 92, length);
+  const auto b = render_patch(trace, 72, 92, length);
+  const size_t start = static_cast<size_t>(0.04 * kRate);
+  const double baseline = rms(a, start, a.size());
+  REQUIRE(baseline > 0.0);
+  CHECK(std::fabs(rms(b, start, b.size()) - baseline) < 0.001 * baseline);
+}
+
+TEST_CASE("GM73 C5 rises into its held level by 100 ms", "[midi][synth][flute]") {
+  constexpr uint8_t kNote = 72;
+  constexpr uint8_t kVelocity = 92;
+  const NativeSynthPatch& patch = gm_fallback_patch(0, 73);
+  const std::vector<float> tone =
+      render_patch(patch, kNote, kVelocity, static_cast<int>(0.6 * kRate));
+  const size_t at_40_ms = static_cast<size_t>(0.040 * kRate);
+  const size_t at_50_ms = static_cast<size_t>(0.050 * kRate);
+  const size_t at_100_ms = static_cast<size_t>(0.100 * kRate);
+  const size_t at_110_ms = static_cast<size_t>(0.110 * kRate);
+  const size_t at_400_ms = static_cast<size_t>(0.400 * kRate);
+  const size_t at_500_ms = static_cast<size_t>(0.500 * kRate);
+  const double early = rms(tone, at_40_ms, at_50_ms);
+  const double recovered = rms(tone, at_100_ms, at_110_ms);
+  const double held = rms(tone, at_400_ms, at_500_ms);
+  REQUIRE(held > 0.0);
+
+  INFO("GM73 C5 RMS: 40–50 ms " << early << ", 100–110 ms " << recovered << ", held " << held);
+  CHECK(early > 0.12 * held);
+  CHECK(early < 0.35 * held);
+  CHECK(recovered > 0.9 * held);
+  CHECK(recovered < 1.2 * held);
+}
+
+TEST_CASE("GM73 C5 releases a 50 ms note without masking the bore or prolonging the tail",
+          "[midi][synth][flute]") {
+  constexpr uint8_t kNote = 72;
+  constexpr uint8_t kVelocity = 92;
+  const int note_off_at = static_cast<int>(0.050 * kRate);
+  const int length = static_cast<int>(0.6 * kRate);
+  const NativeSynthPatch& patch = gm_fallback_patch(0, 73);
+  const std::vector<float> held_tone = render_patch(patch, kNote, kVelocity, length);
+  const std::vector<float> released_tone =
+      render_patch(patch, kNote, kVelocity, length, note_off_at);
+  REQUIRE(
+      std::equal(released_tone.begin(), released_tone.begin() + note_off_at, held_tone.begin()));
+
+  const double held =
+      rms(held_tone, static_cast<size_t>(0.4 * kRate), static_cast<size_t>(0.5 * kRate));
+  const double useful =
+      rms(released_tone, static_cast<size_t>(0.055 * kRate), static_cast<size_t>(0.065 * kRate));
+  const double ring =
+      rms(released_tone, static_cast<size_t>(0.120 * kRate), static_cast<size_t>(0.140 * kRate));
+  REQUIRE(held > 0.0);
+  INFO("GM73 C5 release RMS ratios: 55–65 ms " << useful / held << ", 120–140 ms " << ring / held);
+  CHECK(useful > 0.45 * held);
+  CHECK(useful < 0.9 * held);
+  CHECK(ring < 0.06 * held);
+}
+
+TEST_CASE("repeated flute releases preserve the initial pressure at tongue-off",
+          "[midi][synth][flute]") {
+  const auto& params = gm_fallback_patch(0, 73).flute;
+  const int capacity = sonare::midi::synth::flute_buffer_capacity(kRate);
+  std::vector<float> slab(static_cast<size_t>(sonare::midi::synth::flute_slab_capacity(kRate)));
+  FluteVoiceCore core;
+  core.attach(slab.data(), capacity);
+  const auto render = [&](bool repeat) {
+    core.start(params, kRate, 84, Velocity16::from7(92), 0x464c5554ULL);
+    std::vector<float> tone(static_cast<size_t>(0.1 * kRate));
+    for (size_t i = 0; i < tone.size(); ++i) {
+      if (i == static_cast<size_t>(0.020 * kRate) ||
+          (repeat && i == static_cast<size_t>(0.024 * kRate))) {
+        core.release();
+      }
+      tone[i] = core.render(1.0f);
+    }
+    return tone;
+  };
+  const auto once = render(false);
+  REQUIRE(peak(once) > 0.001f);
+  CHECK(once == render(true));
+}
 
 TEST_CASE("flute breath radiation lays a flat floor under the fundamental that rolls off above",
           "[midi][synth][flute]") {

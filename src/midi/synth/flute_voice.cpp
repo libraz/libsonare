@@ -51,6 +51,10 @@ SONARE_TUNABLE(kReflectMax, 0.62f);
 // margin is thin, and corners left under the octave silenced C7 at velocity 20.
 constexpr float kColourCornerMinHarmonic = 2.0f;
 
+// Limit fundamental compensation to three octaves of the radiation slope.
+// Otherwise a high corner on a bass note can amplify broadband jet noise by thousands.
+constexpr float kMaxRadiationGain = 8.0f;
+
 // Bore loss from damping: a mild reflection trim on top of the 0.5 reflections
 // (which already keep the loop bounded). High damping quiets the resonance so an
 // ocarina / blown bottle does not overblow.
@@ -99,6 +103,31 @@ SONARE_TUNABLE(kPeakRefHz, 261.63f);  // middle C, the flute's home register
 // jet transfer; its DC is removed downstream by the DC blocker, leaving the 2nd
 // (and higher even) harmonics.
 SONARE_TUNABLE(kJetAsym, 0.5f);
+// Radiated edge sensitivity. The slow offset varies in jet half-widths. A centred
+// jet still presents a small asymmetry to a listener off the labium axis.
+SONARE_TUNABLE(kJetOffsetWander, 0.53f);
+SONARE_TUNABLE(kJetOffsetBias, -0.85f);
+SONARE_TUNABLE(kJetAir, 1.65f);
+SONARE_TUNABLE(kJetResidual, 0.1f);
+// A forming jet radiates turbulent air before its oscillation locks to the bore.
+// Span in breath attack time constants, excess gain on the high-passed air only.
+SONARE_TUNABLE(kJetAttackSpan, 22.0f);
+SONARE_TUNABLE(kJetAttackAir, 18.0f);
+// Coherent radiation builds over a number of bore trips and then follows
+// the breath ramp. Depth is the initial loss of radiated amplitude.
+SONARE_TUNABLE(kJetLockCycles, 27.0f);
+SONARE_TUNABLE(kJetRiseSpan, 8.0f);
+SONARE_TUNABLE(kJetRiseDepth, 0.59f);
+// Inverse fractional pressure drop over which the tone loses its onset shading.
+// Limit the rate of change even for patches with a millisecond release.
+SONARE_TUNABLE(kJetStopSlope, 8.0f);
+constexpr float kJetStopMinSeconds = 0.006f;
+constexpr float kJetReleasePressureFloor = 1.0e-5f;
+// Even a multi-second pressure swell should have only a brief onset transient.
+constexpr float kMaxJetFormationSeconds = 0.2f;
+constexpr float kJetOffsetBreathRadiationReference = 0.075f;
+constexpr double kJetOffsetWanderRateHz = 3.0;
+constexpr uint64_t kJetOffsetWanderStream = 0x4A45544F46465345ULL;
 
 // Even-harmonic pump gain: how hard the squared bore feedback (its 2f0 content)
 // is injected back into the bore to voice the octave-dominant open-flue-pipe
@@ -211,6 +240,19 @@ LoopBudget FluteVoiceCore::configure(const FlutePatchParams& params, double sr, 
     lattice_comp_ = -std::arg(rt::biquad_response(lattice_.c, omega)) / std::max(omega, 1.0e-6f);
   }
 
+  // Open-hole radiation is applied after the loop has advanced. Its first-order
+  // high-pass models the radiated pressure's rise below the corner, while a
+  // fundamental normalization keeps the note-on level anchored to the bore.
+  radiation_hz_ = params.radiation_hz > 0.0f ? std::min(params.radiation_hz, 0.45f * srf) : 0.0f;
+  radiation_.reset();
+  radiation_scale_ = 1.0f;
+  if (radiation_hz_ > 0.0f) {
+    radiation_.set(rt::first_order_highpass(kTwoPi * radiation_hz_ / srf));
+    const float omega = kTwoPi * f0 / srf;
+    const float gain = std::abs(rt::biquad_response(radiation_.c, omega));
+    radiation_scale_ = 1.0f / std::max(gain, 1.0f / kMaxRadiationGain);
+  }
+
   // Open-end reflection: damping alone sets the per-traversal gain, a flat
   // scalar that is already note- and rate-invariant because the loop is
   // traversed f0 times a second whatever the rate. damping is not live-
@@ -286,15 +328,14 @@ LoopBudget FluteVoiceCore::configure(const FlutePatchParams& params, double sr, 
   if (jet_drive_ && kJetReceptivityStrouhalLow > 0.0f) {
     jet_eta_leak_ = std::exp(-kTwoPi * kJetReceptivityStrouhalLow / (jet_ratio_ * bore_.period));
   }
-  // A pure integrator (no shortfall to compensate) whose state gives up its mean once a period.
-  jet_cycle_ = jet_drive_ && params.jet_cycle_mean
-                   ? std::max(1, static_cast<int>(std::lround(bore_.period)))
-                   : 0;
-  jet_cycle_count_ = 0;
+  // A pure integrator (no shortfall to compensate) whose state gives up its mean once an actual
+  // bore period has elapsed. The phase follows live pitch bend and vibrato in render_internal().
+  jet_cycle_ratio_ = jet_drive_ && params.jet_cycle_mean ? 1.0f : 0.0f;
+  jet_cycle_phase_ = 0.0f;
   jet_cycle_acc_ = 0.0f;
-  if (jet_cycle_ > 0) jet_eta_leak_ = 1.0f;
+  if (jet_cycle_ratio_ > 0.0f) jet_eta_leak_ = 1.0f;
   // The limit reads the period peak the cycle mean already walks, so it needs that branch.
-  jet_limit_ = jet_cycle_ > 0 ? std::clamp(params.jet_deflection_limit, 0.0f, 8.0f) : 0.0f;
+  jet_limit_ = jet_cycle_ratio_ > 0.0f ? std::clamp(params.jet_deflection_limit, 0.0f, 8.0f) : 0.0f;
   jet_limit_gain_ = 1.0f;
   jet_cycle_peak_ = 0.0f;
   if (jet_drive_) {
@@ -338,15 +379,26 @@ LoopBudget FluteVoiceCore::configure(const FlutePatchParams& params, double sr, 
   // kLossVoicedSr, so each carries the noise law's gain.
   const float noise_gain = noise_gain_at_rate(sr);
   breath_.start(params.attack_ms, params.release_ms, sr);
+  release_pressure_ = 0.0f;
   breath_.set_overshoot_at_velocity(params.onset_breath_overshoot_db,
                                     params.onset_breath_overshoot_vel_db, vel01,
                                     params.onset_breath_settle_ms, sr);
   breath_noise_ = std::clamp(params.breath_noise, 0.0f, 1.0f) * kBreathNoiseDepth * noise_gain;
-  // The radiated turbulence passes one one-pole, so its level takes that pole's rate correction.
+  // Normalize the slow pressure component at the mouth filter's corner.
   const float rad_corner = std::min(kBreathRadiationCornerHz, 0.45f * srf);
   breath_rad_alpha_ = 1.0f - std::exp(-kTwoPi * rad_corner / srf);
-  breath_rad_ =
-      std::clamp(params.breath_radiation, 0.0f, 1.0f) * onepole_noise_rate_gain(rad_corner, sr);
+  const float radiation_level = std::clamp(params.breath_radiation, 0.0f, 1.0f);
+  breath_rad_ = radiation_level * onepole_noise_rate_gain(rad_corner, sr);
+  jet_edge_gain_ = jet_cycle_ratio_ > 0.0f && radiation_hz_ > 0.0f
+                       ? std::min(radiation_level / kJetOffsetBreathRadiationReference, 1.0f)
+                       : 0.0f;
+  // For pole p the residual transfer is p(1-z^-1)/(1-p z^-1). Its fixed-band
+  // amplitude retains a sqrt(p) factor after the lowpass noise correction.
+  // Match that factor to the voiced rate, where the exponent is exactly zero.
+  jet_air_gain_ = jet_edge_gain_ > 0.0f
+                      ? kJetAir * std::exp(kPi * rad_corner *
+                                           (1.0f / srf - 1.0f / static_cast<float>(kLossVoicedSr)))
+                      : 0.0f;
   breath_rad_state_ = 0.0f;
   chiff_level_ = std::clamp(params.chiff, 0.0f, 1.0f) * kChiffDepth * noise_gain;
   chiff_coeff_ = ramp_coeff(params.chiff_ms, sr);
@@ -471,7 +523,7 @@ float FluteVoiceCore::render_internal(float pitch_ratio) noexcept {
     temp = 2.0f * temp / (1.0f + std::sqrt(1.0f + 4.0f * vortex_loss_ * std::fabs(temp)));
   }
   // The cycle-mean path blocks DC here, so the mouth loss's mean neither recirculates nor ramps η.
-  if (jet_cycle_ > 0) {
+  if (jet_cycle_ratio_ > 0.0f) {
     const float blocked = temp - dc_x1_ + dc_r_ * dc_y1_;
     dc_x1_ = temp;
     dc_y1_ = blocked;
@@ -508,6 +560,9 @@ float FluteVoiceCore::render_internal(float pitch_ratio) noexcept {
                                           jet_, static_cast<size_t>(capacity_), jet_write_,
                                           static_cast<int>(jet_delay * 256.0f), pd);
   float jet_out;
+  float jet_offset_edge = 0.0f;
+  float air_gain = jet_air_gain_;
+  float jet_tone_gain = 1.0f;
   if (jet_drive_) {
     if (jet_lp_alpha_ > 0.0f) {
       jet_lp_state_ += jet_lp_alpha_ * (pd_j - jet_lp_state_);
@@ -517,20 +572,96 @@ float FluteVoiceCore::render_internal(float pitch_ratio) noexcept {
     // The jet deflection is the displacement the acoustic flow imposes: its integral, unit gain at
     // f0.
     jet_eta_ = jet_eta_leak_ * jet_eta_ + pd_j / jet_drive_norm_;
-    if (jet_cycle_ > 0) {
-      jet_cycle_acc_ += jet_eta_;
+    if (jet_cycle_ratio_ > 0.0f) {
+      // Advance by the actual fractional bore phase, including pitch bend. Treat the current
+      // deflection as constant over this sample, and split its contribution if a cycle boundary
+      // falls inside the sample. The loop can cross at most one boundary per sample.
+      const float phase_step = std::clamp(ratio / bore_.period, 0.0f, 1.0f);
+      const float phase_left = 1.0f - jet_cycle_phase_;
+      const float before_boundary = std::min(phase_step, phase_left);
+      jet_cycle_acc_ += jet_eta_ * before_boundary;
+      jet_cycle_phase_ += before_boundary;
       jet_cycle_peak_ = std::max(jet_cycle_peak_, std::fabs(jet_eta_));
-      if (++jet_cycle_count_ >= jet_cycle_) {
-        jet_eta_ -= jet_cycle_acc_ / static_cast<float>(jet_cycle_);
-        // The swing the labium sees is held at the limit: the last period's peak sets the gain.
-        if (jet_limit_ > 0.0f) jet_limit_gain_ = std::min(1.0f, jet_limit_ / jet_cycle_peak_);
-        jet_cycle_acc_ = 0.0f;
-        jet_cycle_peak_ = 0.0f;
-        jet_cycle_count_ = 0;
+
+      if (phase_step >= phase_left) {
+        // One phase unit is exactly one cycle, so the weighted integral is already its mean.
+        jet_eta_ -= jet_cycle_acc_;
+        jet_limit_gain_ =
+            jet_limit_ > 0.0f && jet_cycle_peak_ > jet_limit_ ? jet_limit_ / jet_cycle_peak_ : 1.0f;
+
+        // Only the remainder belongs to the new cycle, in its recentered coordinates.
+        jet_cycle_phase_ = phase_step - before_boundary;
+        jet_cycle_acc_ = jet_eta_ * jet_cycle_phase_;
+        jet_cycle_peak_ = jet_cycle_phase_ > 0.0f ? std::fabs(jet_eta_) : 0.0f;
+
+        // The losses see the bent note too. Revisit their phase once per period
+        // during a bend, avoiding per-sample trigonometry on a held note.
+        if (jet_cycle_ratio_ != ratio) {
+          jet_cycle_ratio_ = ratio;
+          retune_loop_comp();
+        }
       }
     }
     const float flow = std::tanh(jet_limit_gain_ * jet_eta_ - jet_offset_);
     jet_out = jet_drive_gain_ * jet_speed * jet_drive_norm_ * (flow - jet_flow_z1_);
+    if (jet_edge_gain_ > 0.0f) {
+      const uint64_t prefill_span = static_cast<uint64_t>(bore_.prefill_span);
+      const uint64_t elapsed_samples = drive_index_ - prefill_span;
+      // The upper register locks quickly. Let its radiated tone grow as the jet
+      // forms, keeping the existing slower speech of the lowest register.
+      // A pressure overshoot accelerates the build-up. Limit the advance for
+      // extreme custom pressures and keep the steady clock as a lower bound.
+      const float pressure = std::clamp(breath_.level, 1.0f, 1.5f);
+      const float after_lock =
+          static_cast<float>(elapsed_samples) * pressure - kJetLockCycles * bore_.period;
+      const float rise = std::min(kJetRiseSpan, 0.05f * srf_ * breath_.attack_coeff);
+      const float progress = after_lock * breath_.attack_coeff;
+      if (rise > 0.0f && progress < rise) {
+        const float x = std::max(0.0f, progress / rise);
+        const float remaining = (1.0f - x) * (1.0f - x) * (1.0f + 2.0f * x);
+        const float upper = std::clamp((f0_ / kPeakRefHz - 1.6f) * 2.5f, 0.0f, 1.0f);
+        jet_tone_gain = 1.0f - kJetRiseDepth * jet_edge_gain_ * upper * remaining;
+      }
+      // For F = tanh(eta - offset), dF/dOffset = F² - 1. Its first difference
+      // is dF * (F + Fprev). Vary this source smoothly on a separate noise
+      // stream so a held note changes colour without steering the bore.
+      const double knot_position =
+          static_cast<double>(elapsed_samples) * (kJetOffsetWanderRateHz / srf_);
+      const uint64_t knot_index = static_cast<uint64_t>(knot_position);
+      const float knot_fraction =
+          static_cast<float>(knot_position - static_cast<double>(knot_index));
+      const float smooth_fraction = knot_fraction * knot_fraction * (3.0f - 2.0f * knot_fraction);
+      const float target0 = noise_.bipolar_at(kJetOffsetWanderStream + knot_index);
+      const float target1 = noise_.bipolar_at(kJetOffsetWanderStream + knot_index + 1u);
+      const float wander = target0 + (target1 - target0) * smooth_fraction;
+      // Keep the onset clock running through note-off so short articulations
+      // lose their initial rush of air even when the pressure target is held.
+      const float age = static_cast<float>(elapsed_samples) * breath_.attack_coeff;
+      const float span =
+          std::min(kJetAttackSpan, kMaxJetFormationSeconds * srf_ * breath_.attack_coeff);
+      if (age < span) {
+        const float u = age / span;
+        const float remaining = 1.0f - u;
+        // Scale only the extra rush with the forming jet. The steady breath
+        // remains audible independently of the coherent tone.
+        air_gain *=
+            1.0f + jet_tone_gain * kJetAttackAir * remaining * remaining * (1.0f + 2.0f * u);
+      }
+      if (breath_.releasing && release_pressure_ > kJetReleasePressureFloor &&
+          jet_tone_gain < 1.0f) {
+        // As the jet stops, the bore still radiates its stored energy. Remove
+        // only the unspent onset loss, leaving the turbulence and loop alone.
+        // The first one-pole step is the largest fractional pressure drop.
+        const float slope =
+            std::min(kJetStopSlope, 1.0f / (kJetStopMinSeconds * srf_ * breath_.release_coeff));
+        const float stop =
+            std::clamp(slope * (1.0f - breath_.level / release_pressure_), 0.0f, 1.0f);
+        const float eased = stop * stop * (3.0f - 2.0f * stop);
+        jet_tone_gain = std::min(1.0f, jet_tone_gain + (1.0f - jet_tone_gain) * eased);
+      }
+      const float offset_weight = kJetOffsetWander * wander + kJetOffsetBias * (1.0f - even_fade_);
+      jet_offset_edge = jet_out * (flow + jet_flow_z1_) * offset_weight;
+    }
     jet_flow_z1_ = flow;
   } else {
     jet_out = jet_table(pd_j, jet_asym_);
@@ -539,7 +670,7 @@ float FluteVoiceCore::render_internal(float pitch_ratio) noexcept {
   // DC-block the jet output, then drive the bore: jet flow plus the bore end
   // reflection. The zero-mean jet-drive branch carries no DC; its blocker sits on the return.
   float jet_dc = jet_out;
-  if (jet_cycle_ == 0) {
+  if (jet_cycle_ratio_ == 0.0f) {
     jet_dc = jet_out - dc_x1_ + dc_r_ * dc_y1_;
     dc_x1_ = jet_out;
     dc_y1_ = jet_dc;
@@ -576,14 +707,26 @@ float FluteVoiceCore::render_internal(float pitch_ratio) noexcept {
   ++drive_index_;
 
   // The saturated jet holds its own amplitude, but the onset's extra mouth
-  // pressure speeds the jet as sqrt(P), and the radiated flow follows the jet speed.
+  // pressure speeds the jet as sqrt(P), and its radiated pressure follows that speed.
   // The jet-drive source already scales with the jet speed.
   float radiated = bore_.out;
+  if (jet_edge_gain_ > 0.0f) radiated += jet_offset_edge * gate * jet_edge_gain_;
+  if (radiation_hz_ > 0.0f) {
+    radiated = radiation_scale_ * radiation_.process(radiated);
+  }
+  if (jet_edge_gain_ > 0.0f) radiated *= jet_tone_gain;
   // The embouchure hole radiates the mouth pressure's own fluctuation, outside the loop (gated).
   if (breath_rad_ > 0.0f) {
-    breath_rad_state_ +=
-        breath_rad_alpha_ * (breath_rad_ * steady_breath * turbulence - breath_rad_state_);
-    radiated += breath_rad_state_;
+    const float air = breath_rad_ * steady_breath * turbulence;
+    breath_rad_state_ += breath_rad_alpha_ * (air - breath_rad_state_);
+    if (jet_edge_gain_ > 0.0f) {
+      // A centred jet leaks less slow pressure. The edge still radiates the
+      // rapid fluctuations left over after the mouth-pressure lowpass.
+      const float leakage = even_fade_ + kJetResidual * (1.0f - even_fade_);
+      radiated += leakage * breath_rad_state_ + air_gain * (air - breath_rad_state_);
+    } else {
+      radiated += breath_rad_state_;
+    }
   }
   const float out = output_scale_ * vib_gain * radiated;
   return breath_.overshoot > 0.0f && !jet_drive_ ? out * std::sqrt(breath_.overshoot_ratio()) : out;
@@ -649,10 +792,20 @@ void FluteVoiceCore::retune_loop_comp() noexcept {
   // path's DC-blocker phase LEAD there, as the flue pipe takes it: left in, the
   // lead read +20 cents at note 36 and +11 at 48.
   const float a = 1.0f - lp_alpha_;
-  const float omega = kTwoPi * f0_ / srf_;
-  // The servo path takes the lead the whole injection is measured to hold instead.
-  const float lead = phase_servo_ ? servo_.lead : dc_lead_samples_;
-  bore_.comp = 1.0f + onepole_group_delay_samples(a, omega) - lead + lattice_comp_;
+  float omega = kTwoPi * f0_ / srf_;
+  float lead = phase_servo_ ? servo_.lead : dc_lead_samples_;
+  float lattice_delay = lattice_comp_;
+  if (jet_cycle_ratio_ > 0.0f && jet_cycle_ratio_ != 1.0f) {
+    omega = std::min(omega * jet_cycle_ratio_, 0.9f * kPi);
+    // Phase of (1 - z^-1)/(1 - r z^-1), in half angles to avoid cancellation.
+    lead = std::atan2((1.0f - dc_r_) * std::cos(0.5f * omega),
+                      (1.0f + dc_r_) * std::sin(0.5f * omega)) /
+           omega;
+    if (lattice_hz_ > 0.0f) {
+      lattice_delay = -std::arg(rt::biquad_response(lattice_.c, omega)) / omega;
+    }
+  }
+  bore_.comp = 1.0f + onepole_group_delay_samples(a, omega) - lead + lattice_delay;
   comp_alpha_ = lp_alpha_;
 }
 
@@ -662,14 +815,26 @@ void FluteVoiceCore::snap_excitation() noexcept {
   loss_gain_ = loss_gain_target_;
 }
 
-void FluteVoiceCore::release() noexcept { breath_.release(); }
+void FluteVoiceCore::release() noexcept {
+  if (!breath_.releasing) release_pressure_ = breath_.level;
+  breath_.release();
+}
 
 void FluteVoiceCore::kill() noexcept {
   killed_ = true;
   decimator_.reset();
   breath_.kill();
+  release_pressure_ = 0.0f;
   lp_state_ = 0.0f;
   lattice_.reset();
+  radiation_.reset();
+  radiation_scale_ = 1.0f;
+  jet_eta_ = 0.0f;
+  jet_cycle_ratio_ = 0.0f;
+  jet_cycle_phase_ = 0.0f;
+  jet_cycle_acc_ = 0.0f;
+  jet_cycle_peak_ = 0.0f;
+  jet_limit_gain_ = 1.0f;
   bore_.out = 0.0f;
   dc_x1_ = 0.0f;
   dc_y1_ = 0.0f;

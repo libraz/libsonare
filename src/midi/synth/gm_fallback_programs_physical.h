@@ -584,10 +584,15 @@ constexpr void configure_physical_programs(ProgramOverrides& o) noexcept {
   o.bassoon.amp_env.sustain = 0.704887f;
   o.bassoon.gain = 0.3052f;
   o.clarinet = reed(false, 0.40f, 0.50f, 0.54f, 0.30f, 25.0f, 90.0f, 0.72f, 0.25f, 0.6f);
-  o.clarinet.cutoff_hz = 4800.0f;
+  // Softer attacks have less high-frequency energy even at equal loudness.
+  // Together with the pressure-driven reed spectrum this gives a 24 dB change
+  // in the 4-8 kHz attack band from velocity 32 to 127 (reference 25 dB).
+  o.clarinet.cutoff_hz = 3800.0f;
+  o.clarinet.vel_to_cutoff_cents = 2600.0f;
   // No vibrato: the reference's f0 holds within 0.1 c peak to peak; a 2.5 c LFO
   // read as 21 dB of sideband noise against it.
-  o.clarinet.reed.velocity_exponent = 2.80f;
+  o.clarinet.drift_cents = 0.0f;
+  o.clarinet.reed.velocity_exponent = 2.32f;
   o.clarinet.amp_env.attack_ms = 9.18123f;
   o.clarinet.amp_env.release_ms = 269.744f;
   // Step at release 0.05 x the held mouth pressure (the tongue lets go at half the breath):
@@ -595,22 +600,23 @@ constexpr void configure_physical_programs(ProgramOverrides& o) noexcept {
   o.clarinet.reed.tongue_step = 0.102f;
   o.clarinet.amp_env.sustain = 0.809017f;
   o.clarinet.body_mix = 0.286475f;
-  o.clarinet.gain = 0.4337f;
+  // Open-hole radiation outside the tuned cylinder. Trim the bell's fixed makeup.
+  o.clarinet.reed.bell_radiation_hz = 175.0f;
+  o.clarinet.gain = 0.30f;
   // Mouth pressure over closing pressure 0.83-0.91 across the breath range. Notes 50-86 hold
   // at velocity 1-127 under CC2 and pressure; the grid holds down to 0.84, falls silent at 0.82.
   o.clarinet.reed.closing_pressure = 0.9855f;
   // Onset against the band under the note at closing pressure 1.09: 0.15 -> 11.7 periods and
   // -3.3 dB, 0.20 -> 9.0 and +2.6, 0.25 -> 7.4 and +7.0 (reference 8.2).
-  o.clarinet.reed.zeta = 0.2f;
+  o.clarinet.reed.zeta = 0.19f;
   // Holds the table valve's held level: median 0.00 dB, p90 0.13 over the grid.
   o.clarinet.reed.pressure_scale = 1.606f;
   // Tuning against the reference: median +1.9 cents, p90 4.0 (n86 +5.1).
   o.clarinet.reed.brightness = 0.522f;
   // Passive loop gain -0.45 dB at most over notes 24-108.
   o.clarinet.reed.damping = 0.444f;
-  // Band under the note against the reference, median / absolute median / p90: +2.14 / 5.45 /
-  // 12.76 dB at 0 and +2.26 / 6.02 / 11.67 dB here; at the table's 0.12 the valve reads +22 dB.
-  o.clarinet.reed.breath_noise = 0.005f;
+  // The beating valve needs much less turbulence than the table valve.
+  o.clarinet.reed.breath_noise = 0.0015f;
   // Breath at its held value within 3 ms of note-on, so the tongue releases at full pressure.
   o.clarinet.reed.attack_ms = 1.0f;
 
@@ -1029,7 +1035,10 @@ constexpr void configure_physical_programs(ProgramOverrides& o) noexcept {
   o.piccolo.flute.velocity_exponent = 2.17f;
   // The reference holds a still pitch, so the patch has no vibrato of its own; CC1 still adds it.
   o.concert_flute = flute(0.50f, 0.55f, 0.30f, 0.35f, 0.2f, 0.0f, 0.60f, 0.85f);
-  o.concert_flute.cutoff_hz = 5961.8f;
+  // The output filter rolls off the upper jet spectrum after open-hole radiation.
+  // The lattice below still sets the in-loop reflection and its phase delay.
+  o.concert_flute.flute.radiation_hz = 200.0f;
+  o.concert_flute.cutoff_hz = 2100.0f;
   o.concert_flute.amp_env.attack_ms = 30.0285f;
   o.concert_flute.flute.overblow = 0.35f;
   o.concert_flute.flute.velocity_exponent = 1.12f;
@@ -1046,7 +1055,7 @@ constexpr void configure_physical_programs(ProgramOverrides& o) noexcept {
   o.concert_flute.flute.brightness = 0.372594f;
   o.concert_flute.flute.damping = 0.153756f;
   o.concert_flute.flute.breath_noise = 0.00590309f;
-  o.concert_flute.flute.breath_radiation = 0.08f;
+  o.concert_flute.flute.breath_radiation = 0.075f;
   o.concert_flute.flute.release_ms = 184.428f;
   o.concert_flute.flute.onset_breath_overshoot_db = 3.549f;
   o.concert_flute.gain = 0.1989f;
@@ -1061,13 +1070,15 @@ constexpr void configure_physical_programs(ProgramOverrides& o) noexcept {
   o.recorder.drift_cents = 0.500475f;
   o.recorder.drift_rate_hz = 0.521148f;
   o.recorder.flute.attack_ms = 5.64826f;
-  o.recorder.flute.breath_noise = 0.0210929f;
+  // The open holes radiate the noisy part of the jet along with the harmonics.
+  o.recorder.flute.radiation_hz = 800.0f;
+  o.recorder.flute.breath_noise = 0.017f;
   o.recorder.flute.breath_pressure = 0.509221f;
   o.recorder.flute.brightness = 0.170085f;
   o.recorder.flute.chiff = 0.451025f;
   o.recorder.flute.chiff_ms = 10.6141f;
   o.recorder.flute.jet_reflection = 0.236068f;
-  o.recorder.flute.jet_turbulence = 0.0212446f;
+  o.recorder.flute.jet_turbulence = 0.017f;
   o.recorder.flute.overblow = 0.190983f;
   o.recorder.flute.release_ms = 122.317f;
   o.recorder.flute.vel_to_breath = 0.381966f;

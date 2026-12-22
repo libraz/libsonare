@@ -37,6 +37,8 @@ using sonare::midi::synth::NativeSynthPatch;
 using sonare::midi::synth::SynthEngineMode;
 using sonare::test::event;
 using sonare::test::fft_fundamental;
+using sonare::test::harmonic_power;
+using sonare::test::power_spectrum;
 using sonare::test::render_left;
 
 constexpr double kRate = 48000.0;
@@ -161,6 +163,63 @@ TEST_CASE("a slur moves the sounding voice without breaking its envelope",
   const std::vector<double> env = envelope(slurred.audio);
   REQUIRE(env.back() > 0.1 * env[static_cast<size_t>(kBeforeSlur / kEnvHop) - 1]);
   REQUIRE(slurred.fallbacks == 0);
+}
+
+TEST_CASE("a clarinet legato keeps the requested low register after descending retunes",
+          "[midi][synth][articulation][reed][wind]") {
+  constexpr int kSettleAfterRetune = 10000;
+  NativeSynthConfig cfg;
+  cfg.use_gm_programs = true;
+  cfg.gain = 1.0f;
+
+  NativeSynth synth(cfg);
+  synth.prepare(kRate, kBlock);
+  synth.set_articulation(0, ArticulationMode::kMonoLegato);
+  synth.on_event(0, event(sonare::midi::make_midi1_program_change(0, 0, 71)));
+  synth.on_event(0, event(sonare::midi::make_midi1_note_on(0, 0, 86, kVelocity)));
+  REQUIRE(synth.active_voice_count() == 1);
+  static_cast<void>(render_left(synth, 3 * kSettleAfterRetune));
+
+  const auto settled_window = [&synth]() {
+    static_cast<void>(render_left(synth, kSettleAfterRetune));
+    return render_left(synth, static_cast<size_t>(sonare::test::kFft));
+  };
+
+  // The first move is three octaves down. Leave the original key held while
+  // checking the new note, then release it as a real slur does.
+  synth.on_event(0, event(sonare::midi::make_midi1_note_on(0, 0, 50, kVelocity)));
+  REQUIRE(synth.active_voice_count() == 1);
+  const std::vector<float> first_low = settled_window();
+  synth.on_event(0, event(sonare::midi::make_midi1_note_off(0, 0, 86, 0)));
+
+  // Move up and return to the low note while the previous key is still held.
+  synth.on_event(0, event(sonare::midi::make_midi1_note_on(0, 0, 86, kVelocity)));
+  REQUIRE(synth.active_voice_count() == 1);
+  const std::vector<float> high = settled_window();
+  synth.on_event(0, event(sonare::midi::make_midi1_note_off(0, 0, 86, 0)));
+  REQUIRE(synth.active_voice_count() == 1);
+  const std::vector<float> returned_low = settled_window();
+
+  uint64_t fallbacks = 0;
+  REQUIRE(synth.legato_fallback_count(&fallbacks));
+  REQUIRE(fallbacks == 0);
+
+  const auto check_fundamental = [](const std::vector<float>& tone, uint8_t note) {
+    const double f0 = 440.0 * std::pow(2.0, (static_cast<int>(note) - 69) / 12.0);
+    const std::vector<double> spectrum = power_spectrum(tone, 0);
+    const double fundamental = harmonic_power(spectrum, f0, 1);
+    CAPTURE(note, f0, fundamental);
+    REQUIRE(fundamental > 0.0);
+    // A sudden increase in delay can lock the bore to an upper odd mode.
+    for (int partial : {3, 5, 7, 9}) {
+      CAPTURE(partial);
+      CHECK(fundamental > harmonic_power(spectrum, f0, partial));
+    }
+  };
+
+  check_fundamental(first_low, 50);
+  check_fundamental(high, 86);
+  check_fundamental(returned_low, 50);
 }
 
 TEST_CASE("an engine that declines to be carried plays the note and says so",
