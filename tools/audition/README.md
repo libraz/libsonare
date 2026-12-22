@@ -358,9 +358,29 @@ For a shorter listening session, add `--only single-mid,strum,repeated-note,mute
 
 The `kick`, `snare`, `electric-snare` and `closed-hat` takes each play four strikes at velocities 48, 80, 100 and 120. Compare the kick, acoustic snare and hats in `groove` and `break`. The latter adds offbeat kicks, quiet snare notes and an open hat followed by a closed one. Keep `hh-choke`, `hh-sixteenths` and `snare-flam` in the comparison to catch changes between closely spaced hits.
 
+Use `crash-ring` to compare keys 49 and 57 at velocity 100 with a three-second gate. The 50 ms notes in `cymbal-wash` can damp a reference early, so use that take for the initial attack and the longer take for the balance of the tails. In `ride-pattern`, listen for a low pitched ring building up beneath the eighth notes. Each ride plays two groups of four strokes with the accent on the first beat. Compare the short hits in `cymbal-ride` with the three-second notes in `ride-ring`.
+
+Compare `kick` with `kick-ring` at velocities 48, 80 and 100. The longer gate lets the low end decay without an early note-off. The final strikes differ in velocity (120 and 127). Use `backbeat` to hear the same kick and snare pattern as `ride-groove` without cymbals. The [standard kick comparison](../voicematch/docs/kick-contact.md) includes an override for the previous voicing.
+
+In `ride-groove` the kick and snare repeat the same bar at 120 bpm. The closed hat switches to ride 51 at 2.3 seconds, keeping the same accents. Listen for the snare backbeat under the ride. Compare the bars at a shared gain so a louder ride cannot hide a weaker backbeat.
+
 Use `hh-held` to compare three identical open strikes. The first rings alone. After 500 ms the second meets a closed stick strike and the third meets the pedal. The open note stays held across each closure so its own note-off cannot hide a failed choke. Listen to the pedal alone in `hh-pedal` before judging the combined sound.
 
 Check the reference itself on `hh-held`. Some renders let the open hat ring through both closures. When that happens, use this take to check that the model actually cuts the ring. Matching the reference envelope on this take would reward a missing choke. Use `hh-pedal` to compare the pedal envelope.
+
+Compare `side-stick` and `hand-clap` with `side-stick-ring` and `hand-clap-ring`. The first three hits share velocities 48, 80 and 100. The gate changes from 50 to 700 ms. Listen for a reference that cuts the clap short on note-off. The model plays the whole one-shot for either gate. The last hits use velocities 120 and 127 respectively. In `side-stick-groove` and `hand-clap-groove`, the same kick and closed hat play under keys 37 and 39. Listen for the short stick click and the spread of the clap across the beat. The [side stick and clap comparison](../voicematch/docs/side-stick-clap.md) includes the previous settings and the timing of both backbeats.
+
+For paired percussion, replace the example's take list with `--only bongo-pair,conga-pair,timbale-pair,agogo-pair,wood-block-pair` and omit the kick and snare variant. Each take plays all its keys at velocity 64, then 100, then 120. Keep the gain shared within a take to hear the balance between keys. The congas play muted high, open high and low. The other takes alternate high and low.
+
+For the timbales, compare `high-timbale` and `low-timbale` at four velocities. Listen for the pitch of the low drum in `timbale-pair`, then check how much of each strike carries into the next in `timbale-roll`. The [timbale comparison](../voicematch/docs/timbales.md) includes the previous settings.
+
+For the congas, play `mute-high-conga`, `open-high-conga` and `low-conga` separately. Check their relative pitch in `conga-pair`, then play `conga-roll` to hear the open tones between muted strikes. The [conga comparison](../voicematch/docs/congas.md) includes the previous settings.
+
+For the bongos, compare `high-bongo` and `low-bongo` at four velocities, then play `bongo-pair` and `bongo-roll`. The roll uses the same accents and 125 ms spacing as `wood-block-roll`. Listen for the pitch of the low drum after the strike. The [bongo comparison](../voicematch/docs/bongos.md) includes the previous settings.
+
+On the agogos, listen for the lower bell ringing into the next high strike. Use `high-wood-block` and `low-wood-block` to isolate each knock, then `wood-block-pair` to check whether the tail masks the other block. Repeat the check with `wood-block-roll` for alternating sixteenths at 120 BPM. The [wood block comparison](../voicematch/docs/wood-blocks.md) includes the previous settings.
+
+Compare `electric-groove` with `groove` at the same gain. Only the snare key changes, from 40 to 38. Listen for the crack under the closed hat, then use `electric-snare` and `electric-snare-ring` to isolate the attack and decay. The [electric snare comparison](../voicematch/docs/electric-snare.md) includes the previous settings.
 
 Compare `snare` and `snare-ring` at the first three velocities. The first sends note-off after 50 ms, which can damp the reference. The second holds each note for 700 ms so you can hear the wires decay, then ends with a maximum-velocity strike.
 
@@ -368,7 +388,7 @@ Compare `snare` and `snare-ring` at the first three velocities. The first sends 
 kit_dir=$(mktemp -d)
 uv run --locked --project bindings/python python tools/voicematch/make_audition.py \
     --lib "$tuning_library" --kits 0 --timbres t0 \
-    --only kick,snare,electric-snare,snare-ring,closed-hat,break,groove,hh-choke,hh-held,hh-pedal,hh-sixteenths,snare-flam \
+    --only kick,kick-ring,side-stick,hand-clap,side-stick-ring,hand-clap-ring,side-stick-groove,hand-clap-groove,snare,electric-snare,electric-snare-ring,electric-groove,snare-ring,closed-hat,backbeat,ride-groove,break,groove,hh-choke,hh-held,hh-pedal,hh-sixteenths,snare-flam \
     --variant shorter=d036.percussion.mode_decay_s=0.22,d038.percussion.mode_decay_s=0.45,d042.percussion.noise_decay_ms=18 \
     --out "$kit_dir"
 uv run --locked --project bindings/python python tools/audition/phrase_distance.py \

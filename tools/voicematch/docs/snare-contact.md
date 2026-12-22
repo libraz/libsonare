@@ -48,3 +48,47 @@ at the first sample above 2% of the hit peak. The long-gate reference
 reads −10.35 dB. The model moves from −9.04 to −9.82 dB. The same
 reference with a 50 ms gate reads −27.88 dB. Fitting the release to
 that short take alone would cut off the natural ring.
+
+## Acoustic snare version 26
+
+The module hit has a partial at 186 Hz alongside the 176 Hz head mode.
+Moving one shell resonance from 205 to 186 Hz adds weight to the first
+stroke. Increasing its coupling also made quiet hits ring too long.
+Keeping the coupling unchanged and shortening the head decay setting
+from 0.62 to 0.50 seconds left more room for the wires between strokes.
+The wire release increased from 115 to 145 ms and the noise filter moved
+from 761 to 530 Hz.
+
+Use the [kit audition command](../../audition/README.md#checking-a-drum-kit-in-a-groove)
+with this variant in place of `shorter` to compare standard kit versions
+25 and 26 of key 38 with the same kick.
+
+```sh
+--variant previous=d038.percussion.shell_freq_hz1=205,d038.percussion.mode_decay_s=0.62,d038.percussion.wire_decay_ms=115,d038.percussion.noise_cutoff_hz=761.232
+```
+
+| Take | Spectral distance v25 → v26 | Envelope MAE in dB v25 → v26 |
+| --- | ---: | ---: |
+| snare | 0.445 → 0.334 | 10.73 → 10.63 |
+| snare-ring | 0.442 → 0.407 | 3.87 → 3.88 |
+| snare-flam | 0.459 → 0.344 | 6.58 → 6.18 |
+| backbeat | 0.246 → 0.234 | 5.22 → 5.10 |
+
+Lower values are closer to the reference. At velocity 100 the long-gate
+tail level measured as above moved from −9.82 to −10.40 dB against
+−10.35 dB. The whole envelope still differs, especially on short notes.
+The single-hit centroid also moved slightly farther from the reference
+(3912 to 3960 Hz against 3836 Hz).
+
+### Power kit headroom
+
+The Power kit (program 16) applies its own gain after selecting the
+standard drum. Its 1.2 multiplier drove the acoustic snare above full
+scale at velocity 127 even before the shell change. Only key 38 now
+uses 1.05. The standard-kit override above leaves this separate kit
+multiplier in place.
+
+Check the dry stereo peak before audition normalization. Across 22.05,
+32, 44.1, 48 and 96 kHz, the highest sample peak in the Power kit
+`snare-ring` take moved from +0.91 to −0.25 dBFS. This measures a
+single drum, not the peak of a whole performance.
